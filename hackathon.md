@@ -1,0 +1,112 @@
+# Hackathon log
+
+- **Project:** Oddtown
+- **Event:** Build Break
+- **What it does:** Turns an idea into a short vertical cartoon reel, with a script, narration and a choice of art styles.
+- **Live app:** https://oddtown.arshankaudinya.com
+- **Repo:** https://github.com/ArshanKaudinya/odd-town
+- **Frontend:** Vercel
+- **Convex deployment:** production (`exuberant-herring-976`) and development (`glad-fox-274`)
+- **Components:** @convex-dev/rate-limiter, @convex-dev/workpool, @convex-dev/r2
+- **Partner stack:** convex, daytona, assemblyai, workos
+- **Convex features:** schema, indexes, queries, mutations, actions, scheduler, file storage, components, HTTP actions, typed environment variables
+- **Auth:** WorkOS AuthKit (development environment)
+- **AI models:** openai/gpt-5-mini (scripts), Deepgram Flux and AssemblyAI (voices), Deepgram nova-3 (word times)
+- **Started:** 2026-12-22T06:04:03Z
+- **Last updated:** 2026-12-22T12:01:19Z
+
+## Partner evidence
+
+Convex, Daytona and AssemblyAI made a complete reel together in the cloud: a dog-walking
+promo narrated by an AssemblyAI voice, with all seven checks passed.
+
+- **Convex:** reel queue, live progress, script writing and storage of previews (`convex/schema.ts`, `convex/reels.ts`, `convex/writer.ts`)
+- **Daytona:** render machines that draw and join each reel (`convex/production.ts`, `scripts/publish-machines.ts`)
+- **AssemblyAI:** four narrators, with a time for every word (`convex/voice/assemblyai.ts`, `public/voices/`)
+- **WorkOS:** AuthKit sign-in, required to make a reel (`convex/auth.config.ts`, `proxy.ts`, `components/ConvexClientProvider.tsx`)
+
+## Log
+
+### 2026-12-22
+Built a reel renderer that splits a video across one-CPU machines and joins the
+pieces, and measured three art styles with it in local containers
+(`render/src/render-chunk.ts`, `render/src/render-reel.ts`). Drew single-frame
+trials of five more styles (`render/src/looks/`).
+
+Replaced the one hard-coded story with a story format and a director that stages
+any valid story: six places, six characters, fourteen actions and five town rules
+(`render/src/story-spec.ts`, `render/src/director.ts`, `render/src/styles/`).
+Checked it with stills from five different stories. Dates come from file times,
+because the folder has no Git history yet.
+
+Ported the Blocky Toon look from the MIT-licensed roblox-reels skill, with credit
+(`render/src/styles/blocky-toon/`, `render/THIRD_PARTY_NOTICES.md`). A 12 second
+reel took 46 seconds on eight local one-CPU containers and passed all seven checks
+in `render/src/check-reel.ts`. The same reel in Paper Blocks took 7 seconds.
+
+Wrote the backend: script writing with validation and retries, narration, eight
+render machines per reel, a queue that makes one reel at a time, live frame counts
+and limits per visitor (`convex/`). Built the website: idea form, a street of
+houses to pick a style from, a script editor and a live progress page (`app/`,
+`components/`). Checked the pages in a browser against a local Convex backend. No
+reel had been made through the website at that point.
+
+Connected the real services and made the first full reel in the cloud: "Heavy Gossip",
+20.6 seconds and 617 frames, finished 2 minutes 49 seconds after it was started, with
+all seven checks passed. The first attempt was rejected by the loudness check, so the
+sound mix now measures and corrects itself (`render/src/mix.ts`). It landed within 0.3
+of its target with all ten narrators.
+
+Added Deepgram voices beside AssemblyAI and a narrator picker with playable demos
+(`convex/voice/`, `components/NarratorPicker.tsx`). Deepgram gives no word times, so each
+take is transcribed and matched to the script, with tests (`render/src/take.ts`,
+`render/src/take.test.ts`). Replaced expiring video links with permanent ones and made
+the download button save a named file (`convex/files.ts`, `convex/http.ts`).
+
+Rebuilt the engine so a reel can be about anything. The first version only told stories
+about strange towns. The writer now designs each reel's characters, places and things from
+18 kinds of character, about 60 ready-made things and simple shapes
+(`render/src/story-spec.ts`, `render/src/design/`), and both styles draw the result.
+Code repairs small slips in a draft, with tests (`render/src/story-spec.test.ts`), and
+anything else goes back to the writer (`convex/writer.ts`). Replaced the town wording,
+example videos and voice demos on the site.
+
+Tied reels to accounts. Anyone can get a script, but making a reel needs a sign-in, and
+signing in moves the scripts made in that browser into the account (`convex/owners.ts`,
+`convex/reels.ts`). Tests cover ownership, impersonation, the move and the daily limit
+(`convex/reels.test.ts`). The WorkOS sign-in code is in place (`convex/auth.config.ts`,
+`proxy.ts`, `app/sign-in/`, `app/callback/`) and connected to a development environment. The
+first real sign-in moved a script written beforehand into the new account. A sign-in left open
+for more than ten minutes expires, so it now ends on a page with a retry button instead of a
+raw error (`app/sign-in/unfinished/`). Making a reel while signed in has not been tested yet.
+
+Rebuilt the site from a design made in Claude Design (`app/globals.css`, `components/`).
+Lines can now be added and removed as well as reworded, scripts save as they are typed
+(`lib/script-draft.ts`), each line's picture appears as it is drawn (`lib/storyboard.ts`),
+and picking a line of a finished reel jumps to it. Checked in a browser at desktop and
+phone size, with test data standing in for the stages of a reel being made.
+
+Moved the account into a menu behind a round button with the person's initial
+(`components/AccountMenu.tsx`). It leads to settings, where people choose the style and
+narrator new reels start with (`convex/settings.ts`), every reel they have made, a page at a
+time (`convex/reels.ts`), a contact form that saves messages to the database
+(`convex/contact.ts`), and sign-out.
+
+The style picker is now a carousel of all six planned styles (`components/StyleCarousel.tsx`).
+Two can make reels. The other four show early test pictures marked "Coming soon".
+
+Added Cartoon 3D, the third style that can make reels (`render/src/styles/cartoon-3d/`). It is
+ported from the MIT-licensed cartoon-3d-short skill, with credit, and draws any story: hand-inked
+characters on cards that always face the camera, inside painted 3D sets. Five very different
+stories rendered in local one-CPU containers in 52 to 123 seconds each and passed all seven checks.
+Two of the shared parts improved along the way: snow, sand and roads no longer grow grass, and a
+giant is now tall enough to see over a building whatever its shape (`render/src/director.ts`).
+Then a new idea, "Why Penguins Give Pebbles", became a 22 second reel on the cloud machines in
+2 minutes 52 seconds. That run was started from the command line, not from the website.
+
+Put the app online: the site runs on Vercel and has its own production Convex deployment, kept
+apart from the development one (`convex.json`). On the live site a visitor can write a script, and
+a 22 second Blocky Toon reel started from the command line finished on the live backend in
+2 minutes 19 seconds with all checks passed. It answers at https://oddtown.arshankaudinya.com, and
+Vercel's own address leads there (`next.config.ts`). Sign-in uses the WorkOS test environment for now.
+Published the code at https://github.com/ArshanKaudinya/odd-town.

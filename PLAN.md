@@ -1,0 +1,67 @@
+# Oddtown: plan
+
+Oddtown is a working name. The product name lives in one place in the code, so changing it is a one-line edit.
+
+## What it does
+
+Someone types any idea, such as a story, an explainer, a how-to or a promo, and picks an art style. The app writes a short script they can edit, narrates it, and renders a 1080p vertical reel on cloud machines. Frames appear while they wait, and they can start another reel in the meantime.
+
+## Art styles
+
+| Style | What it looks like | Source |
+|---|---|---|
+| Blocky Toon | Six-block characters, thick ink, two-tone shading | Ported from `roblox-reels` (MIT) |
+| Cartoon 3D | Stick-limbed characters in hand-painted, inked 3D sets | Ported from `cartoon-3d-short` (MIT) |
+| Paper Blocks | Folded paper, stop-motion movement | Ours |
+| Flat Storybook | Fully flat, tall characters, sunset skies | Ours, after `growkaz-cutout-tales` |
+| Voxel World | Everything built from textured cubes | Ours, with our own textures |
+| Toy Diorama | Paper-edged characters in a model town on a desk | Ours |
+
+Removed as repeats:
+
+- **Blocky 3D:** Blocky Toon replaces it.
+- **Ink Storybook:** Cartoon 3D replaces it.
+- **Paper Cutout:** the same town and cast as Paper Blocks.
+- **Sunny Miniature:** too close to Toy Diorama and Cartoon 3D.
+
+### A style joins the website when
+
+- It passes the frame, sound, black-frame and frozen-frame checks.
+- It draws the same stories as every other style, from the same story format.
+- It handles five very different stories without broken shots.
+- Its real wait time is measured and shown on its card.
+- It stays under 1 GB of memory per machine.
+
+## How it fits together
+
+- **Story:** for each idea, the writer designs the characters, places and things out of simple building blocks and about 60 ready-made things that every style can draw. It picks actions, camera framings and movements from fixed lists and never writes animation code, so an unusual idea cannot break a render.
+- **Safety net:** code settles slips with one sensible fix, such as a piece floating just off its object. Anything else goes back to the writer with the reason, up to three drafts.
+- **Director:** turns any valid story into shots, poses, camera moves and sounds. All styles share it.
+- **Style:** draws the director's people and places in its own materials.
+- **Backend (Convex):** stores reels, runs one render at a time in a visible queue, and streams progress to the page.
+- **Render machines (Daytona):** each draws a slice of the reel. The backend carries files to and from them, and keeps finished videos in Cloudflare R2.
+- **Voice (Deepgram Flux and AssemblyAI):** ten narrators, each with a demo. One take covers the whole script, so it sounds like one performance. AssemblyAI returns word times; Deepgram takes are transcribed to get them, which also catches misread takes.
+- **Script (Vercel AI Gateway):** the language model that writes the story.
+- **Website (Vercel):** style gallery, script editor, live frames, queue and finished reels.
+- **Accounts (WorkOS):** anyone can write a script. Making a reel needs a sign-in, which moves that browser's scripts into the account. Finished reels stay public to anyone with the link.
+
+Every reel has an owner, and starting a reel passes through one allowance check.
+
+## Rules
+
+- No Roblox or Minecraft names, logos, characters or textures in the product.
+- No music or clips from the reference repo. Its music has no licence.
+- Ported code keeps its MIT notice in `render/THIRD_PARTY_NOTICES.md`.
+- Keys live only in local environment files and each service's settings.
+
+## Main risks
+
+| Risk | What we do |
+|---|---|
+| Ink and blur are slow without a graphics card | Measure each style on the real machines and show an honest wait |
+| Strangers use up the credits | Limit reels per person and per day, one render at a time |
+| A render machine fails midway | Redraw only that machine's slice |
+
+## Trials waiting to be ported
+
+`render/src/looks/` holds the single-frame trials of the remaining styles. They were drawn for the old story format, so they no longer run and are left out of type-checking. Each one is deleted when its style is ported.

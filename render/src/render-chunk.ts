@@ -1,0 +1,27 @@
+/** One machine's share of a reel: render-chunk.ts <style> <production.json> <from> <to> <out.mp4>. Prints one JSON progress line per second of video. */
+import { createCanvas } from "@napi-rs/canvas";
+import { readFileSync } from "node:fs";
+import type { ChunkProgress } from "./chunk-progress.ts";
+import { encodeFrames } from "./encode.ts";
+import type { Production } from "./production.ts";
+import { isStyle, STYLES } from "./style-names.ts";
+import { createRenderer } from "./styles/index.ts";
+import { FPS, HEIGHT, WIDTH } from "./timing.ts";
+
+const PREVIEW_SCALE = 0.25;
+
+const [style = "", productionFile = "", fromArgument, toArgument, out = ""] = process.argv.slice(2);
+if (!isStyle(style) || !out) throw new Error(`usage: render-chunk.ts <${STYLES.join("|")}> <production.json> <from> <to> <out.mp4>`);
+const production: Production = JSON.parse(readFileSync(productionFile, "utf8"));
+const from = Number(fromArgument);
+const to = Number(toArgument);
+const renderer = await createRenderer(style, production);
+const small = createCanvas(WIDTH * PREVIEW_SCALE, HEIGHT * PREVIEW_SCALE);
+await encodeFrames(renderer, from, to, out, async (frame) => {
+  const framesDone = frame - from + 1;
+  if (framesDone % FPS !== 0 && frame !== to - 1) return;
+  small.getContext("2d").drawImage(await renderer.still(frame), 0, 0, small.width, small.height);
+  const progress: ChunkProgress = { frame, framesDone, preview: small.toBuffer("image/jpeg", 70).toString("base64") };
+  console.log(JSON.stringify(progress));
+});
+await renderer.close();

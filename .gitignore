@@ -1,0 +1,11 @@
+node_modules
+.next
+.convex
+.vercel
+.claude
+.env*
+!.env.example
+*.tsbuildinfo
+next-env.d.ts
+.DS_Store
+render/out

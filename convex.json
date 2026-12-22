@@ -1,0 +1,24 @@
+{
+  "$schema": "./node_modules/convex/schemas/convex.schema.json",
+  "node": { "nodeVersion": "24", "externalPackages": ["@daytona/sdk"] },
+  "authKit": {
+    "dev": {
+      "configure": {
+        "redirectUris": ["http://localhost:3000/callback"],
+        "corsOrigins": ["http://localhost:3000"]
+      },
+      "localEnvVars": {
+        "WORKOS_CLIENT_ID": "${authEnv.WORKOS_CLIENT_ID}",
+        "WORKOS_API_KEY": "${authEnv.WORKOS_API_KEY}",
+        "NEXT_PUBLIC_WORKOS_REDIRECT_URI": "http://localhost:3000/callback"
+      }
+    },
+    "prod": {
+      "configure": {
+        "redirectUris": ["https://oddtown.arshankaudinya.com/callback"],
+        "appHomepageUrl": "https://oddtown.arshankaudinya.com",
+        "corsOrigins": ["https://oddtown.arshankaudinya.com"]
+      }
+    }
+  }
+}
