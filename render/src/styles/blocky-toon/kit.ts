@@ -4,10 +4,18 @@ import * as THREE from "three";
 export const INK = "#0b0a0c";
 export const SIGN_FONT = "DejaVu Sans";
 
-/** Three flat tones: shade, middle, lit. */
-const ramp = new THREE.DataTexture(new Uint8Array([92, 92, 92, 255, 178, 178, 178, 255, 255, 255, 255, 255]), 3, 1, THREE.RGBAFormat);
-ramp.minFilter = ramp.magFilter = THREE.NearestFilter;
-ramp.needsUpdate = true;
+const STEPS = 64;
+/** Flat tones by how squarely a side faces the sun, from 0 (straight away from it) to 1 (full on). */
+const rampOf = (tones: readonly { readonly upTo: number; readonly tone: number }[]) => {
+  const toneAt = (step: number) => tones.find(({ upTo }) => (step + 0.5) / STEPS <= upTo)!.tone;
+  const ramp = new THREE.DataTexture(new Uint8Array(Array.from({ length: STEPS }, (_, i) => [toneAt(i), toneAt(i), toneAt(i), 255]).flat()), STEPS, 1, THREE.RGBAFormat);
+  ramp.minFilter = ramp.magFilter = THREE.NearestFilter;
+  ramp.needsUpdate = true;
+  return ramp;
+};
+const ramp = rampOf([{ upTo: 0.53, tone: 88 }, { upTo: 0.69, tone: 178 }, { upTo: 1, tone: 255 }]);
+/** A nodding head must not flicker between tones, so a face stays lit until it has really turned away. */
+const faceRamp = rampOf([{ upTo: 0.54, tone: 178 }, { upTo: 1, tone: 255 }]);
 
 const materials = new Map<string, THREE.MeshToonMaterial>();
 export const toon = (color: string, glow = 0) => {
@@ -23,16 +31,20 @@ export const toon = (color: string, glow = 0) => {
   }
   return material;
 };
-export const painted = (map: THREE.Texture | null = null) => new THREE.MeshToonMaterial({ map, gradientMap: ramp });
+export const painted = (map: THREE.Texture) => new THREE.MeshToonMaterial({ map, gradientMap: ramp });
+export const paintedFace = (map: THREE.Texture) => new THREE.MeshToonMaterial({ map, gradientMap: faceRamp });
 
 const inkMaterial = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
+const shells: { readonly shell: THREE.Mesh; readonly growth: THREE.Vector3 }[] = [];
 /** An inside-out shell, a constant thickness larger than a w x h x d shape on every side. */
 export const ink = (mesh: THREE.Mesh, w: number, h: number, d: number, thickness = 0.045) => {
   const shell = new THREE.Mesh(mesh.geometry, inkMaterial);
-  shell.scale.set(1 + (2 * thickness) / w, 1 + (2 * thickness) / h, 1 + (2 * thickness) / d);
+  shells.push({ shell, growth: new THREE.Vector3(1 / w, 1 / h, 1 / d).multiplyScalar(2 * thickness) });
   mesh.add(shell);
   return mesh;
 };
+/** Makes every line in the picture this many times as thick as it was drawn. */
+export const setInkWeight = (weight: number) => { for (const { shell, growth } of shells) shell.scale.set(1 + growth.x * weight, 1 + growth.y * weight, 1 + growth.z * weight); };
 
 const boxes = new Map<string, THREE.BoxGeometry>();
 export const boxGeometry = (w: number, h: number, d: number) => {

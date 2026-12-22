@@ -1,13 +1,15 @@
 /** Paper puppets: the shared costume pieces on this look's own body, with a face glued on the front. */
-import { COLORS } from "../../colors.ts";
+import { COLORS, shade } from "../../colors.ts";
 import { scaled, type Block } from "../../design/block.ts";
 import { bodyBlocks, headBlocks, headTopOf } from "../../design/costume.ts";
 import { faceSpotOf, type ThingDesign } from "../../design/thing.ts";
 import type { Performer } from "../../director.ts";
-import { compose, rotateX, translate, type Transform, type Vec2 } from "../../geometry.ts";
+import { compose, rotateX, rotateY, translate, type Transform, type Vec2 } from "../../geometry.ts";
 import { PALETTE as P } from "../../palette.ts";
-import { armTransform, bodyTransform, headTransform, type Expression, type Physique } from "../../pose.ts";
-import { box, ellipse, folded, rect, type DecalShape, type Solid } from "./solids.ts";
+import { armTransform, bodyTransform, CROUCH_DEPTH, headTransform, type Physique } from "../../pose.ts";
+import { faceShapes, swapLift } from "./face.ts";
+import { mixed, toRgb } from "./light.ts";
+import { box, folded, type DecalShape, type Solid } from "./solids.ts";
 
 const LEG = 0.42;
 const TORSO = { w: 0.64, h: 0.6, d: 0.36 };
@@ -15,60 +17,6 @@ const HEAD = { w: 0.78, h: 0.7, d: 0.66 };
 export const PAPER_PHYSIQUE: Physique = {
   hip: LEG, neck: LEG + TORSO.h + 0.015, headWidth: HEAD.w, headHeight: HEAD.h, shoulder: 0.56,
   armJoint: [TORSO.w / 2 + 0.105, LEG + TORSO.h - 0.06], armLength: 0.5, highestReach: 1.5, headGrowth: 0.6, crownOf: headTopOf,
-};
-
-const mouthShapes = ({ mouth, mouthOpen }: Expression): DecalShape[] => {
-  const y = -0.17;
-  if (mouthOpen > 0.05) {
-    const h = 0.03 + mouthOpen * 0.11;
-    return [
-      { points: ellipse(0, y + 0.02, 0.1, h, 14, Math.PI, Math.PI * 2), color: P.ink },
-      { points: ellipse(0, y + 0.02 - h * 0.68, 0.055, h * 0.26, 10), color: P.coral },
-    ];
-  }
-  switch (mouth) {
-    case "round": return [{ points: ellipse(0, y, 0.055, 0.07), color: P.ink }];
-    case "flat": return [{ points: rect(0, y, 0.17, 0.028), color: P.ink }];
-    case "grin": return [
-      { points: ellipse(0, y + 0.05, 0.17, 0.13, 16, Math.PI, Math.PI * 2), color: P.ink },
-      { points: [[-0.145, y + 0.045], [-0.125, y + 0.005], [0.125, y + 0.005], [0.145, y + 0.045]], color: P.cream },
-    ];
-    default: {
-      const direction = mouth === "smile" ? -1 : 1;
-      const arc = Array.from({ length: 9 }, (_, i): Vec2 => {
-        const k = i / 4 - 1;
-        return [k * 0.11, y + direction * (1 - k * k) * 0.05];
-      });
-      return arc.slice(1).map((p, i) => {
-        const q = arc[i]!;
-        return { points: [[q[0] - 0.004, q[1] - 0.014], [p[0] + 0.004, p[1] - 0.014], [p[0] + 0.004, p[1] + 0.014], [q[0] - 0.004, q[1] + 0.014]] as Vec2[], color: P.ink };
-      });
-    }
-  }
-};
-
-const faceShapes = (e: Expression, brows: string): DecalShape[] => {
-  const eye = (side: -1 | 1): DecalShape[] => {
-    const cx = side * 0.165;
-    const cy = 0.04;
-    const open = e.eyeOpen;
-    const ry = 0.098 * open;
-    if (open < 0.15) return [{ points: rect(cx, cy - 0.02, 0.14, 0.024), color: P.ink }];
-    return [
-      { points: ellipse(cx, cy, 0.082, ry), color: P.cream },
-      { points: ellipse(cx + e.gaze[0] * 0.034, cy + e.gaze[1] * 0.034, 0.043, Math.min(0.056, ry * 0.8)), color: P.ink },
-      { points: ellipse(cx + e.gaze[0] * 0.034 + 0.015, cy + e.gaze[1] * 0.034 + 0.02, 0.013, 0.013, 8), color: P.cream },
-    ];
-  };
-  const brow = (side: -1 | 1): DecalShape => {
-    const y = 0.185 + e.browRaise * 0.05;
-    const inner = 0.01 + e.browTilt * 0.028;
-    return { points: side < 0
-      ? [[-0.25, y - inner], [-0.09, y + inner], [-0.09, y + inner + 0.034], [-0.25, y - inner + 0.034]]
-      : [[0.09, y + inner], [0.25, y - inner], [0.25, y - inner + 0.034], [0.09, y + inner + 0.034]], color: brows };
-  };
-  const cheek = (side: -1 | 1): DecalShape => ({ points: ellipse(side * 0.285, -0.1, 0.05, 0.034), color: P.pink });
-  return [cheek(-1), cheek(1), ...eye(-1), ...eye(1), brow(-1), brow(1), ...mouthShapes(e)];
 };
 
 const SLIVER = 0.004;
@@ -95,41 +43,82 @@ const wrappedAround = (block: Block, { w, h, d }: typeof HEAD): Block[] => {
   return parts.filter((part) => volume(part) > biggest * 0.12);
 };
 
-const limbs = ({ role, pose }: Performer): Solid[] => {
-  const { character, build } = role;
-  const [skin, top, legs] = [COLORS[character.skin], COLORS[character.top], COLORS[character.legs]];
-  const root = bodyTransform(pose);
-  const slim = role.alive ? 0.65 : 1;
+const LEG_SIZE = { w: 0.27, d: 0.3 };
+const SHOE = { w: 0.29, h: 0.09, d: 0.37 };
+/** A leg that is not folded is one piece of card. */
+const FOLDED = 0.05;
+/** The foot stays where it was planted, and a crouch folds the leg at the knee, forwards and a little outwards. */
+const leg = (standing: Transform, side: -1 | 1, swing: number, crouch: number, slim: number, color: string): Solid[] => {
+  const drop = LEG * CROUCH_DEPTH * crouch;
+  const [forward, down] = [Math.sin(swing) * LEG, Math.cos(swing) * LEG - drop];
+  const reach = Math.min(LEG, Math.hypot(forward, down));
+  const towardsFoot = Math.atan2(forward, down);
+  const knee = Math.acos(reach / LEG);
+  const hip = compose(standing, translate(side * 0.16, LEG - drop, 0));
+  const foot = compose(standing, translate(side * 0.16, LEG, 0), rotateX(-swing), translate(0, SHOE.h / 2 - LEG, 0.03));
+  const shoe = box(SHOE.w * slim, SHOE.h, SHOE.d * slim, shade(color, 0.62), foot);
+  if (knee < FOLDED) {
+    const length = reach - SHOE.h;
+    return [box(LEG_SIZE.w * slim, length - SLIVER, LEG_SIZE.d * slim, color, compose(hip, rotateX(-towardsFoot), translate(0, -length / 2, 0))), shoe];
+  }
+  const half = LEG / 2;
+  const splayed = compose(hip, rotateY(side * knee * 0.35));
+  const thigh = compose(splayed, rotateX(-(towardsFoot + knee)));
+  const shin = compose(thigh, translate(0, -half, 0), rotateX(2 * knee));
+  const depth = LEG_SIZE.d * slim * (1 - 0.3 * knee);
+  return [box(LEG_SIZE.w * slim * 0.94, half - SHOE.h * 0.5, depth, color, compose(shin, translate(0, SHOE.h * 0.25 - half / 2, 0))), box(LEG_SIZE.w * slim, half, depth, color, compose(thigh, translate(0, -half / 2, 0))), shoe];
+};
+
+const SLEEVE = { w: 0.19, d: 0.24, top: 0.04, end: 0.38 };
+const HAND = { w: 0.17, h: 0.13, d: 0.21, y: 0.45 };
+/** An arm folds along a crease halfway down, where `handAt` expects it. */
+const arm = (shoulder: Transform, elbow: number, slim: number, sleeve: string, skin: string): Solid[] => {
+  const crease = PAPER_PHYSIQUE.armLength / 2;
+  const forearm = compose(shoulder, translate(0, -crease, 0), rotateX(-elbow));
+  const [w, d] = [SLEEVE.w * slim, SLEEVE.d * slim];
+  const hand = box(HAND.w * slim, HAND.h, HAND.d * slim, skin, compose(forearm, translate(0, crease - HAND.y, 0)));
+  if (Math.abs(elbow) < FOLDED) return [box(w, SLEEVE.top + SLEEVE.end, d, sleeve, compose(shoulder, translate(0, (SLEEVE.top - SLEEVE.end) / 2, 0))), hand];
+  const cuff = SLEEVE.end - crease;
+  return [box(w, SLEEVE.top + crease, d, sleeve, compose(shoulder, translate(0, (SLEEVE.top - crease) / 2, 0))), box(w * 0.96, cuff, d * 0.96, sleeve, compose(forearm, translate(0, -cuff / 2, 0))), hand];
+};
+
+const limbs = ({ role: { character, build, alive }, pose }: Performer): Solid[] => {
+  const standing = bodyTransform(build, { ...pose, crouch: 0 });
+  const slim = alive ? 0.65 : 1;
   return ([-1, 1] as const).flatMap((side) => {
-    const arm = armTransform(build, pose, side);
-    return [
-      box(0.27 * slim, LEG - SLIVER, 0.3 * slim, legs, compose(root, translate(side * 0.16, LEG, 0), rotateX(-pose.legs[side < 0 ? 0 : 1]), translate(0, -LEG / 2, 0))),
-      box(0.19 * slim, 0.42, 0.24 * slim, top, compose(arm, translate(0, -0.17, 0))),
-      box(0.17 * slim, 0.13, 0.21 * slim, skin, compose(arm, translate(0, -0.45, 0))),
-    ];
+    const s = side < 0 ? 0 : 1;
+    return [...leg(standing, side, pose.legs[s], pose.crouch, slim, COLORS[character.legs]), ...arm(armTransform(build, pose, side), pose.elbows[s], slim, COLORS[character.top], COLORS[character.skin])];
   });
 };
-const enlarged = (shapes: readonly DecalShape[], k: number): DecalShape[] => shapes.map(({ points, color }) => ({ color, points: points.map(([x, y]): Vec2 => [x * k, y * k]) }));
+const enlarged = (shapes: readonly DecalShape[], k: number): DecalShape[] => shapes.map(({ points, ...shape }) => ({ ...shape, points: points.map(([x, y]): Vec2 => [x * k, y * k]) }));
+const blend = (a: string, b: string, k: number) => `#${mixed(toRgb(a), toRgb(b), k).map((c) => Math.round(c).toString(16).padStart(2, "0")).join("")}`;
+/** Paper darker than this hides ink. */
+const DARK_PAPER = 105;
+const isDark = (hex: string) => { const [r, g, b] = toRgb(hex); return 0.299 * r + 0.587 * g + 0.114 * b < DARK_PAPER; };
 /** The face is drawn for a head this wide, then resized for whatever wears it. */
 const FACE_WIDTH = 0.7;
-const livingThing = (alive: ThingDesign, head: Transform, expression: Expression): Solid[] => {
+const livingThing = (alive: ThingDesign, head: Transform, face: readonly DecalShape[]): Solid[] => {
   const { x, y, z, size } = faceSpotOf(alive);
-  const mask = box(size, size, 0.004, P.ink, compose(head, translate(x, y, z)), { decals: enlarged(faceShapes(expression, P.ink), size / FACE_WIDTH) });
+  const mask = box(size, size, 0.004, P.ink, compose(head, translate(x, y, z)), { decals: enlarged(face, size / FACE_WIDTH) });
   return [...alive.blocks.map((block) => folded(block, head)), { ...mask, invisible: true }];
 };
 
-export const figure = (performer: Performer): Solid[] => {
-  const { role: { character, build, alive }, pose } = performer;
-  const root = bodyTransform(pose);
+/** `sinceSwap` is how long ago this face was glued on, in seconds. */
+export const figure = (performer: Performer, sinceSwap: number): Solid[] => {
+  const { role: { character, build, alive, seed }, pose, mood } = performer;
+  const root = bodyTransform(build, pose);
   const head = headTransform(build, pose);
-  if (alive) return [...limbs(performer), ...livingThing(alive, head, pose.expression)];
+  const skin = COLORS[character.skin];
+  const ground = alive ? faceSpotOf(alive).color : skin;
+  const brows = alive || character.hair === "none" ? P.ink : COLORS[character.hairColor];
+  const face = faceShapes(pose.expression, { mood, seed, brows, blush: blend(ground, P.coral, 0.42), edge: isDark(ground) ? blend(ground, P.cream, 0.4) : undefined, lift: swapLift(sinceSwap) });
+  if (alive) return [...limbs(performer), ...livingThing(alive, head, face)];
   const torso = compose(root, translate(0, LEG, 0));
-  const brows = character.hair === "none" ? P.ink : COLORS[character.hairColor];
   return [
     ...limbs(performer),
     box(TORSO.w, TORSO.h, TORSO.d, COLORS[character.top], compose(torso, translate(0, TORSO.h / 2, 0))),
     ...scaled(bodyBlocks(character), TORSO.w, TORSO.h, TORSO.d).flatMap((b) => wrappedAround(b, TORSO)).map((b) => folded(b, torso)),
-    box(HEAD.w, HEAD.h, HEAD.d, COLORS[character.skin], compose(head, translate(0, HEAD.h / 2, 0)), { decals: faceShapes(pose.expression, brows) }),
+    box(HEAD.w, HEAD.h, HEAD.d, skin, compose(head, translate(0, HEAD.h / 2, 0)), { decals: face }),
     ...scaled(headBlocks(character), HEAD.w, HEAD.h, HEAD.d).flatMap((b) => wrappedAround(b, HEAD)).map((b) => folded(b, head)),
   ];
 };

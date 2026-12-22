@@ -1,6 +1,6 @@
 /** The one body every style and every action shares: two legs, two arms and a head that can be anything. */
 import { aliveDesign, faceSpotOf, type ThingDesign, type Things } from "./design/thing.ts";
-import { compose, rotateX, rotateY, rotateZ, scale, translate, type Transform, type Vec2 } from "./geometry.ts";
+import { apply, compose, rotateX, rotateY, rotateZ, scale, translate, type Transform, type Vec2, type Vec3 } from "./geometry.ts";
 import type { Character } from "./story-spec.ts";
 
 export type Mouth = "smile" | "flat" | "round" | "grin" | "frown";
@@ -18,6 +18,12 @@ export interface Pose {
   readonly headScale: number; readonly headYaw: number; readonly headRoll: number; readonly headPitch: number;
   /** Radians: swing forward, then lift sideways. */
   readonly leftArm: Vec2; readonly rightArm: Vec2;
+  /** How far each elbow folds the forearm forward, left then right. */
+  readonly elbows: Vec2;
+  /** 0 stands tall, 1 squats on the floor: the hips come down by `CROUCH_DEPTH` of their height while the feet stay put. */
+  readonly crouch: number;
+  /** Squash and stretch from the feet: -0.4 is flattened and wide, 0.5 tall and thin. */
+  readonly stretch: number;
   /** How far each leg swings forward, left then right. */
   readonly legs: Vec2;
   readonly expression: Expression;
@@ -25,7 +31,7 @@ export interface Pose {
 export const NEUTRAL: Expression = { mouth: "smile", mouthOpen: 0, eyeOpen: 1, gaze: [0, 0], browRaise: 0, browTilt: 0 };
 export const STANDING: Pose = {
   x: 0, y: 0, z: 0, yaw: 0, lean: 0, roll: 0, size: 1, headScale: 1, headYaw: 0, headRoll: 0, headPitch: 0,
-  leftArm: [0, 0.08], rightArm: [0, 0.08], legs: [0, 0], expression: NEUTRAL,
+  leftArm: [0, 0.08], rightArm: [0, 0.08], elbows: [0, 0], crouch: 0, stretch: 0, legs: [0, 0], expression: NEUTRAL,
 };
 
 /** One style's body proportions. A grown-up is about 1.7 units tall in every style, so all styles share the same camera. */
@@ -59,11 +65,23 @@ export const castRole = (physique: Physique, character: Character, seed: number,
 export const headCenter = ({ neck, headHeight }: Build, headScale: number) => neck + (headHeight / 2) * headScale;
 export const headTop = ({ neck, headHeight, crown }: Build, headScale: number) => neck + headHeight * crown * headScale;
 
-export const bodyTransform = (pose: Pose): Transform => compose(translate(pose.x, pose.y, pose.z), rotateY(pose.yaw), rotateZ(pose.roll), rotateX(pose.lean), scale(pose.size));
+/** How far the hips drop in the deepest crouch, as a share of their height. */
+export const CROUCH_DEPTH = 0.6;
+/** Everything above the hips. Legs stay on the floor, so each style folds them itself. */
+export const bodyTransform = ({ hip }: Physique, pose: Pose): Transform => {
+  const wide = 1 / Math.sqrt(1 + pose.stretch);
+  return compose(translate(pose.x, pose.y, pose.z), rotateY(pose.yaw), rotateZ(pose.roll), rotateX(pose.lean), scale(pose.size * wide, pose.size * (1 + pose.stretch), pose.size * wide), translate(0, -hip * CROUCH_DEPTH * pose.crouch, 0));
+};
 /** From the chin upwards, in the head's own unscaled units. */
-export const headTransform = ({ neck }: Build, pose: Pose): Transform =>
-  compose(bodyTransform(pose), translate(0, neck, 0), rotateY(pose.headYaw), rotateX(pose.headPitch), rotateZ(pose.headRoll), scale(pose.headScale));
-export const armTransform = ({ armJoint: [x, y], highestReach }: Build, pose: Pose, side: -1 | 1): Transform => {
+export const headTransform = (build: Build, pose: Pose): Transform =>
+  compose(bodyTransform(build, pose), translate(0, build.neck, 0), rotateY(pose.headYaw), rotateX(pose.headPitch), rotateZ(pose.headRoll), scale(pose.headScale));
+export const armTransform = (build: Build, pose: Pose, side: -1 | 1): Transform => {
+  const { armJoint: [x, y], highestReach } = build;
   const [swing, lift] = side < 0 ? pose.leftArm : pose.rightArm;
-  return compose(bodyTransform(pose), translate(side * x, y, 0), rotateZ(side * lift), rotateX(-Math.min(highestReach, swing)));
+  return compose(bodyTransform(build, pose), translate(side * x, y, 0), rotateZ(side * lift), rotateX(-Math.min(highestReach, swing)));
+};
+/** Where a hand is, in the scene. */
+export const handAt = (build: Build, pose: Pose, side: -1 | 1): Vec3 => {
+  const half = build.armLength / 2;
+  return apply(compose(armTransform(build, pose, side), translate(0, -half, 0), rotateX(-pose.elbows[side < 0 ? 0 : 1])), [0, -half, 0]);
 };

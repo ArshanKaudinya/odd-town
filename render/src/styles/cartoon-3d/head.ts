@@ -2,9 +2,10 @@
 import { COLORS as C, type Color } from "../../colors.ts";
 import type { Vec2 } from "../../geometry.ts";
 import type { Expression } from "../../pose.ts";
-import type { Character, FaceWear, Hair, Hat, Mood, Species } from "../../story-spec.ts";
-import { drawFace, faceSpot, type FaceSpot } from "./face.ts";
-import { bean, bent, brightness, ellipse, INK, lighter, mix, shadowOf, smoothed, type Bean, type Pen } from "./pen.ts";
+import type { Character, FaceWear, Hair, Hat, Species } from "../../story-spec.ts";
+import { drawFace, faceSpot, lineOnSkin, type FaceSpot } from "./face.ts";
+import type { Nuance } from "./nuance.ts";
+import { bean, bent, brightness, ellipse, INK, lighter, mix, shadowOf, smoothed, swung, type Bean, type Pen, type Warp } from "./pen.ts";
 
 /** How tall a head is for its width. */
 export const HEAD_RATIO = 0.93;
@@ -22,6 +23,8 @@ interface Head {
 type Draw = (pen: Pen, head: Head) => void;
 /** Drawn before the skull, on it but under the face, and over everything. */
 interface Part { readonly behind?: Draw; readonly on?: Draw; readonly over?: Draw }
+/** Ears show a mood: they stand up, turn out or hang. `flaps` hang over the face to begin with. */
+interface Anatomy extends Part { readonly ears?: "upright" | "flaps" }
 
 /** Skin is painted lighter here than in the other looks, as its ink lines are so heavy. */
 export const skinTone = (color: Color, species: Species) => (species === "person" ? lighter(C[color], 0.55 * brightness(C[color]) ** 2) : C[color]);
@@ -49,23 +52,23 @@ const nose = (color: string, size: number): Draw => (pen, { spot }) => {
 const together = (...draws: Draw[]): Draw => (pen, head) => { for (const draw of draws) draw(pen, head); };
 const pale = (skin: string) => lighter(skin, 0.55);
 
-interface Skull { readonly shape?: Partial<Bean>; readonly eyes?: { readonly raised?: number; readonly apart?: number }; readonly part: Part }
+interface Skull { readonly shape?: Partial<Bean>; readonly eyes?: { readonly raised?: number; readonly apart?: number }; readonly part: Anatomy }
 const SKULLS: Record<Species, Skull> = {
   person: { part: {} },
   thing: { part: {} },
-  cat: { part: { behind: pointedEars(C.pink), on: nose("#ee8fa6", 0.036), over: (pen, { spot, skin }) => {
+  cat: { part: { ears: "upright", behind: pointedEars(C.pink), on: nose("#ee8fa6", 0.036), over: (pen, { spot, skin }) => {
     for (const s of SIDES) for (const y of [0.02, -0.03]) pen.line([[spot.mouth[0] + s * 0.19, spot.mouth[1] + 0.05 + y], [spot.mouth[0] + s * 0.4, spot.mouth[1] + 0.07 + y * 2.2]], 0.014, brightness(skin) < 0.3 ? pale(skin) : INK);
   } } },
-  dog: { part: { on: together(muzzle(pale), nose(INK, 0.058)), over: (pen, { skin, turn }) => {
+  dog: { part: { ears: "flaps", on: together(muzzle(pale), nose(INK, 0.058)), over: (pen, { skin, turn }) => {
     for (const s of SIDES) {
       const ear = smoothed([[0.3, 0.86], [0.5, 0.78], [0.62, 0.5], [0.56, 0.24], [0.43, 0.26], [0.4, 0.56]], true).map(([x, y]): Vec2 => [x * s - turn * 0.05, y]);
       pen.solid(ear, shadowOf(skin, 0.34));
     }
   } } },
-  fox: { shape: { pear: -0.06 }, part: { behind: pointedEars(C.black, INK), on: together((pen, { outline, spot }) => pen.clipped(outline, () => {
+  fox: { shape: { pear: -0.06 }, part: { ears: "upright", behind: pointedEars(C.black, INK), on: together((pen, { outline, spot }) => pen.clipped(outline, () => {
     for (const s of SIDES) pen.fill(ellipse(spot.mouth[0] + s * 0.3, spot.mouth[1] - 0.02, 0.24, 0.24), WHITE);
   }), nose(INK, 0.044)) } },
-  rabbit: { part: { behind: (pen, { skin, top, turn }) => {
+  rabbit: { part: { ears: "upright", behind: (pen, { skin, top, turn }) => {
     for (const s of SIDES) pen.within([s * 0.2 - turn * 0.05, 0.8], -s * 0.1, 1, () => {
       const length = top - 0.8;
       pen.solid(ellipse(0, length / 2, 0.12, length / 2), skin);
@@ -73,12 +76,12 @@ const SKULLS: Record<Species, Skull> = {
     });
   }, on: nose("#ee8fa6", 0.036), over: (pen, { spot: { mouth: [x, y] } }) => pen.solid([[x - 0.045, y - 0.035], [x + 0.045, y - 0.035], [x + 0.04, y - 0.11], [x - 0.04, y - 0.11]], WHITE, { ink: 0.012, shade: 0 }) } },
   bear: { part: { behind: roundEars(0.17, 0.84, undefined), on: together(muzzle(pale), nose(INK, 0.062)) } },
-  mouse: { part: { behind: roundEars(0.27, 0.8, C.pink), on: nose("#ee8fa6", 0.04) } },
-  pig: { part: { behind: pointedEars(C.pink), on: (pen, { skin, spot: { mouth: [x, y] } }) => {
+  mouse: { part: { ears: "upright", behind: roundEars(0.27, 0.8, C.pink), on: nose("#ee8fa6", 0.04) } },
+  pig: { part: { ears: "upright", behind: pointedEars(C.pink), on: (pen, { skin, spot: { mouth: [x, y] } }) => {
     pen.solid(ellipse(x, y + 0.11, 0.12, 0.078), mix(skin, "#d8697e", 0.35), { ink: 0.016, shade: 0.15 });
     for (const s of SIDES) pen.fill(ellipse(x + s * 0.042, y + 0.11, 0.017, 0.028), "#7c3345");
   } } },
-  cow: { part: { behind: (pen, { skin, top, turn }) => {
+  cow: { part: { ears: "upright", behind: (pen, { skin, top, turn }) => {
     for (const s of SIDES) {
       pen.solid(smoothed([[s * 0.2, 0.84], [s * 0.3, top], [s * 0.36, 0.76]], true).map(([x, y]): Vec2 => [x - turn * 0.05, y]), C.cream);
       pen.solid(ellipse(s * 0.56 - turn * 0.05, 0.62, 0.15, 0.085), skin);
@@ -292,8 +295,17 @@ export const headTop = ({ hat, hair, species }: Character) => Math.max(HEAD_RATI
 
 /** These leave the top of the hair in view. */
 const OPEN_HATS: ReadonlySet<Hat> = new Set(["none", "halo", "headphones", "space-helmet"]);
-export interface HeadView { readonly character: Character; readonly mood: Mood; readonly expression: Expression; readonly turn: number; readonly pitch: number; readonly side: -1 | 1; readonly fromBehind: boolean }
-export const drawHead = (pen: Pen, { character, mood, expression, turn, pitch, side, fromBehind }: HeadView) => {
+/** Whatever sticks out of a head lags behind it, more at its ends. */
+const trailing = ([across, up]: Vec2): Warp => ([x, y]) => {
+  const loose = Math.min(1.3, Math.abs(y - 0.72) * 1.7) ** 1.4;
+  return [x + across * loose, y + up * loose];
+};
+const perked = (perk: number, ears: "upright" | "flaps"): Warp => {
+  const lift = ears === "flaps" ? Math.max(0, perk) * 0.9 + Math.min(0, perk) * 0.06 : Math.min(0, perk) * 1.15 + Math.max(0, perk) * 0.12;
+  return (point) => { const s = Math.sign(point[0]); return s ? swung([s * 0.3, 0.8], lift * s)(point) : point; };
+};
+interface HeadView { readonly character: Character; readonly nuance: Nuance; readonly expression: Expression; readonly turn: number; readonly pitch: number; readonly side: -1 | 1; readonly fromBehind: boolean }
+export const drawHead = (pen: Pen, { character, nuance, expression, turn, pitch, side, fromBehind }: HeadView) => {
   const skull = SKULLS[character.species];
   const skin = skinTone(character.skin, character.species);
   const outline = bean({ x: 0, y: MIDDLE, halfWidth: 0.5, halfHeight: MIDDLE, square: 2.12, pear: 0.02, ...skull.shape });
@@ -304,20 +316,25 @@ export const drawHead = (pen: Pen, { character, mood, expression, turn, pitch, s
   const anatomy: Head = { ...head, top: Math.min(head.hatted ? 1.12 : Infinity, EAR_TOPS[character.species] ?? 0) };
   const locks: Head = { ...head, top: HAIR_TOPS[character.hair] ?? 0 };
 
+  const { ears } = skull.part;
+  const loosely = (draw: () => void) => pen.warped(trailing(nuance.drag), draw);
+  const withEars = (draw: () => void) => loosely(() => (ears ? pen.warped(perked(nuance.perk, ears), draw) : draw()));
+
   hat.behind?.(pen, head);
-  if (!fromBehind) { hair.behind?.(pen, locks); skull.part.behind?.(pen, anatomy); }
+  if (!fromBehind) { loosely(() => hair.behind?.(pen, locks)); withEars(() => skull.part.behind?.(pen, anatomy)); }
   pen.solid(outline, skin, { shade: 0.2 });
   if (fromBehind) {
-    skull.part.behind?.(pen, anatomy);
-    hair.on?.(pen, locks);
-    hair.behind?.(pen, locks);
+    withEars(() => skull.part.behind?.(pen, anatomy));
+    loosely(() => { hair.on?.(pen, locks); hair.behind?.(pen, locks); });
   } else {
     skull.part.on?.(pen, anatomy);
-    hair.on?.(pen, locks);
+    loosely(() => hair.on?.(pen, locks));
     wear.on?.(pen, head);
-    drawFace(pen, { mood, expression, skin: character.species === "monkey" || character.species === "robot" ? WHITE : skin, spot, outline });
-    skull.part.over?.(pen, anatomy);
+    const faceColor = character.species === "monkey" || character.species === "robot" ? WHITE : skin;
+    drawFace(pen, { nuance, expression, skin: faceColor, ink: lineOnSkin(faceColor), spot, outline });
+    if (ears === "flaps") withEars(() => skull.part.over?.(pen, anatomy));
+    else skull.part.over?.(pen, anatomy);
     wear.over?.(pen, head);
   }
-  hat.over?.(pen, head);
+  loosely(() => hat.over?.(pen, head));
 };

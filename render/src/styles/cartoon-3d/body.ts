@@ -1,10 +1,11 @@
 /** Egg-shaped bodies on stick legs, and everything worn on them. Measured in metres from the feet up. */
 import { COLORS as C } from "../../colors.ts";
 import type { Vec2 } from "../../geometry.ts";
-import type { Build, Physique, Pose } from "../../pose.ts";
+import type { Physique } from "../../pose.ts";
 import type { Character, Outfit, Species } from "../../story-spec.ts";
 import { HEAD_RATIO, headTop, skinTone } from "./head.ts";
-import { bean, bent, ellipse, INK, lighter, mix, shadowOf, smoothed, type Pen } from "./pen.ts";
+import { bean, bent, ellipse, lighter, shadowOf, smoothed, swung, type Pen } from "./pen.ts";
+import type { Arm, Bearing, Skeleton } from "./skeleton.ts";
 
 export const HEAD_WIDTH = 0.6;
 const HIP = 0.6;
@@ -14,53 +15,10 @@ export const CARTOON_PHYSIQUE: Physique = {
   hip: HIP, neck: NECK, headWidth: HEAD_WIDTH, headHeight: HEAD_WIDTH * HEAD_RATIO, shoulder: 0.42,
   armJoint: [0.185, 1.03], armLength: ARM, highestReach: 1.9, headGrowth: 0.6, crownOf: (character) => headTop(character) / HEAD_RATIO,
 };
-const LIMB = 0.04;
 export const BODY_INK = 0.02;
 const SIDES = [-1, 1] as const;
 
-/** How a body is turned: `turn` is -1 to 1 towards a side, `facing` is 1 towards the viewer and -1 away. `side` is where lopsided things go, the same for a whole shot. */
-export interface Bearing { readonly turn: number; readonly facing: number; readonly side: -1 | 1 }
-export const bearingAt = (angle: number, yaw: number): Bearing => ({ turn: Math.sin(angle), facing: Math.cos(angle), side: yaw < 0 ? -1 : 1 });
-
-interface Limb { readonly points: readonly Vec2[]; readonly end: Vec2; readonly towardsViewer: boolean }
-/** Two equal bones between two points, bending away from the body. */
-const limb = (from: Vec2, to: Vec2, length: number, outward: number, towardsViewer: boolean): Limb => {
-  const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
-  const span = Math.max(0.01, Math.hypot(dx, dy));
-  const bow = Math.min(0.17, Math.sqrt(Math.max(0, (length / 2) ** 2 - (span / 2) ** 2)));
-  const across: Vec2 = [-dy / span, dx / span];
-  const side = Math.abs(across[0]) > 0.15 ? Math.sign(across[0] * outward) : -Math.sign(across[1]);
-  const elbow: Vec2 = [(from[0] + to[0]) / 2 + across[0] * bow * side, (from[1] + to[1]) / 2 + across[1] * bow * side];
-  return { points: smoothed([from, elbow, to]), end: to, towardsViewer };
-};
-/** `tucked` starts the arm that far inside the body. The end is where the engine has put a hand, seen from the front, so whatever it holds meets the drawing. */
-export const armOf = ({ armJoint: [x, y], armLength, highestReach }: Build, pose: Pose, side: -1 | 1, { turn, facing }: Bearing, tucked = 0): Limb => {
-  const [swing, lift] = side < 0 ? pose.leftArm : pose.rightArm;
-  const forward = Math.min(highestReach, swing);
-  const across = side * (x + armLength * Math.cos(forward) * Math.sin(lift));
-  const depth = armLength * Math.sin(forward);
-  return limb([side * (x - tucked) * facing, y], [across * facing + depth * turn, y - armLength * Math.cos(forward) * Math.cos(lift)], armLength * 1.04, side * facing, depth * facing - across * turn > 0.1);
-};
-const SITTING = 1.2;
-const legOf = (pose: Pose, side: -1 | 1, { turn, facing }: Bearing): Limb => {
-  const swing = pose.legs[side < 0 ? 0 : 1];
-  const length = HIP - 0.03;
-  const spread = swing > SITTING ? 0.13 : 0.02;
-  const step = Math.max(0, swing) * (1 - Math.abs(turn)) * 0.13;
-  const foot: Vec2 = [side * (0.085 + spread) * facing + Math.sin(swing) * length * turn * Math.abs(turn), HIP - Math.cos(swing) * length + (swing > SITTING ? 0 : step)];
-  return limb([side * 0.075 * facing, HIP + 0.02], foot, length * 1.02, side * facing, true);
-};
-export const drawArm = (pen: Pen, { points, end }: Limb, color: string) => { pen.line(points, LIMB, color); pen.dot(...end, 0.034, color); };
-export const limbColor = (color: string) => mix(color, INK, 0.58);
-export const drawLegs = (pen: Pen, pose: Pose, bearing: Bearing, color: string) => {
-  const shoe = mix(color, INK, 0.72);
-  for (const side of SIDES) {
-    const { points, end: [x, y] } = legOf(pose, side, bearing);
-    pen.line(points, LIMB, limbColor(color));
-    const toe = Math.abs(bearing.turn) > 0.45 ? Math.sign(bearing.turn) : side * Math.sign(bearing.facing);
-    pen.line([[x - toe * 0.012, y + 0.004], [x + toe * 0.07, y]], 0.052, shoe);
-  }
-};
+export const topColor = (character: Character) => (character.top === character.skin ? skinTone(character.skin, character.species) : C[character.top]);
 
 interface Torso { readonly outline: readonly Vec2[]; readonly top: string; readonly accent: string; readonly skin: string; /** Which way its front has moved, in metres. */ readonly shift: number; readonly side: -1 | 1; readonly furry: boolean }
 type Draw = (pen: Pen, torso: Torso) => void;
@@ -156,29 +114,22 @@ const TAILS: Partial<Record<Species, Draw>> = {
   monster: curl((skin) => shadowOf(skin, 0.3), 0.065),
 };
 
-/** The body without its head. Arms that reach towards the viewer are left for `drawReachingArms`. */
-export const drawBody = (pen: Pen, character: Character, bearing: Bearing, arms: readonly Limb[]) => {
+/** The body without its head. Arms that reach towards the viewer are left for later. */
+export const drawBody = (pen: Pen, character: Character, bearing: Bearing, { spine, arms }: Pick<Skeleton, "spine" | "arms">, wag: number, drawArm: (arm: Arm) => void) => {
   const { turn, facing } = bearing;
   const skin = skinTone(character.skin, character.species);
-  const top = character.top === character.skin ? skin : C[character.top];
+  const top = topColor(character);
   const outline = bean({ x: 0, y: MIDDLE, halfWidth: HALF_WIDTH * (1 - 0.12 * Math.abs(turn)), halfHeight: MIDDLE - BOTTOM, square: 2.45, pear: 0.14 });
   const torso: Torso = { outline, top, accent: C[character.accent], skin, shift: turn * 0.09, side: bearing.side, furry: character.species !== "person" && character.species !== "robot" };
   const garment = GARMENTS[character.outfit];
-  const tail = TAILS[character.species];
-  const sleeve = limbColor(top);
   const fromBehind = facing < 0;
-  if (!fromBehind) { garment.back?.(pen, torso); tail?.(pen, torso); }
-  for (const arm of arms) if (!arm.towardsViewer) drawArm(pen, arm, sleeve);
-  pen.solid(outline, top, { shade: 0.5 });
-  if (fromBehind) { tail?.(pen, torso); garment.back?.(pen, torso); }
-  else {
-    if (garment.front) pen.clipped(outline, () => garment.front!(pen, torso));
-    garment.over?.(pen, torso);
-  }
-};
-export const drawReachingArms = (pen: Pen, character: Character, arms: readonly Limb[]) => {
-  const color = limbColor(character.top === character.skin ? skinTone(character.skin, character.species) : C[character.top]);
-  for (const arm of arms) if (arm.towardsViewer) drawArm(pen, arm, color);
+  const onSpine = (...draws: (Draw | undefined)[]) => pen.warped(spine, () => { for (const draw of draws) draw?.(pen, torso); });
+  const tail: Draw = () => pen.warped(swung([-torso.side * 0.12, 0.68], wag * -torso.side), () => TAILS[character.species]?.(pen, torso));
+  if (!fromBehind) onSpine(garment.back, tail);
+  for (const arm of arms) if (!arm.towardsViewer) drawArm(arm);
+  onSpine(() => pen.solid(outline, top, { shade: 0.5 }));
+  if (fromBehind) onSpine(tail, garment.back);
+  else onSpine(() => { if (garment.front) pen.clipped(outline, () => garment.front!(pen, torso)); }, garment.over);
 };
 /** A raised hand passes in front of the chin; a lowered one stays behind it. */
-export const coversChin = (arms: readonly Limb[]) => arms.some(({ towardsViewer, end }) => towardsViewer && end[1] > NECK - 0.06);
+export const coversChin = ({ arms, head }: Pick<Skeleton, "arms" | "head">) => arms.some(({ towardsViewer, end }) => towardsViewer && end[1] > head.at[1] - 0.06);

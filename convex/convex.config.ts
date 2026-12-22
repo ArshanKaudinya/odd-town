@@ -13,6 +13,9 @@ const app = defineApp({
     /** Name of the published render machine image. Set by `npm run machines`. */
     RENDER_IMAGE: v.string(),
     WORKOS_CLIENT_ID: v.string(),
+    /** Where people sign in to use Oddtown from their own Claude, and the address their passes are made out to. */
+    CONNECTOR_ISSUER: v.string(),
+    CONNECTOR_ADDRESS: v.string(),
     R2_BUCKET: v.string(),
     R2_ENDPOINT: v.string(),
     R2_ACCESS_KEY_ID: v.string(),
@@ -20,6 +23,8 @@ const app = defineApp({
   },
 });
 app.use(rateLimiter);
+app.use(workpool, { name: "writers" });
+app.use(workpool, { name: "reviewers" });
 app.use(workpool, { name: "studio" });
 app.use(r2, {
   env: {

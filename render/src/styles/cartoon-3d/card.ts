@@ -10,6 +10,23 @@ export const areaAround = (points: readonly Vec2[], margin: number): Area => ({
   bottom: Math.min(...points.map(([, y]) => y)) - margin, top: Math.max(...points.map(([, y]) => y)) + margin,
 });
 
+/** `closer` is how much bigger a point looks for standing nearer to the lens than the card. */
+export interface Flat { readonly at: Vec2; readonly closer: number }
+const NEAREST = 0.3;
+/** Finds where points of the set appear on a card that stands at `origin`, in metres from there. */
+export const flattener = (lens: THREE.PerspectiveCamera, origin: Vec3) => {
+  const angle = Card.angleTo(lens, origin);
+  const [across, ahead] = [Math.cos(angle), Math.sin(angle)];
+  const { x: ex, y: ey, z: ez } = lens.position;
+  const away = ([x, , z]: Vec3) => (ex - x) * ahead + (ez - z) * across;
+  const distance = away(origin);
+  return (point: Vec3): Flat => {
+    const closer = distance / Math.max(NEAREST, away(point));
+    const [x, y, z] = [ex + (point[0] - ex) * closer - origin[0], ey + (point[1] - ey) * closer - origin[1], ez + (point[2] - ez) * closer - origin[2]];
+    return { at: [x * across - z * ahead, y], closer };
+  };
+};
+
 /** Paper is cut in steps, so a slow zoom doesn't need a new sheet for every picture. */
 const STEP = 96;
 const LARGEST = 1920;
@@ -28,7 +45,8 @@ export class Card {
   /** The angle a card at this spot turns to. */
   static angleTo(lens: THREE.PerspectiveCamera, [x, , z]: Vec3) { return Math.atan2(lens.position.x - x, lens.position.z - z); }
 
-  show(lens: THREE.PerspectiveCamera, origin: Vec3, area: Area, draw: (pen: Pen) => void): THREE.Object3D | undefined {
+  /** `advance` slides the card towards the lens, 0 to 1 of the way, and shrinks it to match: the picture stays the same but passes in front of what it overtakes. */
+  show(lens: THREE.PerspectiveCamera, origin: Vec3, area: Area, advance: number, draw: (pen: Pen) => void): THREE.Object3D | undefined {
     const angle = Card.angleTo(lens, origin);
     const seen = this.seenBy(lens, origin, angle, area);
     if (!seen) return undefined;
@@ -60,9 +78,9 @@ export class Card {
     this.texture.needsUpdate = true;
     const [w, h] = [width / sharpness, height / sharpness];
     const [x, y] = [left + w / 2, bottom + h / 2];
-    this.mesh.position.set(origin[0] + Math.cos(angle) * x, origin[1] + y, origin[2] - Math.sin(angle) * x);
+    this.mesh.position.set(origin[0] + Math.cos(angle) * x, origin[1] + y, origin[2] - Math.sin(angle) * x).lerp(lens.position, advance);
     this.mesh.rotation.y = angle;
-    this.mesh.scale.set(w, h, 1);
+    this.mesh.scale.set(w * (1 - advance), h * (1 - advance), 1);
     return this.mesh;
   }
 

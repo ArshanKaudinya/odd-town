@@ -43,6 +43,16 @@ export const smoothed = (points: readonly Vec2[], closed = false): Vec2[] => {
   return closed ? out : [...out, points[n - 1]!];
 };
 
+/** Moves the points of a drawing before the ink goes down, so drawn shapes bend instead of tilting. */
+export type Warp = (point: Vec2) => Vec2;
+
+/** Turns whatever hangs on `root` more and more the further out it is, so it swings like a whip and not like a plank. */
+export const swung = ([rx, ry]: Vec2, angle: number): Warp => ([x, y]) => {
+  const [dx, dy] = [x - rx, y - ry];
+  const a = angle * Math.min(1.6, Math.hypot(dx, dy) * 2.6);
+  return [rx + dx * Math.cos(a) - dy * Math.sin(a), ry + dx * Math.sin(a) + dy * Math.cos(a)];
+};
+
 const pathOf = (points: readonly Vec2[], closed: boolean) => {
   const path = new Path2D();
   points.forEach(([x, y], i) => (i ? path.lineTo(x, y) : path.moveTo(x, y)));
@@ -54,37 +64,63 @@ export class Pen {
   readonly g: CanvasRenderingContext2D;
   /** How far the ink reaches outside a shape. */
   ink = 0.02;
+  private warp: Warp | undefined;
   constructor(g: CanvasRenderingContext2D) {
     this.g = g;
     g.lineCap = g.lineJoin = "round";
   }
-  /** Runs `draw` with its own origin, turn and scale; the ink scales along. */
-  within([x, y]: Vec2, turn: number, scale: number, draw: () => void) {
+  /** Bends everything `draw` draws. Lines keep their width. */
+  warped(warp: Warp, draw: () => void) {
+    const outer = this.warp;
+    this.warp = outer ? (point) => outer(warp(point)) : warp;
+    draw();
+    this.warp = outer;
+  }
+  /** Runs `draw` with its own origin, turn and scale. The ink scales along, except inside a warp. */
+  within([x, y]: Vec2, turn: number, scale: number | Vec2, draw: () => void) {
+    const [across, up] = typeof scale === "number" ? [scale, scale] : scale;
+    if (this.warp) {
+      const [c, s] = [Math.cos(turn), Math.sin(turn)];
+      return this.warped(([px, py]) => [x + px * across * c - py * up * s, y + px * across * s + py * up * c], draw);
+    }
     this.g.save();
     this.g.translate(x, y);
     this.g.rotate(turn);
-    this.g.scale(scale, scale);
+    this.g.scale(across, up);
     draw();
     this.g.restore();
   }
   clipped(points: readonly Vec2[], draw: () => void) {
     this.g.save();
-    this.g.clip(pathOf(points, true));
+    this.g.clip(pathOf(this.placed(points), true));
     draw();
     this.g.restore();
   }
   fill(points: readonly Vec2[], color: string | CanvasGradient) {
     this.g.fillStyle = color;
-    this.g.fill(pathOf(points, true));
+    this.g.fill(pathOf(this.placed(points), true));
   }
   line(points: readonly Vec2[], width: number, color = INK, closed = false) {
     this.g.strokeStyle = color;
     this.g.lineWidth = width;
-    this.g.stroke(pathOf(points, closed));
+    this.g.stroke(pathOf(this.placed(points), closed));
+  }
+  /** A brush stroke that starts `from` wide and ends `to` wide. */
+  brushed(points: readonly Vec2[], from: number, to: number, color = INK) {
+    const edge = (side: -1 | 1) => points.map(([x, y], i): Vec2 => {
+      const [a, b] = [points[Math.max(0, i - 1)]!, points[Math.min(points.length - 1, i + 1)]!];
+      const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+      const half = (from + ((to - from) * i) / (points.length - 1)) / 2 / (Math.hypot(dx, dy) || 1);
+      return [x - dy * half * side, y + dx * half * side];
+    });
+    this.fill([...edge(1), ...edge(-1).reverse()], color);
+    this.dot(...points[0]!, from / 2, color);
+    this.dot(...points.at(-1)!, to / 2, color);
   }
   dot(x: number, y: number, r: number, color = INK) { this.fill(ellipse(x, y, r, r, 0, Math.PI * 2, 20), color); }
   /** An inked shape, lit on one side; the ink is thicker where the light doesn't reach. */
-  solid(points: readonly Vec2[], color: string, { ink = this.ink, shade = 0.42 }: { readonly ink?: number; readonly shade?: number } = {}) {
+  solid(shape: readonly Vec2[], color: string, { ink = this.ink, shade = 0.42 }: { readonly ink?: number; readonly shade?: number } = {}) {
+    const points = this.placed(shape);
     const path = pathOf(points, true);
     if (ink) {
       this.g.save();
@@ -97,6 +133,7 @@ export class Pen {
     this.g.fillStyle = shade ? this.acrossLight(points, color, shadowOf(color, shade)) : color;
     this.g.fill(path);
   }
+  private placed(points: readonly Vec2[]) { return this.warp ? points.map(this.warp) : points; }
   private acrossLight(points: readonly Vec2[], lit: string, dark: string) {
     const reach = points.map(([x, y]) => x * LIGHT[0] + y * LIGHT[1]);
     const [near, far] = [Math.max(...reach), Math.min(...reach)];

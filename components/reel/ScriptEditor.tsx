@@ -10,8 +10,7 @@ import { STYLE_CARDS } from "@/lib/styles";
 import type { Style } from "../../render/src/style-names.ts";
 import { LIMITS } from "../../render/src/story-spec.ts";
 import { Alert } from "../Alert";
-import { ReelFrame } from "../ReelFrame";
-import { StyleStill } from "../StyleExample";
+import { BlurredScenes } from "../BlurredScenes";
 import { MakeButton } from "./MakeButton";
 import { NarratorPicker } from "../NarratorPicker";
 import { ActionBar, ReelLayout } from "./ReelLayout";
@@ -23,7 +22,7 @@ const [FEWEST_LINES, MOST_LINES] = LIMITS.lines;
 const PAUSE_BEFORE_SAVING_MS = 600;
 
 export const ScriptEditor = ({ reel, story, visitor }: { reel: Reel; story: Story; visitor: string }) => {
-  const reelId = reel.id;
+  const { id: reelId, forOwner } = reel;
   const saveScript = useMutation(api.reels.saveScript);
   const make = useMutation(api.reels.make);
   const rewrite = useMutation(api.reels.rewrite);
@@ -58,10 +57,11 @@ export const ScriptEditor = ({ reel, story, visitor }: { reel: Reel; story: Stor
   return (
     <>
       <ReelLayout
-        shape="editor" screen={<ReelFrame dim><StyleStill style={reel.style} /></ReelFrame>} title={story.title}
+        shape="editor" screen={<BlurredScenes />} title={story.title}
         status="Your script is ready. Change anything, then make the reel." alert={request.problem || saveProblem}
       >
         <section aria-labelledby="script">
+          {forOwner?.shortened && <p className="ot-aside">Your script was longer than a reel can hold, which is {LIMITS.words[1]} words. The least important lines were left out, and the rest is word for word yours.</p>}
           <div className="ot-meta"><h2 id="script" className="ot-head">Script</h2><span className="ot-small ot-soft">{tallyOf(draft)}</span></div>
           <ol className="ot-lines" ref={list}>
             {draft.map(({ key, text }, line) => (
@@ -89,6 +89,12 @@ export const ScriptEditor = ({ reel, story, visitor }: { reel: Reel; story: Stor
           </ol>
           {draft.length < MOST_LINES && <div className="ot-meta"><button type="button" className="ot-link" onClick={() => add(draft.length - 1)}>Add a line</button></div>}
           {limit && <Alert>{limit}</Alert>}
+          {forOwner && forOwner.facts.length > 0 && (
+            <details className="ot-facts">
+              <summary className="ot-link">What was looked up</summary>
+              <ul className="ot-notes">{forOwner.facts.map(({ text, url }) => <li key={text}>{text} <a href={url} target="_blank" rel="noreferrer nofollow">{new URL(url).hostname.replace(/^www\./, "")}</a></li>)}</ul>
+            </details>
+          )}
         </section>
         <div className="ot-rail">
           <StylePicker chosen={reel.style} onChoose={(style) => pick({ style })} />

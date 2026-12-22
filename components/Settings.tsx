@@ -1,6 +1,7 @@
 "use client";
 import { useAuth } from "@workos-inc/authkit-nextjs/components";
 import { useMutation, useQuery } from "convex/react";
+import type { ReactNode } from "react";
 import { api } from "@/convex/_generated/api";
 import { initialOf, nameOf } from "@/lib/account";
 import { useAttempt } from "@/lib/attempt";
@@ -11,7 +12,7 @@ import { NarratorPicker } from "./NarratorPicker";
 import { Notice } from "./Notice";
 import { StylePicker } from "./StylePicker";
 
-export const Settings = () => {
+export const Settings = ({ children }: { children: ReactNode }) => {
   const { user, loading } = useAuth();
   const visitor = useVisitor();
   const choices = useQuery(api.settings.mine, visitor ? { visitor } : "skip");
@@ -37,6 +38,7 @@ export const Settings = () => {
         <StylePicker chosen={choices.style} onChoose={(style) => attempt(() => save({ style }))} />
         <NarratorPicker chosen={choices.narrator} onChoose={(narrator) => attempt(() => save({ narrator }))} />
       </section>
+      {children}
     </main>
   );
 };

@@ -134,6 +134,32 @@ const PAINTERS = {
     for (let i = 0; i < 4; i++) { g.strokeRect(i * 128, -4, 128, SIZE + 8); g.strokeRect(-4, i * 128, SIZE + 8, 128); }
     blotches(g, 12, 0.08, 17);
   },
+  boards: (g) => {
+    for (let i = 0; i < 8; i++) {
+      g.fillStyle = grey(160 + noise(i + 60) * 26);
+      g.fillRect(i * 64, 0, 64, SIZE);
+      g.fillStyle = `rgba(${LIGHT},0.2)`;
+      g.fillRect(i * 64 + 5, 0, 4, SIZE);
+      g.fillStyle = "rgba(36,18,40,0.6)";
+      g.fillRect(i * 64 - 1.5, 0, 4, SIZE);
+    }
+    strokes(g, 40, 0.06, 71);
+    blotches(g, 10, 0.08, 73);
+  },
+  glazed: (g) => {
+    g.fillStyle = grey(212);
+    g.fillRect(0, 0, SIZE, SIZE);
+    rows(8, 8, (x, y, w, h, seed) => {
+      const left = x - (Math.round(y / h) % 2 ? w / 2 : 0);
+      g.fillStyle = grey(158 + noise(seed + 80) * 26);
+      g.beginPath();
+      g.roundRect(left + 3, y + 3, w - 5, h - 5, 4);
+      g.fill();
+      g.fillStyle = `rgba(${LIGHT},0.4)`;
+      g.fillRect(left + 10, y + 9, 18, 4);
+    });
+    blotches(g, 10, 0.08, 83);
+  },
   tufts: (g) => {
     blotches(g, 24, 0.12, 19);
     for (let i = 0; i < 46; i++) {
@@ -169,7 +195,7 @@ const PAINTERS = {
 } satisfies Record<string, (g: Paint) => void>;
 export type Surface = keyof typeof PAINTERS;
 /** How many metres one painted tile covers. */
-export const TILE_METRES: Record<Surface, number> = { brushed: 1.6, plaster: 3.2, bricks: 1.7, planks: 1.5, shingles: 1.7, wallpaper: 2.4, cobbles: 2.6, checks: 2.4, tufts: 3.4, grit: 2.8, ripples: 4 };
+export const TILE_METRES: Record<Surface, number> = { brushed: 1.6, plaster: 3.2, bricks: 1.7, planks: 1.5, boards: 1.5, glazed: 1.9, shingles: 1.7, wallpaper: 2.4, cobbles: 2.6, checks: 2.4, tufts: 3.4, grit: 2.8, ripples: 4 };
 
 const textures = new Map<Surface, THREE.Texture>();
 export const surfaceTexture = (surface: Surface) => {

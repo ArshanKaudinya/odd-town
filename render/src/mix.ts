@@ -3,13 +3,10 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { noise } from "./geometry.ts";
 import { VOICE_RATE } from "./narration.ts";
 import type { Production } from "./production.ts";
+import { scoreFor, type Voice } from "./score.ts";
 import { soundEvents, type SoundName } from "./sounds.ts";
 
 const RATE = 48000;
-
-const CHORDS = [[0, 4, 7], [9, 12, 16], [5, 9, 12], [7, 11, 14]] as const;
-const BEAT = 0.27;
-const TAIL = 0.9;
 
 /** Loudness in LUFS. The music and effects are written to sit under a voice at `VOICE_LOUDNESS`. */
 const VOICE_LOUDNESS = -17;
@@ -40,34 +37,38 @@ const master = (mix: Float32Array) => {
 };
 
 export const mixSound = ({ story, timing }: Production, voiceFile: string, out: string) => {
-  const voice = execFileSync("ffmpeg", ["-v", "error", "-f", "s16le", "-ar", `${VOICE_RATE}`, "-ac", "1", "-i", voiceFile, "-ar", `${RATE}`, "-f", "f32le", "-"], { maxBuffer: 1 << 28 });
-  const recorded = new Float32Array(new Uint8Array(voice).buffer);
+  const narration = execFileSync("ffmpeg", ["-v", "error", "-f", "s16le", "-ar", `${VOICE_RATE}`, "-ac", "1", "-i", voiceFile, "-ar", `${RATE}`, "-f", "f32le", "-"], { maxBuffer: 1 << 28 });
+  const recorded = new Float32Array(new Uint8Array(narration).buffer);
   const spoken = amplify(recorded, VOICE_LOUDNESS - loudnessOf(recorded));
   const mix = new Float32Array(Math.ceil(timing.duration * RATE));
-  const paint = (at: number, seconds: number, wave: (t: number) => number) => {
+  const paint = (at: number, seconds: number, sound: (t: number) => number) => {
     const from = Math.max(0, Math.round(at * RATE));
-    for (let i = 0; i < seconds * RATE && from + i < mix.length; i++) mix[from + i]! += wave(i / RATE);
+    for (let i = 0; i < seconds * RATE && from + i < mix.length; i++) mix[from + i]! += sound(i / RATE);
   };
   const sweep = (from: number, to: number, seconds: number) => (t: number) => Math.sin(2 * Math.PI * (from * t + ((to - from) * t * t) / (2 * seconds)));
+  const wave = (frequency: number, t: number) => Math.sin(2 * Math.PI * frequency * t);
   const play: Record<SoundName, (at: number, pitch: number) => void> = {
     grow: (at, p) => paint(at, 0.32, (t) => 0.3 * sweep(210 * p, 720 * p, 0.32)(t) * Math.exp(-7 * t) * Math.min(1, t * 200)),
     shrink: (at, p) => paint(at, 0.16, (t) => 0.2 * sweep(900 * p, 420 * p, 0.16)(t) * Math.exp(-16 * t) * Math.min(1, t * 300)),
     thud: (at, p) => paint(at, 0.3, (t) => 0.5 * sweep(140 * p, 55, 0.3)(t) * Math.exp(-14 * t)),
     whoosh: (at) => paint(at, 0.3, (t) => 0.06 * (noise(t * 9001) * 2 - 1) * Math.sin((Math.PI * t) / 0.3)),
+    pop: (at, p) => paint(at, 0.09, (t) => 0.22 * sweep(380 * p, 980 * p, 0.09)(t) * Math.exp(-22 * t) * Math.min(1, t * 400)),
+    step: (at, p) => paint(at, 0.06, (t) => 0.12 * wave(170 * p, t) * Math.exp(-60 * t)),
+    rattle: (at) => paint(at, 0.35, (t) => 0.05 * wave(310, t) * Math.max(0, wave(24, t)) * Math.sin((Math.PI * t) / 0.35)),
     rise: (at) => paint(at, 1.3, (t) => 0.26 * sweep(48, 150, 1.3)(t) * Math.min(1, t * 6) * Math.exp(-1.2 * t)),
   };
   for (const { at, sound, pitch } of soundEvents({ story, timing })) play[sound](at, pitch);
 
-  const key = 220 * 2 ** (Math.floor(noise(story.title.length + story.lines.length * 7) * 7) / 12);
-  const note = (semitone: number) => key * 2 ** (semitone / 12);
-  for (let i = 0; i * BEAT < timing.duration - TAIL; i++) {
-    const chord = CHORDS[Math.floor(i / 8) % CHORDS.length]!;
-    const pluck = note(chord[[0, 1, 2, 1][i % 4]!]! + 12);
-    paint(i * BEAT, 0.4, (t) => 0.03 * (Math.sin(2 * Math.PI * pluck * t) + 0.35 * Math.sin(4 * Math.PI * pluck * t)) * Math.exp(-11 * t));
-    if (i % 4 === 0) {
-      const bass = note(chord[0] - 12);
-      paint(i * BEAT, 0.9, (t) => 0.05 * Math.sin(2 * Math.PI * bass * t) * Math.exp(-3.5 * t) * Math.min(1, t * 80));
-    }
+  const instruments: Record<Voice, (f: number, t: number, seconds: number) => number> = {
+    pluck: (f, t) => 0.032 * (wave(f, t) + 0.35 * wave(f * 2, t)) * Math.exp(-11 * t),
+    mallet: (f, t) => 0.034 * (wave(f, t) + 0.25 * wave(f * 3.93, t) * Math.exp(-30 * t)) * Math.exp(-7 * t),
+    reed: (f, t, seconds) => 0.018 * (wave(f, t) + 0.4 * wave(f * 3, t) + 0.15 * wave(f * 5, t)) * Math.sin(Math.PI * Math.min(1, t / seconds)) ** 0.6,
+    bass: (f, t) => 0.05 * wave(f, t) * Math.exp(-3.5 * t),
+    tick: (_, t) => 0.02 * (noise(t * 9001) * 2 - 1) * Math.exp(-90 * t),
+  };
+  for (const { at, seconds, pitch, voice, loudness } of scoreFor({ story, timing })) {
+    const frequency = 220 * 2 ** (pitch / 12);
+    paint(at, seconds, (t) => loudness * instruments[voice](frequency, t, seconds) * Math.min(1, t * 200, (seconds - t) * 60));
   }
   for (let i = 0; i < Math.min(spoken.length, mix.length); i++) mix[i]! += spoken[i]!;
   execFileSync("ffmpeg", ["-v", "error", "-y", ...RAW, out], { input: bytesOf(master(mix)) });

@@ -38,7 +38,7 @@ const cycle = (t: number, speed: number, reach: number): Partial<Pose> => {
 const nearArm = (partner: Cue["partner"], raised: Pose["leftArm"], resting: Pose["leftArm"] = [0, 0.1]): Partial<Pose> =>
   partner < 0 ? { leftArm: raised, rightArm: resting } : { rightArm: raised, leftArm: resting };
 const apart = (swing: number): Pose["legs"] => [swing, -swing];
-const chatter = (t: number, seed: number) => 0.2 + 0.8 * Math.abs(Math.sin(t * 16 + seed));
+export const chatter = (t: number, seed: number) => 0.2 + 0.8 * Math.abs(Math.sin(t * 16 + seed));
 
 const ACTING: Record<Action, (cue: Cue) => Acting> = {
   stand: ({ t, seed }) => ({ pose: { leftArm: [Math.sin(t * 2 + seed) * 0.06, 0.1], rightArm: [Math.sin(t * 2.2 + seed) * 0.06, 0.1] } }),
@@ -102,5 +102,5 @@ export const act = (action: Action, mood: Mood, cue: Cue): Partial<Pose> & { rea
 
 /** These sit on the floor, so the hips come down to it. */
 export const SEATED: ReadonlySet<Action> = new Set(["sit", "sleep"]);
-/** An arm carrying something comes forward, unless the action already uses it. */
-export const carrying = ([swing, lift]: Pose["rightArm"]): Pose["rightArm"] => (lift > 1 ? [swing, lift] : [Math.max(swing, 0.85), Math.max(lift, 0.12)]);
+/** An arm carrying something comes forward, but never so high that the thing covers a face. */
+export const carrying = ([swing, lift]: Pose["rightArm"]): Pose["rightArm"] => (lift > 1 ? [swing, lift] : [clamp(swing, 0.85, 1.05), Math.max(lift, 0.12)]);

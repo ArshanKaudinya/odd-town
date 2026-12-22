@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { SAMPLES } from "./samples.ts";
-import { storyProblems, tidied, type Piece, type Story } from "./story-spec.ts";
+import { rewriteLine, storyProblems, tidied, type Piece, type Story } from "./story-spec.ts";
 
 const story: Story = SAMPLES["cats-and-tables"];
 const withShot = (change: Partial<Story["lines"][number]["shots"][number]>): Story => ({
@@ -37,6 +37,26 @@ test("a standing thing is taken off the wall, a hanging one stays", () => {
   assert.deepEqual(places[0]!.things.map(({ row }) => row), ["behind", "wall"]);
 });
 
+test("a near miss finds the thing that was meant", () => {
+  const shown = (thing: string) => tidied(withShot({ exhibits: [{ thing, motion: "still", onTop: false }] })).lines[0]!.shots[0]!.exhibits[0]!.thing;
+  assert.deepEqual(["old-wooden-barrel", "Street Lamp", "bulb", "crates"].map(shown), ["barrel", "street-lamp", "light-bulb", "crate"]);
+});
+
 test("a name that means nothing is still sent back to the writer", () => {
   assert.match(storyProblems(tidied(withShot({ exhibits: [{ thing: "nonsense", motion: "still", onTop: false }] }))).join(), /nonsense/);
+});
+
+test("a thing is never shown twice in one picture", () => {
+  const laptop = { ...story.characters[0]!, id: "screen", species: "thing" as const, madeOf: "laptop" };
+  const [first] = story.lines[0]!.shots;
+  const twice = { ...story, characters: [...story.characters, laptop], lines: story.lines.map((line, i) => (i ? line : { ...line, shots: [{ ...first!, cast: [{ ...first!.cast[0]!, who: "screen", holds: "laptop" }], exhibits: [{ thing: "laptop", motion: "still" as const, onTop: false }] }] })) };
+  const [shot] = tidied(twice).lines[0]!.shots;
+  assert.deepEqual([shot!.exhibits, shot!.cast[0]!.holds], [[], ""]);
+});
+
+test("movement stays within reach and inside its own shot, also after the line is reworded", () => {
+  const cast = [{ ...story.lines[0]!.shots[0]!.cast[0]!, beats: [{ at: 99, part: "lean" as const, to: 900, pace: "snap" as const, repeats: 0 }] }];
+  const line = tidied(withShot({ cast })).lines[0]!;
+  assert.deepEqual([line.shots[0]!.cast[0]!.beats![0]!.at, line.shots[0]!.cast[0]!.beats![0]!.to], [4, 70]);
+  assert.equal(rewriteLine(line, "Cats plan.").shots[0]!.cast[0]!.beats![0]!.at, 1);
 });

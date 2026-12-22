@@ -17,12 +17,10 @@ export const tallyOf = (draft: readonly DraftLine[]) => {
 /** Why this draft can't be made yet, or nothing. */
 export const problemWith = (draft: readonly DraftLine[]) => {
   const [fewestWords, mostWords] = LIMITS.words;
-  const [fewestLines] = LIMITS.lines;
   const long = draft.findIndex(({ text }) => wordsOf(text).length > LIMITS.wordsPerLine);
   if (long >= 0) return `Line ${long + 1} has ${wordsOf(draft[long]!.text).length} words. Keep each line to ${LIMITS.wordsPerLine}.`;
   const words = wordsIn(draft);
   if (words > mostWords) return `The script has ${words} words. Cut it to ${mostWords} or fewer.`;
-  if (draft.filter(isWritten).length < fewestLines) return `The script needs at least ${fewestLines} lines.`;
   if (words < fewestWords) return `The script has ${words} words. It needs at least ${fewestWords}.`;
   return "";
 };

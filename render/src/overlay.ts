@@ -2,6 +2,8 @@
 import { clamp, noise } from "./geometry.ts";
 import { timedShots, type Production } from "./production.ts";
 import { PALETTE as P } from "./palette.ts";
+import { drawSpeech, type BubbleLook } from "./speech.ts";
+import type { Staged } from "./director.ts";
 import { HEIGHT, WIDTH, type Word } from "./timing.ts";
 
 export const PAPER_FONT = "Lilita One";
@@ -163,15 +165,16 @@ const drawBoldSticker = (ctx: Ink, { text, start }: Sticker, t: number) => {
   ctx.restore();
 };
 
-const LOOKS: Record<OverlayLook, { readonly caption: (ctx: Ink, caption: Caption, t: number) => void; readonly sticker: (ctx: Ink, sticker: Sticker, t: number) => void }> = {
-  paper: { caption: drawPaperCaption, sticker: drawPaperSticker },
-  bold: { caption: drawBoldCaption, sticker: drawBoldSticker },
+const LOOKS: Record<OverlayLook, { readonly caption: (ctx: Ink, caption: Caption, t: number) => void; readonly sticker: (ctx: Ink, sticker: Sticker, t: number) => void; readonly bubble: BubbleLook }> = {
+  paper: { caption: drawPaperCaption, sticker: drawPaperSticker, bubble: { font: PAPER_FONT, size: 66, fill: P.cream, ink: P.ink, edge: 5 } },
+  bold: { caption: drawBoldCaption, sticker: drawBoldSticker, bubble: { font: BOLD_FONT, size: 54, fill: "#ffffff", ink: BLACK, edge: 8 } },
 };
 
 export const createOverlay = (production: Production, look: OverlayLook) => {
   const captions = captionsOf(production, look);
   const stickers: Sticker[] = timedShots(production).filter(({ shot }) => shot.sticker).map(({ shot, hitAt, until }) => ({ text: shot.sticker, start: hitAt, end: Math.min(until, hitAt + STICKER_SECONDS) }));
-  return (ctx: Ink, t: number) => {
+  return (ctx: Ink, { t, speech, camera }: Staged) => {
+    if (speech) drawSpeech(ctx, speech, camera, LOOKS[look].bubble);
     const sticker = stickers.find((s) => t >= s.start && t < s.end);
     if (sticker) LOOKS[look].sticker(ctx, sticker, t);
     const caption = captions.find((c) => t >= c.start && t < c.end);

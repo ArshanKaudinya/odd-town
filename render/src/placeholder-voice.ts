@@ -1,18 +1,19 @@
 /**
- * node src/placeholder-voice.ts <sample>: narrates a sample with the macOS voice, for work without a voice service.
- * Writes the same two files the real voice step does: out/<sample>/production.json and voice.pcm.
+ * node src/placeholder-voice.ts <sample|story.json>: narrates a sample or any story with the macOS voice, for work without a voice service.
+ * Writes the same two files the real voice step does: out/<name>/production.json and voice.pcm.
  */
 import { execFileSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { layOut, VOICE_RATE, type SpokenAudio } from "./narration.ts";
 import { isSample, SAMPLES } from "./samples.ts";
-import { storyProblems, wordsOf } from "./story-spec.ts";
+import { storyProblems, wordsOf, type Story } from "./story-spec.ts";
 
-const [name = ""] = process.argv.slice(2);
-if (!isSample(name)) throw new Error(`usage: placeholder-voice.ts <${Object.keys(SAMPLES).join("|")}>`);
-const story = SAMPLES[name];
+const [source = ""] = process.argv.slice(2);
+if (!isSample(source) && !source.endsWith(".json")) throw new Error(`usage: placeholder-voice.ts <${Object.keys(SAMPLES).join("|")}|story.json>`);
+const name = basename(source, ".json");
+const story: Story = isSample(source) ? SAMPLES[source] : JSON.parse(readFileSync(source, "utf8"));
 const problems = storyProblems(story);
 if (problems.length) throw new Error(problems.join("\n"));
 

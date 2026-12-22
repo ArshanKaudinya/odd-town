@@ -1,19 +1,74 @@
+import { NonRetryableError, Workpool, vOnCompleteValidator } from "@convex-dev/workpool";
 import { v } from "convex/values";
-import { internal } from "./_generated/api";
-import { env, internalAction } from "./_generated/server";
-import { composeStory } from "./writer";
+import { components, internal } from "./_generated/api";
+import type { Doc, Id } from "./_generated/dataModel";
+import { env, internalAction, internalMutation, type MutationCtx } from "./_generated/server";
+import { USUAL_OPTIONS, type Options, type WritingStep } from "./options";
+import { untilNextModelRequest } from "./pacing";
+import { notesValidator, storyValidator, writingStepValidator } from "./validators";
+import { planFor, stepAfter, takeStep, type Notes } from "./writer";
+import { GaveUpError } from "./writer/ask";
 
-export const writeStory = internalAction({
-  args: { reelId: v.id("reels") },
-  handler: async (ctx, { reelId }) => {
+/** The first wait is long enough for the gateway's one-minute request limit to clear. */
+const writers = new Workpool(components.writers, { maxParallelism: 3, retryActionsByDefault: true, defaultRetryBehavior: { maxAttempts: 3, initialBackoffMs: 30_000, base: 2 } });
+
+const PROBLEMS: Record<WritingStep, string> = {
+  research: "Looking this up didn’t work. Try again, or pick a script without research.",
+  angles: "The writer got stuck on this one. Try again, or put the idea another way.",
+  draft: "The writer got stuck on this one. Try again, or put the idea another way.",
+  tableRead: "The writer got stuck on this one. Try again, or put the idea another way.",
+  staging: "The script is written, but planning its shots didn’t work. Try again to carry on from there.",
+};
+
+const goTo = async (ctx: MutationCtx, reelId: Id<"reels">, step: WritingStep, notes: Omit<Notes, "story">, options: Options) => {
+  await ctx.db.patch("reels", reelId, { writing: { plan: planFor(options, notes), step } });
+  await writers.enqueueAction(ctx, internal.writing.writeStep, { reelId, step, notes }, {
+    runAfter: await untilNextModelRequest(ctx), onComplete: internal.writing.writeStepEnded, onCompleteExcludeKinds: ["success"], context: { reelId, step, notes },
+  });
+};
+
+/** `rejected` is the script the owner did not want, so that the next one is different. */
+export const startWriting = async (ctx: MutationCtx, reelId: Id<"reels">, options: Options, rejected?: string) => {
+  const notes = { rejected };
+  await goTo(ctx, reelId, planFor(options, notes)[0]!, notes, options);
+};
+
+/** Goes on from the step that failed, with everything that was worked out before it. */
+export const carryOn = (ctx: MutationCtx, reelId: Id<"reels">, options: Options, { step, notes }: NonNullable<Doc<"reels">["unfinished"]>) => goTo(ctx, reelId, step, notes, options);
+
+export const writeStep = internalAction({
+  args: { reelId: v.id("reels"), step: writingStepValidator, notes: notesValidator },
+  handler: async (ctx, { reelId, step, notes }) => {
     const reel = await ctx.runQuery(internal.reels.read, { reelId });
     if (!reel) return;
+    const { idea, style, options = USUAL_OPTIONS } = reel;
     try {
-      const story = await composeStory(reel.idea, env.AI_GATEWAY_API_KEY);
-      if (story) return void (await ctx.runMutation(internal.reels.storyWritten, { reelId, story }));
+      const { story, ...next } = await takeStep(step, { idea, style, options }, notes, env.AI_GATEWAY_API_KEY);
+      await ctx.runMutation(internal.writing.stepWritten, { reelId, step, notes: next, story });
     } catch (error) {
-      console.error(reelId, error);
+      if (error instanceof GaveUpError) throw new NonRetryableError(error.message);
+      throw error;
     }
-    await ctx.runMutation(internal.reels.fail, { reelId, problem: "The writer got stuck on this one. Try again, or put the idea another way." });
+  },
+});
+
+/** A step that was tried twice may report twice. Only the report the reel is waiting for counts. */
+export const stepWritten = internalMutation({
+  args: { reelId: v.id("reels"), step: writingStepValidator, notes: notesValidator, story: v.optional(storyValidator) },
+  handler: async (ctx, { reelId, step, notes, story }) => {
+    const reel = await ctx.db.get("reels", reelId);
+    if (reel?.stage !== "writing" || reel.writing?.step !== step) return;
+    const { options = USUAL_OPTIONS } = reel;
+    const next = stepAfter(step, planFor(options, notes));
+    if (next) return goTo(ctx, reelId, next, notes, options);
+    await ctx.db.patch("reels", reelId, { stage: "script", writing: undefined, story, facts: notes.facts, shortened: notes.script?.leftOut ?? false });
+  },
+});
+
+export const writeStepEnded = internalMutation({
+  args: vOnCompleteValidator(v.object({ reelId: v.id("reels"), step: writingStepValidator, notes: notesValidator })),
+  handler: async (ctx, { context: { reelId, step, notes }, result }) => {
+    if (result.kind === "failed") console.error(reelId, step, result.error);
+    await ctx.db.patch("reels", reelId, { stage: "failed", writing: undefined, unfinished: { step, notes }, problem: PROBLEMS[step] });
   },
 });

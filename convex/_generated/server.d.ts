@@ -32,6 +32,8 @@ type Env = {
   readonly CONVEX_SITE_URL: string;
   readonly AI_GATEWAY_API_KEY: string;
   readonly ASSEMBLYAI_API_KEY: string;
+  readonly CONNECTOR_ADDRESS: string;
+  readonly CONNECTOR_ISSUER: string;
   readonly DAYTONA_API_KEY: string;
   readonly DEEPGRAM_API_KEY: string;
   readonly R2_ACCESS_KEY_ID: string;

@@ -3,7 +3,8 @@
  * The prefix keeps the two apart, so a browser can never pass itself off as an account.
  */
 import { ConvexError } from "convex/values";
-import type { QueryCtx } from "./_generated/server";
+import { env, type QueryCtx } from "./_generated/server";
+import { accountIssuer } from "./issuers";
 
 const VISITOR = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
@@ -12,9 +13,10 @@ export const browserOwner = (visitor: string) => {
   return `browser:${visitor}`;
 };
 
+/** The website and the connector sign the same people in under different issuers, so an account always goes by the website's. */
 const accountOwner = async (ctx: QueryCtx) => {
   const identity = await ctx.auth.getUserIdentity();
-  return identity && `account:${identity.tokenIdentifier}`;
+  return identity && `account:${accountIssuer(env.WORKOS_CLIENT_ID)}|${identity.subject}`;
 };
 
 export const signedInOwner = async (ctx: QueryCtx, refusal: string) => {

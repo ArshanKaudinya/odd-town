@@ -3,8 +3,7 @@ import { useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { useAttempt } from "@/lib/attempt";
 import { STAGE_NAMES } from "@/lib/stages";
-import { ReelFrame } from "../ReelFrame";
-import { StyleStill } from "../StyleExample";
+import { BlurredScenes } from "../BlurredScenes";
 import { MakeButton } from "./MakeButton";
 import { ActionBar, ReelLayout } from "./ReelLayout";
 import type { Reel, Story } from "./ReelView";
@@ -18,7 +17,7 @@ export const UnmadeReel = ({ reel, story, visitor }: { reel: Reel; story: Story;
   const reelId = reel.id;
   return (
     <>
-      <ReelLayout shape="tight" screen={<ReelFrame dim><StyleStill style={reel.style} /></ReelFrame>} title={story.title} status={STAGE_NAMES[reel.stage]} alert={problem || reel.problem}>
+      <ReelLayout shape="tight" screen={<BlurredScenes />} title={story.title} status={STAGE_NAMES[reel.stage]} alert={problem || reel.forOwner?.problem}>
         <ScriptLines reel={reel} story={story} />
       </ReelLayout>
       {reel.mine && (

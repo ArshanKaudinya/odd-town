@@ -26,13 +26,15 @@ export const pileCount = (effect: Effect, level: number) => (effect === "pile" ?
 /** How far a tall pile leans at one of its things. */
 export const pileSway = (t: number, index: number) => Math.sin(t * 2.6 + index * 0.35) * 0.0022 * index * index;
 
+/** Each copy does what the one before it did this many seconds ago. */
+const COPY_DELAY = 0.13;
 /** Extra copies of the same character, popping in one by one as the level rises. */
-export const copiesOf = (pose: Pose, level: number, t: number): Pose[] => {
+export const copiesOf = (poseBefore: (seconds: number) => Pose, level: number): Pose[] => {
   const count = between(COPY_COUNTS, level);
-  return COPY_SPOTS.slice(0, Math.ceil(count)).map(([dx, dz], i) => ({
-    ...pose, x: pose.x + dx, z: pose.z + dz, size: pose.size * clamp(count - i, 0.01),
-    y: pose.y + Math.abs(Math.sin(t * 5 + i * 1.3)) * 0.05, headRoll: pose.headRoll + Math.sin(t * 2 + i) * 0.05,
-  }));
+  return COPY_SPOTS.slice(0, Math.ceil(count)).map(([dx, dz], i) => {
+    const pose = poseBefore((i + 1) * COPY_DELAY);
+    return { ...pose, x: pose.x + dx, z: pose.z + dz, size: pose.size * clamp(count - i, 0.01) };
+  });
 };
 /** Half the width a group of copies needs, measured from the original. */
 export const copyReach = (level: number) => Math.max(0, ...COPY_SPOTS.slice(0, Math.round(between(COPY_COUNTS, level))).map(([dx]) => Math.abs(dx)));

@@ -92,9 +92,10 @@ body { margin: 0; }
 /* the 9:16 reel */
 .ot-reel { display: block; position: relative; container: reel / inline-size; width: 100%; aspect-ratio: 9 / 16; }
 .ot-reel__in { display: block; position: absolute; inset: 0; overflow: hidden; border-radius: var(--r-reel); background: #CFC7B6; }
-.ot-reel :is(img, video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; transition: filter .7s var(--ease); }
+.ot-reel :is(img, video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
 .ot-reel [hidden] { display: none; }
-.ot-reel.is-dim :is(img, video) { filter: saturate(.35) brightness(.62); }
+.ot-scenes img { opacity: 0; transition: opacity 1.2s ease-in-out; }
+.ot-scenes .is-shown { opacity: 1; }
 
 /* home */
 .ot-hero { display: grid; grid-template-columns: minmax(0, 470px) minmax(0, 1fr); grid-template-rows: 1fr auto auto 1fr; grid-template-areas: "title styles" "idea styles" "go styles" ". styles"; column-gap: var(--s8); padding-top: var(--s4); padding-bottom: var(--s7); }
@@ -103,6 +104,7 @@ body { margin: 0; }
 .ot-side .ot-idea { grid-area: auto; }
 .ot-idea label { font-weight: 700; font-size: var(--t-head); }
 .ot-field { display: block; width: 100%; padding: 16px 18px; border: 2px solid var(--ink); border-radius: var(--r-control); background: var(--sheet); font-size: 20px; line-height: 1.35; resize: none; }
+.ot-idea .ot-field { field-sizing: content; min-height: calc(2lh + 36px); max-height: min(340px, 45vh); overflow-y: auto; }
 .ot-field::placeholder { color: #746D61; opacity: 1; }
 .ot-starters { display: flex; flex-wrap: wrap; gap: var(--s2); }
 .ot-chip { min-height: var(--tap); padding: 8px 16px; border: 1.5px solid var(--edge); border-radius: 99px; background: none; font-size: 15px; line-height: 1.25; text-align: left; cursor: pointer; }
@@ -141,7 +143,24 @@ input:checked ~ * .ot-dot, input:checked ~ .ot-dot { border: 6px solid var(--ink
 .ot-shelf { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: var(--s5) var(--s4); margin-top: var(--s4); }
 .ot-shelf a { display: grid; gap: 6px; width: 100%; padding: 0; border: 0; background: none; text-align: left; color: inherit; text-decoration: none; }
 .ot-shelf b { font-size: 15px; line-height: 1.25; margin-top: 4px; }
-.ot-blank { position: absolute; inset: 0; display: flex; align-items: flex-end; padding: 10%; background: var(--line); font: 400 12.5cqi/1.05 var(--display); color: var(--ink); }
+/* an idea can stand in for a title, and an idea can be any length */
+.ot-titles h1, .ot-shelf b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.ot-titles h1 { padding-bottom: .16em; margin-bottom: -.16em; }
+
+/* more options */
+.ot-more__all { display: grid; gap: var(--s4); padding: var(--s3) 0 var(--s2); }
+.ot :is(.ot-more, .ot-facts) > summary { list-style: none; width: fit-content; }
+.ot :is(.ot-more, .ot-facts) > summary::-webkit-details-marker { display: none; }
+.ot :is(.ot-more, .ot-facts) > summary::after { content: ""; width: 8px; height: 8px; margin: -4px 4px 0; border: solid currentColor; border-width: 0 2.4px 2.4px 0; rotate: 45deg; transition: rotate .25s var(--ease), margin .25s var(--ease); }
+.ot :is(.ot-more, .ot-facts)[open] > summary::after { margin-top: 4px; rotate: 225deg; }
+.ot-choices { display: grid; gap: 6px; }
+.ot-choices legend { margin-bottom: 6px; font-weight: 700; }
+.ot-choices > div { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.ot .ot-choices label { position: relative; display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 14px; border: 1.5px solid var(--edge); border-radius: var(--r-control); font-weight: 600; font-size: 15px; cursor: pointer; transition: background var(--quick), border-color var(--quick); }
+.ot-choices label:hover { background: var(--sheet); }
+.ot .ot-choices label:has(input:checked) { background: var(--pop); border: 2px solid var(--ink); padding: 0 13.5px; }
+.ot-choices label:has(input:focus-visible) { outline: 3px solid var(--ink); outline-offset: 3px; }
+.ot-choices input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 
 /* settings, your reels, contact */
 .ot-plain { flex: 1; display: grid; gap: var(--s5); align-content: start; justify-items: start; padding-top: var(--s4); padding-bottom: var(--s8); }
@@ -150,6 +169,8 @@ input:checked ~ * .ot-dot, input:checked ~ .ot-dot { border: 6px solid var(--ink
 .ot-who { display: flex; align-items: center; gap: var(--s4); overflow-wrap: anywhere; }
 .ot-defaults { display: grid; grid-template-columns: repeat(2, minmax(0, 404px)); gap: var(--s5) var(--s7); width: 100%; padding-top: var(--s5); border-top: 1.5px solid var(--line); }
 .ot-defaults > :first-child { grid-column: 1 / -1; display: grid; gap: var(--s1); }
+.ot-connect { display: grid; gap: var(--s3); justify-items: start; width: 100%; padding-top: var(--s5); border-top: 1.5px solid var(--line); }
+.ot-connect p { max-width: 60ch; overflow-wrap: anywhere; }
 .ot-form { display: grid; gap: var(--s2); width: 100%; max-width: 560px; }
 .ot-form label { font-weight: 700; }
 .ot-form .ot-field { margin-bottom: var(--s3); font-size: 18px; }
@@ -179,10 +200,8 @@ input:checked ~ * .ot-dot, input:checked ~ .ot-dot { border: 6px solid var(--ink
 .ot-seek { width: 100%; min-height: var(--tap); padding: 0 8px; border: 0; border-radius: 8px; background: none; text-align: left; cursor: pointer; }
 .ot-lines.is-seek li { padding: 0; }
 .ot-meta { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); min-height: var(--tap); }
-.ot-board { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: var(--s4) 10px; margin-top: 10px; } /* one tile per script line, under the progress bar */
-.ot-board.is-long { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 10px 8px; }
-.ot-board.is-long p { font-size: 12.5px; }
-.ot-board li { display: flex; flex-direction: column; gap: var(--s2); font-size: 14px; line-height: 1.3; }
+.ot-board { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: var(--s4) 12px; margin-top: 10px; } /* one tile per script line, under the progress bar */
+.ot-board li { display: flex; flex-direction: column; gap: var(--s2); font-size: 14px; line-height: 1.3; overflow-wrap: anywhere; }
 .ot-board__slot { container-type: inline-size; aspect-ratio: 9 / 16; }
 .ot-board__slot::before { content: ""; display: block; height: 100%; border-radius: var(--r-reel); border: 1.5px dashed var(--edge); }
 .ot-wait li { display: grid; grid-template-columns: 28px minmax(0, 1fr); align-items: center; height: 47px; border-bottom: 1.5px solid var(--line); font-size: var(--t-small); font-weight: 600; color: var(--ink-soft); }
@@ -211,7 +230,7 @@ input:checked ~ * .ot-dot, input:checked ~ .ot-dot { border: 6px solid var(--ink
 /* making */
 .ot-making { display: grid; gap: 20px; }
 .ot-making > div { display: grid; gap: 10px; }
-.ot-steps { display: grid; grid-template-columns: 1fr 2.2fr 1fr; gap: var(--s2); }
+.ot-steps { display: grid; gap: var(--s2); }
 .ot-steps li { padding-top: 10px; border-top: 6px solid var(--line); font-size: 15px; line-height: 1.3; color: var(--ink-soft); }
 .ot-steps li.is-done { border-color: var(--ink); }
 .ot-steps li.is-now { border-color: var(--pop); color: var(--ink); }
@@ -233,6 +252,12 @@ input:checked ~ * .ot-dot, input:checked ~ .ot-dot { border: 6px solid var(--ink
 .ot-play span { display: flex; align-items: center; justify-content: center; width: 84px; height: 84px; border-radius: 50%; background: var(--sheet); border: 3px solid var(--ink); }
 .ot-ctrl { display: grid; grid-template-columns: var(--tap) minmax(0, 1fr) auto var(--tap); align-items: center; gap: var(--s2); margin-top: var(--s2); font-size: var(--t-small); font-weight: 600; font-variant-numeric: tabular-nums; }
 .ot-ctrl input { width: 100%; height: var(--tap); accent-color: var(--ink); cursor: pointer; }
+
+/* small remarks about a script or its shots */
+.ot-aside { margin-bottom: var(--s3); padding: 14px var(--s4); border: 1.5px solid var(--edge); border-radius: var(--r-control); background: var(--sheet); font-size: var(--t-ui); line-height: 1.4; }
+.ot-notes { display: grid; gap: var(--s2); margin-top: var(--s2); font-size: var(--t-ui); line-height: 1.4; }
+.ot-notes li { padding-left: var(--s3); border-left: 3px solid var(--line); overflow-wrap: anywhere; }
+.ot-notes a { color: var(--ink-soft); }
 
 /* action bar: every stage keeps its actions here */
 .ot-acts { position: sticky; bottom: 0; z-index: 5; background: var(--paper); border-top: 1.5px solid var(--line); }
@@ -277,8 +302,8 @@ input:checked ~ * .ot-dot, input:checked ~ .ot-dot { border: 6px solid var(--ink
   .ot-page.is-tight .ot-side { display: contents; }
   .ot-page.is-tight .ot-titles { grid-column: 2; align-self: center; }
   .ot-page.is-tight .ot-side > :not(.ot-titles) { grid-column: 1 / -1; }
-  .ot-board, .ot-board.is-long { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 12px; }
-  .ot-steps { grid-template-columns: 1fr 1.15fr 1fr; }
+  .ot .ot-steps { grid-template-columns: 1fr !important; }
+  .ot-steps li { display: flex; justify-content: space-between; gap: var(--s3); padding: 6px 0 6px 14px; border-top: 0; border-left: 6px solid var(--line); }
   .ot-mini:not(.is-few) label { grid-template-columns: 32px minmax(0, 1fr); gap: 6px; font-size: 12.5px; }
   .ot-voice { padding-left: 11px; }
   .ot-voice:has(input:checked) { padding-left: 10.5px; }
@@ -295,6 +320,7 @@ input:checked ~ * .ot-dot, input:checked ~ .ot-dot { border: 6px solid var(--ink
 @keyframes ot-pop { from { opacity: 0; scale: .9; } }
 @keyframes ot-fade { from { opacity: 0; } }
 @keyframes ot-breathe { 50% { opacity: .45; } }
+@keyframes ot-drift { from { transform: scale(1.12) translate(-3%, -1.5%); } to { transform: scale(1.22) translate(3%, 2%); } }
 @keyframes ot-listen { from { scale: 0 1; } }
 .ot { animation: ot-fade .3s ease-out; }
 .ot-chip, .ot-voice, .ot-mini label, .ot-style__name, .ot-dot, .ot-icon, .ot-field, .ot-lines li, .ot-link { transition: background var(--quick), border-color var(--quick), color var(--quick), text-decoration-color var(--quick); }
@@ -306,6 +332,8 @@ input:checked ~ * .ot-dot, input:checked ~ .ot-dot { border: 6px solid var(--ink
 .ot-lines li { animation: ot-rise var(--settle) var(--ease); }
 .ot-shelf li { animation: ot-pop var(--settle) var(--ease); }
 .ot-board .ot-reel { animation: ot-pop .5s var(--ease); }
+.ot-scenes.is-moving img { animation: ot-drift 9s ease-in-out infinite alternate; }
+.ot-scenes.is-moving img:nth-child(even) { animation-direction: alternate-reverse; }
 .ot-play, .ot-ctrl { animation: ot-fade .3s ease-out; }
 .ot-wait i { animation: ot-breathe 1.6s ease-in-out infinite; }
 .ot-wait li:nth-child(3n + 2) i { animation-delay: .2s; }

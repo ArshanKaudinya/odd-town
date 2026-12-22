@@ -1,14 +1,31 @@
 import { v } from "convex/values";
 import { COLOR_NAMES } from "../render/src/colors.ts";
-import { ACTIONS, BACKDROPS, EFFECTS, FACE_WEAR, FACINGS, FRAMINGS, GROUNDS, HAIR, HATS, MOODS, MOTIONS, OUTFITS, READY_MADE, ROWS, SHAPES, SKIES, SPECIES } from "../render/src/story-spec.ts";
+import { ACTIONS, BACKDROPS, BODY_PARTS, CAMERA_PARTS, EFFECTS, FACE_WEAR, FACINGS, FRAMINGS, GROUNDS, HAIR, HATS, MOODS, MOTIONS, OUTFITS, PACES, partsOf, READY_MADE, ROWS, SHAPES, SKIES, SPECIES, THING_PARTS } from "../render/src/story-spec.ts";
 import { STYLES } from "../render/src/style-names.ts";
 import { NARRATORS } from "./narrators";
+import { CARES, LENGTHS, REVIEWS, TONES, WRITING_STEPS } from "./options";
 
 const oneOf = <T extends string>(values: readonly T[]) => v.union(...values.map((value) => v.literal(value)));
 
 export const styleValidator = oneOf(STYLES);
-export const narratorValidator = oneOf(NARRATORS.map(({ id }) => id));
+const idsOf = <T extends string>(choices: readonly { readonly id: T }[]) => oneOf(choices.map(({ id }) => id));
+export const narratorValidator = idsOf(NARRATORS);
+export const optionsValidator = v.object({ care: idsOf(CARES), review: idsOf(REVIEWS), length: idsOf(LENGTHS), tone: idsOf(TONES) });
+export const writingStepValidator = oneOf(WRITING_STEPS);
+export const factValidator = v.object({ text: v.string(), url: v.string() });
+/** What one step of the writing hands to the next. */
+export const notesValidator = v.object({
+  rejected: v.optional(v.string()), facts: v.optional(v.array(factValidator)), angle: v.optional(v.string()),
+  script: v.optional(v.object({ source: oneOf(["idea", "script"]), leftOut: v.boolean(), title: v.string(), lines: v.array(v.object({ text: v.string(), picture: v.string() })) })),
+});
+export const reviewValidator = v.object({
+  round: v.number(),
+  state: oneOf(["waiting", "picturing", "mending", "done", "failed"]),
+  /** What the reviewer changed, in words for the owner. */
+  changes: v.array(v.string()),
+});
 const color = oneOf(COLOR_NAMES);
+const beatsOf = <Part extends string>(parts: Record<Part, unknown>) => v.optional(v.array(v.object({ at: v.number(), part: oneOf(partsOf(parts)), to: v.number(), pace: oneOf(PACES), repeats: v.number() })));
 export const storyValidator = v.object({
   title: v.string(),
   characters: v.array(v.object({
@@ -30,11 +47,11 @@ export const storyValidator = v.object({
     text: v.string(),
     highlight: v.string(),
     shots: v.array(v.object({
-      startWord: v.number(), place: v.string(), framing: oneOf(FRAMINGS), hitWord: v.number(), sticker: v.string(), crowd: v.boolean(),
-      cast: v.array(v.object({ who: v.string(), action: oneOf(ACTIONS), mood: oneOf(MOODS), holds: v.string(), effect: oneOf(EFFECTS), pileOf: v.string(), level: v.number(), levelAfter: v.number() })),
-      exhibits: v.array(v.object({ thing: v.string(), motion: oneOf(MOTIONS), onTop: v.boolean() })),
+      startWord: v.number(), place: v.string(), framing: oneOf(FRAMINGS), hitWord: v.number(), sticker: v.string(), crowd: v.boolean(), camera: beatsOf(CAMERA_PARTS),
+      cast: v.array(v.object({ who: v.string(), action: oneOf(ACTIONS), mood: oneOf(MOODS), holds: v.string(), says: v.optional(v.string()), effect: oneOf(EFFECTS), pileOf: v.string(), level: v.number(), levelAfter: v.number(), moodAfter: v.optional(oneOf(MOODS)), beats: beatsOf(BODY_PARTS) })),
+      exhibits: v.array(v.object({ thing: v.string(), motion: oneOf(MOTIONS), onTop: v.boolean(), beats: beatsOf(THING_PARTS) })),
     })),
   })),
 });
 /** Everything that can be true of a reel, in the order it usually happens. */
-export const stageValidator = oneOf(["writing", "script", "queued", "recording", "drawing", "finishing", "done", "failed"] as const);
+export const stageValidator = oneOf(["writing", "script", "reviewing", "queued", "recording", "drawing", "finishing", "done", "failed"] as const);

@@ -11,16 +11,16 @@
 - **Partner stack:** convex, daytona, assemblyai, workos
 - **Convex features:** schema, indexes, queries, mutations, actions, scheduler, file storage, components, HTTP actions, typed environment variables
 - **Auth:** WorkOS AuthKit (development environment)
-- **AI models:** openai/gpt-5-mini (scripts), Deepgram Flux and AssemblyAI (voices), Deepgram nova-3 (word times)
+- **AI models:** openai/gpt-5.2 (scripts, shot plans and shot reviews), Deepgram Flux and AssemblyAI (voices), Deepgram nova-3 (word times)
 - **Started:** 2026-12-22T06:04:03Z
-- **Last updated:** 2026-12-22T12:01:19Z
+- **Last updated:** 2026-12-22T16:35:13Z
 
 ## Partner evidence
 
 Convex, Daytona and AssemblyAI made a complete reel together in the cloud: a dog-walking
 promo narrated by an AssemblyAI voice, with all seven checks passed.
 
-- **Convex:** reel queue, live progress, script writing and storage of previews (`convex/schema.ts`, `convex/reels.ts`, `convex/writer.ts`)
+- **Convex:** reel queue, live progress, script writing and storage of previews (`convex/schema.ts`, `convex/reels.ts`, `convex/writer/`)
 - **Daytona:** render machines that draw and join each reel (`convex/production.ts`, `scripts/publish-machines.ts`)
 - **AssemblyAI:** four narrators, with a time for every word (`convex/voice/assemblyai.ts`, `public/voices/`)
 - **WorkOS:** AuthKit sign-in, required to make a reel (`convex/auth.config.ts`, `proxy.ts`, `components/ConvexClientProvider.tsx`)
@@ -110,3 +110,31 @@ a 22 second Blocky Toon reel started from the command line finished on the live 
 2 minutes 19 seconds with all checks passed. It answers at https://oddtown.arshankaudinya.com, and
 Vercel's own address leads there (`next.config.ts`). Sign-in uses the WorkOS test environment for now.
 Published the code at https://github.com/ArshanKaudinya/odd-town.
+
+Reworked how reels move, because every one of them had moved alike. Each style now has its own way
+of acting (`render/src/styles/*/manner.ts`): mood sets the tempo, posture, light and camera, and
+the writer can choreograph single joints and objects to a spoken word (`render/src/story-spec.ts`,
+`render/src/director.ts`).
+
+Rebuilt the writer as separate steps (`convex/writer/`): five angles, a draft, a read-through that
+mends or cuts lines, and a shot plan. More options let people choose how long it thinks, how many
+times the shots are reviewed, the length and the tone (`components/MoreOptions.tsx`). A review draws
+test pictures of every shot on a cloud machine, has a model look at them, and fixes the plan
+(`convex/editing.ts`). Any text can be pasted, up to a whole script. A 272-word story came back word
+for word with its least important lines left out, and the page says when that happens
+(`convex/writer/script.ts`, with tests).
+
+Added a connector so people can write and direct a reel from their own Claude (`app/mcp/route.ts`,
+`lib/connector/`, `convex/connector.ts`). Tests cover who gets in. Signing in from a real Claude has
+not been tested, and the settings page only offers it once the sign-in service allows it.
+
+Split making a reel into short steps after a one-minute reel finished 37 seconds before Convex would
+have stopped it (`convex/studio.ts`, `convex/production.ts`). Recording, drawing each stretch and
+joining are now separate jobs in one queue, each tried again by itself if a machine fails. Tests
+cover the queue, the joining, and a leftover machine reporting for a try that already failed.
+Remade the same idea in Cartoon 3D and Paper Blocks and a pasted story in Blocky Toon on the
+development backend. All of them passed every check.
+
+Put this version live on the production backend, its render machines and the website. Then used the
+live site itself, signed in, to write a script and make a reel from it: an 18 second Cartoon 3D reel
+with one shot review, finished 5 minutes after pressing "Make the reel" with all seven checks passed.

@@ -24,4 +24,5 @@ await encodeFrames(renderer, from, to, out, async (frame) => {
   const progress: ChunkProgress = { frame, framesDone, preview: small.toBuffer("image/jpeg", 70).toString("base64") };
   console.log(JSON.stringify(progress));
 });
-await renderer.close();
+/** The video is written, so nothing is worth waiting for: closing the browser politely can hang, and exiting ends it too. */
+process.exit();

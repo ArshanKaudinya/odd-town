@@ -4,7 +4,7 @@ import { scaled } from "../../design/block.ts";
 import type { GroundDesign, PlaceDesign } from "../../design/place.ts";
 import { noise } from "../../geometry.ts";
 import { addBlocks } from "./blocks.ts";
-import { UNITS } from "./figure.ts";
+import { UNITS } from "./proportions.ts";
 import { canvasTexture, painted } from "./kit.ts";
 
 const TILE = 512;

@@ -1,163 +1,75 @@
-/** Six-block people with drawn faces. Ported from roblox-reels (MIT), see THIRD_PARTY_NOTICES.md. */
+/** Block people: a torso, a head and four stiff limbs, with a hinge in each arm. Ported from roblox-reels (MIT), see THIRD_PARTY_NOTICES.md. */
 import * as THREE from "three";
-import { COLORS } from "../../colors.ts";
+import { COLORS, inkOn } from "../../colors.ts";
 import { scaled } from "../../design/block.ts";
-import { bodyBlocks, headBlocks, headTopOf } from "../../design/costume.ts";
+import { bodyBlocks, headBlocks } from "../../design/costume.ts";
 import { faceSpotOf, type ThingDesign } from "../../design/thing.ts";
 import type { Performer } from "../../director.ts";
-import type { Physique, Role } from "../../pose.ts";
-import type { Character, Mood } from "../../story-spec.ts";
+import type { Role } from "../../pose.ts";
+import type { Character } from "../../story-spec.ts";
 import { addBlocks } from "./blocks.ts";
-import { box, boxGeometry, canvasTexture, ink, INK, painted, toon } from "./kit.ts";
+import { createFace } from "./face.ts";
+import { box, boxGeometry, INK, ink, paintedFace, solid, toon } from "./kit.ts";
+import { ARM, BLOCKY_PHYSIQUE, HEAD, HIP, LEG, legLengthOf, NECK, UNITS } from "./proportions.ts";
 
-/** This look is modelled in its own units; the director works in smaller ones. */
-export const UNITS = 3.05;
+export { BLOCKY_PHYSIQUE };
 
-type Mouth = "line" | "smile" | "big" | "smirk" | "o" | "frown";
-interface FaceDesign { readonly brow: readonly [inner: number, outer: number]; readonly mouth: Mouth; readonly eye: number; readonly heavyLids?: boolean; readonly drop?: "sweat" | "tear" }
-const FACES: Record<Mood, FaceDesign> = {
-  calm: { brow: [0, 0], mouth: "line", eye: 1 },
-  happy: { brow: [-4, 0], mouth: "smile", eye: 1 },
-  proud: { brow: [-10, -4], mouth: "smirk", eye: 1, heavyLids: true },
-  sly: { brow: [6, -6], mouth: "smirk", eye: 0.9, heavyLids: true },
-  delighted: { brow: [-8, -2], mouth: "big", eye: 1.05 },
-  shocked: { brow: [-16, -16], mouth: "o", eye: 1.25 },
-  worried: { brow: [-14, 8], mouth: "frown", eye: 1.05, drop: "sweat" },
-  scared: { brow: [-20, 4], mouth: "o", eye: 1.3, drop: "sweat" },
-  sad: { brow: [-14, 8], mouth: "frown", eye: 0.95, drop: "tear" },
-  angry: { brow: [16, -8], mouth: "frown", eye: 0.95 },
-  tired: { brow: [2, 4], mouth: "line", eye: 0.95, heavyLids: true },
-};
-interface FaceState { /** Behind the face, or nothing for a face worn by a living thing. */ readonly skin: string; readonly mood: Mood; readonly talking: boolean; readonly blinking: boolean; readonly gazeX: number; readonly gazeY: number }
+/** Limbs of a living thing are thinner, so that the thing itself stays the star. */
+const THIN = 0.6;
+const HAND = 0.5;
+/** The sleeve starts a little above the shoulder joint. */
+const SHOULDER_CAP = 0.1;
+const HINGE = new THREE.CylinderGeometry(0.5, 0.5, 1, 18).rotateZ(Math.PI / 2);
+/** Straighter than this, the hinge is hidden inside the sleeve. */
+const BENT = 0.06;
 
-const FACE = 256;
-const drawFace = (g: CanvasRenderingContext2D, { skin, mood, talking, blinking, gazeX, gazeY }: FaceState) => {
-  const { brow, mouth, eye, heavyLids, drop } = FACES[mood];
-  const px = gazeX * 7;
-  const py = gazeY * -9;
-  if (skin) {
-    g.fillStyle = skin;
-    g.fillRect(0, 0, FACE, FACE);
+class Arm {
+  readonly root = new THREE.Group();
+  private readonly forearm = new THREE.Group();
+  private readonly hinge: THREE.Mesh;
+
+  constructor(sleeve: string, skin: string, width: number, depth: number) {
+    const half = ARM.length / 2;
+    this.root.rotation.order = "ZXY";
+    box(this.root, width, half + SHOULDER_CAP, depth, sleeve, 0, (SHOULDER_CAP - half) / 2, 0);
+    this.forearm.position.y = -half;
+    box(this.forearm, width, half, depth, sleeve, 0, -half / 2, 0);
+    box(this.forearm, width + 0.01, HAND, depth + 0.01, skin, 0, HAND / 2 - half - 0.005, 0, false);
+    this.hinge = solid(this.root, HINGE, [1, 1, 1], sleeve, 0, -half, 0);
+    this.hinge.scale.set(width * 0.99, depth * 0.99, depth * 0.99);
+    this.root.add(this.forearm);
   }
-  g.fillStyle = g.strokeStyle = INK;
-  g.lineCap = g.lineJoin = "round";
-  const curve = (width: number, draw: () => void) => {
-    g.lineWidth = width;
-    g.beginPath();
-    draw();
-    g.stroke();
-  };
-  for (const [side, x] of [[1, 86], [-1, 170]] as const) {
-    const y = 112;
-    if (blinking) curve(9, () => { g.moveTo(x - 16, y + 4); g.quadraticCurveTo(x, y + 12, x + 16, y + 4); });
-    else {
-      g.beginPath();
-      g.ellipse(x + px, y + py, 14 * eye, 21 * eye, 0, 0, Math.PI * 2);
-      g.fill();
-      g.fillStyle = "#ffffff";
-      g.beginPath();
-      g.arc(x + px - 4, y + py - 8, 4.5, 0, Math.PI * 2);
-      g.fill();
-      if (heavyLids) {
-        if (skin) g.fillStyle = skin;
-        else g.globalCompositeOperation = "destination-out";
-        g.fillRect(x - 24, y + py - 30, 48, 20);
-        g.globalCompositeOperation = "source-over";
-        curve(6, () => { g.moveTo(x - 17, y + py - 10); g.lineTo(x + 17, y + py - 10); });
-      }
-      g.fillStyle = INK;
-    }
-    const inner = 72 + brow[0];
-    const outer = 72 + brow[1];
-    g.beginPath();
-    g.moveTo(x - 22 * side, outer);
-    g.lineTo(x + 18 * side, inner);
-    g.lineTo(x + 18 * side, inner + 11);
-    g.lineTo(x - 22 * side, outer + 11);
-    g.fill();
-  }
-  const y = 178;
-  const drawMouth: Record<Mouth | "talk", () => void> = {
-    line: () => curve(9, () => { g.moveTo(104, y); g.lineTo(152, y); }),
-    smile: () => curve(9, () => { g.moveTo(96, y - 6); g.quadraticCurveTo(128, y + 22, 160, y - 6); }),
-    smirk: () => curve(9, () => { g.moveTo(100, y + 2); g.quadraticCurveTo(140, y + 10, 162, y - 12); }),
-    frown: () => curve(9, () => { g.moveTo(100, y + 10); g.quadraticCurveTo(128, y - 10, 156, y + 10); }),
-    o: () => { g.beginPath(); g.ellipse(128, y + 4, 16, 22, 0, 0, Math.PI * 2); g.fill(); },
-    big: () => {
-      g.beginPath();
-      g.moveTo(90, y - 14);
-      g.lineTo(166, y - 14);
-      g.quadraticCurveTo(164, y + 30, 128, y + 32);
-      g.quadraticCurveTo(92, y + 30, 90, y - 14);
-      g.fill();
-      g.fillStyle = "#ffffff";
-      g.fillRect(98, y - 10, 60, 10);
-    },
-    talk: () => {
-      g.beginPath();
-      g.ellipse(128, y + 2, 20, 17, 0, 0, Math.PI * 2);
-      g.fill();
-      g.fillStyle = "#c8495a";
-      g.beginPath();
-      g.ellipse(128, y + 10, 11, 6, 0, 0, Math.PI * 2);
-      g.fill();
-    },
-  };
-  drawMouth[talking ? "talk" : mouth]();
-  if (drop) {
-    const [dx, dy] = drop === "sweat" ? [222, 62] : [66, 138];
-    g.fillStyle = "#7cc7ff";
-    g.lineWidth = 4;
-    g.beginPath();
-    g.moveTo(dx, dy);
-    g.quadraticCurveTo(dx + 16, dy + 32, dx, dy + 38);
-    g.quadraticCurveTo(dx - 16, dy + 32, dx, dy);
-    g.fill();
-    g.stroke();
-  }
-};
-const faces = new Map<string, THREE.Texture>();
-const faceTexture = (state: FaceState) => {
-  const key = Object.values(state).join("|");
-  let texture = faces.get(key);
-  if (!texture) faces.set(key, (texture = canvasTexture(FACE, FACE, (g) => drawFace(g, state))));
-  return texture;
-};
 
-const HEAD = 1.25;
-const HIP = 2;
-export const BLOCKY_PHYSIQUE: Physique = {
-  hip: HIP / UNITS, neck: 4 / UNITS, headWidth: HEAD / UNITS, headHeight: HEAD / UNITS, shoulder: 2 / UNITS,
-  armJoint: [1.5 / UNITS, 3.9 / UNITS], armLength: 1.95 / UNITS, highestReach: 1.15, headGrowth: 0.85, crownOf: headTopOf,
-};
-/** Arms hang a hair closer than the shared rest pose. */
-const ARM_REST = 0.06;
+  pose([swing, lift]: readonly [number, number], elbow: number, side: -1 | 1) {
+    this.root.rotation.set(-Math.min(BLOCKY_PHYSIQUE.highestReach, swing), 0, side * lift);
+    this.forearm.rotation.x = -elbow;
+    this.hinge.visible = elbow > BENT;
+  }
+}
 
 export class Figure {
   readonly root = new THREE.Group();
+  /** Everything above the hips. */
+  private readonly body = new THREE.Group();
   private readonly head = new THREE.Group();
-  private readonly arms: readonly [THREE.Group, THREE.Group] = [new THREE.Group(), new THREE.Group()];
+  private readonly arms: readonly [Arm, Arm];
   private readonly legs: readonly [THREE.Group, THREE.Group] = [new THREE.Group(), new THREE.Group()];
-  private readonly face: THREE.MeshToonMaterial | THREE.MeshBasicMaterial;
-  private readonly faceSkin: string;
+  private readonly face: ReturnType<typeof createFace>;
 
   constructor({ character, build, alive }: Role) {
     const [skin, top, pants] = [COLORS[character.skin], COLORS[character.top], COLORS[character.legs]];
-    this.faceSkin = alive ? "" : skin;
-    this.face = alive ? new THREE.MeshBasicMaterial({ transparent: true }) : painted();
+    const [width, depth] = alive ? [THIN, THIN] : [LEG.width, LEG.depth];
+    this.face = createFace(alive ? { skin: "", line: inkOn(faceSpotOf(alive).color) === COLORS.white ? COLORS.white : INK } : { skin, line: INK });
+    this.arms = [new Arm(top, skin, width, depth), new Arm(top, skin, width, depth)];
     this.root.rotation.order = "YZX";
-    this.root.add(...this.legs, ...this.arms, this.head);
+    this.root.add(this.body, ...this.legs);
+    this.body.add(this.head, ...this.arms.map((arm) => arm.root));
     this.legs.forEach((leg, i) => {
-      leg.position.set(i ? 0.5 : -0.5, HIP, 0);
-      box(leg, alive ? 0.6 : 0.98, HIP, alive ? 0.6 : 1, pants, 0, -HIP / 2, 0);
+      leg.position.x = i ? LEG.x : -LEG.x;
+      box(leg, width, HIP, depth, pants, 0, -HIP / 2, 0);
     });
     const [armX, armY] = build.armJoint;
-    this.arms.forEach((arm, i) => {
-      arm.position.set((i ? armX : -armX) * UNITS, armY * UNITS, 0);
-      arm.rotation.order = "ZXY";
-      box(arm, alive ? 0.6 : 0.98, 2, alive ? 0.6 : 1, top, 0, -0.9, 0);
-      box(arm, alive ? 0.61 : 0.99, 0.5, alive ? 0.61 : 1.01, skin, 0, -1.68, 0, false);
-    });
+    this.arms.forEach(({ root }, i) => { root.position.set((i ? armX : -armX) * UNITS, armY * UNITS, 0); });
     if (alive) this.bringToLife(alive);
     else this.dress(character, skin, top);
   }
@@ -167,38 +79,42 @@ export class Figure {
     torso.position.y = HIP;
     box(torso, 2, 2, 1, top, 0, 1, 0);
     addBlocks(torso, scaled(bodyBlocks(character), 2, 2, 1));
-    this.head.position.y = 4;
+    this.head.position.y = NECK;
     const side = toon(skin);
-    const skull = new THREE.Mesh(boxGeometry(HEAD, HEAD, HEAD), [side, side, side, side, this.face, side]);
+    const skull = new THREE.Mesh(boxGeometry(HEAD, HEAD, HEAD), [side, side, side, side, paintedFace(this.face.texture), side]);
     skull.position.y = HEAD / 2;
     skull.castShadow = true;
     this.head.add(ink(skull, HEAD, HEAD, HEAD, 0.04));
     addBlocks(this.head, scaled(headBlocks(character), HEAD));
-    this.root.add(torso);
+    this.body.add(torso);
   }
 
   private bringToLife(design: ThingDesign) {
     this.head.position.y = HIP;
     addBlocks(this.head, scaled(design.blocks, UNITS));
     const { x, y, z, size } = faceSpotOf(design);
-    const mask = new THREE.Mesh(new THREE.PlaneGeometry(size * UNITS, size * UNITS), this.face);
+    const mask = new THREE.Mesh(new THREE.PlaneGeometry(size * UNITS, size * UNITS), new THREE.MeshBasicMaterial({ transparent: true, map: this.face.texture }));
     mask.position.set(x * UNITS, y * UNITS, z * UNITS + 0.05);
     this.head.add(mask);
   }
 
   perform({ pose, mood }: Performer) {
+    const wide = pose.size / Math.sqrt(1 + pose.stretch);
+    const legLength = legLengthOf(pose.crouch);
     this.root.position.set(pose.x * UNITS, pose.y * UNITS, pose.z * UNITS);
     this.root.rotation.set(pose.lean, pose.yaw, pose.roll);
-    this.root.scale.setScalar(pose.size);
+    this.root.scale.set(wide, pose.size * (1 + pose.stretch), wide);
+    this.body.position.y = legLength - HIP;
     this.head.rotation.set(pose.headPitch, pose.headYaw, pose.headRoll, "YXZ");
     this.head.scale.setScalar(pose.headScale);
-    this.arms.forEach((arm, i) => {
-      const [swing, lift] = i ? pose.rightArm : pose.leftArm;
-      arm.rotation.set(-Math.min(BLOCKY_PHYSIQUE.highestReach, swing), 0, (i ? 1 : -1) * (lift - ARM_REST));
+    this.arms[0].pose(pose.leftArm, pose.elbows[0], -1);
+    this.arms[1].pose(pose.rightArm, pose.elbows[1], 1);
+    this.legs.forEach((leg, i) => {
+      leg.position.y = legLength;
+      leg.scale.y = legLength / HIP;
+      leg.rotation.x = -pose.legs[i]!;
     });
-    this.legs.forEach((leg, i) => { leg.rotation.x = -pose.legs[i]!; });
-    const { mouthOpen, eyeOpen, gaze } = pose.expression;
-    this.face.map = faceTexture({ skin: this.faceSkin, mood, talking: mouthOpen > 0.45, blinking: eyeOpen < 0.1, gazeX: Math.round(gaze[0]), gazeY: Math.round(gaze[1]) });
+    this.face.show(pose.expression, mood);
     return this.root;
   }
 }

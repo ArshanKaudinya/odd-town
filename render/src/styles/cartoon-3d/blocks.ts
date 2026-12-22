@@ -4,11 +4,11 @@ import { inkOn } from "../../colors.ts";
 import type { Block, Matter, Panel } from "../../design/block.ts";
 import { clamp } from "../../geometry.ts";
 import { INK } from "./pen.ts";
-import { inked, outlineMaterial } from "./shading.ts";
+import { BACKGROUND, inked, outlineMaterial } from "./shading.ts";
 import { boxSolid, solidOf } from "./solids.ts";
 import type { Surface } from "./surfaces.ts";
 
-const SURFACES: Record<Matter, Surface> = { plain: "brushed", wood: "planks", leaf: "brushed", stone: "plaster", earth: "tufts", cloud: "brushed", shingle: "shingles", masonry: "bricks", wallpaper: "wallpaper" };
+const SURFACES: Record<Exclude<Matter, "wallpaper">, Surface> = { plain: "brushed", wood: "planks", leaf: "brushed", stone: "plaster", earth: "tufts", cloud: "brushed", shingle: "shingles", masonry: "bricks" };
 /** Nothing that grew or drifted is square: how much wider and taller its rounded shape is than its box. */
 const ROUNDED: Partial<Record<Matter, readonly [wider: number, taller: number]>> = { leaf: [1.24, 1.3], cloud: [1.16, 1.5], stone: [1.12, 1.35], earth: [1.3, 2.3] };
 export const rounded = (block: Block): Block => {
@@ -68,13 +68,14 @@ const signMaterial = (text: string, color: string, aspect: number) => {
   return material;
 };
 
-const standBlock = (block: Block): THREE.Mesh => {
+const standBlock = (block: Block, walls: Surface): THREE.Mesh => {
   const { width, height, depth, x, y, z, tilt, color, glow, text, panels, matter } = block;
-  const mesh = new THREE.Mesh(solidOf(block), inked(SURFACES[matter], color, glow));
+  const mesh = new THREE.Mesh(solidOf(block), inked(matter === "wallpaper" ? walls : SURFACES[matter], color, glow));
   mesh.position.set(x, y + height / 2, z);
   mesh.rotation.z = tilt;
   mesh.castShadow = height < ROOM_WALL && glow <= 0.55 && matter !== "cloud";
   mesh.receiveShadow = glow <= 0.55;
+  if (matter === "wallpaper") mesh.renderOrder = BACKGROUND;
   const thinnest = Math.min(width, height, depth);
   if (thinnest > 0.02 && glow <= 0.85 && height < ROOM_WALL) {
     const reach = clamp(0.006 + thinnest * 0.012, 0.007, 0.024);
@@ -90,5 +91,5 @@ const standBlock = (block: Block): THREE.Mesh => {
   panels.forEach((panel, i) => mesh.add(panelBox(panel, i, depth / 2)));
   return mesh;
 };
-/** One mesh per block, in the same order, so a broken thing can move them one by one. */
-export const addBlocks = (parent: THREE.Object3D, blocks: readonly Block[]) => blocks.map((block) => { const mesh = standBlock(block); parent.add(mesh); return mesh; });
+/** One mesh per block, in the same order, so a broken thing can move them one by one. `walls` is what a room is papered with. */
+export const addBlocks = (parent: THREE.Object3D, blocks: readonly Block[], walls: Surface = "wallpaper") => blocks.map((block) => { const mesh = standBlock(block, walls); parent.add(mesh); return mesh; });
