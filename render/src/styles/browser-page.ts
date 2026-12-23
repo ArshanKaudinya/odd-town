@@ -14,6 +14,9 @@ import { createBlockyWorld } from "./blocky-toon/world.ts";
 import { CARTOON_PHYSIQUE } from "./cartoon-3d/body.ts";
 import { CARTOON_MANNER } from "./cartoon-3d/manner.ts";
 import { createCartoonWorld } from "./cartoon-3d/world.ts";
+import { TOY_PHYSIQUE } from "./toy-diorama/bodies.ts";
+import { TOY_MANNER } from "./toy-diorama/manner.ts";
+import { createToyWorld } from "./toy-diorama/world.ts";
 import type { Drawing } from "./browser-style.ts";
 import type { BrowserStyle } from "../style-names.ts";
 
@@ -21,6 +24,7 @@ interface Design { readonly physique: Physique; readonly manner: Manner; readonl
 const DESIGNS: Record<BrowserStyle, Design> = {
   "cartoon-3d": { physique: CARTOON_PHYSIQUE, manner: CARTOON_MANNER, overlay: "bold", open: createCartoonWorld },
   "blocky-toon": { physique: BLOCKY_PHYSIQUE, manner: BLOCKY_MANNER, overlay: "bold", open: createBlockyWorld },
+  "toy-diorama": { physique: TOY_PHYSIQUE, manner: TOY_MANNER, overlay: "paper", open: createToyWorld },
 };
 
 const load = (style: BrowserStyle, production: Production) => {

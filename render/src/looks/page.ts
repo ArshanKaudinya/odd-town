@@ -6,13 +6,12 @@ import { HEIGHT, WIDTH } from "../timing.ts";
 import { flatStorybook } from "./flat-storybook.ts";
 import type { LookName } from "./index.ts";
 import { CAPTION_TIME } from "./moment.ts";
-import { toyDiorama } from "./toy-diorama.ts";
 import { voxelWorld } from "./voxel-world.ts";
 
 const SETS: Record<Exclude<LookName, "flat-storybook">, (renderer: THREE.WebGLRenderer) => void> = {
-  "voxel-world": voxelWorld, "toy-diorama": toyDiorama,
+  "voxel-world": voxelWorld,
 };
-const CAPTIONS: Record<LookName, OverlayLook> = { "flat-storybook": "outlined", "voxel-world": "outlined", "toy-diorama": "paper" };
+const CAPTIONS: Record<LookName, OverlayLook> = { "flat-storybook": "outlined", "voxel-world": "outlined" };
 
 const drawLook = async (name: LookName) => {
   const output = document.createElement("canvas");
