@@ -43,6 +43,9 @@ export const actedAt = (does: Act["does"], spoken: number, from: number, previou
 
 /** Longer than this, a thing beside the furniture makes sense; anything smaller belongs on it. */
 const TOO_BIG_FOR_THE_TOP = 0.65;
+/** Whoever works behind furniture up to this height stands high enough for their hands to be seen over it. */
+const LOW_ENOUGH_TO_WORK_AT = 1.2;
+const HANDS_AT = 0.58;
 const biggest = ({ beats = [] }: { readonly beats?: Exhibit["beats"] }) => Math.max(1, ...beats.filter(({ part }) => part === "size").map(({ to }) => to / 100));
 /** Someone new, so whatever happened to the last one does not matter. */
 const ARRIVALS: ReadonlySet<Exhibit["motion"]> = new Set(["pop-in", "drop-in", "slide-in"]);
@@ -94,7 +97,7 @@ export const layOutScenes = ({ story, things, shots, secondOf, extentOf, landmar
     const rank = alike.findIndex((one) => one.member.who === member.who);
     if (where === "on") return { x: onTopOf(shot.place, { design, height, forward, name }).get(member.who) ?? 0, y: height, z: forward, yaw: 0.14, partner: 1 };
     const spread = (rank - (alike.length - 1) / 2) * (2 * halfWidth + PERSONAL_SPACE);
-    if (where === "behind") return { x: spread, y: 0, z: -design.depth / 2 - 0.26, yaw: alike.length > 1 ? -0.25 * Math.sign(spread) : 0.1, partner: alike.length > 1 ? (-Math.sign(spread) as -1 | 0 | 1) : 1 };
+    if (where === "behind") return { x: spread, y: height <= LOW_ENOUGH_TO_WORK_AT ? Math.max(0, height - HANDS_AT * extentOf(member).top) : 0, z: -design.depth / 2 - 0.26, yaw: alike.length > 1 ? -0.25 * Math.sign(spread) : 0.1, partner: alike.length > 1 ? (-Math.sign(spread) as -1 | 0 | 1) : 1 };
     const side = sideIn(shot.place, member.who);
     /** Whoever shares a side stands further out. */
     const inside = alike.slice(0, rank).filter((one) => sideIn(shot.place, one.member.who) === side).reduce((sum, one) => sum + 2 * extentOf(one.member).halfWidth + PERSONAL_SPACE, 0);

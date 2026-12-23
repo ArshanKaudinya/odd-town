@@ -31,6 +31,8 @@ const SPEAKING_SECONDS = 1.3;
 const CROWD_SIZE = 3;
 /** Tall enough to look over any row of houses, whoever it is. */
 const GIANT_HEIGHT = 14.4;
+/** How far a picture of people from the waist up widens for a thing next to them. */
+const ROOM_FOR_THINGS = 1.1;
 
 /** Clear of the face, for whatever is as tall as its holder. */
 const HELD_ASIDE: Pose["leftArm"] = [0.35, 0.95];
@@ -82,6 +84,7 @@ const SURPRISES: ReadonlySet<Deed> = new Set(["push-off", "drop", "smash", "thro
 const FURTHEST_STEP = { floor: 1.1, on: 0.3, behind: 0.35 } as const;
 const [ENTER_SECONDS, LEAVE_SECONDS, JUMP_SECONDS] = [0.75, 0.9, 0.42];
 const OFFSTAGE = 2.6;
+const HAND_HEIGHT = 0.6;
 const LONGEST_HELD = 1.5;
 const LONG_IN_HAND = 0.75;
 const MOST_IN_PROFILE = 0.7;
@@ -195,7 +198,8 @@ export const createDirector = (production: Production, physique: Physique, manne
       const to = endOf(item);
       const from = start.holder ? to : start;
       const half = (design.width * growth * (bodies.length ? 0.85 : 1)) / 2;
-      return { left: Math.min(from.x, to.x) - half, right: Math.max(from.x, to.x) + half, top: from.y + design.height * growth, bottom: waisted ? (perch ? perch - 0.08 : bodies.length ? 0.1 : 0) : 0, leaving: !!exhibit && LEAVING.has(exhibit.motion) };
+      const [furthestLeft, furthestRight] = waisted && people.length ? [Math.min(...people.map(({ left }) => left)) - ROOM_FOR_THINGS, Math.max(...people.map(({ right }) => right)) + ROOM_FOR_THINGS] : [-Infinity, Infinity];
+      return { left: Math.max(furthestLeft, Math.min(from.x, to.x) - half), right: Math.min(furthestRight, Math.max(from.x, to.x) + half), top: from.y + design.height * growth, bottom: waisted ? (perch ? perch - 0.08 : bodies.length ? 0.1 : 0) : 0, leaving: !!exhibit && LEAVING.has(exhibit.motion) };
     });
     const furniture: Extents[] = centre && !(waisted && people.length) ? [{ left: -centre.design.width / 2, right: centre.design.width / 2, top: centre.design.height, bottom: 0, leaving: false }] : [];
     const boxAround = (extents: readonly Extents[]) => ({ left: Math.min(-reach, ...extents.map((e) => e.left)) , right: Math.max(reach, ...extents.map((e) => e.right)), top: Math.max(...extents.map((e) => e.top)), bottom: Math.min(...extents.map((e) => e.bottom)) });
@@ -377,7 +381,7 @@ export const createDirector = (production: Production, physique: Physique, manne
     const i = scene.timed.shot.cast.findIndex((member) => member.who === who);
     const { x, y, z } = scene.spots[i] ?? { x: 0, y: 0, z: 0 };
     const top = i < 0 ? 1 : extentOf(scene.timed.shot.cast[i]!).top;
-    return [x + gripSideOf(scene, who, t) * 0.25 * top, y + 0.5 * top, z + 0.2];
+    return [x + gripSideOf(scene, who, t) * 0.25 * top, y + HAND_HEIGHT * top, z + 0.2];
   };
 
   /** Nobody speaks before they have come in. */

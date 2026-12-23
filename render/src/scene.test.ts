@@ -81,6 +81,18 @@ test("somebody who comes in does not also run on the spot", () => {
   assert.equal(story.lines[0]!.shots[0]!.cast[1]!.action, "stand");
 });
 
+test("a close-up with a bubble, or of a thing in a hand, is of the person", () => {
+  const focusWith = (member: Partial<CastMember>) => tale({ ...shot([], [{ ...cat, ...member }]), framing: "close", focus: "cake" }).lines[0]!.shots[0]!.focus;
+  assert.equal(focusWith({ says: "Oops." }), "cat");
+  assert.equal(focusWith({ holds: "cake" }), "cat");
+  assert.equal(focusWith({}), "cake");
+});
+
+test("somebody short still reaches over the furniture they work behind", () => {
+  const [behind] = laidOut(tale(shot([], [{ ...cat, where: "behind" }])));
+  assert.ok(behind!.spots[0]!.y + 0.58 >= behind!.centre!.height - 0.001);
+});
+
 test("scenery can be looked at but not picked up", () => {
   const problemsWith = (does: Act["does"]) => storyProblems(tale(shot([act(does, "fridge")]))).filter((problem) => problem.includes("fridge"));
   assert.equal(problemsWith("look-at").length, 0);

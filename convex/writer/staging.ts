@@ -96,6 +96,7 @@ Shots. Words are numbered from 0. Each line has 1 to ${LIMITS.shotsPerLine} shot
 What makes a reel good:
 - The picture shows what the line says while it says it, and somebody who hears nothing can still follow it. Film the picture you were given. Nobody can climb onto, ride or carry a person, and nobody can wear a thing. When a picture asks for something that no act can do, find the nearest thing that people here can do with real objects.
 - One story in one place: a want, an attempt, a consequence, a last look. Each shot follows from the one before it.
+- The first picture shows whoever the reel is about, already in the middle of the trouble. The last one shows their face.
 - Cause and effect: show the hand, then the fall, then the face. After an act, give somebody a close-up to react in.
 - Change the framing from shot to shot. Go close on the thing that matters just before something happens to it.
 - Never have somebody only stand and talk. If nobody in the line does anything, let them look at, hold or touch the thing it is about.

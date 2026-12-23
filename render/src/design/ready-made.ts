@@ -163,7 +163,7 @@ const RECIPES: Record<ReadyMade, Build> = {
 /** How long the longest side of a small thing is, in metres: a little larger than life, so that it reads on a phone. Everything else is drawn true to size. */
 const LONGEST_SIDE: Partial<Record<ReadyMade, number>> = {
   cup: 0.24, glass: 0.26, plate: 0.36, bowl: 0.34, pan: 0.62, egg: 0.14, spoon: 0.26, cake: 0.42, pizza: 0.5, coin: 0.18, key: 0.24, letter: 0.36, book: 0.38, phone: 0.28, laptop: 0.52,
-  "money-bag": 0.46, gift: 0.46, ball: 0.27, trophy: 0.5, "light-bulb": 0.26, heart: 0.36, bottle: 0.38, vase: 0.5, hammer: 0.46, clock: 0.7,
+  "money-bag": 0.46, gift: 0.46, ball: 0.27, trophy: 0.5, "light-bulb": 0.26, heart: 0.36, bottle: 0.38, vase: 0.5, hammer: 0.46, clock: 0.7, board: 1.7,
 };
 export const readyMade = (name: ReadyMade, color: string | undefined, text: string) => {
   const blocks = RECIPES[name](color, text);
@@ -172,7 +172,7 @@ export const readyMade = (name: ReadyMade, color: string | undefined, text: stri
   const { left, right, bottom, top } = boundsOf(blocks);
   return scaled(blocks, longest / Math.max(right - left, top - bottom));
 };
-const SMALL_ENOUGH: ReadonlySet<ReadyMade> = new Set([...(Object.keys(LONGEST_SIDE) as ReadyMade[]).filter((name) => name !== "clock"), "tv", "crate", "broom", "umbrella", "flowers"]);
+const SMALL_ENOUGH: ReadonlySet<ReadyMade> = new Set([...(Object.keys(LONGEST_SIDE) as ReadyMade[]).filter((name) => name !== "clock" && name !== "board"), "tv", "crate", "broom", "umbrella", "flowers"]);
 /** Whether somebody could put it on a table. */
 export const isPortable = (name: ReadyMade) => SMALL_ENOUGH.has(name);
 /** What is laid down rather than stood on its end. */

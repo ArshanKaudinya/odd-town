@@ -333,6 +333,8 @@ const settled = (story: Story): Story => ({
         const place = story.places.find(({ id }) => id === shot.place);
         const cast = shot.cast.slice(0, LIMITS.castPerShot);
         const present = (name: string) => cast.some(({ who }) => who === name);
+        /** A bubble needs a face, and so does a thing in somebody's hand. */
+        const closeUpOf = (focus: string) => (cast.find(({ says }) => says?.trim()) ?? cast.find(({ holds }) => holds && holds === focus))?.who ?? focus;
         /** Whatever somebody handles is here, whether or not anybody said so. */
         const inHands = new Set(shot.cast.map(({ holds }) => holds));
         const handled = [...new Set((shot.acts ?? []).filter(({ who }) => present(who)).map(({ thing }) => thing))].filter((thing) => thing && thingNamed(story, thing) && isLoose(story, thing)
@@ -348,7 +350,7 @@ const settled = (story: Story): Story => ({
         const canTake = ({ does, thing, to }: Act) => !to || present(to) || (does === "throw" && to !== thing && (inPlace.has(to) || exhibits.some((one) => one.thing === to) || !!place?.things.some((one) => one.thing === to)));
         return {
           ...shot, exhibits,
-          focus: shot.focus ?? "",
+          focus: shot.framing === "close" ? closeUpOf(shot.focus ?? "") : shot.focus ?? "",
           acts: (shot.acts ?? []).filter((act) => present(act.who) && (!DEEDS_TO_THINGS.has(act.does) || act.thing) && canTake(act))
             .slice(0, LIMITS.actsPerShot).map((act) => ({ ...act, at: nearest(act.at, startWord, lastWord) })).sort((a, b) => a.at - b.at),
           camera: tidiedBeats(shot.camera, CAMERA_PARTS, startWord, lastWord), sticker: speaker >= 0 ? "" : fitting(shot.sticker, LIMITS.sticker), hitWord: nearest(shot.hitWord, startWord, lastWord),

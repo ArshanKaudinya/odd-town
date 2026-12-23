@@ -13,7 +13,7 @@
 - **Auth:** WorkOS AuthKit (development environment)
 - **AI models:** openai/gpt-5.2 (scripts, shot plans and shot reviews), Gemini (trials during development), Deepgram Flux and AssemblyAI (voices), Deepgram nova-3 (word times)
 - **Started:** 2026-12-22T06:04:03Z
-- **Last updated:** 2026-12-23T12:21:16Z
+- **Last updated:** 2026-12-23T14:00:19Z
 
 ## Partner evidence
 
@@ -166,3 +166,9 @@ shots (`render/src/scene.ts`, `render/src/journey.ts`, `render/src/reach.ts`). R
 their real sizes. The planner and the shot reviewer were rewritten to match (`convex/writer/`), and
 trials on a developer's machine can ask Gemini instead (`convex/writer/ask.ts`). Checked with test
 pictures of five planned reels in three styles, and with 12 new tests.
+
+Put the new staging live and made a 35 second Cartoon 3D reel with it on the live site, about ten
+minutes from pressing "Make the reel". It showed three camera faults, now fixed with tests: a close-up
+of a thing in somebody's hand is of the person holding it, a wide thing no longer pushes the camera far
+back, and a close-up with a speech bubble shows the face that speaks (`render/src/director.ts`,
+`render/src/story-spec.ts`).
