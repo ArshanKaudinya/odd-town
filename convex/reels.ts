@@ -1,6 +1,6 @@
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
-import { rewriteLine, storyProblems, wordsOf } from "../render/src/story-spec.ts";
+import { rewriteLine, storyProblems, wordsOf, type Story } from "../render/src/story-spec.ts";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalQuery, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { spend } from "./allowance";
@@ -23,7 +23,13 @@ const ownReel = async (ctx: QueryCtx, id: Id<"reels">, visitor: string) => {
   if (!reel || reel.owner !== (await currentOwner(ctx, visitor))) throw new ConvexError("This reel belongs to someone else.");
   return reel;
 };
-export const editableReel = async (ctx: MutationCtx, id: Id<"reels">, visitor: string) => {
+/** A reel whose script may still be thrown away and written again. */
+export const rewritableReel = async (ctx: MutationCtx, id: Id<"reels">, visitor: string) => {
+  const reel = await ownReel(ctx, id, visitor);
+  if (reel.stage !== "script" && reel.stage !== "failed") throw new ConvexError("This reel can’t be rewritten right now.");
+  return reel;
+};
+const editableReel = async (ctx: MutationCtx, id: Id<"reels">, visitor: string) => {
   const reel = await ownReel(ctx, id, visitor);
   if (reel.stage !== "script" && !(reel.stage === "failed" && reel.story)) throw new ConvexError("This reel can’t be changed right now.");
   return reel;
@@ -63,8 +69,7 @@ export const create = mutation({
 export const rewrite = mutation({
   args: { visitor: v.string(), reelId: v.id("reels"), idea: v.optional(v.string()), options: v.optional(optionsValidator) },
   handler: async (ctx, { visitor, reelId, idea, options }) => {
-    const reel = await ownReel(ctx, reelId, visitor);
-    if (reel.stage !== "script" && reel.stage !== "failed") throw new ConvexError("This reel can’t be rewritten right now.");
+    const reel = await rewritableReel(ctx, reelId, visitor);
     const wording = checkIdea(idea ?? reel.idea);
     await spend(ctx, reel.owner, "script");
     const wanted = options ?? reel.options ?? USUAL_OPTIONS;
@@ -130,6 +135,9 @@ export const copy = mutation({
   },
 });
 
+/** The words of a story. How they are filmed stays on the server. */
+const scriptOf = ({ title, lines }: Story) => ({ title, lines: lines.map(({ text }) => ({ text })) });
+
 /** Anyone with the link may watch; only the owner may change anything. The address comes from a link, so it may be anything. */
 export const watch = query({
   args: { visitor: v.string(), address: v.string() },
@@ -142,7 +150,7 @@ export const watch = query({
     const chunks = await chunksOf(ctx, reelId);
     const previews = await ctx.db.query("previews").withIndex("by_reel_and_frame", (q) => q.eq("reelId", reelId)).take(PREVIEWS_AT_MOST);
     return {
-      id: reelId, mine, title: headingOf(reel, mine), style, narrator, options, stage, story, writing, review: review && { round: review.round, state: review.state }, frames, lineStarts, ...linksTo(reel),
+      id: reelId, mine, title: headingOf(reel, mine), style, narrator, options, stage, story: story && scriptOf(story), writing, review: review && { round: review.round, state: review.state }, frames, lineStarts, ...linksTo(reel),
       forOwner: mine ? { idea, problem, facts, shortened, reviewChanges: review?.changes ?? [] } : null,
       ahead: stage === "queued" ? (await ctx.db.query("reels").withIndex("by_stage_and_queuedAt", (q) => q.eq("stage", "queued").lt("queuedAt", reel.queuedAt)).take(50)).length : 0,
       chunks: chunks.map(({ frames, framesDone }) => ({ frames, framesDone })),

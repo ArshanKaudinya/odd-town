@@ -31,6 +31,9 @@ export type Length = (typeof LENGTHS)[number]["id"];
 export type Tone = (typeof TONES)[number]["id"];
 export interface Options { readonly care: Care; readonly review: Review; readonly length: Length; readonly tone: Tone }
 
+/** Characters for saying what is seen during one line, when somebody else wrote the script. */
+export const PICTURE_LENGTH = 400;
+
 /** What a reel gets when nobody chose anything, including reels made before there was a choice. */
 export const USUAL_OPTIONS: Options = { care: "careful", review: "once", length: "medium", tone: "deadpan" };
 

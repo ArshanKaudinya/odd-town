@@ -2,8 +2,8 @@ import { createMcpHandler, getOAuthProtectedResourceMetadataUrl, requireBearerAu
 import { authKitVerifier, connectorAddress } from "@/lib/connector/access";
 import { buildConnector } from "@/lib/connector/tools";
 
-/** Test pictures of every shot take the longest. */
-export const maxDuration = 300;
+/** Waiting for a reel takes the longest. */
+export const maxDuration = 60;
 
 const connector = createMcpHandler(({ authInfo }) => buildConnector(authInfo!.token));
 

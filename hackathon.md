@@ -13,7 +13,7 @@
 - **Auth:** WorkOS AuthKit (development environment)
 - **AI models:** openai/gpt-5.2 (scripts, shot plans and shot reviews), Deepgram Flux and AssemblyAI (voices), Deepgram nova-3 (word times)
 - **Started:** 2026-12-22T06:04:03Z
-- **Last updated:** 2026-12-22T16:35:13Z
+- **Last updated:** 2026-12-23T09:39:17Z
 
 ## Partner evidence
 
@@ -124,7 +124,7 @@ test pictures of every shot on a cloud machine, has a model look at them, and fi
 for word with its least important lines left out, and the page says when that happens
 (`convex/writer/script.ts`, with tests).
 
-Added a connector so people can write and direct a reel from their own Claude (`app/mcp/route.ts`,
+Added a connector so people can write a reel from their own Claude (`app/mcp/route.ts`,
 `lib/connector/`, `convex/connector.ts`). Tests cover who gets in. Signing in from a real Claude has
 not been tested, and the settings page only offers it once the sign-in service allows it.
 
@@ -138,3 +138,12 @@ development backend. All of them passed every check.
 Put this version live on the production backend, its render machines and the website. Then used the
 live site itself, signed in, to write a script and make a reel from it: an 18 second Cartoon 3D reel
 with one shot review, finished 5 minutes after pressing "Make the reel" with all seven checks passed.
+
+Narrowed the connector so that a person's Claude hands in only the words and what is seen meanwhile.
+The shots are planned on our side (`convex/connector.ts`), and a test fails if any of our writing or
+directing rules reaches what Claude is told (`lib/connector/tools.test.ts`). Reel pages now receive
+the words of a story, not its staging (`convex/reels.ts`).
+
+Linked the website's host to this repository. Once the host holds a production deploy key, a push to
+`main` runs the tests, rebuilds the render machines if they changed, and updates the backend and the
+website together (`vercel.json`). That key is not there yet, so this version was put live by hand.

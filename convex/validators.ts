@@ -10,7 +10,8 @@ const oneOf = <T extends string>(values: readonly T[]) => v.union(...values.map(
 export const styleValidator = oneOf(STYLES);
 const idsOf = <T extends string>(choices: readonly { readonly id: T }[]) => oneOf(choices.map(({ id }) => id));
 export const narratorValidator = idsOf(NARRATORS);
-export const optionsValidator = v.object({ care: idsOf(CARES), review: idsOf(REVIEWS), length: idsOf(LENGTHS), tone: idsOf(TONES) });
+export const toneValidator = idsOf(TONES);
+export const optionsValidator = v.object({ care: idsOf(CARES), review: idsOf(REVIEWS), length: idsOf(LENGTHS), tone: toneValidator });
 export const writingStepValidator = oneOf(WRITING_STEPS);
 export const factValidator = v.object({ text: v.string(), url: v.string() });
 /** What one step of the writing hands to the next. */

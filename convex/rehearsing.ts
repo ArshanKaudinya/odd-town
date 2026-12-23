@@ -1,11 +1,8 @@
 "use node";
 /** Test pictures: what every shot will look like, before anything is recorded or drawn in full. */
-import { v } from "convex/values";
 import { layOut, VOICE_RATE } from "../render/src/narration.ts";
 import { wordsOf, type Story } from "../render/src/story-spec.ts";
 import type { Style } from "../render/src/style-names.ts";
-import { internal } from "./_generated/api";
-import { action } from "./_generated/server";
 import { HOME, runLines, twice, withMachine, withMachines } from "./machines";
 
 const SECONDS_PER_WORD = 0.38;
@@ -29,15 +26,3 @@ export const picturesOf = (story: Story, style: Style) => withMachines((client) 
   for (let shot = 1; shot <= shots; shot++) pictures.push(await machine.fs.downloadFile(`${HOME}/shot-${shot}.jpg`));
   return pictures;
 })));
-
-/** Pictures of a saved story for whoever staged it, named by the line and shot they show. */
-export const pictureShots = action({
-  args: { reelId: v.id("reels") },
-  returns: v.array(v.object({ line: v.number(), shot: v.number(), picture: v.bytes() })),
-  handler: async (ctx, { reelId }): Promise<{ line: number; shot: number; picture: ArrayBuffer }[]> => {
-    const { story, style } = await ctx.runMutation(internal.connector.bookRehearsal, { reelId });
-    const pictures = await picturesOf(story, style);
-    const shots = story.lines.flatMap(({ shots }, line) => shots.map((_, shot) => ({ line, shot })));
-    return shots.map((place, i) => ({ ...place, picture: new Uint8Array(pictures[i]!).buffer }));
-  },
-});

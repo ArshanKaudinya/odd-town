@@ -8,6 +8,7 @@ import { untilNextModelRequest } from "./pacing";
 import { notesValidator, storyValidator, writingStepValidator } from "./validators";
 import { planFor, stepAfter, takeStep, type Notes } from "./writer";
 import { GaveUpError } from "./writer/ask";
+import type { Script } from "./writer/script";
 
 /** The first wait is long enough for the gateway's one-minute request limit to clear. */
 const writers = new Workpool(components.writers, { maxParallelism: 3, retryActionsByDefault: true, defaultRetryBehavior: { maxAttempts: 3, initialBackoffMs: 30_000, base: 2 } });
@@ -32,6 +33,9 @@ export const startWriting = async (ctx: MutationCtx, reelId: Id<"reels">, option
   const notes = { rejected };
   await goTo(ctx, reelId, planFor(options, notes)[0]!, notes, options);
 };
+
+/** For a script that somebody else has finished: all that is left is to plan its shots. */
+export const startStaging = (ctx: MutationCtx, reelId: Id<"reels">, options: Options, script: Script) => goTo(ctx, reelId, "staging", { script }, options);
 
 /** Goes on from the step that failed, with everything that was worked out before it. */
 export const carryOn = (ctx: MutationCtx, reelId: Id<"reels">, options: Options, { step, notes }: NonNullable<Doc<"reels">["unfinished"]>) => goTo(ctx, reelId, step, notes, options);

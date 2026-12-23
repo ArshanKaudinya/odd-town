@@ -34,7 +34,7 @@ const everyScript = `Every script:
 - Never invent facts about real people, prices, claims, reviews or awards. Keep it fine for children.`;
 
 /** How a script is written, whoever writes it. */
-export const scriptRules = (options: Options) => {
+const scriptRules = (options: Options) => {
   const { seconds, words, lines } = lengthOf(options);
   return `- The tone: ${TONE_BRIEFS[options.tone].script}
 - Line 1 is a claim or event so odd that people stay, in under 10 words. No greeting, no question, no "imagine", no "meet", no "did you know".
@@ -110,6 +110,7 @@ const changedLines = (lines: Script["lines"], pasted: string) => {
 export const scriptProblems = ({ source, title, lines }: Script, pasted: string) => {
   const words = wordsIn(lines);
   return [
+    ...(title ? [] : ["The title is missing."]),
     ...(title.length > LIMITS.title ? [`The title is longer than ${LIMITS.title} characters.`] : []),
     ...(lines.length < LIMITS.lines[0] || lines.length > LIMITS.lines[1] ? [`There are ${lines.length} lines; there must be ${range(LIMITS.lines)}.`] : []),
     ...(words < LIMITS.words[0] || words > MOST_WORDS ? [`There are ${words} words; there must be ${range(LIMITS.words)}.`] : []),

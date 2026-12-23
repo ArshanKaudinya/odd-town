@@ -112,7 +112,8 @@ test("lines can be reworded, added and removed", async () => {
   await site.mutation(api.reels.saveScript, { visitor: ADA, reelId, lines });
   const saved = (await site.query(api.reels.watch, { visitor: ADA, address: reelId }))!.story!.lines;
   expect(saved.map(({ text }) => text)).toEqual(lines.map(({ text }) => wordsOf(text).join(" ")));
-  expect(saved.at(-1)!.shots[0]!.place).toBe(story.lines.at(-2)!.shots[0]!.place);
+  const filmed = (await site.run((ctx) => ctx.db.get("reels", reelId)))!.story!.lines;
+  expect(filmed.at(-1)!.shots[0]!.place).toBe(story.lines.at(-2)!.shots[0]!.place);
 });
 
 test("a script that cannot be filmed is refused and the old one stays", async () => {
@@ -122,7 +123,7 @@ test("a script that cannot be filmed is refused and the old one stays", async ()
   await expect(save([])).rejects.toThrow();
   await expect(save([{ text: "", from: 0 }, ...asWritten.slice(1)])).rejects.toThrow();
   await expect(save([...asWritten, { text: "From nowhere.", from: 99 }])).rejects.toThrow("Reload the page");
-  expect((await site.query(api.reels.watch, { visitor: ADA, address: reelId }))!.story).toEqual(story);
+  expect((await site.query(api.reels.watch, { visitor: ADA, address: reelId }))!.story).toEqual({ title: story.title, lines: story.lines.map(({ text }) => ({ text })) });
 });
 
 test("a script that failed can be tried again with new wording", async () => {
