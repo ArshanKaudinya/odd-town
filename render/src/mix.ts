@@ -55,6 +55,8 @@ export const mixSound = ({ story, timing }: Production, voiceFile: string, out: 
     pop: (at, p) => paint(at, 0.09, (t) => 0.22 * sweep(380 * p, 980 * p, 0.09)(t) * Math.exp(-22 * t) * Math.min(1, t * 400)),
     step: (at, p) => paint(at, 0.06, (t) => 0.12 * wave(170 * p, t) * Math.exp(-60 * t)),
     rattle: (at) => paint(at, 0.35, (t) => 0.05 * wave(310, t) * Math.max(0, wave(24, t)) * Math.sin((Math.PI * t) / 0.35)),
+    tap: (at, p) => paint(at, 0.08, (t) => 0.2 * wave(620 * p, t) * Math.exp(-70 * t) + 0.08 * wave(1900 * p, t) * Math.exp(-90 * t)),
+    smash: (at, p) => paint(at, 0.7, (t) => 0.2 * (noise(t * 9001) * 2 - 1) * Math.exp(-26 * t) + [2300, 3170, 4090, 5230].reduce((sum, ring, i) => sum + 0.05 * wave(ring * p, t) * (t > i * 0.045 ? Math.exp(-12 * (t - i * 0.045)) : 0), 0)),
     rise: (at) => paint(at, 1.3, (t) => 0.26 * sweep(48, 150, 1.3)(t) * Math.min(1, t * 6) * Math.exp(-1.2 * t)),
   };
   for (const { at, sound, pitch } of soundEvents({ story, timing })) play[sound](at, pitch);

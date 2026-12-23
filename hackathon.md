@@ -11,9 +11,9 @@
 - **Partner stack:** convex, daytona, assemblyai, workos
 - **Convex features:** schema, indexes, queries, mutations, actions, scheduler, file storage, components, HTTP actions, typed environment variables
 - **Auth:** WorkOS AuthKit (development environment)
-- **AI models:** openai/gpt-5.2 (scripts, shot plans and shot reviews), Deepgram Flux and AssemblyAI (voices), Deepgram nova-3 (word times)
+- **AI models:** openai/gpt-5.2 (scripts, shot plans and shot reviews), Gemini (trials during development), Deepgram Flux and AssemblyAI (voices), Deepgram nova-3 (word times)
 - **Started:** 2026-12-22T06:04:03Z
-- **Last updated:** 2026-12-23T10:02:32Z
+- **Last updated:** 2026-12-23T12:21:16Z
 
 ## Partner evidence
 
@@ -125,8 +125,8 @@ for word with its least important lines left out, and the page says when that ha
 (`convex/writer/script.ts`, with tests).
 
 Added a connector so people can write a reel from their own Claude (`app/mcp/route.ts`,
-`lib/connector/`, `convex/connector.ts`). Tests cover who gets in. Signing in from a real Claude has
-not been tested, and the settings page only offers it once the sign-in service allows it.
+`lib/connector/`, `convex/connector.ts`). Tests cover who gets in. Signing in from a real Claude had
+not been tested at that point, and the settings page only offers it once the sign-in service allows it.
 
 Split making a reel into short steps after a one-minute reel finished 37 seconds before Convex would
 have stopped it (`convex/studio.ts`, `convex/production.ts`). Recording, drawing each stretch and
@@ -150,5 +150,19 @@ website together (`vercel.json`). That key is not there yet, so this version was
 
 The deploy key is now with the website's host, and the sign-in service now accepts Claude. The
 settings page also says who can add the connector on a Team or Enterprise plan, links to the page
-where an owner does it, and gives the steps by hand (`components/ClaudeConnection.tsx`). Signing in
-from a real Claude is still untested.
+where an owner does it, and gives the steps by hand (`components/ClaudeConnection.tsx`).
+
+Made the first reel from a real Claude, on the live site: Claude Code signed in, handed in a 13 line
+script, had its shots planned and followed it until a 38 second Cartoon 3D video was ready, 9 minutes
+after saving the script. Everything it was sent was read afterwards: progress and links, no shot plan.
+The connector no longer asks Claude to keep a line open for tool changes that never come
+(`lib/connector/tools.ts`, with a test).
+
+Rebuilt how scenes are staged. A place now has one piece of furniture everything happens at, with a
+few loose things on it, and the shot plan says plainly who does what to which thing on which word:
+tap, push off, pick up, give, throw, look at. The engine works out the rest: where everybody stands,
+how an arm reaches, how a glass slides, falls and breaks, and that the shards are still there in later
+shots (`render/src/scene.ts`, `render/src/journey.ts`, `render/src/reach.ts`). Ready-made things have
+their real sizes. The planner and the shot reviewer were rewritten to match (`convex/writer/`), and
+trials on a developer's machine can ask Gemini instead (`convex/writer/ask.ts`). Checked with test
+pictures of five planned reels in three styles, and with 12 new tests.

@@ -1,5 +1,6 @@
 /** Turns what a story says about a thing into solids any style can draw. */
 import { COLORS } from "../colors.ts";
+import { noise } from "../geometry.ts";
 import { thingNamed, type Piece, type Story } from "../story-spec.ts";
 import { block, boundsOf, box, moved, scaled, type Block } from "./block.ts";
 import { readyMade } from "./ready-made.ts";
@@ -32,6 +33,35 @@ export const createThings = (story: Pick<Story, "things">) => {
   };
 };
 export type Things = ReturnType<typeof createThings>;
+
+const SHARDS_AT_LEAST = 8;
+const shards = new WeakMap<ThingDesign, ThingDesign>();
+/** The same thing cut into enough pieces to shatter convincingly, none of them too small to see. */
+export const shattered = (design: ThingDesign): ThingDesign => {
+  let cutUp = shards.get(design);
+  if (!cutUp) {
+    const biggest = [...design.blocks].sort((a, b) => b.width * b.height - a.width * a.height).slice(0, SHARDS_AT_LEAST);
+    const each = Math.max(1, Math.ceil(SHARDS_AT_LEAST / biggest.length));
+    const size = Math.max(design.width, design.height);
+    const blocks = design.blocks.length >= SHARDS_AT_LEAST ? design.blocks : biggest.flatMap((b, k) => Array.from({ length: each }, (_, i): Block => {
+      const seed = k * 17 + i;
+      const [width, height] = [size * (0.3 + 0.25 * noise(seed)), size * (0.2 + 0.2 * noise(seed + 5))];
+      return { ...b, shape: "box", facing: "up", tilt: 0, text: "", panels: [], width, height, depth: size * 0.1, x: b.x + (noise(seed + 2) - 0.5) * b.width, y: b.y + ((i + 0.5) / each) * b.height * 0.8, z: b.z + (noise(seed + 3) - 0.5) * b.depth };
+    }));
+    shards.set(design, (cutUp = { ...design, blocks }));
+  }
+  return cutUp;
+};
+
+/** The same furniture, built to another width. */
+export const resized = (design: ThingDesign, width: number): ThingDesign => {
+  const known = otherWidths.get(design) ?? new Map<number, ThingDesign>();
+  otherWidths.set(design, known);
+  const other = known.get(width) ?? designOf(design.name, scaled(design.blocks, width / design.width, 1, 1));
+  known.set(width, other);
+  return other;
+};
+const otherWidths = new WeakMap<ThingDesign, Map<number, ThingDesign>>();
 
 const alive = new WeakMap<ThingDesign, ThingDesign>();
 /** A thing at the size of a head and torso, ready to be given arms, legs and a face. */

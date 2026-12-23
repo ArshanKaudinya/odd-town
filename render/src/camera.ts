@@ -21,6 +21,7 @@ const FOV = 45;
 const FOCAL = HEIGHT / 2 / Math.tan((FOV * Math.PI) / 360);
 const USABLE_WIDTH = WIDTH - 2 * 60;
 const LOWEST_EYE = 0.35;
+const NEAREST = 0.9;
 const FARTHEST = 27;
 
 /** A quick jolt closer as the hit word lands. */
@@ -33,7 +34,7 @@ const ANGLES = [0.14, -0.2, 0.22, -0.11, 0.3, -0.28];
 export const frameSubject = (framing: Exclude<Framing, "giant">, subject: Subject, shotIndex: number, progress: number, sinceHit: number): Camera => {
   const { topPixel, bottomPixel, elevation, push } = LENSES[framing];
   const pixelsPerUnit = Math.min((bottomPixel - topPixel) / (subject.top - subject.bottom), USABLE_WIDTH / (2 * subject.halfWidth));
-  const distance = clamp(FOCAL / pixelsPerUnit, 1.6, FARTHEST) * (1 - smooth(progress) * push) * (1 - PUNCH * smooth(sinceHit / PUNCH_SECONDS));
+  const distance = clamp(FOCAL / pixelsPerUnit, NEAREST, FARTHEST) * (1 - smooth(progress) * push) * (1 - PUNCH * smooth(sinceHit / PUNCH_SECONDS));
   const middlePixel = (topPixel + bottomPixel) / 2;
   const target: Vec3 = [subject.x, (subject.top + subject.bottom) / 2 - (HEIGHT / 2 - middlePixel) / pixelsPerUnit, subject.z];
   const azimuth = ANGLES[shotIndex % ANGLES.length]!;
@@ -82,15 +83,18 @@ export interface Head { readonly at: Vec3; readonly radius: number }
 const FACE_WINDOW = { left: 40, right: WIDTH - 40, top: 230, bottom: 1290 } as const;
 const shifted = (low: number, high: number, [from, to]: Vec2) => (high - low > to - from ? (low + high - from - to) / 2 : Math.min(0, low - from) + Math.max(0, high - to));
 
-export const keepingInSight = (camera: Camera, heads: readonly Head[]): Camera => {
+/** `others` only have to stay between the sides; a caption or a face may well be above or below them. */
+export const keepingInSight = (camera: Camera, heads: readonly Head[], others: readonly Head[] = []): Camera => {
   if (!heads.length) return camera;
   const { eye, target, fovDegrees } = camera;
   const forward = normalize(sub(target, eye));
   const right = normalize(cross(forward, [0, 1, 0]));
   const up = cross(right, forward);
   const focal = HEIGHT / 2 / Math.tan((fovDegrees * Math.PI) / 360);
-  const seen = heads.map(({ at, radius }) => { const away = sub(at, eye); return { x: dot(away, right), y: dot(away, up), depth: dot(away, forward), radius }; });
-  const spread = (axis: "x" | "y") => [Math.min(...seen.map((h) => h[axis] - h.radius)), Math.max(...seen.map((h) => h[axis] + h.radius))] as const;
+  const seenFrom = ({ at, radius }: Head) => { const away = sub(at, eye); return { x: dot(away, right), y: dot(away, up), depth: dot(away, forward), radius }; };
+  const faces = heads.map(seenFrom);
+  const seen = [...faces, ...others.map(seenFrom)];
+  const spread = (axis: "x" | "y") => { const counted = axis === "x" ? seen : faces; return [Math.min(...counted.map((h) => h[axis] - h.radius)), Math.max(...counted.map((h) => h[axis] + h.radius))] as const; };
   const [[left, rightmost], [lowest, highest]] = [spread("x"), spread("y")];
   const nearest = Math.min(...seen.map(({ depth }) => depth));
   const needed = focal * Math.max((rightmost - left) / (FACE_WINDOW.right - FACE_WINDOW.left), (highest - lowest) / (FACE_WINDOW.bottom - FACE_WINDOW.top));

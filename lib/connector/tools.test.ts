@@ -35,6 +35,11 @@ test("nothing of how we write and direct is told to anybody's Claude", async () 
   expect(secrets.filter((secret) => told.includes(JSON.stringify(secret).slice(1, -1)))).toEqual([]);
 });
 
+test("Claude is not asked to keep listening for new tools", async () => {
+  const { capabilities } = await ask("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } });
+  expect(capabilities.tools).toEqual({ listChanged: false });
+});
+
 test("a saved script leads to its page, and problems come back as something to fix", async () => {
   vi.mocked(fetchMutation).mockResolvedValueOnce({ saved: "reel1", problems: [] });
   expect((await use("save_script", script)).content[0].text).toContain("https://oddtown.test/reels/reel1");

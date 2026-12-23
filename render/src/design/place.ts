@@ -10,7 +10,9 @@ export interface SkyDesign { readonly top: string; readonly low: string; /** Mul
 export interface GroundDesign { readonly color: string; readonly detail: string; readonly pattern: "slabs" | "checks" | "planks" | "tufts" | "grit" | "ripples" | "plain" }
 /** Solids that drift or sway as time passes. */
 export interface Living { readonly blocks: readonly Block[]; readonly at: (t: number) => Vec3 }
-export interface PlaceDesign { readonly id: string; /** Where passers-by walk: a clear strip between the cast and whatever stands behind them. */ readonly lane: number; /** Where a giant stands: behind the nearest ring of the horizon, in front of the next. */ readonly giantAt: number; readonly sky: SkyDesign; readonly ground: GroundDesign; readonly blocks: readonly Block[]; readonly living: readonly Living[] }
+/** Something that stands or hangs in a place: its middle, and its size. */
+export interface Landmark { readonly at: Vec3; readonly width: number; readonly height: number; readonly depth: number }
+export interface PlaceDesign { readonly id: string; /** The scenery by name, for whoever looks at it or touches it. */ readonly landmarks: ReadonlyMap<string, Landmark>; /** Where passers-by walk: a clear strip between the cast and whatever stands behind them. */ readonly lane: number; /** Where a giant stands: behind the nearest ring of the horizon, in front of the next. */ readonly giantAt: number; readonly sky: SkyDesign; readonly ground: GroundDesign; readonly blocks: readonly Block[]; readonly living: readonly Living[] }
 
 const SKY_DESIGNS: Record<Sky, SkyDesign> = {
   day: { top: "#3e7fd2", low: "#b8d0ec" }, sunset: { top: "#6d5aa8", low: "#ffbe86", tint: "#ffe6d2" }, night: { top: "#1b2a6b", low: "#5a6cb4", tint: "#b3bdf2" },
@@ -111,21 +113,29 @@ export const buildPlace = (place: Place, things: Things): PlaceDesign => {
   const back = Math.min(ROOM.back, (far.length ? farBack : behindFront - deepest(behind)) - 0.1);
   const heaven = place.indoors ? { blocks: [], living: [] } : heavens(place.sky);
   const wallXs = inARow(wall, 0.6);
+  const aboveXs = inARow(above, 1.2);
+  const hungAt = ({ height }: ThingDesign) => Math.max(1.75, 2.6 - height / 2);
+  const floatsAt = (i: number): Vec3 => [aboveXs[i]!, place.indoors ? 3 : 5.2 + (i % 2) * 1.2, place.indoors ? -2.6 : farBack - 1.5];
+  const landmarks = new Map([
+    ...([[far, inARow(far, 0.6), farFront], [behind, behindCast(behind), behindFront], [beside, flanking(beside), besideFront]] as const).flatMap(([row, xs, front]) => row.map((design, i) => [design, [xs[i]!, design.height / 2, front - design.depth / 2]] as const)),
+    ...wall.map((design, i) => [design, [wallXs[i]!, hungAt(design) + design.height / 2, back + design.depth / 2 + 0.02]] as const),
+    ...above.map((design, i) => [design, floatsAt(i)] as const),
+  ].map(([{ name, width, height, depth }, at]): [string, Landmark] => [name, { at, width, height, depth }]));
 
   return {
-    id: place.id, lane, giantAt: horizon - GIANT_STEP,
+    id: place.id, landmarks, lane, giantAt: horizon - GIANT_STEP,
     sky: place.indoors ? { top: shade(C[place.wall], 0.9), low: C[place.wall], tint: place.sky === "night" ? "#cdd0f2" : undefined } : SKY_DESIGNS[place.sky],
     ground: GROUND_DESIGNS[place.ground],
     blocks: [
       ...(place.indoors ? room(C[place.wall], back) : HORIZONS[place.backdrop](horizon)),
       ...heaven.blocks,
       ...standing(beside, flanking(beside), besideFront), ...standing(behind, behindCast(behind), behindFront), ...standing(far, inARow(far, 0.6), farFront),
-      ...wall.flatMap(({ blocks, height, depth }, i) => moved(blocks, wallXs[i]!, Math.max(1.75, 2.6 - height / 2), back + depth / 2 + 0.02)),
+      ...wall.flatMap((design, i) => moved(design.blocks, wallXs[i]!, hungAt(design), back + design.depth / 2 + 0.02)),
     ],
     living: [
       ...heaven.living,
       ...(!place.indoors && place.backdrop === "sea" ? [bobbing(boat("#c0563f", 1.1), [-4, 0.02, horizon - 5], 0.12, 0.07, 0), bobbing(boat("#f2c230", 1.1), [3.4, 0.02, horizon - 11], -0.1, 0.07, 2)] : []),
-      ...above.map(({ blocks }, i) => bobbing(scaled(blocks, 1.4), [inARow(above, 1.2)[i]!, place.indoors ? 3 : 5.2 + (i % 2) * 1.2, place.indoors ? -2.6 : farBack - 1.5], 0, 0.12, i * 2)),
+      ...above.map(({ blocks }, i) => bobbing(scaled(blocks, 1.4), floatsAt(i), 0, 0.12, i * 2)),
     ],
   };
 };

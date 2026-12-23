@@ -12,7 +12,7 @@ const options = { ...USUAL_OPTIONS, care: chosen.care.id, length: chosen.length.
 let notes: Notes = {};
 for (let step: WritingStep | undefined = planFor(options, notes)[0]; step; step = stepAfter(step, planFor(options, notes))) {
   const started = performance.now();
-  notes = await takeStep(step, { idea, style, options }, notes, process.env.AI_GATEWAY_API_KEY!);
+  notes = await takeStep(step, { idea, style, options }, notes, { gateway: process.env.AI_GATEWAY_API_KEY!, gemini: process.env.GEMINI_API_KEY });
   const { facts, angle, script } = notes;
   console.log(`\n${step}: ${((performance.now() - started) / 1000).toFixed(0)} s`);
   if (step === "research") console.log(facts);

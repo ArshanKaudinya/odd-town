@@ -37,9 +37,11 @@ export const move = (motion: Motion, moment: Moment): Movement => {
 /** Where one block of a broken thing has flown, relative to where it belongs. */
 export const fragmentAt = (block: Block, index: number, seconds: number): Pick<Block, "x" | "y" | "z" | "tilt"> => {
   if (seconds <= 0) return block;
-  const outward = Math.sign(block.x || noise(index) - 0.5) * (0.8 + noise(index) * 1.6);
+  /** Splinters of a glass stay near where it fell; planks fly. */
+  const force = clamp(3.2 * Math.max(block.width, block.height, block.depth), 0.3, 1);
+  const outward = force * Math.sign(block.x || noise(index) - 0.5) * (0.8 + noise(index) * 1.6);
   return {
-    x: block.x + outward * Math.min(seconds, 0.7), z: block.z + (noise(index + 9) - 0.2) * Math.min(seconds, 0.7),
-    y: Math.max(0, block.y + (2 + noise(index + 5) * 2.2) * seconds - 5.5 * seconds * seconds), tilt: block.tilt + (noise(index + 3) - 0.5) * 9 * Math.min(seconds, 0.7),
+    x: block.x + outward * Math.min(seconds, 0.7), z: block.z + force * (noise(index + 9) - 0.2) * 1.6 * Math.min(seconds, 0.7),
+    y: Math.max(0, block.y + force * (2 + noise(index + 5) * 2.2) * seconds - 5.5 * seconds * seconds), tilt: block.tilt + (noise(index + 3) - 0.5) * 9 * Math.min(seconds, 0.7),
   };
 };

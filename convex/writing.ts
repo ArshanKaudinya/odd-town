@@ -47,7 +47,7 @@ export const writeStep = internalAction({
     if (!reel) return;
     const { idea, style, options = USUAL_OPTIONS } = reel;
     try {
-      const { story, ...next } = await takeStep(step, { idea, style, options }, notes, env.AI_GATEWAY_API_KEY);
+      const { story, ...next } = await takeStep(step, { idea, style, options }, notes, { gateway: env.AI_GATEWAY_API_KEY });
       await ctx.runMutation(internal.writing.stepWritten, { reelId, step, notes: next, story });
     } catch (error) {
       if (error instanceof GaveUpError) throw new NonRetryableError(error.message);

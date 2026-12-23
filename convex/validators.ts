@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import { COLOR_NAMES } from "../render/src/colors.ts";
-import { ACTIONS, BACKDROPS, BODY_PARTS, CAMERA_PARTS, EFFECTS, FACE_WEAR, FACINGS, FRAMINGS, GROUNDS, HAIR, HATS, MOODS, MOTIONS, OUTFITS, PACES, partsOf, READY_MADE, ROWS, SHAPES, SKIES, SPECIES, THING_PARTS } from "../render/src/story-spec.ts";
+import { ACTIONS, BACKDROPS, BODY_PARTS, CAMERA_PARTS, DEEDS, EFFECTS, FACE_WEAR, FACINGS, FRAMINGS, GROUNDS, HAIR, HATS, MOODS, MOTIONS, OUTFITS, PACES, partsOf, READY_MADE, ROWS, SHAPES, SKIES, SPECIES, THING_PARTS, WHERES } from "../render/src/story-spec.ts";
 import { STYLES } from "../render/src/style-names.ts";
 import { NARRATORS } from "./narrators";
 import { CARES, LENGTHS, REVIEWS, TONES, WRITING_STEPS } from "./options";
@@ -39,18 +39,21 @@ export const storyValidator = v.object({
       shape: oneOf(SHAPES), color, width: v.number(), height: v.number(), depth: v.number(), x: v.number(), y: v.number(), z: v.number(),
       facing: oneOf(FACINGS), tilt: v.number(), text: v.string(),
     })),
+    breaks: v.optional(v.boolean()),
   })),
   places: v.array(v.object({
     id: v.string(), indoors: v.boolean(), sky: oneOf(SKIES), ground: oneOf(GROUNDS), wall: color, backdrop: oneOf(BACKDROPS),
     things: v.array(v.object({ thing: v.string(), row: oneOf(ROWS) })),
+    centre: v.optional(v.string()), props: v.optional(v.array(v.string())),
   })),
   lines: v.array(v.object({
     text: v.string(),
     highlight: v.string(),
     shots: v.array(v.object({
-      startWord: v.number(), place: v.string(), framing: oneOf(FRAMINGS), hitWord: v.number(), sticker: v.string(), crowd: v.boolean(), camera: beatsOf(CAMERA_PARTS),
-      cast: v.array(v.object({ who: v.string(), action: oneOf(ACTIONS), mood: oneOf(MOODS), holds: v.string(), says: v.optional(v.string()), effect: oneOf(EFFECTS), pileOf: v.string(), level: v.number(), levelAfter: v.number(), moodAfter: v.optional(oneOf(MOODS)), beats: beatsOf(BODY_PARTS) })),
+      startWord: v.number(), place: v.string(), framing: oneOf(FRAMINGS), hitWord: v.number(), sticker: v.string(), crowd: v.boolean(), focus: v.optional(v.string()), camera: beatsOf(CAMERA_PARTS),
+      cast: v.array(v.object({ who: v.string(), where: v.optional(oneOf(WHERES)), action: oneOf(ACTIONS), mood: oneOf(MOODS), holds: v.string(), says: v.optional(v.string()), effect: oneOf(EFFECTS), pileOf: v.string(), level: v.number(), levelAfter: v.number(), moodAfter: v.optional(oneOf(MOODS)), beats: beatsOf(BODY_PARTS) })),
       exhibits: v.array(v.object({ thing: v.string(), motion: oneOf(MOTIONS), onTop: v.boolean(), beats: beatsOf(THING_PARTS) })),
+      acts: v.optional(v.array(v.object({ at: v.number(), who: v.string(), does: oneOf(DEEDS), thing: v.string(), to: v.string() }))),
     })),
   })),
 });

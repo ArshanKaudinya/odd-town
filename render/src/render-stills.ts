@@ -2,7 +2,8 @@
 import { createCanvas } from "@napi-rs/canvas";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { timedShots, type Production } from "./production.ts";
+import { timedShots, type Production, type TimedShot } from "./production.ts";
+import { actedAt } from "./scene.ts";
 import { isStyle, STYLES } from "./style-names.ts";
 import { createRenderer } from "./styles/index.ts";
 import { FPS, HEIGHT, WIDTH } from "./timing.ts";
@@ -10,7 +11,18 @@ import { FPS, HEIGHT, WIDTH } from "./timing.ts";
 const [style = "", productionFile = "", out = ""] = process.argv.slice(2);
 if (!isStyle(style) || !out) throw new Error(`usage: render-stills.ts <${STYLES.join("|")}> <production.json> <out.jpg>`);
 const production: Production = JSON.parse(readFileSync(productionFile, "utf8"));
-const frames = timedShots(production).flatMap(({ from, until, hitAt }) => [(from + hitAt) / 2, Math.min(until - 0.05, hitAt + 0.55)]).map((t) => Math.round(t * FPS));
+/** The moment a hand lands on something, if any does. */
+const touchedAt = ({ line, from, until, shot }: TimedShot) => {
+  const act = shot.acts?.find(({ does, thing }) => thing && does !== "look-at");
+  return act && Math.min(until - 0.05, actedAt(act.does, production.timing.lines[line]!.words[act.at]!.start, from) + 0.05);
+};
+/** Halfway to the hit, or as something is touched; then once all of it has happened. */
+const momentsOf = (timed: TimedShot) => {
+  const { from, until, hitAt } = timed;
+  const touched = touchedAt(timed);
+  return [touched ?? (from + hitAt) / 2, Math.min(until - 0.05, Math.max(hitAt + 0.55, (touched ?? 0) + 1))];
+};
+const frames = timedShots(production).flatMap(momentsOf).map((t) => Math.round(t * FPS));
 const columns = Math.min(8, frames.length);
 const w = WIDTH / 4;
 const h = HEIGHT / 4;

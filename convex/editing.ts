@@ -20,7 +20,7 @@ export const reviewReel = internalAction({
 
     await ctx.runMutation(internal.studio.reviewReached, { reelId, round, state: "mending" });
     try {
-      await ctx.runMutation(internal.studio.roundReviewed, { reelId, round, ...(await reviewShots(story, style, options, pictures, env.AI_GATEWAY_API_KEY)) });
+      await ctx.runMutation(internal.studio.roundReviewed, { reelId, round, ...(await reviewShots(story, style, options, pictures, { gateway: env.AI_GATEWAY_API_KEY })) });
     } catch (error) {
       if (error instanceof GaveUpError) throw new NonRetryableError(error.message);
       throw error;

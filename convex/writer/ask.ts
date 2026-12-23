@@ -1,3 +1,4 @@
+import { createGoogle } from "@ai-sdk/google";
 import { createGateway, generateText, Output, type ToolSet, type UserContent } from "ai";
 import type { z } from "zod";
 
@@ -10,6 +11,10 @@ const PATIENCE_MS = 200_000;
 /** The model kept getting it wrong, so asking the same thing again would not help. */
 export class GaveUpError extends Error {}
 
+/** With a Gemini key, one model of Google's answers everything that needs no tools. That is only for trials on our own machines: with a free key, Google may read whatever is sent. */
+export interface ModelKeys { readonly gateway: string; readonly gemini?: string }
+const TRIAL_MODEL = "gemini-helium";
+
 interface Question<Schema extends z.ZodType> {
   readonly model: string;
   /** How long the model thinks before it answers. Without it, these models do not think at all. */
@@ -20,11 +25,11 @@ interface Question<Schema extends z.ZodType> {
   readonly tools?: (gateway: ReturnType<typeof createGateway>) => ToolSet;
 }
 
-export const ask = async <Schema extends z.ZodType>(apiKey: string, { model, effort, system, content, answer, tools }: Question<Schema>) => {
-  const gateway = createGateway({ apiKey });
+export const ask = async <Schema extends z.ZodType>(keys: ModelKeys, { model, effort, system, content, answer, tools }: Question<Schema>) => {
+  const gateway = createGateway({ apiKey: keys.gateway });
   const { output, toolResults } = await generateText({
-    model: gateway(model), maxRetries: RETRIES, timeout: PATIENCE_MS, system, messages: [{ role: "user", content }], output: Output.object({ schema: answer }), tools: tools?.(gateway),
-    providerOptions: effort && { openai: { reasoningEffort: effort } },
+    model: keys.gemini && !tools ? createGoogle({ apiKey: keys.gemini })(TRIAL_MODEL) : gateway(model), maxRetries: RETRIES, timeout: PATIENCE_MS, system, messages: [{ role: "user", content }], output: Output.object({ schema: answer }), tools: tools?.(gateway),
+    providerOptions: effort && { openai: { reasoningEffort: effort }, google: { thinkingConfig: { thinkingLevel: effort } } },
   });
   return { answer: output as z.infer<Schema>, toolResults };
 };

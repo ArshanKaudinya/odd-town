@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ask } from "./ask.ts";
+import { ask, type ModelKeys } from "./ask.ts";
 import { ideaIn, type Brief, type Fact } from "./brief.ts";
 
 /** Finding and copying facts is careful work, not clever work. */
@@ -22,8 +22,8 @@ const pagesIn = (results: readonly { readonly output?: unknown }[]) => new Set(r
 }));
 
 /** Only facts from pages the search really returned are kept. */
-export const lookUp = async (brief: Brief, apiKey: string): Promise<Fact[]> => {
-  const { answer, toolResults } = await ask(apiKey, {
+export const lookUp = async (brief: Brief, keys: ModelKeys): Promise<Fact[]> => {
+  const { answer, toolResults } = await ask(keys, {
     model: RESEARCHER, system: RESEARCH_BRIEF, content: ideaIn(brief), answer: findingsSchema,
     tools: ({ tools }) => ({ search: tools.perplexitySearch({ maxResults: 6 }) }),
   });

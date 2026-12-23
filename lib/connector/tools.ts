@@ -45,6 +45,8 @@ const pageOf = (id: string) => new URL(`/reels/${id}`, connectorAddress()).href;
 
 export const buildConnector = (token: string) => {
   const connector = new McpServer({ name: PRODUCT.name, version: "1.0.0" }, {
+    /** The tools never change while Claude is connected, so it need not keep a line open to hear about it. */
+    capabilities: { tools: { listChanged: false } },
     instructions: `${PRODUCT.name} turns a script into a cartoon reel: a tall 1080p video with a narrator, characters, music and sound. You write the script with the person. ${PRODUCT.name} plans the shots, records the voice and draws it.`,
   });
 

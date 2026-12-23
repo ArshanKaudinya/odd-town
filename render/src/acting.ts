@@ -30,7 +30,7 @@ export interface Cue {
 }
 type Acting = { readonly pose?: Partial<Pose>; readonly face?: Partial<Expression> };
 
-const cycle = (t: number, speed: number, reach: number): Partial<Pose> => {
+export const striding = (t: number, speed: number, reach: number): Partial<Pose> => {
   const swing = Math.sin(t * speed) * reach;
   return { legs: [swing, -swing], leftArm: [-swing * 0.8, 0.12], rightArm: [swing * 0.8, 0.12], y: Math.abs(Math.cos(t * speed)) * 0.05 * reach };
 };
@@ -48,7 +48,7 @@ const ACTING: Record<Action, (cue: Cue) => Acting> = {
   }),
   "walk-in": ({ t, since }) => {
     const arrived = smooth(since / 0.8);
-    return { pose: { ...cycle(t, 11, 0.55 * (1 - arrived)), x: lerp(-2.2, 0, arrived) } };
+    return { pose: { ...striding(t, 11, 0.55 * (1 - arrived)), x: lerp(-2.2, 0, arrived) } };
   },
   whisper: ({ t, seed, partner }) => ({
     pose: { ...nearArm(partner, [2.35, 0.05]), headRoll: -partner * 0.1, headYaw: partner * 0.3 },
@@ -62,11 +62,11 @@ const ACTING: Record<Action, (cue: Cue) => Acting> = {
   cheer: ({ t, seed }) => ({ pose: { leftArm: [0.15, 2.45 + Math.sin(t * 12) * 0.22], rightArm: [0.15, 2.45 + Math.sin(t * 12 + 1) * 0.22], y: Math.abs(Math.sin(t * 7 + seed)) * 0.16 } }),
   panic: ({ t, seed }) => ({ pose: { leftArm: [0.2, 2.25 + Math.sin(t * 21) * 0.4], rightArm: [0.2, 2.25 + Math.sin(t * 21 + 2) * 0.4], legs: apart(Math.sin(t * 17 + seed) * 0.45), headYaw: Math.sin(t * 8) * 0.3, y: Math.abs(Math.sin(t * 17)) * 0.05 }, face: { mouthOpen: 0.8 } }),
   think: ({ t }) => ({ pose: { rightArm: [2.05, -0.12], leftArm: [0.55, 0.05], headRoll: 0.1 + Math.sin(t * 1.7) * 0.04 }, face: { gaze: [Math.sin(t * 1.3), 0.8], browRaise: 0.6 } }),
-  run: ({ t, since }) => ({ pose: { ...cycle(t, 17, 0.85), x: -0.5 + Math.min(1.1, since * 0.55), lean: 0.12 } }),
+  run: ({ t, since }) => ({ pose: { ...striding(t, 17, 0.85), x: -0.5 + Math.min(1.1, since * 0.55), lean: 0.12 } }),
   wave: ({ t }) => ({ pose: { rightArm: [0.1, 2.4 + Math.sin(t * 13) * 0.35], leftArm: [0, 0.12] } }),
   "look-up": ({ t }) => ({ pose: { headPitch: -0.32, leftArm: [0, 0.25 + Math.sin(t * 2) * 0.05], rightArm: [0, 0.25] }, face: { gaze: [0, 1] } }),
   sulk: ({ t }) => ({ pose: { headPitch: 0.2, headRoll: Math.sin(t * 1.2) * 0.05, lean: 0.07, leftArm: [0.12, 0.02], rightArm: [0.12, 0.02] }, face: { gaze: [0, -0.8], eyeOpen: 0.7 } }),
-  walk: ({ t, since }) => ({ pose: { ...cycle(t, 10, 0.5), x: -0.35 + Math.min(0.7, since * 0.25) } }),
+  walk: ({ t, since }) => ({ pose: { ...striding(t, 10, 0.5), x: -0.35 + Math.min(0.7, since * 0.25) } }),
   present: ({ t, since, partner }) => ({ pose: nearArm(partner, [lerp(0, 0.9, spring(since)) + Math.sin(t * 3) * 0.05, 0.75]), face: { gaze: [partner * 0.5, 0] } }),
   clap: ({ t }) => { const k = Math.abs(Math.sin(t * 11)); return { pose: { leftArm: [1.1, -0.1 - 0.3 * k], rightArm: [1.1, -0.1 - 0.3 * k], y: k * 0.03 } }; },
   jump: ({ t, seed }) => { const k = Math.abs(Math.sin(t * 5 + seed)); return { pose: { leftArm: [0.1, 0.4 + 1.6 * k], rightArm: [0.1, 0.4 + 1.6 * k], y: k * 0.55, legs: apart(0.35 * k) } }; },

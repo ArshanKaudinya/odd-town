@@ -22,8 +22,8 @@ test("a review replaces the shots and places it names and keeps every spoken wor
 });
 
 test("a thing that a review replaces everywhere makes room for the new one", () => {
-  const old = story.lines.flatMap(({ shots }) => shots.flatMap(({ exhibits }) => exhibits))[0]!.thing;
-  const added = { id: "new-thing", base: "crate", color: "red", text: "", pieces: [] } as const;
+  const old = "mug";
+  const added = { id: "new-thing", base: "crate", color: "red", text: "", breaks: false, pieces: [] } as const;
   const swapped = <Named,>(value: Named): Named => JSON.parse(JSON.stringify(value).replaceAll(`"${old}"`, `"${added.id}"`));
   const lines = story.lines.map(({ highlight, shots }, l) => ({ line: l + 1, highlight, shots: swapped(shots) })) as unknown as Parameters<typeof mended>[1]["lines"];
   const after = mended(story, { ...nothing, characters: swapped(story.characters), things: [{ ...added, pieces: [] }], places: swapped(story.places), lines });

@@ -3,6 +3,7 @@
  * of words, simple solids and movement written as beats. It never contains code, so any story that passes `storyProblems` can be filmed.
  */
 import type { Color } from "./colors.ts";
+import { isPortable } from "./design/ready-made.ts";
 
 export const SPECIES = ["person", "cat", "dog", "fox", "rabbit", "bear", "mouse", "pig", "cow", "monkey", "bird", "frog", "shark", "dinosaur", "robot", "alien", "monster", "thing"] as const;
 export const HAIR = ["none", "short", "messy", "ponytail", "long", "bob", "bun", "curly", "mohawk"] as const;
@@ -23,6 +24,7 @@ export const READY_MADE = [
   "table", "desk", "chair", "sofa", "bed", "shelf", "counter", "fridge", "lamp", "plant", "window", "picture", "clock", "board",
   "crate", "barrel", "chest", "car", "bus", "bicycle", "boat", "ship", "plane", "rocket", "cloud", "sun", "moon", "planet", "campfire",
   "book", "phone", "laptop", "cup", "plate", "cake", "pizza", "coin", "money-bag", "gift", "ball", "trophy", "light-bulb", "heart", "bottle", "microphone",
+  "glass", "vase", "bowl", "pan", "egg", "spoon", "broom", "hammer", "key", "letter", "umbrella", "tv", "door", "bathtub", "stove", "ladder",
 ] as const;
 
 /** The ready-made things that hang; every other one needs a floor. */
@@ -36,6 +38,21 @@ export const MOODS = ["happy", "calm", "delighted", "proud", "sly", "shocked", "
 export const EFFECTS = ["none", "big-head", "size", "float", "copies", "pile"] as const;
 export const MOTIONS = ["still", "pop-in", "drop-in", "slide-in", "tip-over", "fall-off", "fly-away", "grow", "shrink", "spin", "bounce", "shake", "break", "vanish"] as const;
 export const FRAMINGS = ["wide", "medium", "close", "low", "high", "giant"] as const;
+
+/** Where someone is in relation to the centre piece of their place. */
+export const WHERES = ["beside", "behind", "on"] as const;
+/** What people do to things and to each other. The engine works out the reaching, the falling and the breaking. */
+export const DEEDS = [
+  "look-at", "point-at", "enter", "leave", "jump-on", "jump-off",
+  "touch", "tap", "push-off", "pick-up", "put-down", "give", "throw", "drop", "smash", "eat",
+] as const;
+export const DEEDS_TO_THINGS: ReadonlySet<Deed> = new Set(["tap", "push-off", "pick-up", "put-down", "give", "throw", "drop", "smash", "eat"]);
+
+/** Coming in and leaving already move the whole body. */
+const ON_THE_MOVE: ReadonlySet<Action> = new Set(["walk-in", "walk", "run"]);
+const COMING_OR_GOING: ReadonlySet<Deed> = new Set(["enter", "leave"]);
+/** These need the thing to be loose. The scenery can only be looked at, pointed at and touched. */
+const CHANGES_THINGS: ReadonlySet<Deed> = new Set([...DEEDS_TO_THINGS].filter((does) => does !== "tap"));
 
 /** How a beat gets to where it is going. */
 export const PACES = ["snap", "quick", "smooth", "slow", "springy", "heavy"] as const;
@@ -75,6 +92,8 @@ export type Mood = (typeof MOODS)[number];
 export type Effect = (typeof EFFECTS)[number];
 export type Motion = (typeof MOTIONS)[number];
 export type Framing = (typeof FRAMINGS)[number];
+export type Where = (typeof WHERES)[number];
+export type Deed = (typeof DEEDS)[number];
 
 /** One solid, given as the box it fills, in metres. x and z are its centre; y is its underside, measured from the floor. z grows towards the viewer. */
 export interface Piece {
@@ -89,7 +108,7 @@ export interface Piece {
   readonly text: string;
 }
 /** An object of the story: a ready-made one in the story's own colour and words, or one built from pieces. */
-export interface Thing { readonly id: string; readonly base: ReadyMade | "custom"; readonly color: Color | "natural"; readonly text: string; readonly pieces: Piece[] }
+export interface Thing { readonly id: string; readonly base: ReadyMade | "custom"; readonly color: Color | "natural"; readonly text: string; readonly pieces: Piece[]; /** Whether a fall shatters it. Left out, a ready-made thing behaves as it would in life. */ readonly breaks?: boolean }
 
 export interface Character {
   readonly id: string; readonly species: Species;
@@ -110,10 +129,15 @@ export interface Place {
   readonly wall: Color; readonly backdrop: Backdrop;
   /** Left to right within each row. */
   readonly things: Placement[];
+  /** The piece of furniture everything happens at, in the middle of every shot here. Empty when the floor is free. */
+  readonly centre?: string;
+  /** Small things that rest on the centre piece, or on the floor without one. What happens to them lasts for as long as the reel stays here. */
+  readonly props?: string[];
 }
 
 export interface CastMember {
   readonly who: string; readonly action: Action; readonly mood: Mood;
+  readonly where?: Where;
   /** A thing in their hand, or empty. */
   readonly holds: string;
   /** What they say, shown in a bubble. Stories written before there were bubbles leave it out. */
@@ -133,11 +157,16 @@ export interface Exhibit {
   readonly onTop: boolean;
   readonly beats?: Beat<ThingPart>[];
 }
+/** On the word `at`, someone does something to `thing`, or to a person named there. `to` is who receives it. */
+export interface Act { readonly at: number; readonly who: string; readonly does: Deed; readonly thing: string; readonly to: string }
 export interface Shot {
   readonly startWord: number; readonly place: string; readonly framing: Framing;
   readonly cast: CastMember[];
-  /** Things on stage with the cast, as large as the people so nobody can miss them. */
+  /** Things that are here for this shot only. */
   readonly exhibits: Exhibit[];
+  readonly acts?: Act[];
+  /** Who or what the camera is on. Left out or empty, it is the lead. */
+  readonly focus?: string;
   /** The word on which effects, motions and the sticker land. */
   readonly hitWord: number;
   readonly sticker: string;
@@ -148,8 +177,8 @@ export interface Line { readonly text: string; readonly highlight: string; reado
 export interface Story { readonly title: string; readonly characters: Character[]; readonly things: Thing[]; readonly places: Place[]; readonly lines: Line[] }
 
 export const LIMITS = {
-  title: 40, lines: [1, 26], words: [5, 180], wordsPerLine: 18, shotsPerLine: 3, castPerShot: 3, exhibitsPerShot: 2, sticker: 12, says: 32, beats: 14, repeats: 12,
-  characters: 4, things: 8, places: 4, placements: 10, pieces: 14, thingSize: 8, text: 14, height: [0.6, 1.4],
+  title: 40, lines: [1, 26], words: [5, 180], wordsPerLine: 18, shotsPerLine: 3, castPerShot: 3, exhibitsPerShot: 2, props: 3, actsPerShot: 4, sticker: 12, says: 32, beats: 14, repeats: 12,
+  characters: 4, things: 8, places: 4, placements: 10, pieces: 14, thingSize: 8, text: 14, height: [0.35, 1.4],
 } as const;
 export const MAX_LEVEL = 4;
 export const minimumLevel = (effect: Effect) => (effect === "size" ? -2 : 0);
@@ -205,13 +234,24 @@ const hangs = (story: Story, name: string) => {
   const base = thingNamed(story, name)?.base;
   return base === undefined || base === "custom" || WALL_THINGS.includes(base);
 };
+const LONGEST_ON_TOP = 1.1;
+/** Whether a thing can rest on furniture and be picked up. */
+const isLoose = (story: Story, name: string) => {
+  const thing = thingNamed(story, name);
+  if (!thing) return true;
+  if (thing.base !== "custom") return isPortable(thing.base);
+  const reach = (low: (p: Piece) => number, high: (p: Piece) => number) => Math.max(...thing.pieces.map(high)) - Math.min(...thing.pieces.map(low));
+  return Math.max(reach((p) => p.x - p.width / 2, (p) => p.x + p.width / 2), reach((p) => p.y, (p) => p.y + p.height)) <= LONGEST_ON_TOP;
+};
 /** What a thing looks like to a viewer: two laptops are the same laptop, whatever a story calls them. */
 const looksLike = (story: Story, name: string) => { const thing = thingNamed(story, name); return thing && thing.base !== "custom" ? thing.base : name; };
 /** The things that some of a cast are made of. */
 const aliveIn = (story: Story, cast: readonly CastMember[]) => cast.flatMap(({ who }) => story.characters.filter(({ id, species }) => id === who && species === "thing").map(({ madeOf }) => looksLike(story, madeOf)));
+/** The centre piece of a place and what rests on it. */
+const propsOf = (story: Story, place: string) => story.places.filter(({ id }) => id === place).flatMap(({ centre = "", props = [] }) => [centre, ...props.filter((name) => isLoose(story, name))]);
 /** What a place would show twice, because a shot there has it on stage, in a hand or alive. */
 const onStageIn = (story: Story, place: string) => new Set(story.lines.flatMap(({ shots }) => shots).filter((shot) => shot.place === place)
-  .flatMap(({ exhibits, cast }) => [...[...exhibits.map(({ thing }) => thing), ...cast.map(({ holds }) => holds)].filter(Boolean).map((name) => looksLike(story, name)), ...aliveIn(story, cast)]));
+  .flatMap(({ exhibits, cast }) => [...[...propsOf(story, place), ...exhibits.map(({ thing }) => thing), ...cast.map(({ holds }) => holds)].filter(Boolean).map((name) => looksLike(story, name)), ...aliveIn(story, cast)]));
 /** A bare wall fills half of a tall picture, so every room gets something on it. */
 const WALL_DRESSING: readonly Placement[] = [{ thing: "window", row: "wall" }, { thing: "picture", row: "wall" }];
 
@@ -246,14 +286,16 @@ const meant = (name: string, known: readonly string[]): string => {
 const renamed = (story: Story): Story => {
   const [things, people, places] = [[...story.things.map(({ id }) => id), ...READY_MADE], story.characters.map(({ id }) => id), story.places.map(({ id }) => id)];
   const thingFor = (name: string) => meant(name, things);
+  const anyoneOrThing = (name: string) => meant(name, [...people, ...things]);
   return {
     ...story,
     characters: story.characters.map((character) => ({ ...character, madeOf: thingFor(character.madeOf) })),
-    places: story.places.map((place) => ({ ...place, things: place.things.map((placement) => ({ ...placement, thing: thingFor(placement.thing) })) })),
+    places: story.places.map((place) => ({ ...place, things: place.things.map((placement) => ({ ...placement, thing: thingFor(placement.thing) })), centre: thingFor(place.centre ?? ""), props: (place.props ?? []).map(thingFor) })),
     lines: story.lines.map((line) => ({ ...line, shots: line.shots.map((shot) => ({
       ...shot, place: meant(shot.place, places),
       cast: shot.cast.map((member) => ({ ...member, who: meant(member.who, people), holds: thingFor(member.holds), pileOf: thingFor(member.pileOf) })).filter(({ who }, i, all) => all.findIndex((other) => other.who === who) === i),
       exhibits: shot.exhibits.map((exhibit) => ({ ...exhibit, thing: thingFor(exhibit.thing) })),
+      focus: anyoneOrThing(shot.focus ?? ""), acts: (shot.acts ?? []).map((act) => ({ ...act, who: meant(act.who, people), thing: anyoneOrThing(act.thing), to: anyoneOrThing(act.to) })),
     })) })),
   };
 };
@@ -266,10 +308,14 @@ const settled = (story: Story): Story => ({
   characters: story.characters.map((c) => ({ ...c, height: Math.min(LIMITS.height[1], Math.max(LIMITS.height[0], c.height)), madeOf: c.species === "thing" ? c.madeOf : "", face: c.face === "mask" && c.species !== "person" ? "none" : c.face })),
   places: story.places.map((place) => {
     const onStage = onStageIn(story, place.id);
-    const things = place.things.filter(({ thing }) => !onStage.has(looksLike(story, thing))).slice(0, LIMITS.placements)
+    /** Nobody stands a window on a sofa: whatever is too big to rest on the centre piece is part of the scenery. */
+    const tooBig = (place.props ?? []).filter((name) => !isLoose(story, name) && name !== place.centre && !place.things.some(({ thing }) => thing === name));
+    const things = [...tooBig.map((thing): Placement => ({ thing, row: hangs(story, thing) ? "wall" : "behind" })), ...place.things].filter(({ thing }) => !onStage.has(looksLike(story, thing))).slice(0, LIMITS.placements)
       .map(({ thing, row }): Placement => ({ thing, row: row === "wall" && !(place.indoors && hangs(story, thing)) ? "behind" : row }));
     const bare = place.indoors && !things.some(({ row }) => row === "wall") && things.length + WALL_DRESSING.length <= LIMITS.placements;
-    return { ...place, backdrop: place.sky === "underwater" && place.backdrop === "sea" ? "none" : place.backdrop, things: bare ? [...things, ...WALL_DRESSING] : things };
+    const centre = place.centre ?? "";
+    const props = [...new Set(place.props ?? [])].filter((name) => name && name !== centre && isLoose(story, name)).slice(0, LIMITS.props);
+    return { ...place, centre, props, backdrop: place.sky === "underwater" && place.backdrop === "sea" ? "none" : place.backdrop, things: bare ? [...things, ...WALL_DRESSING] : things };
   }),
   lines: story.lines.map((line) => {
     const words = wordsOf(line.text).length;
@@ -283,20 +329,35 @@ const settled = (story: Story): Story => ({
         const { startWord } = shot;
         const lastWord = (shots[s + 1]?.startWord ?? words) - 1;
         const alive = new Set(aliveIn(story, shot.cast));
-        const exhibits = shot.exhibits.filter(({ thing }) => !alive.has(looksLike(story, thing))).slice(0, LIMITS.exhibitsPerShot).map((exhibit, e): Exhibit => {
-          const onTop = exhibit.onTop && e === 1;
+        const inPlace = new Set(propsOf(story, shot.place));
+        const place = story.places.find(({ id }) => id === shot.place);
+        const cast = shot.cast.slice(0, LIMITS.castPerShot);
+        const present = (name: string) => cast.some(({ who }) => who === name);
+        /** Whatever somebody handles is here, whether or not anybody said so. */
+        const inHands = new Set(shot.cast.map(({ holds }) => holds));
+        const handled = [...new Set((shot.acts ?? []).filter(({ who }) => present(who)).map(({ thing }) => thing))].filter((thing) => thing && thingNamed(story, thing) && isLoose(story, thing)
+          && !inPlace.has(thing) && !inHands.has(thing) && !shot.exhibits.some((one) => one.thing === thing) && !place?.things.some((one) => one.thing === thing));
+        const exhibits = [...shot.exhibits, ...handled.map((thing): Exhibit => ({ thing, motion: "still", onTop: true, beats: [] }))].filter(({ thing }) => !alive.has(looksLike(story, thing)) && !inPlace.has(thing)).slice(0, LIMITS.exhibitsPerShot).map((exhibit, e): Exhibit => {
+          const onTop = exhibit.onTop && (e === 1 || !!place?.centre);
           return { ...exhibit, onTop, beats: tidiedBeats(exhibit.beats, THING_PARTS, startWord, lastWord), motion: exhibit.motion === "fall-off" && !onTop ? "tip-over" : exhibit.motion };
         });
         const speaker = shot.cast.findIndex(({ says }) => says?.trim());
         const shown = new Set([...alive, ...exhibits.map(({ thing }) => looksLike(story, thing))]);
-        const indoors = story.places.find(({ id }) => id === shot.place)?.indoors;
+        const indoors = place?.indoors;
+        /** People take things, and things can be thrown into other things. */
+        const canTake = ({ does, thing, to }: Act) => !to || present(to) || (does === "throw" && to !== thing && (inPlace.has(to) || exhibits.some((one) => one.thing === to) || !!place?.things.some((one) => one.thing === to)));
         return {
-          ...shot, exhibits, camera: tidiedBeats(shot.camera, CAMERA_PARTS, startWord, lastWord), sticker: speaker >= 0 ? "" : fitting(shot.sticker, LIMITS.sticker), hitWord: nearest(shot.hitWord, startWord, lastWord),
+          ...shot, exhibits,
+          focus: shot.focus ?? "",
+          acts: (shot.acts ?? []).filter((act) => present(act.who) && (!DEEDS_TO_THINGS.has(act.does) || act.thing) && canTake(act))
+            .slice(0, LIMITS.actsPerShot).map((act) => ({ ...act, at: nearest(act.at, startWord, lastWord) })).sort((a, b) => a.at - b.at),
+          camera: tidiedBeats(shot.camera, CAMERA_PARTS, startWord, lastWord), sticker: speaker >= 0 ? "" : fitting(shot.sticker, LIMITS.sticker), hitWord: nearest(shot.hitWord, startWord, lastWord),
           framing: shot.framing === "giant" && (indoors || !shot.cast.length) ? "low" : shot.framing,
-          cast: shot.cast.slice(0, LIMITS.castPerShot).map((member, m) => {
+          cast: cast.map((member, m) => {
             const effect = member.effect === "pile" && !member.pileOf ? "none" : member.effect;
             const level = (value: number) => (effect === "none" ? 0 : nearest(value, minimumLevel(effect), MAX_LEVEL));
-            return { ...member, holds: shown.has(looksLike(story, member.holds)) ? "" : member.holds, says: m === speaker ? member.says!.trim() : "", effect, level: level(member.level), levelAfter: level(member.levelAfter), beats: tidiedBeats(member.beats, BODY_PARTS, startWord, lastWord) };
+            const travelling = shot.acts?.some(({ who, does }) => who === member.who && COMING_OR_GOING.has(does));
+            return { ...member, action: travelling && ON_THE_MOVE.has(member.action) ? "stand" : member.action, holds: shown.has(looksLike(story, member.holds)) ? "" : member.holds, where: member.where ?? "beside", says: m === speaker ? member.says!.trim() : "", effect, level: level(member.level), levelAfter: level(member.levelAfter), beats: tidiedBeats(member.beats, BODY_PARTS, startWord, lastWord) };
           }),
         };
       }),
@@ -341,12 +402,14 @@ export const storyProblems = (story: Story): string[] => {
     say(within(height, LIMITS.height), `Character "${id}": height must be ${LIMITS.height[0]} to ${LIMITS.height[1]}.`);
     if (species === "thing") known(`Character "${id}", madeOf`, madeOf);
   }
-  for (const { id, indoors, things } of story.places) {
+  for (const { id, indoors, things, centre = "", props = [] } of story.places) {
     count(`Place "${id}" things`, things.length, 0, LIMITS.placements);
     for (const { thing, row } of things) {
       known(`Place "${id}"`, thing);
       say(row !== "wall" || indoors, `Place "${id}": only indoor places have a wall to hang "${thing}" on.`);
     }
+    if (centre) known(`Place "${id}", centre`, centre);
+    for (const prop of props) known(`Place "${id}", props`, prop);
   }
 
   story.lines.forEach((line, l) => {
@@ -362,7 +425,8 @@ export const storyProblems = (story: Story): string[] => {
       say(Number.isInteger(shot.startWord) && shot.startWord < next, `${where} must start before the next shot and inside the line.`);
       say(Number.isInteger(shot.hitWord) && shot.hitWord >= shot.startWord && shot.hitWord < next, `${where}: hitWord ${shot.hitWord} must fall between ${shot.startWord} and ${next - 1}.`);
       say(place !== undefined, `${where}: there is no place called "${shot.place}".`);
-      say(shot.cast.length + shot.exhibits.length > 0, `${where} shows nothing: give it a cast member or an exhibit.`);
+      const inPlace = new Set([place?.centre, ...(place?.props ?? [])].filter(Boolean));
+      say(shot.cast.length + shot.exhibits.length + inPlace.size > 0, `${where} shows nothing: give it a cast member or an exhibit.`);
       count(`${where} cast`, shot.cast.length, 0, LIMITS.castPerShot);
       count(`${where} exhibits`, shot.exhibits.length, 0, LIMITS.exhibitsPerShot);
       say(new Set(shot.cast.map(({ who }) => who)).size === shot.cast.length, `${where} lists a character twice.`);
@@ -370,9 +434,13 @@ export const storyProblems = (story: Story): string[] => {
       say(shot.sticker.length <= LIMITS.sticker, `${where}: the sticker is longer than ${LIMITS.sticker} characters.`);
       shot.exhibits.forEach(({ thing, motion, onTop }, e) => {
         known(`${where} exhibits`, thing);
-        say(!onTop || e === 1, `${where}: only the second exhibit can be onTop, resting on the first.`);
+        say(!onTop || e === 1 || !!place?.centre, `${where}: only the second exhibit can be onTop, resting on the first.`);
         say(motion !== "fall-off" || onTop, `${where}: "fall-off" is for an exhibit that is onTop of another.`);
       });
+      const scenery = new Set(place?.things.map(({ thing }) => thing));
+      const here = (name: string) => inPlace.has(name) || shot.exhibits.some(({ thing }) => thing === name) || shot.cast.some(({ who, holds }) => who === name || holds === name);
+      say(!shot.focus || here(shot.focus) || scenery.has(shot.focus), `${where}: the camera is on "${shot.focus}", which is not in this shot. Put it in the cast, the exhibits or the place's props.`);
+      for (const { who, does, thing } of shot.acts ?? []) say(!thing || here(thing) || (scenery.has(thing) && !CHANGES_THINGS.has(does)), `${where}: ${who} does "${does}" to "${thing}", which is not here. Put it in the place's props, the exhibits or somebody's hand.`);
       for (const { who, holds, says = "", effect, pileOf, level, levelAfter } of shot.cast) {
         say(story.characters.some(({ id }) => id === who), `${where}: there is no character called "${who}".`);
         if (holds) known(`${where}, ${who} holds`, holds);
@@ -391,12 +459,13 @@ export const rewriteLine = (line: Line, text: string): Line => {
   const before = Math.max(1, wordsOf(line.text).length);
   const after = Math.max(1, wordsOf(text).length);
   const shots: Shot[] = [];
-  const moved = <Part extends string>(beats?: Beat<Part>[]) => beats?.map((beat) => ({ ...beat, at: Math.min(after - 1, Math.round((beat.at * after) / before)) }));
+  const movedTo = <Timed extends { readonly at: number }>(timed: readonly Timed[]) => timed.map((one) => ({ ...one, at: Math.min(after - 1, Math.round((one.at * after) / before)) }));
+  const moved = <Part extends string>(beats?: Beat<Part>[]) => beats && movedTo(beats);
   for (const shot of line.shots) {
     const startWord = Math.round((shot.startWord * after) / before);
     if (shots.length && startWord <= shots.at(-1)!.startWord) continue;
     if (startWord >= after) continue;
-    shots.push({ ...shot, startWord, camera: moved(shot.camera), cast: shot.cast.map((m) => ({ ...m, beats: moved(m.beats) })), exhibits: shot.exhibits.map((e) => ({ ...e, beats: moved(e.beats) })) });
+    shots.push({ ...shot, startWord, camera: moved(shot.camera), ...(shot.acts && { acts: movedTo(shot.acts) }), cast: shot.cast.map((m) => ({ ...m, beats: moved(m.beats) })), exhibits: shot.exhibits.map((e) => ({ ...e, beats: moved(e.beats) })) });
   }
   return {
     text, highlight: text.toLowerCase().includes(line.highlight.toLowerCase()) ? line.highlight : "",

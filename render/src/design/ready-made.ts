@@ -2,7 +2,7 @@
 import { COLORS as C, shade } from "../colors.ts";
 import { noise } from "../geometry.ts";
 import type { ReadyMade } from "../story-spec.ts";
-import { block, box, madeOf, panel, scaled, type Block, type Panel } from "./block.ts";
+import { block, boundsOf, box, madeOf, panel, scaled, type Block, type Panel } from "./block.ts";
 
 const LIT = "#ffcf7a";
 const WOOD = "#a8743f";
@@ -142,5 +142,46 @@ const RECIPES: Record<ReadyMade, Build> = {
   heart: (color = C.red) => [box(color, [0.62, 0.62, 0.3], [0, 0.13, 0], { tilt: Math.PI / 4 }), ...[-1, 1].map((side) => block("cylinder", color, [0.62, 0.62, 0.3], [side * 0.22, 0.35, 0], { facing: "front" }))],
   bottle: (color = C.red, text) => [block("cylinder", color, [0.5, 0.85, 0.5], [0, 0, 0], { text }), block("cylinder", color, [0.22, 0.32, 0.22], [0, 0.85, 0]), block("cylinder", TRIM, [0.26, 0.1, 0.26], [0, 1.17, 0])],
   microphone: () => [block("cylinder", DARK, [0.5, 0.08, 0.5], [0, 0, 0]), box(DARK, [0.07, 1.2, 0.07], [0, 0.08, 0]), block("cylinder", DARK, [0.16, 0.24, 0.16], [0, 1.24, 0]), block("ball", C.grey, [0.3, 0.3, 0.3], [0, 1.42, 0])],
+  glass: (color = "#8fd0ee") => [block("cylinder", "#dff2fa", [0.62, 0.1, 0.62], [0, 0, 0]), block("cylinder", color, [0.64, 0.72, 0.64], [0, 0.1, 0], { glow: 0.12 }), block("cylinder", "#e9f7fd", [0.7, 0.3, 0.7], [0, 0.82, 0], { glow: 0.2 }), box("#ffffff", [0.07, 0.62, 0.03], [-0.16, 0.24, 0.3], { glow: 0.4 })],
+  vase: (color = C.blue) => [block("cylinder", shade(color, 0.8), [0.42, 0.08, 0.42], [0, 0, 0]), block("ball", color, [0.86, 0.95, 0.86], [0, 0.04, 0]), block("cylinder", color, [0.34, 0.42, 0.34], [0, 0.86, 0]), block("cylinder", C.gold, [0.52, 0.09, 0.52], [0, 1.26, 0]), block("cylinder", C.gold, [0.89, 0.07, 0.89], [0, 0.5, 0])],
+  bowl: (color = C.cream) => [block("cylinder", shade(color, 0.8), [0.45, 0.08, 0.45], [0, 0, 0]), block("cylinder", color, [0.8, 0.2, 0.8], [0, 0.08, 0]), block("cylinder", color, [1, 0.2, 1], [0, 0.26, 0]), block("cylinder", "#d98a4a", [0.86, 0.04, 0.86], [0, 0.45, 0])],
+  pan: () => [block("cylinder", DARK, [1, 0.16, 1], [0, 0, 0]), block("cylinder", "#4a5160", [0.86, 0.03, 0.86], [0, 0.15, 0]), box("#7a4a2a", [0.8, 0.09, 0.14], [0.85, 0.06, 0])],
+  egg: (color = "#f6ead2") => [block("ball", color, [0.72, 0.95, 0.72], [0, 0, 0])],
+  spoon: () => [box("#c3cad4", [0.09, 0.8, 0.06], [0, 0, 0]), block("ball", "#c3cad4", [0.3, 0.42, 0.1], [0, 0.74, 0])],
+  broom: (color = C.yellow) => [box(shade(color, 0.85), [0.5, 0.34, 0.16], [0, 0, 0]), box(C.red, [0.5, 0.07, 0.18], [0, 0.34, 0]), box(WOOD, [0.07, 1.2, 0.07], [0, 0.41, 0], { matter: "wood" })],
+  hammer: (color = "#7d8794") => [box(WOOD, [0.13, 0.9, 0.13], [0, 0, 0], { matter: "wood" }), box(color, [0.62, 0.26, 0.26], [0, 0.88, 0])],
+  key: () => [block("cylinder", C.gold, [0.42, 0.42, 0.1], [0, 0.6, 0], { facing: "front" }), box(C.gold, [0.1, 0.64, 0.1], [0, 0, 0]), box(C.gold, [0.2, 0.09, 0.1], [0.14, 0.03, 0]), box(C.gold, [0.16, 0.09, 0.1], [0.12, 0.2, 0])],
+  letter: (color = C.cream, text) => [box(color, [1.1, 0.72, 0.05], [0, 0, 0], { text, panels: text ? [] : [panel(C.red, 0, 0.02, 0.18, 0.18)] })],
+  umbrella: (color = C.red) => [box(DARK, [0.06, 1.1, 0.06], [0, 0, 0]), block("cone", color, [1.5, 0.5, 1.5], [0, 0.95, 0]), box(DARK, [0.2, 0.06, 0.06], [0.08, 0, 0])],
+  tv: (color = "#8fd0ee", text) => [box(DARK, [0.5, 0.1, 0.35], [0, 0, 0]), box(DARK, [1.7, 1.05, 0.12], [0, 0.1, 0]), box(color, [1.54, 0.88, 0.04], [0, 0.185, 0.07], { text, glow: 0.35 })],
+  door: (color = "#a8623c") => [box(TRIM, [1.2, 2.2, 0.14], [0, 0, 0]), box(color, [1, 2.08, 0.08], [0, 0, 0.08], { panels: [panel(shade(color, 0.8), 0, 0.48, 0.66, 0.72), panel(shade(color, 0.8), 0, -0.5, 0.66, 0.72)] }), block("ball", C.gold, [0.12, 0.12, 0.12], [0.38, 0.98, 0.16])],
+  bathtub: (color = "#eef2f4") => [...[-0.75, 0.75].map((x) => box(C.gold, [0.16, 0.14, 0.6], [x, 0, 0])), box(color, [2, 0.62, 0.16], [0, 0.14, 0.42]), box(color, [2, 0.62, 0.16], [0, 0.14, -0.42]), ...[-0.92, 0.92].map((x) => box(color, [0.16, 0.62, 0.7], [x, 0.14, 0])), box("#8fd0ee", [1.7, 0.48, 0.7], [0, 0.14, 0]), box(C.gold, [0.1, 0.4, 0.1], [0.92, 0.76, 0]), box(C.gold, [0.3, 0.09, 0.1], [0.8, 1.1, 0])],
+  stove: (color = "#dfe5e8") => [box(color, [1.1, 0.95, 0.85], [0, 0, 0], { panels: [panel(DARK, 0, -0.12, 0.8, 0.48), ...[-0.36, -0.12, 0.12, 0.36].map((x) => panel(C.red, x, 0.34, 0.11, 0.11))] }), ...[-0.27, 0.27].map((x) => block("cylinder", DARK, [0.4, 0.05, 0.4], [x, 0.95, 0]))],
+  ladder: (color = WOOD) => madeOf("wood", [...[-0.3, 0.3].map((x) => box(color, [0.09, 2.3, 0.09], [x, 0, 0])), ...[0.3, 0.72, 1.14, 1.56, 1.98].map((y) => box(shade(color, 0.85), [0.6, 0.08, 0.07], [0, y, 0]))]),
 };
-export const readyMade = (name: ReadyMade, color: string | undefined, text: string) => RECIPES[name](color, text);
+
+/** How long the longest side of a small thing is, in metres: a little larger than life, so that it reads on a phone. Everything else is drawn true to size. */
+const LONGEST_SIDE: Partial<Record<ReadyMade, number>> = {
+  cup: 0.24, glass: 0.26, plate: 0.36, bowl: 0.34, pan: 0.62, egg: 0.14, spoon: 0.26, cake: 0.42, pizza: 0.5, coin: 0.18, key: 0.24, letter: 0.36, book: 0.38, phone: 0.28, laptop: 0.52,
+  "money-bag": 0.46, gift: 0.46, ball: 0.27, trophy: 0.5, "light-bulb": 0.26, heart: 0.36, bottle: 0.38, vase: 0.5, hammer: 0.46, clock: 0.7,
+};
+export const readyMade = (name: ReadyMade, color: string | undefined, text: string) => {
+  const blocks = RECIPES[name](color, text);
+  const longest = LONGEST_SIDE[name];
+  if (!longest) return blocks;
+  const { left, right, bottom, top } = boundsOf(blocks);
+  return scaled(blocks, longest / Math.max(right - left, top - bottom));
+};
+const SMALL_ENOUGH: ReadonlySet<ReadyMade> = new Set([...(Object.keys(LONGEST_SIDE) as ReadyMade[]).filter((name) => name !== "clock"), "tv", "crate", "broom", "umbrella", "flowers"]);
+/** Whether somebody could put it on a table. */
+export const isPortable = (name: ReadyMade) => SMALL_ENOUGH.has(name);
+/** What is laid down rather than stood on its end. */
+export const LAID_DOWN: ReadonlySet<ReadyMade> = new Set(["broom", "umbrella", "hammer", "spoon", "key"]);
+/** What shatters when it falls. */
+export const FRAGILE: ReadonlySet<ReadyMade> = new Set(["glass", "vase", "cup", "plate", "bowl", "egg", "bottle", "light-bulb", "lamp", "phone", "tv", "window", "clock"]);
+interface Surface { /** How high above the floor people and things rest on it. */ readonly height: number; /** Towards the viewer from its middle. */ readonly forward: number }
+/** Furniture whose resting place is not its top. */
+export const SURFACES: Partial<Record<ReadyMade, Surface>> = {
+  sofa: { height: 0.45, forward: 0.12 }, chair: { height: 0.52, forward: 0.05 }, bench: { height: 0.45, forward: 0.06 }, bed: { height: 0.58, forward: 0.2 },
+  bathtub: { height: 0.3, forward: 0 }, boat: { height: 0.66, forward: 0.2 }, ship: { height: 1.2, forward: 0.4 },
+};

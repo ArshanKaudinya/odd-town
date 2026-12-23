@@ -44,6 +44,14 @@ export const apply = (t: Transform, v: Vec3): Vec3 => [
   t[8]! * v[0] + t[9]! * v[1] + t[10]! * v[2] + t[11]!,
 ];
 
+/** Where a point of the scene is, as seen from inside `t`. */
+export const applyInverse = (t: Transform, v: Vec3): Vec3 => {
+  const [x, y, z]: Vec3[] = [[t[0]!, t[4]!, t[8]!], [t[1]!, t[5]!, t[9]!], [t[2]!, t[6]!, t[10]!]];
+  const away: Vec3 = [v[0] - t[3]!, v[1] - t[7]!, v[2] - t[11]!];
+  const volume = dot(x!, cross(y!, z!));
+  return [dot(away, cross(y!, z!)) / volume, dot(away, cross(z!, x!)) / volume, dot(away, cross(x!, y!)) / volume];
+};
+
 /** Counter-clockwise convex hull (y up). */
 export const convexHull = (points: readonly Vec2[]): Vec2[] => {
   const sorted = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);

@@ -20,8 +20,8 @@ const ATTITUDE_SECONDS = 0.26;
 
 /** The clock of a whole set: the frame its first pose is shot on, and how many frames each pose lasts at least. */
 export interface SetClock { readonly first: number; readonly step: 2 | 3 }
-export const setClock = ({ shot: { cast, exhibits }, from }: TimedShot): SetClock => {
-  const brisk = exhibits.some(({ motion, beats = [] }) => motion !== "still" || beats.length > 0) || cast.some(({ action, mood, moodAfter, beats = [] }) =>
+export const setClock = ({ shot: { cast, exhibits, acts = [] }, from }: TimedShot): SetClock => {
+  const brisk = acts.some(({ does }) => does !== "look-at" && does !== "point-at") || exhibits.some(({ motion, beats = [] }) => motion !== "still" || beats.length > 0) || cast.some(({ action, mood, moodAfter, beats = [] }) =>
     RESTLESS.has(action) || BRISK_MOODS.has(moodAfter ?? mood) || beats.some(({ pace, repeats }) => repeats > 0 || pace === "snap" || pace === "quick" || pace === "springy"));
   return { first: Math.ceil(from * FPS - 1e-6), step: brisk ? 2 : 3 };
 };
