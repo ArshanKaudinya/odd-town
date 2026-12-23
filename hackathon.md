@@ -13,7 +13,7 @@
 - **Auth:** WorkOS AuthKit (development environment)
 - **AI models:** openai/gpt-5.2 (scripts, shot plans and shot reviews), Deepgram Flux and AssemblyAI (voices), Deepgram nova-3 (word times)
 - **Started:** 2026-12-22T06:04:03Z
-- **Last updated:** 2026-12-23T09:39:17Z
+- **Last updated:** 2026-12-23T10:02:32Z
 
 ## Partner evidence
 
@@ -147,3 +147,8 @@ the words of a story, not its staging (`convex/reels.ts`).
 Linked the website's host to this repository. Once the host holds a production deploy key, a push to
 `main` runs the tests, rebuilds the render machines if they changed, and updates the backend and the
 website together (`vercel.json`). That key is not there yet, so this version was put live by hand.
+
+The deploy key is now with the website's host, and the sign-in service now accepts Claude. The
+settings page also says who can add the connector on a Team or Enterprise plan, links to the page
+where an owner does it, and gives the steps by hand (`components/ClaudeConnection.tsx`). Signing in
+from a real Claude is still untested.

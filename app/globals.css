@@ -171,6 +171,7 @@ input:checked ~ * .ot-dot, input:checked ~ .ot-dot { border: 6px solid var(--ink
 .ot-defaults > :first-child { grid-column: 1 / -1; display: grid; gap: var(--s1); }
 .ot-connect { display: grid; gap: var(--s3); justify-items: start; width: 100%; padding-top: var(--s5); border-top: 1.5px solid var(--line); }
 .ot-connect p { max-width: 60ch; overflow-wrap: anywhere; }
+.ot-connect p a { color: var(--ink); font-weight: 700; }
 .ot-form { display: grid; gap: var(--s2); width: 100%; max-width: 560px; }
 .ot-form label { font-weight: 700; }
 .ot-form .ot-field { margin-bottom: var(--s3); font-size: 18px; }
