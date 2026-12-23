@@ -6,13 +6,13 @@ import type { Performer } from "../../director.ts";
 import { compose, rotateX, rotateY, rotateZ, scale, translate, type Transform, type Vec3 } from "../../geometry.ts";
 import { armTransform, bodyTransform, headTransform, type Build, type Physique, type Pose, type Role } from "../../pose.ts";
 import { bodyOf, limbsOfThing } from "./body.ts";
-import { drawFace, eyesOf, FACE_REGION, simplified, type FaceGround } from "./face.ts";
+import { drawFace, eyesOf, FACE_REGION, inksOn, simplified, type FaceGround } from "./face.ts";
 import { headOf } from "./head.ts";
-import { footingOf } from "./legs.ts";
+import { footingOf, isSeated } from "./legs.ts";
 import { wagOf } from "./liveliness.ts";
-import { CUBES, geometryOf } from "./material.ts";
+import { CALM_CUBES, geometryOf } from "./material.ts";
 import { shellOf } from "./mesher.ts";
-import { cutOf, partMesh, setTransform } from "./model.ts";
+import { cubeMesh, partMesh, partsOf, sculptureOf, setTransform } from "./model.ts";
 import { ARM, CUBE, HEAD, HIP, LEG, NECK } from "./proportions.ts";
 import { rod, Volume, type Cell } from "./volume.ts";
 
@@ -27,7 +27,7 @@ const widened = ([x, y, z]: readonly number[], by: number): Cell => [x! + by, y!
 interface FaceBase { readonly volume: Volume; readonly ground: FaceGround; readonly cube: number; readonly at: Vec3 }
 interface Parts {
   readonly head: readonly THREE.Mesh[]; readonly face: FaceBase;
-  readonly torso: THREE.BufferGeometry; readonly tail?: THREE.BufferGeometry; readonly upperArm: THREE.BufferGeometry; readonly forearms: readonly [THREE.BufferGeometry, THREE.BufferGeometry];
+  readonly torso: THREE.BufferGeometry; readonly seatedTorso: THREE.BufferGeometry; readonly tail?: THREE.BufferGeometry; readonly upperArm: THREE.BufferGeometry; readonly forearms: readonly [THREE.BufferGeometry, THREE.BufferGeometry];
   readonly thigh: THREE.BufferGeometry; readonly shin: THREE.BufferGeometry; readonly foot: THREE.BufferGeometry;
 }
 
@@ -39,15 +39,16 @@ const wornFace = (alive: ThingDesign): FaceBase => {
   const chin = Math.min(y - 10 * cube, Math.max(0, alive.height - 18 * cube));
   const dark = inkOn(color) === COLORS.white;
   const front = () => 9;
+  const eyes = eyesOf("thing");
   return {
     volume: new Volume(widened(FACE_REGION.from, -MARGIN), widened(FACE_REGION.to, MARGIN)), cube, at: [x, chin, z - 9 * cube],
-    ground: { skin: "", brow: dark ? COLORS.cream : shade(color, 0.36), front, outermost: front, ceiling: Math.floor((alive.height - chin) / cube), depth: Math.max(2, Math.min(8, Math.round(0.12 / cube))), eyes: eyesOf("thing") },
+    ground: { inks: { ...inksOn(color, dark ? COLORS.cream : shade(color, 0.36)), lid: shade(eyes.white, 0.6), blush: undefined }, front, outermost: front, ceiling: Math.floor((alive.height - chin) / cube), depth: Math.max(2, Math.min(8, Math.round(0.12 / cube))), eyes, shaded: false },
   };
 };
 
 /** Something round is narrower at its shoulders than where the arms hang, so a peg on each side bridges the gap. */
 const pegsOf = (alive: ThingDesign, { armJoint: [out, up], hip }: Build, color: string) => {
-  const { volume, cube } = cutOf(alive);
+  const { volume, cube } = sculptureOf(alive);
   const pegs = new Volume([-Math.ceil(out / CUBE) - 4, Math.floor(up / CUBE) - 4, -4], [Math.ceil(out / CUBE) + 4, Math.ceil(up / CUBE) + 4, 4]);
   for (const side of [-1, 1]) {
     let across = out;
@@ -59,17 +60,18 @@ const pegsOf = (alive: ThingDesign, { armJoint: [out, up], hip }: Build, color: 
 
 const built = new WeakMap<Role, Parts>();
 /** Copies of a character share their geometry. */
-const partsOf = (role: Role): Parts => {
+const bodyPartsOf = (role: Role): Parts => {
   let parts = built.get(role);
   if (!parts) {
     const { character, alive, build } = role;
-    const { upperArm, forearms, thigh, shin, foot, torso, tail } = alive ? { ...limbsOfThing(character), torso: pegsOf(alive, build, COLORS[character.skin]), tail: undefined } : bodyOf(character);
+    const { upperArm, forearms, thigh, shin, foot, torso, seatedTorso, tail } = alive ? { ...limbsOfThing(character), torso: pegsOf(alive, build, COLORS[character.skin]), seatedTorso: undefined, tail: undefined } : bodyOf(character);
     const whole = (volume: Volume) => geometryOf(shellOf(volume));
-    const limbs = { torso: whole(torso), tail: tail && whole(tail), upperArm: whole(upperArm), forearms: [whole(forearms[0]), whole(forearms[1])] as const, thigh: whole(thigh), shin: whole(shin), foot: whole(foot) };
-    if (alive) parts = { ...limbs, head: cutOf(alive).parts.map(partMesh), face: wornFace(alive) };
+    const standing = whole(torso);
+    const limbs = { torso: standing, seatedTorso: seatedTorso ? whole(seatedTorso) : standing, tail: tail && whole(tail), upperArm: whole(upperArm), forearms: [whole(forearms[0]), whole(forearms[1])] as const, thigh: whole(thigh), shin: whole(shin), foot: whole(foot) };
+    if (alive) parts = { ...limbs, head: partsOf(alive).map(partMesh), face: wornFace(alive) };
     else {
       const { volume, ground } = headOf(character);
-      parts = { ...limbs, head: [partMesh({ geometry: geometryOf(shellOf(volume, { except: FACE_REGION })), cube: CUBE, at: [0, 0, 0], tilt: 0 })], face: { volume: volume.window(widened(FACE_REGION.from, -MARGIN), widened(FACE_REGION.to, MARGIN)), ground, cube: CUBE, at: [0, 0, 0] } };
+      parts = { ...limbs, head: [cubeMesh(geometryOf(shellOf(volume, { except: FACE_REGION })), CUBE, CALM_CUBES)], face: { volume: volume.window(widened(FACE_REGION.from, -MARGIN), widened(FACE_REGION.to, MARGIN)), ground, cube: CUBE, at: [0, 0, 0] } };
     }
     built.set(role, parts);
   }
@@ -77,7 +79,7 @@ const partsOf = (role: Role): Parts => {
 };
 
 class Face {
-  readonly mesh = new THREE.Mesh(new THREE.BufferGeometry(), CUBES);
+  readonly mesh = new THREE.Mesh(new THREE.BufferGeometry(), CALM_CUBES);
   private readonly base: FaceBase;
   private shown = "";
   constructor(base: FaceBase) {
@@ -102,7 +104,7 @@ class Face {
 class Limb {
   readonly mesh: THREE.Mesh;
   constructor(geometry: THREE.BufferGeometry) {
-    this.mesh = new THREE.Mesh(geometry, CUBES);
+    this.mesh = new THREE.Mesh(geometry, CALM_CUBES);
     this.mesh.castShadow = this.mesh.receiveShadow = true;
     this.mesh.matrixAutoUpdate = false;
   }
@@ -118,16 +120,18 @@ export class Figure {
   private readonly head = new THREE.Group();
   private readonly face: Face;
   private readonly torso: Limb;
+  private readonly torsos: { readonly standing: THREE.BufferGeometry; readonly seated: THREE.BufferGeometry };
   private readonly tail?: Limb;
   private readonly arms: readonly { readonly upper: Limb; readonly fore: Limb }[];
   private readonly legs: readonly { readonly thigh: Limb; readonly shin: Limb; readonly foot: Limb }[];
 
   constructor(role: Role) {
     this.role = role;
-    const parts = partsOf(role);
+    const parts = bodyPartsOf(role);
     this.head.matrixAutoUpdate = false;
     this.face = new Face(parts.face);
     this.head.add(...parts.head.map((mesh) => mesh.clone()), this.face.mesh);
+    this.torsos = { standing: parts.torso, seated: parts.seatedTorso };
     this.torso = new Limb(parts.torso);
     if (parts.tail) this.tail = new Limb(parts.tail);
     this.arms = parts.forearms.map((forearm) => ({ upper: new Limb(parts.upperArm), fore: new Limb(forearm) }));
@@ -142,6 +146,7 @@ export class Figure {
     setTransform(this.head, headTransform(build, pose));
     this.head.matrixWorldNeedsUpdate = true;
     this.face.show(performer);
+    this.torso.mesh.geometry = isSeated(pose) ? this.torsos.seated : this.torsos.standing;
     this.torso.place(this.role.alive ? body : compose(body, translate(0, HIP * CUBE, 0)));
     this.tail?.place(compose(body, translate(0, (HIP + 3) * CUBE, -5 * CUBE), rotateY(wagOf(pose))));
     this.arms.forEach(({ upper, fore }, i) => {

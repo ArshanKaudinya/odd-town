@@ -6,7 +6,7 @@ import { ball, rod, slab, spike, where, type Cell, type Volume } from "./volume.
 
 /** Where hats begin, above the chin. */
 const BRIM = 18;
-/** Hair above this is under the hat. */
+/** Hair and ears above this are under the hat. */
 const HAIRLINE = 18;
 const RIM = HEAD.width / 2 + 1.6;
 
@@ -56,8 +56,7 @@ export const HATS: Record<Hat, Sculpt> = {
     emblem(hat, -2, 29, 15);
   },
   wizard: (hat, color) => {
-    hat.add(disc(20, 18, BRIM, 2), color).add(rod([0, BRIM + 2, 0], [0, 32, -1], 12.4, 6.5), color).add(rod([0, 32, -1], [4, 42, -4], 6.5, 3), color).add(rod([4, 42, -4], [10, 45, -5], 3, 1), color);
-    hat.carve({ from: [-14, 0, -14], to: [14, BRIM, 14], inside: (x, y, z) => y < BRIM && !((x / 12) ** 2 + (z / 11) ** 2 < 1) });
+    hat.add(disc(20, 18, BRIM, 2), color).add(where(rod([0, BRIM + 2, 0], [0, 32, -1], 12.4, 6.5), (_, y) => y > BRIM), color).add(rod([0, 32, -1], [4, 42, -4], 6.5, 3), color).add(rod([4, 42, -4], [10, 45, -5], 3, 1), color);
     hat.recolor(disc(14, 14, BRIM + 2, 3), C.gold).recolor({ from: [-16, 22, -16], to: [16, 44, 16], inside: (x, y, z) => (Math.floor(x) * 7 + Math.floor(y) * 13 + Math.floor(z) * 5) % 47 === 0 }, "#ffe48a", 0.6);
   },
   cowboy: (hat, color) => {
@@ -95,7 +94,7 @@ export const HATS: Record<Hat, Sculpt> = {
   },
 };
 
-/** These leave the hair as it is. */
+/** These leave hair and ears as they are. */
 const OPEN: ReadonlySet<Hat> = new Set(["none", "halo", "headphones", "space-helmet", "party", "crown"]);
-/** Flattens the hair that would not fit under a hat. */
-export const pressHair = (head: Volume, hat: Hat) => { if (!OPEN.has(hat)) head.carve(where({ from: head.from, to: head.to, inside: (_, y) => y > HAIRLINE }, (x, y, z) => (x / 12) ** 2 + ((y - 11) / 11) ** 2 + (z / 11) ** 2 > 1)); };
+/** Flattens the hair and ears that would not fit under a hat. */
+export const pressUnder = (head: Volume, hat: Hat) => { if (!OPEN.has(hat)) head.carve(where({ from: head.from, to: head.to, inside: (_, y) => y > HAIRLINE }, (x, y, z) => (x / 12) ** 2 + ((y - 11) / 11) ** 2 + (z / 11) ** 2 > 1)); };

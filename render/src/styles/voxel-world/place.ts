@@ -23,6 +23,9 @@ const cubeAt = ({ left, right, bottom, top, front }: Bounds) => {
 
 const NEAR = 0.02;
 const meets = (a: Bounds, b: Bounds) => a.left <= b.right + NEAR && b.left <= a.right + NEAR && a.bottom <= b.top + NEAR && b.bottom <= a.top + NEAR && a.back <= b.front + NEAR && b.back <= a.front + NEAR;
+/** Wider than any sculpture: a sea, which holds on only to the waves that lie on it. */
+const isSheet = ({ left, right }: Bounds) => right - left > 24;
+const belong = (a: Bounds, b: Bounds) => meets(a, b) && ((!isSheet(a) && !isSheet(b)) || Math.abs(a.top - b.top) < 0.1);
 /** Blocks that touch belong to one sculpture, so that they shade each other. */
 const clustered = (blocks: readonly Block[]): Block[][] => {
   const left = new Set(blocks.map((block) => ({ block, bounds: boundsOf([block]) })));
@@ -30,7 +33,7 @@ const clustered = (blocks: readonly Block[]): Block[][] => {
   for (const first of left) {
     left.delete(first);
     const cluster = [first];
-    for (const one of cluster) for (const other of left) if (meets(one.bounds, other.bounds)) { cluster.push(other); left.delete(other); }
+    for (const one of cluster) for (const other of left) if (belong(one.bounds, other.bounds)) { cluster.push(other); left.delete(other); }
     const members = new Set(cluster.map(({ block }) => block));
     clusters.push(blocks.filter((block) => members.has(block)));
   }
@@ -40,8 +43,9 @@ const clustered = (blocks: readonly Block[]): Block[][] => {
 const isAiry = (blocks: readonly Block[]) => blocks.every(({ glow, matter }) => glow > 0.55 || matter === "cloud");
 /** Nobody follows the shadows of what stands further back than this. */
 const HORIZON = -9;
-const sculptureOf = (blocks: readonly Block[], cube: number, grounded: boolean) => {
-  const meshes = [cubeMesh(geometryOf(shellOf(cubesOf(blocks, cube), { grounded })), cube), ...lettersOf(blocks, cube).map(partMesh)];
+const meshesOf = (blocks: readonly Block[], wanted: number, grounded: boolean) => {
+  const { volume, cube } = cubesOf(blocks, wanted);
+  const meshes = [cubeMesh(geometryOf(shellOf(volume, { grounded })), cube), ...lettersOf(blocks, cube).map(partMesh)];
   const airy = isAiry(blocks);
   const far = boundsOf(blocks).front < HORIZON;
   for (const mesh of meshes) { mesh.castShadow = !airy && !far; mesh.receiveShadow = !airy; }
@@ -58,6 +62,8 @@ const WALL_CUBE = CUBE * 2;
 const PAPERED_TO = 110;
 const WAINSCOT = 17;
 const hashOf = (text: string) => [...text].reduce((sum, letter) => sum + letter.charCodeAt(0) * 1.7, 0);
+/** The shared room lines its side walls with boards of their length. Walls here come with their own. */
+const isLining = ({ width, depth, z }: Block, walls: readonly Block[]) => walls.some((wall) => wall.depth > wall.width && wall.depth === depth && wall.z === z && width < wall.width);
 /** A papered wall over panelled boards. Side walls are the same, turned. */
 const wallOf = ({ color, width, height, depth, x, z }: Block, id: string) => {
   const facing = width > depth;
@@ -110,17 +116,18 @@ const lampsIn = (blocks: readonly Block[]): Lamp[] => blocks.filter(({ glow, z, 
 export interface VoxelPlace { readonly root: THREE.Group; readonly lamps: readonly Lamp[]; readonly animate: (t: number) => void; readonly dispose: () => void }
 export const createVoxelPlace = ({ id, ground, blocks, living }: PlaceDesign): VoxelPlace => {
   const root = new THREE.Group();
-  const solid = blocks.filter(({ matter }) => matter !== "wallpaper");
+  const walls = blocks.filter(({ matter }) => matter === "wallpaper");
+  const solid = blocks.filter((block) => block.matter !== "wallpaper" && !isLining(block, walls));
   const underfoot = contactShade(solid);
-  root.add(layGround(ground), underfoot, ...blocks.filter(({ matter }) => matter === "wallpaper").map((wall) => wallOf(wall, id)));
+  root.add(layGround(ground), underfoot, ...walls.map((wall) => wallOf(wall, id)));
   for (const cluster of clustered(solid)) {
     const bounds = boundsOf(cluster);
-    root.add(...sculptureOf(cluster, cubeAt(bounds), Math.abs(bounds.bottom) < 0.05));
+    root.add(...meshesOf(cluster, cubeAt(bounds), Math.abs(bounds.bottom) < 0.05));
   }
   const movers = living.map(({ blocks: moving, at }) => {
     const group = new THREE.Group();
     const [bounds, [, , z]] = [boundsOf(moving), at(0)];
-    group.add(...sculptureOf(moving, cubeAt({ ...bounds, front: bounds.front + z }), false));
+    group.add(...meshesOf(moving, cubeAt({ ...bounds, front: bounds.front + z }), false));
     root.add(group);
     return { group, at };
   });

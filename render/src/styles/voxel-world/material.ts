@@ -32,8 +32,14 @@ void main() {
   facing = normalize(mat3(placed) * normal);
   sunny = max(0.0, dot(facing, sunFrom));
   vec3 transformedNormal = normalize(mat3(viewMatrix) * facing);
+  #ifdef CALM
+    /** Looks for shadows a step away from itself, so that the stairs of a cheek do not shade each other. */
+    worldPosition.xyz += facing * length(placed[0].xyz) * 1.6;
+    /** The two sides of each stair catch nearly the same sun, as a round cheek would. */
+    sunny = max(0.0, mix(dot(facing, sunFrom), 0.55, 0.5));
+  #endif
   #include <shadowmap_vertex>
-  vec4 seen = viewMatrix * worldPosition;
+  vec4 seen = viewMatrix * vec4(spot, 1.0);
   away = -seen.z;
   gl_Position = projectionMatrix * seen;
 }`;
@@ -80,12 +86,12 @@ void main() {
   float detail = clamp(1.35 - coarse * 3.2, 0.0, 1.0);
   if (detail > 0.0) {
     vec3 within = fract(at);
-    color *= 1.0 + (toneOf(floor(at - side * 0.5)) - 0.5) * 0.17 * detail;
+    color *= 1.0 + (toneOf(floor(at - side * 0.5)) - 0.5) * TONES * detail;
     vec3 toEdge = min(within, 1.0 - within) + abs(side);
     float edge = min(toEdge.x, min(toEdge.y, toEdge.z));
     float worn = 1.0 - smoothstep(0.03, 0.1 + coarse, edge);
     bool lightCatching = abs(side.y) < 0.5 && 1.0 - within.y <= edge;
-    color *= 1.0 + worn * (lightCatching ? 0.1 : -0.12) * detail;
+    color *= 1.0 + worn * (lightCatching ? 0.1 : -0.12) * EDGES * detail;
   }
   float lit = sunny;
   if (lit > 0.0) lit *= sunlit();
@@ -112,7 +118,11 @@ export const LIGHT = {
   lamps: { value: [new THREE.Vector4(), new THREE.Vector4()] }, lampColors: { value: [new THREE.Color(), new THREE.Color()] },
 };
 const uniforms = THREE.UniformsUtils.clone(THREE.UniformsLib.lights);
-export const CUBES = new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, lights: true, uniforms: Object.assign(uniforms, LIGHT) });
+Object.assign(uniforms, LIGHT);
+const cubes = (defines: Record<string, string>) => new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, lights: true, uniforms, defines });
+export const CUBES = cubes({ TONES: "0.17", EDGES: "1.0" });
+/** For people: every cube nearly the same, so that a face is read before its cubes are. */
+export const CALM_CUBES = cubes({ CALM: "", TONES: "0.04", EDGES: "0.55" });
 
 export const geometryOf = ({ positions, normals, colors, openness, indices }: Shell) => {
   const geometry = new THREE.BufferGeometry();
@@ -121,5 +131,8 @@ export const geometryOf = ({ positions, normals, colors, openness, indices }: Sh
   geometry.setAttribute("ink", new THREE.BufferAttribute(colors, 4, true));
   geometry.setAttribute("openness", new THREE.BufferAttribute(openness, 1, true));
   geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+  geometry.computeBoundingSphere();
+  /** Once the graphics side has its copy, ours would only fill memory. */
+  for (const attribute of [...Object.values(geometry.attributes) as THREE.BufferAttribute[], geometry.index!]) attribute.onUpload(() => { attribute.array = new Uint8Array(0); });
   return geometry;
 };

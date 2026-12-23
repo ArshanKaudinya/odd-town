@@ -1,8 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { block } from "./design/block.ts";
-import { cubesOf } from "./styles/voxel-world/carving.ts";
-import { crumbsOf, tumbleOf } from "./styles/voxel-world/crumble.ts";
+import { COLORS } from "./colors.ts";
+import { block, moved } from "./design/block.ts";
+import { readyMade } from "./design/ready-made.ts";
+import { READY_MADE } from "./story-spec.ts";
+import { cubesOf, frontOf, MOST_CELLS } from "./styles/voxel-world/carving.ts";
+import { contrastOf } from "./styles/voxel-world/contrast.ts";
+import { crumbsOf, tumbleOf, type Break, type Ledge } from "./styles/voxel-world/crumble.ts";
+import { inksOn } from "./styles/voxel-world/face.ts";
 import { footingOf } from "./styles/voxel-world/legs.ts";
 import { shellOf } from "./styles/voxel-world/mesher.ts";
 import { CUBE, HIP } from "./styles/voxel-world/proportions.ts";
@@ -41,13 +46,13 @@ test("a head and the face cut out of it cover the whole head between them", () =
 test("nothing is too thin to be built", () => {
   for (const [size, tilt] of [[[0.001, 1, 1], 0], [[1, 0.001, 1], 0], [[1, 1, 0.001], 0], [[0.01, 1, 0.01], 0], [[1, 0.01, 1], 0.6], [[0.01, 1, 1], 0.6]] as const) {
     for (const shape of ["box", "cylinder", "ball", "cone", "roof"] as const) {
-      assert.ok(listed(cubesOf([block(shape, "#888888", size, [0, 0, 0], { tilt })], CUBE)).length > 0, `${shape} ${size} tilted ${tilt}`);
+      assert.ok(listed(cubesOf([block(shape, "#888888", size, [0, 0, 0], { tilt })], CUBE).volume).length > 0, `${shape} ${size} tilted ${tilt}`);
     }
   }
 });
 
 test("a slanted board stays in one piece", () => {
-  const cubes = listed(cubesOf([block("box", "#888888", [1.2, 0.02, 0.03], [0, 0, 0], { tilt: 0.5 })], CUBE));
+  const cubes = listed(cubesOf([block("box", "#888888", [1.2, 0.02, 0.03], [0, 0, 0], { tilt: 0.5 })], CUBE).volume);
   const left = new Set(cubes.map(String));
   const queue = [cubes[0]!];
   left.delete(String(cubes[0]));
@@ -58,18 +63,59 @@ test("a slanted board stays in one piece", () => {
   assert.equal(left.size, 0);
 });
 
-test("a broken thing starts where it stood, never sinks into the floor, and comes to rest", () => {
-  const crumbs = crumbsOf(sculpture(), CUBE);
-  const extent = 18 * CUBE;
-  crumbs.forEach((crumb, i) => {
-    const start = tumbleOf(crumb, i, extent, 0);
-    assert.deepEqual([start.x, start.y, start.z, start.turn, start.tip, start.size].map((value) => value + 0), [crumb.x, crumb.y, crumb.z, 0, 0, 1]);
-    for (let seconds = 0; seconds < 4; seconds += 1 / 30) {
-      const { y, size } = tumbleOf(crumb, i, extent, seconds);
-      assert.ok(y >= Math.min(crumb.y, (crumb.width * size) / 2) - 1e-9, `cube ${i} at ${seconds}`);
+test("however large something is, its lattice stays small", () => {
+  for (const size of [[3, 3, 3], [90, 0.06, 34], [16, 16, 16], [0.02, 12, 10]] as const) {
+    const { volume, cube } = cubesOf([block("box", "#888888", size, [0, 0, 0])], CUBE / 2);
+    assert.ok(volume.cells.length <= MOST_CELLS, `${size}: ${volume.cells.length} cells`);
+    assert.ok(cube >= CUBE / 2);
+  }
+});
+
+test("letters stand on the carved front of what they are written on, with nothing before them", () => {
+  const signs = [...READY_MADE.map((name) => ({ name: name as string, blocks: readyMade(name, undefined, "ODDLY") })),
+    ...[0.004, 0.02, 0.05, 0.09].map((depth) => ({ name: `a board ${depth} deep`, blocks: [block("box", "#888888", [1, 1, 0.6], [0, 0, 0]), block("box", "#eeeeee", [0.8, 0.5, depth], [0, 0.2, 0.3 + depth / 2], { text: "ODDLY" })] }))].filter(({ blocks }) => blocks.some(({ text }) => text));
+  assert.ok(signs.length >= 15, `${signs.length} things take text`);
+  for (const { name, blocks } of signs) for (const wanted of [CUBE / 2, CUBE, CUBE * 2]) for (const z of [0, 0.007, 0.013, 0.4, -1.111]) {
+    const placed = moved(blocks, 0, 0, z);
+    const { volume, cube } = cubesOf(placed, wanted);
+    for (const board of placed.filter(({ text }) => text)) {
+      const [x, y] = [board.x, board.y + board.height / 2].map((middle) => Math.floor(middle / cube)) as [number, number];
+      const front = Math.round(frontOf(board, cube) / cube);
+      const about = `${name}, moved ${z}, in cubes of ${cube}`;
+      assert.ok(volume.at(x, y, front - 1), `${about}: the letters float`);
+      assert.ok(!volume.at(x, y, front), `${about}: the letters are buried`);
     }
-    assert.deepEqual(tumbleOf(crumb, i, extent, 5), tumbleOf(crumb, i, extent, 9));
+  }
+});
+
+const TABLE: Ledge = { left: -0.5, right: 0.5, back: -0.3, front: 0.3, top: 0.8 };
+const breaks: readonly (readonly [string, number, Ledge | undefined])[] = [["on the floor", 0, undefined], ["on a table", 0.8, TABLE], ["in the air", 1.7, undefined]];
+for (const [where, foot, ledge] of breaks) test(`a thing broken ${where} starts where it stood and ends up lying on something`, () => {
+  const at: Break = { x: 0.1, y: foot, z: 0, extent: 18 * CUBE, ledge };
+  crumbsOf(sculpture(), CUBE).forEach((crumb, i) => {
+    const start = { ...crumb, x: crumb.x + at.x, y: crumb.y + foot };
+    const first = tumbleOf(start, i, at, 0);
+    assert.deepEqual([first.x, first.y, first.z, first.turn, first.tip, first.size].map((value) => value + 0), [start.x, start.y, start.z, 0, 0, 1]);
+    let before = first;
+    for (let seconds = 0; seconds < 4; seconds += 1 / 30) {
+      const now = tumbleOf(start, i, at, seconds);
+      assert.ok(now.y >= Math.min(start.y, (crumb.width * now.size) / 2) - 1e-9, `cube ${i} sinks at ${seconds}`);
+      assert.ok(Math.abs(now.y - before.y) < 0.4, `cube ${i} jumps at ${seconds}`);
+      before = now;
+    }
+    const rest = tumbleOf(start, i, at, 5);
+    assert.deepEqual(rest, tumbleOf(start, i, at, 9));
+    const overTable = ledge && rest.x > ledge.left && rest.x < ledge.right && rest.z > ledge.back && rest.z < ledge.front && rest.y > ledge.top;
+    const height = rest.y - (overTable ? ledge.top : 0);
+    assert.ok(height <= crumb.width * 2.2, `cube ${i} hangs ${height} above what is under it`);
   });
+});
+
+test("brows, lids and mouths show on every colour a face can have", () => {
+  for (const skin of Object.values(COLORS)) for (const hair of Object.values(COLORS)) {
+    const { brow, lid, lash, lips } = inksOn(skin, hair);
+    assert.ok(contrastOf(brow, skin) >= 2 && contrastOf(lips, skin) >= 2.4 && contrastOf(lash, skin) >= 2.4 && contrastOf(lid, skin) >= 1.2, `${skin} with ${hair} hair: ${[brow, lid, lash, lips]}`);
+  }
 });
 
 test("legs reach the floor from any crouch and lean, and knees bend forwards", () => {

@@ -1,7 +1,7 @@
 /** What sets an animal, a robot or a monster apart from a person: its muzzle, ears, horns and tail. */
 import { COLORS as C, shade } from "../../colors.ts";
 import type { Species } from "../../story-spec.ts";
-import { ball, rod, slab, spike, where, type Cell, type Volume } from "./volume.ts";
+import { ball, rod, slab, spike, type Cell, type Volume } from "./volume.ts";
 
 type Sculpt = (part: Volume, skin: string) => void;
 interface Anatomy {
@@ -99,7 +99,7 @@ export const ANATOMY: Record<Species, Anatomy> = {
   },
   monkey: {
     muzzle: (head, skin) => {
-      head.recolor(where({ from: [-12, 0, 2], to: [12, 18, 12], inside: (x, y) => (Math.abs(x) - 4.6) ** 2 / 27 + (y - 12) ** 2 / 26 < 1 || (x / 8) ** 2 + ((y - 5) / 5.4) ** 2 < 1 }, () => true), C["skin-light"]);
+      head.recolor({ from: [-12, 0, 2], to: [12, 18, 12], inside: (x, y) => (Math.abs(x) - 4.6) ** 2 / 27 + (y - 12) ** 2 / 26 < 1 || (x / 8) ** 2 + ((y - 5) / 5.4) ** 2 < 1 }, C["skin-light"]);
       snout([6.4, 4, 3.4], () => C["skin-light"], 4.8)(head, skin);
     },
     features: (head, skin) => { nostrils(head, shade(C["skin-light"], 0.55), 1.4, 7, 11); roundEars(head, skin, C["skin-light"], 4.6, [13.6, 11]); head.add(rod([0, 21, 2], [1, 26, 3], 2.4, 0.8), skin); },

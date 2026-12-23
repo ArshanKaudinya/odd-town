@@ -17,9 +17,9 @@ const skirt = (low: number, high: number, flare: number, thick = 99): Solid => {
   const widest = halfWidth + flare + 2;
   return { from: [-widest, low, -widest], to: [widest, high, widest], inside: (x, y, z) => { const more = (flare * (high - y)) / (high - low) + 0.6; const far = Math.hypot(x / (halfWidth + more), z / (halfDepth + more)); return far <= 1 && far > 1 - thick / halfWidth; } };
 };
-const front = (solid: Solid, also: (x: number, y: number) => boolean) => where(solid, (x, y, z) => z > 1 && also(x, y));
+const front = (solid: Solid, also: (x: number, y: number) => boolean = () => true) => where(solid, (x, y, z) => z > 1 && also(x, y));
 
-interface Clothes { readonly sleeve: string; /** How many cubes of the forearm the sleeve covers. */ readonly cuff: number }
+interface Clothes { readonly sleeve: string; /** How many cubes of the forearm the sleeve covers. */ readonly cuff: number; /** Covers the thighs of someone who sits. */ readonly lap?: Tone }
 const LONG = 7;
 const SHORT = -1;
 /** Dresses the torso and says what the sleeves are like. */
@@ -46,7 +46,7 @@ const OUTFITS: Record<Outfit, (body: Volume, top: string, accent: string) => Clo
     for (const side of SIDES) body.add(front(layer(2.4, 8, 18), (x, y) => Math.abs(x * side - 3.6 - (y - 8) * 0.12) < 1.6), shade(accent, 1.3)).add(front(layer(2.4, 1, 8), (x, y) => Math.abs(x * side - 4) < 0.8 && Math.floor(y) % 3 === 0), C.gold);
     return { sleeve: accent, cuff: 6 };
   },
-  dress: (body, top) => { body.add(skirt(-9, 5, 6), (_, y) => (y < -7 ? shade(top, 1.25) : top)).recolor(layer(0, 4, 6), shade(top, 0.76)); return { sleeve: top, cuff: SHORT }; },
+  dress: (body, top) => { body.add(skirt(-9, 5, 6), (_, y) => (y < -7 ? shade(top, 1.25) : top)).recolor(layer(0, 4, 6), shade(top, 0.76)); return { sleeve: top, cuff: SHORT, lap: (_, __, z) => (z > LAP - 2 ? shade(top, 1.25) : top) }; },
   stripes: (body, top, accent) => { body.recolor(layer(0, 0, 16), (_, y) => (Math.floor(y / 2) % 2 ? accent : top)); return { sleeve: top, cuff: 6 }; },
   overalls: (body, top, accent) => {
     body.add(layer(0.8, -1, 7), accent).add(front(layer(1, 6, 13), (x) => Math.abs(x) < 5.4), accent).add(front(layer(2, 8, 11), (x) => Math.abs(x) < 3), shade(accent, 0.84));
@@ -60,7 +60,7 @@ const OUTFITS: Record<Outfit, (body: Volume, top: string, accent: string) => Clo
   },
   cape: (body, top, accent) => {
     body.add(where(ball([0, 4, -2], [13, 17, 9], 3.4), (x, y, z) => z < -5 + Math.abs(y - 16) * -0.12 && z > -9 - (16 - y) * 0.1 && Math.abs(x) < 9 + (16 - y) * 0.18 && y > -11 && y < 16), (x) => (Math.floor((x + 40) / 3) % 2 ? accent : shade(accent, 0.88)));
-    body.add(where(layer(1.6, 14, 19), () => true), accent).add(ball([0, 14.6, 7.6], [1.7, 1.7, 1.2]), C.gold, 0.1);
+    body.add(layer(1.6, 14, 19), accent).add(ball([0, 14.6, 7.6], [1.7, 1.7, 1.2]), C.gold, 0.1);
     return { sleeve: top, cuff: LONG };
   },
   backpack: (body, top, accent) => {
@@ -69,10 +69,18 @@ const OUTFITS: Record<Outfit, (body: Volume, top: string, accent: string) => Clo
     return { sleeve: top, cuff: 3 };
   },
   armour: (body, _, accent) => {
-    body.add(layer(1.2, 6, 19), accent).add(layer(0.8, 0, 6), (_, y) => (Math.floor(y) % 3 ? shade(accent, 0.8) : shade(accent, 0.62))).add(front(layer(2, 6, 17), (x) => Math.abs(x) < 0.9), shade(accent, 1.2)).add(front(layer(2, 6, 7.4), () => true), C.gold);
+    body.add(layer(1.2, 6, 19), accent).add(layer(0.8, 0, 6), (_, y) => (Math.floor(y) % 3 ? shade(accent, 0.8) : shade(accent, 0.62))).add(front(layer(2, 6, 17), (x) => Math.abs(x) < 0.9), shade(accent, 1.2)).add(front(layer(2, 6, 7.4)), C.gold);
     for (const side of SIDES) body.add(ball([side * 9.4, 13.4, 0], [4.4, 3.4, 5]), shade(accent, 1.12));
     return { sleeve: shade(accent, 0.7), cuff: 6 };
   },
+};
+
+/** How far a dress reaches along the thighs. */
+const LAP = 14;
+/** The same clothes on someone who sits: nothing hangs through the seat. */
+const seated = (torso: Volume, lap: Tone | undefined) => {
+  const sitting = torso.copy().carve({ from: torso.from, to: [torso.to[0], -3, torso.to[2]], inside: () => true });
+  return lap ? sitting.add({ from: [-11, -3, 0], to: [11, 6, LAP], inside: (x, y, z) => ((x / (10 + z * 0.06)) ** 4 + ((y - 0.6) / 4.8) ** 4) < 1 }, lap) : sitting;
 };
 
 /** Four toes and a heel under a paw. */
@@ -102,7 +110,7 @@ const limbs = ({ sleeve, cuff }: Clothes, skin: string, trousers: string, shoe: 
 
 /** A thing that came alive wears white gloves and is its own body. */
 export const limbsOfThing = ({ skin, legs }: Character): Limbs => limbs({ sleeve: C[skin], cuff: LONG }, C.white, C[legs], shade(C[legs], 0.6), shade(C[legs], 0.45), 0.8);
-export const bodyOf = (character: Character): Limbs & { readonly torso: Volume; readonly tail?: Volume } => {
+export const bodyOf = (character: Character): Limbs & { readonly torso: Volume; readonly seatedTorso: Volume; readonly tail?: Volume } => {
   const { species, outfit } = character;
   const [skin, top, trousers, accent] = [C[character.skin], C[character.top], C[character.legs], C[character.accent]];
   const { tail: shapeTail, pawed } = ANATOMY[species];
@@ -113,5 +121,5 @@ export const bodyOf = (character: Character): Limbs & { readonly torso: Volume; 
   const clothes = OUTFITS[outfit](torso, top, accent);
   let tail: Volume | undefined;
   if (shapeTail) shapeTail((tail = new Volume([-9, -14, -24], [9, 20, 6])), skin);
-  return { torso, tail, ...limbs(clothes, skin, trousers, shoe, pawed ? pads(skin) : shade(shoe, 0.72), 1) };
+  return { torso, seatedTorso: seated(torso, clothes.lap), tail, ...limbs(clothes, skin, trousers, shoe, pawed ? pads(skin) : shade(shoe, 0.72), 1) };
 };

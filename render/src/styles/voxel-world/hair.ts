@@ -12,12 +12,12 @@ const strands = (color: string): Tone => {
 };
 /** How low the shell comes at the forehead, beside the face and at the nape, and how thick it is. */
 interface Shell { readonly front: number; readonly sides: number; readonly back: number; readonly thick: number }
-const SHORT: Shell = { front: 18.4, sides: 10, back: 4, thick: 1.6 };
+const SHORT: Shell = { front: 19.6, sides: 10, back: 4, thick: 1.6 };
 const cap = (head: Volume, color: string, { front, sides, back, thick }: Shell) => head.tuck(where(
   ball([0, HEAD.middle, -0.4], [HEAD.width / 2 + thick, HEAD.middle + thick, HEAD.middle + thick], 3),
   (x, y, z) => {
-    /** Parted to one side, so that the forehead is never a straight line. */
-    const fringe = front + (x > 3 ? -(x - 3) * 0.22 : (3 - x) * 0.1) + (Math.floor(x + 60) % 5 === 0 ? 0.8 : 0);
+    /** Falls to the temples, clear of the brows, and is parted so that the forehead is never a straight line. */
+    const fringe = front - Math.max(0, Math.abs(x) - 9) * 1.4 + (x < 3 ? (3 - x) * 0.1 : 0) + (Math.floor(x + 60) % 5 === 0 ? 0.8 : 0);
     if (z > 5 && Math.abs(x) < 11) return y > fringe;
     if (z > -1.5) return y > (Math.abs(x) > 10.4 && z < 4 ? sides : Math.min(front, sides + (z + 1.5) * 1.6));
     return y > back;

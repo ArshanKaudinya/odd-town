@@ -163,8 +163,10 @@ const solidFor = (block: Block, room: Room, seed: number): Solid => {
 };
 const seedOf = ({ x, y, z, width }: Block) => Math.abs(x * 3.1 + y * 5.7 + z * 1.3 + width * 7.9);
 
-/** One lattice holding every block, with cubes `cube` metres wide. */
-export const cubesOf = (blocks: readonly Block[], cube: number): Volume => {
+/** Where the front of a block ends up, in metres. */
+export const frontOf = (block: Block, cube: number) => roomOf(block, cube).to[2] * cube;
+
+const latticeFor = (blocks: readonly Block[], cube: number) => {
   const cut = blocks.map((plain) => {
     const growth = plain.shape === "box" ? GROWN[plain.matter] : undefined;
     const block = growth ? grown(plain, growth) : plain;
@@ -174,10 +176,23 @@ export const cubesOf = (blocks: readonly Block[], cube: number): Volume => {
   });
   const edge = (pick: "from" | "to", axis: number, choose: (...values: number[]) => number) => choose(...cut.map(({ solid }) => solid[pick][axis]!));
   const [from, to] = [[0, 1, 2].map((axis) => edge("from", axis, Math.min)), [0, 1, 2].map((axis) => edge("to", axis, Math.max) + (axis === 2 ? PROUDEST : 0))] as unknown as [Cell, Cell];
-  const volume = new Volume(from, to);
-  for (const { block, room, solid } of cut) {
+  return { cut, from, to };
+};
+
+/** However large something is, sculpting it takes no more memory and time than this many cells do. */
+export const MOST_CELLS = 1_500_000;
+const COARSER = 1.2;
+export interface Sculpture { readonly volume: Volume; /** In metres. */ readonly cube: number }
+/** One lattice holding every block, in cubes `wanted` metres wide, or wider ones if there would be too many. */
+export const cubesOf = (blocks: readonly Block[], wanted: number): Sculpture => {
+  let cube = wanted;
+  let lattice = latticeFor(blocks, cube);
+  const cells = () => lattice.from.reduce((product, low, axis) => product * (lattice.to[axis]! - low), 1);
+  while (cells() > MOST_CELLS) lattice = latticeFor(blocks, (cube *= COARSER));
+  const volume = new Volume(lattice.from, lattice.to);
+  for (const { block, room, solid } of lattice.cut) {
     volume.add(solid, toneOf(block, room, seedOf(block)), block.glow);
     if (!block.tilt) setPanels(volume, block, room, cube);
   }
-  return volume;
+  return { volume, cube };
 };

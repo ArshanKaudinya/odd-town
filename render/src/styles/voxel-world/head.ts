@@ -1,10 +1,10 @@
 /** Sculpts a whole head once for every character. */
 import { COLORS as C, shade } from "../../colors.ts";
 import type { Character } from "../../story-spec.ts";
-import { eyesOf, type FaceGround } from "./face.ts";
+import { BROW, BROW_COLUMNS, eyesOf, inksOn, type FaceGround } from "./face.ts";
 import { FACE_WEARS } from "./face-wear.ts";
 import { HAIRSTYLES } from "./hair.ts";
-import { HATS, pressHair } from "./hats.ts";
+import { HATS, pressUnder } from "./hats.ts";
 import { HEAD } from "./proportions.ts";
 import { ANATOMY } from "./species.ts";
 import { ball, topOf, Volume } from "./volume.ts";
@@ -21,10 +21,13 @@ const surveyed = (head: Volume) => {
   return (x: number, y: number) => depths.get(`${x}|${y}`);
 };
 
-/** The lowest edge of a hat above the eyes. */
-const ceilingOf = (bareheaded: FaceGround["front"], covered: FaceGround["front"]) => {
-  let y = HEAD.middle + 3;
-  while (y < ROOM.to[1] && [-6, -2, 2, 6].every((x) => bareheaded(x, y) === covered(x, y))) y++;
+type Survey = FaceGround["front"];
+/** Higher up, a head curves back too far for a brow to be seen. */
+const HIGHEST_BROW = 20;
+/** The lowest edge of hair or a hat above the brows, given the head before and after each was put on. */
+const ceilingOf = (...worn: readonly (readonly [before: Survey, after: Survey])[]) => {
+  let y: number = BROW.y;
+  while (y < HIGHEST_BROW && worn.every(([before, after]) => BROW_COLUMNS.every((x) => before(x, y) === after(x, y)))) y++;
   return y;
 };
 
@@ -37,14 +40,15 @@ const sculpt = (character: Character): SculptedHead => {
   muzzle(volume, skin);
   const front = surveyed(volume);
   HAIRSTYLES[hair](volume, C[character.hairColor]);
-  pressHair(volume, hat);
+  const haired = surveyed(volume);
   features(volume, skin);
+  pressUnder(volume, hat);
   FACE_WEARS[face](volume, (x, y) => front(x, y) ?? 0, character);
   const bareheaded = surveyed(volume);
   HATS[hat](volume, C[accent]);
   const outermost = surveyed(volume);
-  const brow = hair === "none" ? shade(skin, species === "person" ? 0.5 : 0.42) : shade(C[character.hairColor], 0.8);
-  return { volume, crown: Math.max(1, topOf(volume) / HEAD.height), ground: { skin, brow, front, outermost, ceiling: ceilingOf(bareheaded, outermost), depth: 0, eyes: eyesOf(species) } };
+  const brow = hair === "none" ? shade(skin, 0.42) : shade(C[character.hairColor], 0.8);
+  return { volume, crown: Math.max(1, topOf(volume) / HEAD.height), ground: { inks: inksOn(skin, brow), front, outermost, ceiling: ceilingOf([front, haired], [bareheaded, outermost]), depth: 0, eyes: eyesOf(species), shaded: face === "sunglasses" } };
 };
 const sculpted = new WeakMap<Character, SculptedHead>();
 export const headOf = (character: Character): SculptedHead => {
