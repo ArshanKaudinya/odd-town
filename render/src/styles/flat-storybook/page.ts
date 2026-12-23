@@ -228,13 +228,12 @@ export const paintWall = (pen: Pen, lens: Lens, palettes: Palettes, light: Light
   return floor;
 };
 
-const closings = new Map<number, Canvas>();
-const CLOSING_STEPS = 40;
-/** Darker corners. Kept ready at a few strengths, because a gradient this large is slow to paint. */
+const closings = new Map<string, Canvas>();
+/** Darker corners. Kept ready for each ink, because a gradient this large is slow to paint. */
 export const paintClosing = (pen: Pen, ink: string, strength: number) => {
-  let closing = closings.get(0);
+  let closing = closings.get(ink);
   if (!closing) {
-    closings.set(0, (closing = createCanvas(WIDTH / 4, HEIGHT / 4)));
+    closings.set(ink, (closing = createCanvas(WIDTH / 4, HEIGHT / 4)));
     const small = closing.getContext("2d");
     const fade = small.createRadialGradient(WIDTH / 8, HEIGHT / 8.4, WIDTH / 8, WIDTH / 8, HEIGHT / 8.4, HEIGHT / 5.6);
     fade.addColorStop(0, seeThrough(ink, 0));
@@ -243,7 +242,7 @@ export const paintClosing = (pen: Pen, ink: string, strength: number) => {
     small.fillRect(0, 0, WIDTH / 4, HEIGHT / 4);
   }
   pen.save();
-  pen.globalAlpha = Math.round(strength * CLOSING_STEPS) / CLOSING_STEPS;
+  pen.globalAlpha = strength;
   pen.drawImage(closing, 0, 0, WIDTH, HEIGHT);
   pen.restore();
 };
