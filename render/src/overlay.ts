@@ -8,12 +8,12 @@ import { HEIGHT, WIDTH, type Word } from "./timing.ts";
 
 export const PAPER_FONT = "Lilita One";
 export const BOLD_FONT = "DejaVu Sans";
-/** "bold" reproduces the caption style of roblox-reels: white capitals, thick black edge, key words in yellow. */
-export type OverlayLook = "paper" | "bold";
+/** "bold" reproduces the caption style of roblox-reels: white capitals, thick black edge, key words in yellow. "storybook" is cream lettering with a plum edge, and stickers on tags of cream card. */
+export type OverlayLook = "paper" | "bold" | "storybook";
 type Ink = CanvasRenderingContext2D;
 
 const CAPTION_Y = HEIGHT * 0.7;
-const MAX_CHARACTERS: Record<OverlayLook, number> = { paper: 12, bold: 17 };
+const MAX_CHARACTERS: Record<OverlayLook, number> = { paper: 12, bold: 17, storybook: 14 };
 /** Platform buttons cover the right edge, so text stays inside this width. */
 const SAFE_WIDTH = WIDTH - 2 * 140;
 const STICKER_SECONDS = 1.5;
@@ -38,7 +38,7 @@ const captionsOf = ({ story, timing }: Production, look: OverlayLook): Caption[]
   });
   const highlighted = phraseIn(line.words, story.lines[l]!.highlight);
   return groups.map((words, g) => ({
-    words: words.map((w, i) => ({ text: (look === "paper" && i === words.length - 1 ? w.text.replace(/[,.;:]$/, "") : w.text).toUpperCase(), key: highlighted.has(w) })),
+    words: words.map((w, i) => ({ text: (look !== "bold" && i === words.length - 1 ? w.text.replace(/[,.;:]$/, "") : w.text).toUpperCase(), key: highlighted.has(w) })),
     start: words[0]!.start,
     end: groups[g + 1]?.[0]!.start ?? Math.min(line.end + 0.12, timing.lines[l + 1]?.start ?? Infinity),
   }));
@@ -92,25 +92,29 @@ const drawPaperCaption = (ctx: Ink, { words, start }: Caption, t: number) => {
 
 const BLACK = "#000000";
 const YELLOW = "#ffd92e";
-const edged = (ctx: Ink, text: string, x: number, y: number, size: number, color: string) => {
+const edged = (ctx: Ink, text: string, x: number, y: number, size: number, color: string, edge = BLACK) => {
   ctx.lineJoin = "round";
-  ctx.strokeStyle = ctx.fillStyle = BLACK;
+  ctx.strokeStyle = ctx.fillStyle = edge;
   ctx.lineWidth = size * 0.27;
   ctx.strokeText(text, x + size * 0.05, y + size * 0.06);
   ctx.strokeText(text, x, y);
   ctx.fillStyle = color;
   ctx.fillText(text, x, y);
 };
-const drawBoldCaption = (ctx: Ink, { words }: Caption) => {
-  const { size, width } = fitted(ctx, words.map((w) => w.text).join(" "), 68, SAFE_WIDTH, BOLD_FONT);
+/** Where each word of a caption starts, so that key words can have a colour of their own. */
+const wordByWord = (ctx: Ink, words: Caption["words"], left: number) => {
   const space = ctx.measureText(" ").width;
-  ctx.textAlign = "left";
-  let x = (WIDTH - width) / 2;
-  const placed = words.map((w) => {
+  let x = left;
+  return words.map((w) => {
     const at = x;
     x += ctx.measureText(w.text).width + space;
     return { ...w, at };
   });
+};
+const drawBoldCaption = (ctx: Ink, { words }: Caption) => {
+  const { size, width } = fitted(ctx, words.map((w) => w.text).join(" "), 68, SAFE_WIDTH, BOLD_FONT);
+  const placed = wordByWord(ctx, words, (WIDTH - width) / 2);
+  ctx.textAlign = "left";
   for (const { text, at } of placed) edged(ctx, text, at, HEIGHT * 0.715 + size * 0.365, size, BLACK);
   for (const { text, key, at } of placed) {
     ctx.fillStyle = key ? YELLOW : "#ffffff";
@@ -165,8 +169,51 @@ const drawBoldSticker = (ctx: Ink, { text, start }: Sticker, t: number) => {
   ctx.restore();
 };
 
+const [PLUM, CREAM, AMBER] = ["#2b1628", "#fff6e2", "#ffc23d"];
+const drawStorybookCaption = (ctx: Ink, { words, start }: Caption, t: number) => {
+  ctx.save();
+  const { size, width } = fitted(ctx, words.map((w) => w.text).join(" "), 108, SAFE_WIDTH - 40);
+  ctx.translate(WIDTH / 2, CAPTION_Y);
+  const k = popIn(t - start);
+  ctx.scale(k, k);
+  const placed = wordByWord(ctx, words, -width / 2);
+  ctx.textAlign = "left";
+  for (const { text, at } of placed) edged(ctx, text, at, size * 0.355, size, PLUM, PLUM);
+  for (const { text, key, at } of placed) {
+    ctx.fillStyle = key ? AMBER : CREAM;
+    ctx.fillText(text, at, size * 0.355);
+  }
+  ctx.restore();
+};
+const drawStorybookSticker = (ctx: Ink, { text, start }: Sticker, t: number) => {
+  const words = text.toUpperCase();
+  ctx.save();
+  ctx.translate(words.length <= 3 ? 790 : WIDTH / 2, 335);
+  ctx.rotate(words.length <= 3 ? 0.1 : -0.045);
+  const k = popIn(t - start);
+  ctx.scale(k, k);
+  ctx.textAlign = "center";
+  const { size, width } = fitted(ctx, words, 128, 640);
+  const [w, h] = [width + 100, size * 1.45];
+  const card = (dx: number, dy: number, grow: number) => { ctx.beginPath(); ctx.roundRect(dx - w / 2 - grow, dy - h / 2 - grow, w + grow * 2, h + grow * 2, 34 + grow); };
+  ctx.fillStyle = PLUM;
+  card(6, 9, 9);
+  ctx.fill();
+  ctx.fillStyle = CREAM;
+  card(0, 0, 0);
+  ctx.fill();
+  ctx.strokeStyle = AMBER;
+  ctx.lineWidth = 6;
+  card(0, 0, -14);
+  ctx.stroke();
+  ctx.fillStyle = PLUM;
+  ctx.fillText(words, 0, size * 0.355);
+  ctx.restore();
+};
+
 const LOOKS: Record<OverlayLook, { readonly caption: (ctx: Ink, caption: Caption, t: number) => void; readonly sticker: (ctx: Ink, sticker: Sticker, t: number) => void; readonly bubble: BubbleLook }> = {
   paper: { caption: drawPaperCaption, sticker: drawPaperSticker, bubble: { font: PAPER_FONT, size: 66, fill: P.cream, ink: P.ink, edge: 5 } },
+  storybook: { caption: drawStorybookCaption, sticker: drawStorybookSticker, bubble: { font: PAPER_FONT, size: 66, fill: CREAM, ink: PLUM, edge: 6 } },
   bold: { caption: drawBoldCaption, sticker: drawBoldSticker, bubble: { font: BOLD_FONT, size: 54, fill: "#ffffff", ink: BLACK, edge: 8 } },
 };
 

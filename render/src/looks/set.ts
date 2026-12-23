@@ -240,14 +240,3 @@ export const sunlight = (color: string, strength: number, from: Place, reach: nu
 
 /** The sky is painted straight onto the frame, behind everything. */
 export const paintedSky = (draw: Parameters<typeof canvas>[2]) => texture(canvas(1080, 1920, draw));
-export const puff = (g: CanvasRenderingContext2D, x: number, y: number, size: number, light: string, shade: string, seed: number) => {
-  const next = random(seed);
-  const lobes = Array.from({ length: 9 }, (_, i) => ({ dx: (i / 8 - 0.5) * 2.6, dy: -Math.sin((i / 8) * Math.PI) * 0.7 * (0.6 + next() * 0.6), r: 0.38 + next() * 0.3 }));
-  for (const [color, drop] of [[shade, 0.16], [light, 0]] as const) {
-    g.fillStyle = color;
-    g.beginPath();
-    for (const { dx, dy, r } of lobes) { g.moveTo(x + dx * size, y + (dy + drop) * size); g.arc(x + dx * size, y + (dy + drop) * size, r * size, 0, 7); }
-    g.rect(x - 1.3 * size, y + (drop - 0.1) * size, 2.6 * size, 0.42 * size);
-    g.fill();
-  }
-};
