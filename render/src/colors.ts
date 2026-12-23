@@ -9,7 +9,8 @@ export const COLORS = {
 export type Color = keyof typeof COLORS;
 export const COLOR_NAMES = Object.keys(COLORS) as [Color, ...Color[]];
 
-const channels = (hex: string) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
+/** Red, green and blue, from 0 to 255. */
+export const channels = (hex: string) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
 /** Above 1 it gets lighter. */
 export const shade = (hex: string, k = 0.8) => `#${channels(hex).map((c) => Math.min(255, Math.round(c * k)).toString(16).padStart(2, "0")).join("")}`;
 /** The ink that reads best on a colour. */

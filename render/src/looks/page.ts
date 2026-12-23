@@ -6,12 +6,9 @@ import { HEIGHT, WIDTH } from "../timing.ts";
 import type { LookName } from "./index.ts";
 import { CAPTION_TIME } from "./moment.ts";
 import { toyDiorama } from "./toy-diorama.ts";
-import { voxelWorld } from "./voxel-world.ts";
 
-const SETS: Record<LookName, (renderer: THREE.WebGLRenderer) => void> = {
-  "voxel-world": voxelWorld, "toy-diorama": toyDiorama,
-};
-const CAPTIONS: Record<LookName, OverlayLook> = { "voxel-world": "outlined", "toy-diorama": "paper" };
+const SETS: Record<LookName, (renderer: THREE.WebGLRenderer) => void> = { "toy-diorama": toyDiorama };
+const CAPTIONS: Record<LookName, OverlayLook> = { "toy-diorama": "paper" };
 
 const drawLook = async (name: LookName) => {
   const output = document.createElement("canvas");

@@ -14,7 +14,7 @@ Someone types any idea, such as a story, an explainer, a how-to or a promo, and 
 | Cartoon 3D | Stick-limbed characters in hand-painted, inked 3D sets | Ported from `cartoon-3d-short` (MIT) |
 | Paper Blocks | Folded paper, stop-motion movement | Ours |
 | Flat Storybook | Fully flat, tall characters, sunset skies | Ours, after `growkaz-cutout-tales` |
-| Voxel World | Everything built from textured cubes | Ours, with our own textures |
+| Voxel World | Everything built from little cubes, in bright daylight | Ours, sculpted in code |
 | Toy Diorama | Paper-edged characters in a model town on a desk | Ours |
 
 Removed as repeats:

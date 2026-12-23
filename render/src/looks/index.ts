@@ -1,4 +1,4 @@
 /** Proposed styles, each drawn as one still for approval before it becomes a full renderer. */
-export const LOOKS = ["voxel-world", "toy-diorama"] as const;
+export const LOOKS = ["toy-diorama"] as const;
 export type LookName = (typeof LOOKS)[number];
 export const isLook = (value: string): value is LookName => (LOOKS as readonly string[]).includes(value);
