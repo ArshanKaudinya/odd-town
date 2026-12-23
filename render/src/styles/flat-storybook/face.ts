@@ -38,7 +38,7 @@ const ROUND = 28;
 export interface Wearer {
   readonly expression: Expression; readonly mood: Mood; readonly brows: string; readonly skin: string;
   readonly features: Features; readonly seat: (x: number, y: number) => Seat;
-  readonly hides: { readonly brows: boolean; readonly mouth: boolean };
+  readonly hidesMouth: boolean;
 }
 
 const shutEye = ({ line }: Brush, { x, y, k }: Seat, side: number, shut: Look["shut"], size: number, ink: string) => {
@@ -142,7 +142,7 @@ const VISIBLE = 0.12;
 /** Skin darker than this hides ink, so its features are drawn in something paler than itself. */
 const DARK_SKIN = 62;
 export const drawFace = (brush: Brush, wearer: Wearer) => {
-  const { features: { eyes, mouth: mouthY, brows: browY, size }, seat, mood, skin, hides } = wearer;
+  const { features: { eyes, mouth: mouthY, brows: browY, size }, seat, mood, skin, hidesMouth } = wearer;
   const ink = brightness(skin) < DARK_SKIN ? mixed(skin, "#fff0d8", 0.55) : INK;
   const blush = LOOKS[mood].blush;
   const sides = [-1, 1] as const;
@@ -151,9 +151,9 @@ export const drawFace = (brush: Brush, wearer: Wearer) => {
     const at = seat(side * eyes[0], eyes[1]);
     if (at.k > VISIBLE) eye(brush, at, side, wearer, size, ink);
     const above = seat(side * eyes[0] * 1.02, browY);
-    if (above.k > VISIBLE && !hides.brows) brow(brush, above, side, wearer, size);
+    if (above.k > VISIBLE) brow(brush, above, side, wearer, size);
   }
   const at = seat(0, mouthY);
-  if (at.k > VISIBLE && !hides.mouth) mouth(brush, at, wearer, size, ink);
+  if (at.k > VISIBLE && !hidesMouth) mouth(brush, at, wearer, size, ink);
   for (const [x, y, wide] of DROPS[mood] ?? []) { const place = seat(x, y); if (place.k > VISIBLE) brush.mass([{ path: drop(place.x, place.y, wide * size), color: TEAR }], 0.5); }
 };

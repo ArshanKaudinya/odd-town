@@ -222,7 +222,7 @@ const livingThing = (alive: ThingDesign, headAt: Transform, { role: { character 
     owner, rank: 3.99, near: least("near"), low: least("low"), left: least("left"), top: least("top"), far: most("far"), high: most("high"), right: most("right"), bottom: most("bottom"), draw: () => framed(studio, at, up, size * 1.18, contour * 0.9, (brush) => {
       brush.pen.scale(Math.cos(turn.around), 1);
       brush.pen.translate(0, -0.47);
-      drawFace(brush, { expression: pose.expression, mood, skin: spot.color, features: FEATURES, seat: seatOn({ around: 0, above: turn.above * 0.4 }), brows: mixed(C[character.hairColor], "#2b1628", 0.5), hides: { brows: false, mouth: false } });
+      drawFace(brush, { expression: pose.expression, mood, skin: spot.color, features: FEATURES, seat: seatOn({ around: 0, above: turn.above * 0.4 }), brows: mixed(C[character.hairColor], "#2b1628", 0.5), hidesMouth: false });
     }),
   }];
 };

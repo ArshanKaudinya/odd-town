@@ -70,7 +70,7 @@ const nostrils = ({ brush, at }: Head, color: string, y: number, apart: number) 
 const cheeks = ({ brush, at }: Head, color: string, x: number, y: number, [rx, ry]: Vec2) => { for (const side of SIDES) { const spot = at(side * x, y, 0.38); if (spot.front > 0.02) brush.fill(oval(spot.x, spot.y, rx * clamp(spot.front * 2.6, 0.2), ry, side * 0.5), color); } };
 
 /** What a species has behind its skull, and on it under the eyes. */
-interface Anatomy { readonly behind?: Draw; readonly on?: Draw; /** What sticks out past the skull. */ readonly beyond?: Draw; readonly features?: Partial<Features>; /** Where it ends above the chin. */ readonly top: number }
+interface Anatomy { readonly behind?: Draw; readonly on?: Draw; /** What sticks out past the skull. */ readonly beyond?: Draw; readonly features?: Partial<Features>; /** Where it ends above the chin. */ readonly top: number; /** Hair parts around eyes that stand on top, and a hat sits behind them. */ readonly eyesOnTop?: boolean }
 const ANATOMY: Record<Species, Anatomy> = {
   thing: { top: 1 },
   person: {
@@ -121,7 +121,7 @@ const ANATOMY: Record<Species, Anatomy> = {
     const [root, tip] = [at(0, 0.33, 0.42), at(0, 0.26, 0.78)];
     if (tip.front > 0) brush.mass([{ path: cornered([[Math.min(root.x - 0.1, tip.x), root.y + 0.02], [root.x, root.y + 0.1], [Math.max(root.x + 0.1, tip.x), root.y + 0.02], [tip.x, tip.y - 0.03]], 0.03), color: "#f0982e", shade: 0.03 }], 0.6);
   }, features: { mouth: 0.12 } },
-  frog: { top: 1.18, behind: ({ brush, at, skin }) => brush.mass(SIDES.map((side): Part => { const { x, y } = at(side * 0.25, 0.86, 0.2); return { path: oval(x, y, 0.2, 0.22), color: skin, shade: 0.04 }; })), on: (head) => { cheeks(head, paler(head.skin, 0.35), 0.2, 0.05, [0.22, 0.1]); nostrils(head, darker(head.skin, 0.5), 0.52, 0.05); }, features: { eyes: [0.25, 0.86], brows: 1.12, mouth: 0.28 } },
+  frog: { top: 1.18, eyesOnTop: true, behind: ({ brush, at, skin }) => brush.mass(SIDES.map((side): Part => { const { x, y } = at(side * 0.25, 0.86, 0.2); return { path: oval(x, y, 0.2, 0.22), color: skin, shade: 0.04 }; })), on: (head) => { cheeks(head, paler(head.skin, 0.35), 0.2, 0.05, [0.22, 0.1]); nostrils(head, darker(head.skin, 0.5), 0.52, 0.05); }, features: { eyes: [0.25, 0.86], brows: 1.12, mouth: 0.28 } },
   shark: { top: 1.42, behind: ({ brush, at, skin }) => { const { x } = at(0, 1, -0.2); brush.mass([{ path: rounded([[x - 0.13, 0.98], [x - 0.02, 1.3], [x + 0.16, 1.5], [x + 0.13, 1.2], [x + 0.2, 0.96]]), color: skin, shade: 0.05 }]); }, on: (head) => { snout(head, WHITE, [0.36, 0.2], 0.09); nostrils(head, darker(head.skin, 0.5), 0.35, 0.06); for (const side of SIDES) for (const step of [0, 1, 2]) { const gill = head.at(side * 0.42, 0.24 - step * 0.055, 0.12); if (gill.front > -0.15) head.brush.line(open([[gill.x, gill.y], [gill.x + side * 0.05, gill.y + 0.02]]), 0.016); } } },
   dinosaur: { top: 1.2, behind: ({ brush, at, skin }) => { for (const [y, z] of [[0.62, -0.5], [0.84, -0.36], [1, -0.12], [1.02, 0.14]] as const) { const root = at(0, y, z); const [ox, oy] = [root.x * 0.4, 0.17]; brush.mass([{ path: cornered([[root.x - 0.1, root.y - 0.06], [root.x + 0.1, root.y - 0.06], [root.x + ox, root.y + oy]], 0.03), color: mixed(skin, "#e4572e", 0.55), shade: 0.03 }]); } }, on: (head) => { snout(head, paler(head.skin, 0.3), [0.29, 0.17], 0.17); nostrils(head, darker(head.skin, 0.5), 0.31, 0.07); } },
   robot: { top: 1.36, behind: ({ brush, at, skin, trailing }) => { const root = at(0, 1, 0); const tip: Vec2 = [root.x + trailing[0] * 0.6, 1.26]; brush.line(open([[root.x, 0.98], tip]), 0.06); brush.line(open([[root.x, 0.98], tip]), 0.03, darker(skin, 0.3)); brush.mass([{ path: oval(tip[0], tip[1], 0.075), color: "#f0603c", shade: 0.03 }]); for (const side of SIDES) { const bolt = at(side * 0.52, 0.45, 0); brush.mass([{ path: slab(bolt.x, bolt.y, 0.16, 0.3, 0.05), color: darker(skin, 0.3), shade: 0.03 }]); } }, on: ({ brush, at, skin }) => { const screen = at(0, 0.45, 0.45); if (screen.front > 0.05) brush.fill(slab(screen.x, screen.y, 0.8 * clamp(screen.front * 2.2, 0.3), 0.72, 0.12), paler(skin, 0.28)); for (const side of SIDES) { const rivet = at(side * 0.36, 0.92, 0.42); if (rivet.front > 0) brush.fill(oval(rivet.x, rivet.y, 0.026), darker(skin, 0.35)); } } },
@@ -168,7 +168,7 @@ const HAIRDOS: Record<Hair, Hairdo> = {
   bob: { top: 1.14, behind: hanging(0.06, 0.58), over: cap((a) => (Math.abs(a) < 0.95 ? 0.74 : Math.abs(a) < 1.2 ? 0.3 : 0.06), domeTo(1.14, 0.54), 0.06) },
   bun: { top: 1.42, behind: ({ brush, at, hair, covered }) => { const { x, y } = covered ? at(0, 0.45, -0.52) : at(0, 1.2, -0.1); brush.mass([{ path: oval(x, y, 0.19, 0.18), color: hair, shade: 0.05 }]); brush.line(open(curve([x - 0.1, y - 0.02], [x, y + 0.12], [x + 0.11, y + 0.02])), 0.018, darker(hair, 0.35)); }, over: cap((a) => swept(0.84, 0.55, 0.22)(a), domeTo(1.11)) },
   curly: { top: 1.24, behind: ({ brush, hair }) => brush.mass([{ path: cornered(scalloped(0, 0.64, 0.6, 0.53, 11)), color: hair, shade: 0.1 }]), over: ({ brush, hair, covered, ...head }) => { if (!covered) brush.fill(cornered(capOf({ brush, hair, covered, ...head }, (a) => swept(0.8, 0.5, 0.05)(a) - 0.05 * Math.abs(Math.sin(a * 5)), domeTo(1.12, 0.47))), hair); else cap((a) => swept(0.74, 0.4, 0.05)(a) - 0.05 * Math.abs(Math.sin(a * 5)), domeTo(1))({ brush, hair, covered, ...head }); } },
-  mohawk: { top: 1.42, behind: () => {}, over: ({ brush, at, hair, covered, trailing }) => { if (covered) return; const [front, back] = [at(0, 0.86, 0.42), at(0, 0.7, -0.46)]; const [left, right] = [Math.min(front.x, back.x) - 0.1, Math.max(front.x, back.x) + 0.1]; const spikes = Array.from({ length: 9 }, (_, i): Vec2 => { const x = lerp(left, right, i / 8); return [x + (i % 2 ? trailing[0] * 0.6 : 0), 0.98 - ((x / 0.55) ** 2) * 0.16 + (i % 2 ? 0.42 : 0.2)]; }); brush.mass([{ path: cornered([[left, 0.84], ...spikes, [right, 0.84]], 0.02), color: hair, shade: 0.04 }]); } },
+  mohawk: { top: 1.42, over: ({ brush, at, hair, covered, trailing }) => { if (covered) return; const [front, back] = [at(0, 0.86, 0.42), at(0, 0.7, -0.46)]; const [left, right] = [Math.min(front.x, back.x) - 0.1, Math.max(front.x, back.x) + 0.1]; const spikes = Array.from({ length: 9 }, (_, i): Vec2 => { const x = lerp(left, right, i / 8); return [x + (i % 2 ? trailing[0] * 0.6 : 0), 0.98 - ((x / 0.55) ** 2) * 0.16 + (i % 2 ? 0.42 : 0.2)]; }); brush.mass([{ path: cornered([[left, 0.84], ...spikes, [right, 0.84]], 0.02), color: hair, shade: 0.04 }]); } },
 };
 
 /** Whether a hat sits over the hair, and where its top is. */
@@ -200,7 +200,7 @@ const HATTINGS: Record<Hat, Hatting> = {
   } },
 };
 
-interface Wear { readonly hides?: { readonly brows?: boolean; readonly mouth?: boolean }; /** Under the eyes and the mouth, or over them. */ readonly under?: Draw; readonly over?: Draw }
+interface Wear { readonly hidesMouth?: boolean; /** Under the eyes and the mouth, or over them. */ readonly under?: Draw; readonly over?: Draw }
 const lens = ({ at }: Head, side: number, features: Features) => { const spot = at(side * features.eyes[0] * 1.08, features.eyes[1] - 0.005, 0.44); return { ...spot, k: clamp(spot.front * 2.4) }; };
 const wearsOf = (features: Features): Record<FaceWear, Wear> => ({
   none: {},
@@ -209,12 +209,15 @@ const wearsOf = (features: Features): Record<FaceWear, Wear> => ({
   eyepatch: { over: (head) => { const { brush, at } = head; const { x, y, k } = lens(head, 1, features); const [low, high] = [at(-0.4, 0.62, 0.2), at(0.42, 0.68, 0.16)]; if (low.front > -0.1 || high.front > -0.1) brush.line(open(curve([low.x, low.y + 0.14], [x, y + 0.24], [high.x, high.y])), 0.036, "#241a30"); if (k > 0.1) brush.mass([{ path: rounded([[x - 0.17 * k, y + 0.13], [x + 0.17 * k, y + 0.13], [x + 0.15 * k, y - 0.08], [x, y - 0.18], [x - 0.15 * k, y - 0.08]]), color: "#241a30" }], 0.5); } },
   beard: { under: (head) => { const { brush, at, hair, turn: { around } } = head; const x = at(0, 0, 0.3).x; if (Math.abs(around) > 1.9) return; brush.mass([{ path: rounded([[-0.47, 0.46], [-0.4, 0.33], [x - 0.2, 0.31], [x, 0.345], [x + 0.2, 0.31], [0.4, 0.33], [0.47, 0.46], [0.5, 0.1], [0.32 + x * 0.4, -0.2], [x * 1.3, -0.3], [-0.32 + x * 0.4, -0.2], [-0.5, 0.1]]), color: hair, shade: 0.08 }]); } },
   moustache: { over: ({ brush, at, hair }) => { const { x, y, front } = at(0, 0.265, 0.52); if (front < 0.03) return; const k = clamp(front * 2.4, 0.35); brush.mass([{ path: drawn((p) => { p.moveTo(x, y + 0.045); p.bezierCurveTo(x + 0.1 * k, y + 0.075, x + 0.2 * k, y + 0.03, x + 0.29 * k, y - 0.075); p.bezierCurveTo(x + 0.2 * k, y - 0.03, x + 0.1 * k, y - 0.045, x, y - 0.012); p.bezierCurveTo(x - 0.1 * k, y - 0.045, x - 0.2 * k, y - 0.03, x - 0.29 * k, y - 0.075); p.bezierCurveTo(x - 0.2 * k, y + 0.03, x - 0.1 * k, y + 0.075, x, y + 0.045); p.closePath(); }), color: hair, shade: 0.014 }], 0.7); } },
-  mask: { hides: { mouth: true }, over: ({ brush, at, accent }) => { const { x, front } = at(0, 0.18, 0.48); if (front < 0) return; const k = clamp(front * 2.3, 0.35); for (const side of SIDES) { const ear = at(side * 0.45, 0.4, 0); if (ear.front > -0.3) brush.line(open([[x + side * 0.26 * k, 0.28], [ear.x, ear.y]]), 0.02, WHITE); } brush.mass([{ path: rounded([[x - 0.31 * k, 0.33], [x, 0.39], [x + 0.31 * k, 0.33], [x + 0.29 * k, 0.1], [x + 0.1, 0], [x - 0.1, 0], [x - 0.29 * k, 0.1]]), color: accent, shade: 0.05 }]); for (const y of [0.14, 0.23]) brush.line(open([[x - 0.18 * k, y], [x + 0.18 * k, y]]), 0.014, darker(accent)); } },
+  mask: { hidesMouth: true, over: ({ brush, at, accent }) => { const { x, front } = at(0, 0.18, 0.48); if (front < 0) return; const k = clamp(front * 2.3, 0.35); for (const side of SIDES) { const ear = at(side * 0.45, 0.4, 0); if (ear.front > -0.3) brush.line(open([[x + side * 0.26 * k, 0.28], [ear.x, ear.y]]), 0.02, WHITE); } brush.mass([{ path: rounded([[x - 0.31 * k, 0.33], [x, 0.39], [x + 0.31 * k, 0.33], [x + 0.29 * k, 0.1], [x + 0.1, 0], [x - 0.1, 0], [x - 0.29 * k, 0.1]]), color: accent, shade: 0.05 }]); for (const y of [0.14, 0.23]) brush.line(open([[x - 0.18 * k, y], [x + 0.18 * k, y]]), 0.014, darker(accent)); } },
 });
 
-export const crownOf = ({ species, hair, hat }: Character): number => {
+/** How much higher a hat goes when it sits behind eyes that stand on top, for those that would cover them. */
+const raisedBehindEyes = ({ species, hat }: Character) => (!ANATOMY[species].eyesOnTop ? undefined : HATTINGS[hat].covers ? 0.16 : hat === "party" ? -0.08 : undefined);
+export const crownOf = (character: Character): number => {
+  const { species, hair, hat } = character;
   const { covers, top } = HATTINGS[hat];
-  return Math.max(1, top, covers ? 0 : HAIRDOS[hair].top, covers ? 0 : ANATOMY[species].top);
+  return Math.max(1, top + (raisedBehindEyes(character) ?? 0), covers ? 0 : HAIRDOS[hair].top, covers ? 0 : ANATOMY[species].top);
 };
 
 export interface Portrait { readonly character: Character; readonly expression: Expression; readonly mood: Mood; readonly turn: Turn; readonly trailing: Vec2; readonly t: number }
@@ -237,19 +240,25 @@ export const hairFallsBehind = ({ hair }: Character) => HAIRDOS[hair].behind !==
 export const drawBehindHead = (brush: Brush, portrait: Portrait) => HAIRDOS[portrait.character.hair].behind?.(headFor(brush, portrait));
 export const drawHead = (brush: Brush, portrait: Portrait) => {
   const head = headFor(brush, portrait);
-  const { character: { species, hair, hat, face, hairColor }, expression, mood, turn } = portrait;
-  const { behind, on, beyond, features: own } = ANATOMY[species];
+  const { character, expression, mood, turn } = portrait;
+  const { species, hair, hat, face, hairColor } = character;
+  const { behind, on, beyond, eyesOnTop, features: own } = ANATOMY[species];
   const features: Features = { ...FEATURES, ...own };
   const wear = wearsOf(features)[face];
   const skull = skullOf(species);
+  const { pen } = brush;
+  const raised = raisedBehindEyes(character);
   HATTINGS[hat].behind?.(head);
+  if (raised !== undefined) { pen.save(); pen.translate(0, raised); HATTINGS[hat].draw(head); pen.restore(); }
   behind?.(head);
   brush.mass([{ path: skull, color: head.skin, shade: 0.11 }]);
   brush.inside(skull, () => on?.(head));
   beyond?.(head);
   wear.under?.(head);
-  drawFace(brush, { expression, mood, skin: head.skin, features, seat: seatOn(turn), brows: hair === "none" ? darker(head.skin, 0.72) : darker(C[hairColor], 0.35), hides: { brows: wear.hides?.brows ?? false, mouth: wear.hides?.mouth ?? false } });
-  HAIRDOS[hair].over(head);
+  if (eyesOnTop) HAIRDOS[hair].over(head);
+  if (eyesOnTop && hair !== "none") behind?.(head);
+  drawFace(brush, { expression, mood, skin: head.skin, features, seat: seatOn(turn), brows: hair === "none" ? darker(head.skin, 0.72) : darker(C[hairColor], 0.35), hidesMouth: wear.hidesMouth ?? false });
+  if (!eyesOnTop) HAIRDOS[hair].over(head);
   wear.over?.(head);
-  HATTINGS[hat].draw(head);
+  if (raised === undefined) HATTINGS[hat].draw(head);
 };
