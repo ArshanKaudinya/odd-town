@@ -65,7 +65,7 @@ export const cactus = (size = 1, color: string = C.green): Block[] => [
 ];
 export const boat = (sail: string, size = 1): Block[] => scaled([
   box(C.cream, [2.3, 0.5, 1], [0, 0, 0]), box("#c0563f", [2.4, 0.16, 1.06], [0, 0.5, 0]), box("#7a4a2a", [0.11, 2.9, 0.11], [0, 0.66, 0]),
-  ...[1.35, 1.1, 0.78, 0.45].map((w, i) => box(sail, [w, 0.54, 0.05], [w / 2 + 0.09, 1 + i * 0.56, 0])),
+  ...[1.35, 1.1, 0.78, 0.45].map((w, i) => box(sail, [w, 0.54, 0.05], [w / 2 + 0.09, 1 + i * 0.56, 0], { matter: "cloth" })),
 ], size);
 const cake = (icing: string): Block[] => [
   block("cylinder", "#d9a55e", [0.9, 0.36, 0.9], [0, 0, 0]), block("cylinder", icing, [0.96, 0.2, 0.96], [0, 0.36, 0]),

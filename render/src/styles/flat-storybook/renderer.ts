@@ -24,8 +24,9 @@ GlobalFonts.registerFromPath(new URL("../../../assets/fonts/LilitaOne-Regular.tt
 
 /** Anything that glows more than this is a light: never in shade, and shining into the air. */
 const LAMP = 0.3;
-/** Whatever hangs this far back is sky, which this look paints itself. */
-const HEAVENS = -29;
+/** Whatever hangs in the air this far back is sky, which this look paints itself. */
+const HEAVENS = { back: -29, up: 5 };
+const isSky = (blocks: readonly Block[]) => blocks.every(({ y, z }) => y > HEAVENS.up && z < HEAVENS.back);
 /** A sheet this much deeper than it is high lies on the ground, like the sea. */
 const LYING = 12;
 /** The skirting along the walls of a room, which this look paints with the wall. */
@@ -55,9 +56,9 @@ const cardOf = (blocks: readonly Block[]): Card => {
 interface Scenery { readonly cards: readonly Card[]; readonly lying: readonly Block[]; readonly wall?: { readonly color: string; readonly back: number } }
 const sceneryOf = ({ blocks }: PlaceDesign, indoors: boolean): Scenery => {
   const wall = blocks.find(({ matter, width }) => matter === "wallpaper" && width > 1);
-  const kept = blocks.filter(({ matter, z, depth, shape, y }) => matter !== "wallpaper" && !(indoors && depth > TRIM) && !(z < HEAVENS && y > 5 && shape !== "cone"));
+  const kept = blocks.filter(({ matter, depth }) => matter !== "wallpaper" && !(indoors && depth > TRIM));
   const lies = ({ height, depth }: Block) => depth > LYING && height < 0.2;
-  return { cards: clustered(kept.filter((b) => !lies(b))).map(cardOf), lying: kept.filter(lies), wall: wall && { color: wall.color, back: wall.z + wall.depth / 2 } };
+  return { cards: clustered(kept.filter((b) => !lies(b))).filter((cluster) => !isSky(cluster)).map(cardOf), lying: kept.filter(lies), wall: wall && { color: wall.color, back: wall.z + wall.depth / 2 } };
 };
 
 const sizeOf = (at: Transform) => Math.hypot(at[0]!, at[4]!, at[8]!);
@@ -118,7 +119,7 @@ export const createStorybookRenderer = (production: Production) => {
       while (next < cutouts.length && cutouts[next]!.block.color === color && cutouts[next]!.block.matter === matter && !cutouts[next - 1]!.print) next++;
       const run = cutouts.slice(i, next);
       const lamp = glow >= LAMP;
-      brush.mass(run.map(({ mass, shade }): Part => ({ path: mass, color, shade: lamp ? 0 : shade })), weight);
+      brush.mass(run.map(({ mass, shade, rooted }): Part => ({ path: mass, color, shade: lamp ? 0 : shade, lit: rooted })), weight);
       if (lamp) { pen.fillStyle = mixed(color, "#fff4d4", 0.25); for (const { mass } of run) pen.fill(mass); }
       for (const cutout of run) {
         const { face, lid, grain, print } = cutout;
@@ -169,7 +170,7 @@ export const createStorybookRenderer = (production: Production) => {
     const { blocks } = design;
     if (lens.depthOf([at[3]!, at[7]!, at[11]!]) < 0.4) return [];
     const { anchor, turned, above, scale, corner: [ax, ay] } = flattened(design, at, lens);
-    const cutouts = cutOutAll(broken ? blocks.map((b, i) => ({ ...b, ...fragmentAt(b, i, broken) })) : blocks, turned, above);
+    const cutouts = cutOutAll(broken ? blocks.map((b, i) => ({ ...b, ...fragmentAt(b, i, broken) })) : blocks, turned, above, broken > 0);
     const away = lens.awayOf(anchor);
     const pieceOf = (some: readonly Cutout[], i: number): CutPiece => ({
       cutouts: some, owner, rank: rank + i * 1e-3,

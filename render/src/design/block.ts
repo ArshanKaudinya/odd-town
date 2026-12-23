@@ -4,7 +4,7 @@ import type { Facing, Shape } from "../story-spec.ts";
 /** A flat shape on the front of a block, placed from the middle of that face. */
 export interface Panel { readonly x: number; readonly y: number; readonly width: number; readonly height: number; readonly color: string; readonly glow: number }
 /** What a solid is made of, for looks that paint materials instead of flat colour. */
-export type Matter = "plain" | "wood" | "leaf" | "stone" | "earth" | "cloud" | "shingle" | "masonry" | "wallpaper";
+export type Matter = "plain" | "wood" | "leaf" | "stone" | "earth" | "cloud" | "shingle" | "masonry" | "wallpaper" | "cloth";
 /** A solid given as the box it fills: x and z are its centre, y its underside. Colours are hex. */
 export interface Block {
   readonly shape: Shape; readonly color: string;

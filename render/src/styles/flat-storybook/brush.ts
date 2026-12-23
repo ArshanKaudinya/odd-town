@@ -66,7 +66,7 @@ export const limb = (from: Vec2, joint: Vec2, to: Vec2, [start, middle, end]: re
 };
 
 /** One flat shape. `shade` is how far its lit side is from its contour on the dark side, in the units it is drawn in. */
-export interface Part { readonly path: Path2D; readonly color: string; readonly shade?: number }
+export interface Part { readonly path: Path2D; readonly color: string; readonly shade?: number; /** What the light falls on, if that is not the shape itself. */ readonly lit?: Path2D }
 export interface Brush {
   readonly pen: Pen;
   /** A colour as it looks in this light. */ readonly tone: (color: string) => string;
@@ -84,11 +84,11 @@ const LIGHT = [-1, 0.32] as const;
 export const createBrush = (pen: Pen, { ink, contour, tone, shaded }: Paints): Brush => {
   const fill = (path: Path2D, color: string) => { pen.fillStyle = tone(color); pen.fill(path); };
   const inside = (path: Path2D, draw: () => void) => { pen.save(); pen.clip(path); draw(); pen.restore(); };
-  const colored = ({ path, color, shade = 0 }: Part) => {
+  const colored = ({ path, color, shade = 0, lit = path }: Part) => {
     if (shade <= 0) return fill(path, color);
     pen.fillStyle = shaded(color);
     pen.fill(path);
-    inside(path, () => { pen.translate(shade * LIGHT[0], shade * LIGHT[1]); fill(path, color); });
+    inside(path, () => { pen.translate(shade * LIGHT[0], shade * LIGHT[1]); fill(lit, color); });
   };
   const line = (path: Path2D, width: number, color?: string) => { pen.strokeStyle = color ? tone(color) : ink; pen.lineWidth = width; pen.lineCap = pen.lineJoin = "round"; pen.stroke(path); };
   return {
