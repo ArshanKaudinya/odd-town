@@ -267,20 +267,24 @@ export const createStorybookRenderer = (production: Production) => {
         const [, y] = apply(at, [lx, top, lz]);
         return y > highest && y <= height + 0.03 && Math.abs(lx - surface.x) < surface.width / 2 && Math.abs(lz - surface.z) < surface.depth / 2 ? y : highest;
       }, 0),
-      heldAt: (hand) => {
-        const touched = things.findLastIndex(({ design, at, broken }) => {
-          if (broken) return false;
+      heldAt: (performer, side, hand) => {
+        const touched = things.flatMap(({ design, at, broken }, i) => {
+          if (broken) return [];
           const [x, y, z] = applyInverse(at, hand);
           const near = 0.1 / Math.hypot(at[1]!, at[5]!, at[9]!);
           const within = Math.abs(x) < design.width / 2 + near && y > -near && y < design.height + near && Math.abs(z) < design.depth / 2 + near;
-          if (!within || isSmall(design, at)) return within;
+          if (!within || isSmall(design, at)) return within ? [i] : [];
           /** A hand on furniture is on top of it or in front of it. */
           const under = design.blocks.filter((b) => Math.abs(x - b.x) < b.width / 2 + near && Math.abs(z - b.z) < b.depth / 2 + near);
-          return z > design.depth / 2 - near || under.some((b) => isBar(b, at) && y > b.y && y < b.y + b.height) || (under.length > 0 && y > Math.max(...under.map((b) => b.y + b.height)) - near * 0.4);
+          const on = z > design.depth / 2 - near || under.some((b) => isBar(b, at) && y > b.y && y < b.y + b.height) || (under.length > 0 && y > Math.max(...under.map((b) => b.y + b.height)) - near * 0.4);
+          return on ? [i] : [];
         });
-        if (touched < 0) return undefined;
-        const { design, at } = things[touched]!;
-        return { owner: FIRST_THING + touched, small: isSmall(design, at) };
+        const holding = things.findIndex(({ inHand }) => inHand?.performer === performer && inHand.side === side);
+        /** The other hand helps to hold it, even over the furniture somebody sits on. */
+        const held = holding >= 0 ? holding : touched.findLast((i) => things[i]!.inHand) ?? touched.at(-1);
+        if (held === undefined) return undefined;
+        const { design, at } = things[held]!;
+        return { owner: FIRST_THING + held, small: isSmall(design, at) };
       },
       isBlocked: (shoulder, hand) => things.some(({ design, at, broken }) => {
         if (broken || isSmall(design, at)) return false;

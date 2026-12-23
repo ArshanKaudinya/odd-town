@@ -24,7 +24,7 @@ export interface Studio {
   /** The blocks of a living thing, drawn as part of its owner. */ readonly cutouts: (design: ThingDesign, at: Transform, owner: number, rank: number) => readonly CutPiece[];
   /** Where a point on a thing ends up on the page. */ readonly spotOn: (design: ThingDesign, at: Transform, point: Vec3) => Vec2;
   /** The highest surface below `height` at a spot in the scene. */ readonly floorUnder: (x: number, z: number, height: number) => number;
-  /** What a hand is on, if anything, and whether it is small enough to close the fingers around. */ readonly heldAt: (hand: Vec3) => { readonly owner: number; readonly small: boolean; } | undefined;
+  /** What a hand is on, if anything, and whether it is small enough to close the fingers around. */ readonly heldAt: (performer: Performer, side: -1 | 1, hand: Vec3) => { readonly owner: number; readonly small: boolean; } | undefined;
   /** Whether a hand has gone through something on its way from the shoulder, such as the back of a sofa. */ readonly isBlocked: (shoulder: Vec3, hand: Vec3) => boolean;
 }
 
@@ -156,7 +156,7 @@ export const figure = (performer: Performer, owner: number, studio: Studio): (Dr
     const [before, faceHigh] = [(depth - (handDepth + elbowDepth) / 2) / pose.size, hand[1] > apply(headAt, [0, 0, 0])[1] - 0.1 * pose.size];
     const rank = alive ? (before > 0.22 ? 4 : 2) : !facingUs ? (before > 0.12 ? 4 : 2) : before < -0.1 ? 2 : faceHigh && headDepth - handDepth > 0.08 * pose.size ? 7 : 4;
     const blocked = isBlocked(from, hand);
-    const held = blocked ? undefined : heldAt(hand);
+    const held = blocked ? undefined : heldAt(performer, side, hand);
     const grip: Grip = held?.small ? "fist" : gestures?.[side < 0 ? 0 : 1] ?? "relaxed";
     const away = directionOn(b, h, [0, -1]);
     const wrist: Vec2 = [h[0] - away[0] * 0.035, h[1] - away[1] * 0.035];
