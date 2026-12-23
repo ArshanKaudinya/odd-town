@@ -107,11 +107,12 @@ export interface Lamp { readonly at: readonly [x: number, y: number, z: number];
 const lampsIn = (blocks: readonly Block[]): Lamp[] => blocks.filter(({ glow, z, y, width }) => glow >= 0.4 && glow <= 0.8 && z > -5 && y < 4 && width < 1.2)
   .sort((a, b) => Math.abs(a.x) - Math.abs(b.x)).slice(0, 2).map(({ x, y, z, height, color }) => ({ at: [x, y + height / 2, z + 0.25], color }));
 
-export interface VoxelPlace { readonly root: THREE.Group; readonly lamps: readonly Lamp[]; readonly animate: (t: number) => void }
+export interface VoxelPlace { readonly root: THREE.Group; readonly lamps: readonly Lamp[]; readonly animate: (t: number) => void; readonly dispose: () => void }
 export const createVoxelPlace = ({ id, ground, blocks, living }: PlaceDesign): VoxelPlace => {
   const root = new THREE.Group();
   const solid = blocks.filter(({ matter }) => matter !== "wallpaper");
-  root.add(layGround(ground), contactShade(solid), ...blocks.filter(({ matter }) => matter === "wallpaper").map((wall) => wallOf(wall, id)));
+  const underfoot = contactShade(solid);
+  root.add(layGround(ground), underfoot, ...blocks.filter(({ matter }) => matter === "wallpaper").map((wall) => wallOf(wall, id)));
   for (const cluster of clustered(solid)) {
     const bounds = boundsOf(cluster);
     root.add(...sculptureOf(cluster, cubeAt(bounds), Math.abs(bounds.bottom) < 0.05));
@@ -123,5 +124,13 @@ export const createVoxelPlace = ({ id, ground, blocks, living }: PlaceDesign): V
     root.add(group);
     return { group, at };
   });
-  return { root, lamps: lampsIn(solid), animate: (t) => { for (const { group, at } of movers) group.position.set(...at(t)); } };
+  return {
+    root, lamps: lampsIn(solid),
+    animate: (t) => { for (const { group, at } of movers) group.position.set(...at(t)); },
+    dispose: () => {
+      root.traverse((part) => { if (part instanceof THREE.Mesh) part.geometry.dispose(); });
+      underfoot.material.map?.dispose();
+      underfoot.material.dispose();
+    },
+  };
 };

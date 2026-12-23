@@ -74,6 +74,9 @@ interface Footprint { readonly x: number; readonly z: number; readonly above: nu
 const footprintOf = ({ pose: { x, y, z, size } }: Performer): Footprint => ({ x, z: z + 0.03 * size, above: y, width: 0.86 * size, depth: 0.66 * size });
 const thingFootprint = ({ design, at, broken }: StagedThing): Footprint => { const size = Math.hypot(at[0]!, at[4]!, at[8]!); return { x: at[3]!, z: at[11]!, above: broken ? LIFTED : Math.max(at[7]!, Math.abs(at[4]!) / size), width: design.width * size * 1.3 + 0.1, depth: design.depth * size * 1.3 + 0.1 }; };
 
+/** Places are the heaviest thing in memory, and a machine that draws a long stretch of a reel visits many. */
+const KEPT_PLACES = 2;
+
 export const createVoxelWorld = (renderer: THREE.WebGLRenderer) => {
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.shadowMap.enabled = true;
@@ -90,10 +93,13 @@ export const createVoxelWorld = (renderer: THREE.WebGLRenderer) => {
   const aim = new THREE.Vector3();
   const spotMaterial = softSpot();
 
+  /** The place used last comes last. */
   const places = new Map<PlaceDesign, VoxelPlace>();
   const placeFor = (design: PlaceDesign) => {
-    let place = places.get(design);
-    if (!place) places.set(design, (place = createVoxelPlace(design)));
+    const place = places.get(design) ?? createVoxelPlace(design);
+    places.delete(design);
+    places.set(design, place);
+    for (const [old, left] of [...places].slice(0, -KEPT_PLACES)) { left.dispose(); places.delete(old); }
     return place;
   };
   const models = createStore((design: ThingDesign) => new Model(design));
