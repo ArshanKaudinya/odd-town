@@ -1,7 +1,6 @@
 /** Colours as a printer mixes them. */
 import { channels } from "../../colors.ts";
 
-
 export const INK = "#3a1f2e";
 export const PAPER = "#fffaf0";
 export const mix = (from: string, to: string, k: number) => {
