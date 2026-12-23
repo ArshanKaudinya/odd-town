@@ -1,7 +1,7 @@
 import type { Style } from "../render/src/style-names.ts";
 
 /** Styles shown to visitors that the studio cannot draw yet. One moves to `STYLES` when its renderer is ready. */
-export const UPCOMING_STYLES = ["toy-diorama"] as const;
+export const UPCOMING_STYLES: readonly Style[] = [];
 export type ShownStyle = Style | (typeof UPCOMING_STYLES)[number];
 
 /** How each style is presented. */

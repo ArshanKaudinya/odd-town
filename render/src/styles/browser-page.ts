@@ -14,24 +14,36 @@ import { createBlockyWorld } from "./blocky-toon/world.ts";
 import { CARTOON_PHYSIQUE } from "./cartoon-3d/body.ts";
 import { CARTOON_MANNER } from "./cartoon-3d/manner.ts";
 import { createCartoonWorld } from "./cartoon-3d/world.ts";
+import { TOY_PHYSIQUE } from "./toy-diorama/bodies.ts";
+import { TOY_MANNER } from "./toy-diorama/manner.ts";
+import { createToyWorld } from "./toy-diorama/world.ts";
 import { VOXEL_PHYSIQUE } from "./voxel-world/figure.ts";
 import { VOXEL_MANNER } from "./voxel-world/manner.ts";
 import { createVoxelWorld } from "./voxel-world/world.ts";
 import type { Drawing } from "./browser-style.ts";
 import type { BrowserStyle } from "../style-names.ts";
 
-interface Design { readonly physique: Physique; readonly manner: Manner; readonly overlay: OverlayLook; readonly open: (renderer: THREE.WebGLRenderer) => (staged: Staged) => Drawing }
+interface Design {
+  readonly physique: Physique;
+  readonly manner: Manner;
+  readonly overlay: OverlayLook;
+  /** The style draws into a picture of its own and only hands over the finished one, so the page keeps no buffers for depth and smooth edges. */
+  readonly bringsPicture?: true;
+  readonly open: (renderer: THREE.WebGLRenderer) => (staged: Staged) => Drawing;
+}
 const DESIGNS: Record<BrowserStyle, Design> = {
   "cartoon-3d": { physique: CARTOON_PHYSIQUE, manner: CARTOON_MANNER, overlay: "bold", open: createCartoonWorld },
   "blocky-toon": { physique: BLOCKY_PHYSIQUE, manner: BLOCKY_MANNER, overlay: "bold", open: createBlockyWorld },
   "voxel-world": { physique: VOXEL_PHYSIQUE, manner: VOXEL_MANNER, overlay: "bold", open: createVoxelWorld },
+  "toy-diorama": { physique: TOY_PHYSIQUE, manner: TOY_MANNER, overlay: "paper", bringsPicture: true, open: createToyWorld },
 };
 
 const load = (style: BrowserStyle, production: Production) => {
-  const { physique, manner, overlay, open } = DESIGNS[style];
-  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  const { physique, manner, overlay, bringsPicture, open } = DESIGNS[style];
+  const renderer = new THREE.WebGLRenderer({ antialias: !bringsPicture, depth: !bringsPicture, preserveDrawingBuffer: true });
   renderer.setPixelRatio(1);
   renderer.setSize(WIDTH, HEIGHT);
+  const gl = renderer.getContext();
   const output = document.createElement("canvas");
   output.width = WIDTH;
   output.height = HEIGHT;
@@ -45,9 +57,10 @@ const load = (style: BrowserStyle, production: Production) => {
     g.drawImage(renderer.domElement, 0, 0);
     applyTint(g, tint);
     drawOverlay(g, staged);
-    return output.toDataURL("image/jpeg", 0.95).slice("data:image/jpeg;base64,".length);
+    const picture = output.toDataURL("image/jpeg", 0.95).slice("data:image/jpeg;base64,".length);
+    if (gl.isContextLost()) throw new Error(`the graphics engine was lost while drawing frame ${frame}`);
+    return picture;
   };
-  const gl = renderer.getContext();
   const info = gl.getExtension("WEBGL_debug_renderer_info");
   Object.assign(window, { drawFrame });
   return info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : "unknown";

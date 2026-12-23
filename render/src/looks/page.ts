@@ -5,10 +5,9 @@ import { drawOverlay, FONT, type OverlayLook } from "../overlay.ts";
 import { HEIGHT, WIDTH } from "../timing.ts";
 import type { LookName } from "./index.ts";
 import { CAPTION_TIME } from "./moment.ts";
-import { toyDiorama } from "./toy-diorama.ts";
 
-const SETS: Record<LookName, (renderer: THREE.WebGLRenderer) => void> = { "toy-diorama": toyDiorama };
-const CAPTIONS: Record<LookName, OverlayLook> = { "toy-diorama": "paper" };
+const SETS: Record<LookName, (renderer: THREE.WebGLRenderer) => void> = {};
+const CAPTIONS: Record<LookName, OverlayLook> = {};
 
 const drawLook = async (name: LookName) => {
   const output = document.createElement("canvas");

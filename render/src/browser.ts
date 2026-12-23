@@ -15,14 +15,18 @@ export const openPage = async (entry: URL, readyWhen: string) => {
   const page = await browser.newPage();
   page.on("pageerror", (error) => console.error(error));
   page.on("console", (message) => { if (message.type() === "error") console.error(message.text().slice(0, 1200)); });
-  /** Puppeteer keeps waiting for answers from a page that has died, so every wait races against its death. */
-  const died = new Promise<never>((_, reject) => {
-    page.once("error", (error) => reject(new Error("the page crashed, most likely out of memory", { cause: error })));
-    page.once("close", () => reject(new Error("the page closed")));
-    browser.once("disconnected", () => reject(new Error("the browser died")));
+  /** Puppeteer keeps waiting for answers from a page that has died, so its death rejects every wait. Racing each wait against one promise would keep all their answers in memory. */
+  let death: Error | undefined;
+  const waiting = new Set<(reason: Error) => void>();
+  const die = (reason: Error) => { death ??= reason; for (const reject of waiting) reject(death); };
+  page.once("error", (error) => die(new Error("the page crashed, most likely out of memory", { cause: error })));
+  page.once("close", () => die(new Error("the page closed")));
+  browser.once("disconnected", () => die(new Error("the browser died")));
+  const whileAlive = <T>(job: Promise<T>) => new Promise<T>((resolve, reject) => {
+    if (death) reject(death);
+    waiting.add(reject);
+    job.then(resolve, reject).finally(() => waiting.delete(reject));
   });
-  died.catch(() => {});
-  const whileAlive = <T>(job: Promise<T>) => Promise.race([job, died]);
   await whileAlive(page.setContent(`<script type="module">${bundle.outputFiles[0]!.text.replaceAll("</script", "<\\/script")}</script>`));
   await whileAlive(page.waitForFunction(`window.${readyWhen}`, { timeout: 120_000 }));
   return { evaluate: (script: string): Promise<unknown> => whileAlive(page.evaluate(script)), close: () => browser.close() };
