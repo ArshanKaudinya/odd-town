@@ -1,37 +1,49 @@
 import { createGoogle } from "@ai-sdk/google";
-import { createGateway, generateText, Output, type ToolSet, type UserContent } from "ai";
+import { APICallError, generateText, Output, type UserContent } from "ai";
 import type { z } from "zod";
 
 const ATTEMPTS = 3;
-/** Rides out a short hiccup. A step that still fails is started again later by the pool it runs in. */
-const RETRIES = 2;
 /** The longest answers take two minutes. Anything slower has been lost on the way. */
-const PATIENCE_MS = 200_000;
+const PATIENCE_MS = 140_000;
 
 /** The model kept getting it wrong, so asking the same thing again would not help. */
 export class GaveUpError extends Error {}
 
-/** With a Gemini key, one model of Google's answers everything that needs no tools. That is only for trials on our own machines: with a free key, Google may read whatever is sent. */
-export interface ModelKeys { readonly gateway: string; readonly gemini?: string }
-const TRIAL_MODEL = "gemini-helium";
+/** No model will answer again before tomorrow. */
+export class UsedUpError extends Error {}
+
+/** Best first. Google counts requests for each model on its own, so one that is busy or used up hands over to the next. */
+const MODELS = ["gemini-helium", "gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3-flash-preview"] as const;
+const isBusy = (error: unknown) => (APICallError.isInstance(error) ? error.statusCode === 429 || (error.statusCode ?? 0) >= 500 : error instanceof Error && error.name === "TimeoutError");
+const isUsedUp = (error: unknown) => APICallError.isInstance(error) && error.statusCode === 429 && Boolean(error.responseBody?.includes("PerDay"));
 
 interface Question<Schema extends z.ZodType> {
-  readonly model: string;
-  /** How long the model thinks before it answers. Without it, these models do not think at all. */
+  /** How long the model thinks before it answers. Without it, the model decides. */
   readonly effort?: "low" | "medium" | "high";
   readonly system: string;
   readonly content: string | Exclude<UserContent, string>;
   readonly answer: Schema;
-  readonly tools?: (gateway: ReturnType<typeof createGateway>) => ToolSet;
 }
 
-export const ask = async <Schema extends z.ZodType>(keys: ModelKeys, { model, effort, system, content, answer, tools }: Question<Schema>) => {
-  const gateway = createGateway({ apiKey: keys.gateway });
-  const { output, toolResults } = await generateText({
-    model: keys.gemini && !tools ? createGoogle({ apiKey: keys.gemini })(TRIAL_MODEL) : gateway(model), maxRetries: RETRIES, timeout: PATIENCE_MS, system, messages: [{ role: "user", content }], output: Output.object({ schema: answer }), tools: tools?.(gateway),
-    providerOptions: effort && { openai: { reasoningEffort: effort }, google: { thinkingConfig: { thinkingLevel: effort } } },
-  });
-  return { answer: output as z.infer<Schema>, toolResults };
+/** A step in which every model fails is started again later by the pool it runs in. */
+export const ask = async <Schema extends z.ZodType>(apiKey: string, { effort, system, content, answer }: Question<Schema>): Promise<z.infer<Schema>> => {
+  const google = createGoogle({ apiKey });
+  const refusals: unknown[] = [];
+  for (const model of MODELS) {
+    try {
+      const { output } = await generateText({
+        model: google(model), maxRetries: 0, timeout: PATIENCE_MS, system, messages: [{ role: "user", content }], output: Output.object({ schema: answer }),
+        providerOptions: effort && { google: { thinkingConfig: { thinkingLevel: effort } } },
+      });
+      return output as z.infer<Schema>;
+    } catch (error) {
+      if (!isBusy(error)) throw error;
+      console.warn(`${model} did not answer: ${error instanceof Error ? error.message : error}`);
+      refusals.push(error);
+    }
+  }
+  if (refusals.every(isUsedUp)) throw new UsedUpError("every model has used up its requests for today");
+  throw refusals.at(-1);
 };
 
 interface Persistence<Draft, Finished> {

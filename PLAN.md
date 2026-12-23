@@ -41,7 +41,7 @@ Removed as repeats:
 - **Backend (Convex):** stores reels, runs one render at a time in a visible queue, and streams progress to the page.
 - **Render machines (Daytona):** each draws a slice of the reel. The backend carries files to and from them, and keeps finished videos in Cloudflare R2.
 - **Voice (Deepgram Flux and AssemblyAI):** ten narrators, each with a demo. One take covers the whole script, so it sounds like one performance. AssemblyAI returns word times; Deepgram takes are transcribed to get them, which also catches misread takes.
-- **Script (Vercel AI Gateway):** the language model that writes the story.
+- **Script (Gemini):** the language models that write the story, plan its shots and review them.
 - **Website (Vercel):** style gallery, script editor, live frames, queue and finished reels.
 - **Accounts (WorkOS):** anyone can write a script. Making a reel needs a sign-in, which moves that browser's scripts into the account. Finished reels stay public to anyone with the link.
 

@@ -5,7 +5,7 @@ import { internal } from "./_generated/api";
 import { env, internalAction } from "./_generated/server";
 import { USUAL_OPTIONS } from "./options";
 import { picturesOf } from "./rehearsing";
-import { GaveUpError } from "./writer/ask";
+import { GaveUpError, UsedUpError } from "./writer/ask";
 import { reviewShots } from "./writer/review";
 
 export const reviewReel = internalAction({
@@ -20,9 +20,9 @@ export const reviewReel = internalAction({
 
     await ctx.runMutation(internal.studio.reviewReached, { reelId, round, state: "mending" });
     try {
-      await ctx.runMutation(internal.studio.roundReviewed, { reelId, round, ...(await reviewShots(story, style, options, pictures, { gateway: env.AI_GATEWAY_API_KEY })) });
+      await ctx.runMutation(internal.studio.roundReviewed, { reelId, round, ...(await reviewShots(story, style, options, pictures, env.GEMINI_API_KEY)) });
     } catch (error) {
-      if (error instanceof GaveUpError) throw new NonRetryableError(error.message);
+      if (error instanceof GaveUpError || error instanceof UsedUpError) throw new NonRetryableError(error.message);
       throw error;
     }
   },

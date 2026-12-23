@@ -2,12 +2,10 @@ import { z } from "zod";
 import { SAMPLES } from "../../render/src/samples.ts";
 import { LIMITS, wordsOf } from "../../render/src/story-spec.ts";
 import { lengthOf, type Options } from "../options.ts";
-import { ask, persist, type ModelKeys } from "./ask.ts";
+import { ask, persist } from "./ask.ts";
 import { factsIn, ideaIn, range, rejectedIn, type Brief, type Fact } from "./brief.ts";
 import { TONE_BRIEFS } from "./tones.ts";
 
-/** Words are worth the better model. */
-const SCRIPT_WRITER = "openai/gpt-5.2";
 
 /** What is said, and the picture that goes with it, before anyone works out how to film it. */
 const draftSchema = z.object({
@@ -27,7 +25,7 @@ export interface Script {
 const [, MOST_WORDS] = LIMITS.words;
 const everyScript = `Every script:
 - At most ${LIMITS.wordsPerLine} words a line; split longer sentences where a speaker would breathe. ${range(LIMITS.lines)} lines, at most ${MOST_WORDS} words. In your own writing, spell numbers and symbols as spoken words.
-- picture: one or two sentences saying what we SEE while the line is spoken: who does what, where, with which object, and the look on their face. The picture adds a second joke, a reaction, or the thing the narrator politely leaves out. It never just illustrates a mood. Use what a cartoon can do: things fall, grow, multiply, fly off, tower over a city; someone says two to five words out loud. When a sign, board or screen is in the picture, give the exact words on it. Only one to four characters in the whole reel, and two to four places.
+- picture: one or two sentences saying what we SEE while the line is spoken: who does what, where, with which object, and the look on their face. The picture adds a second joke, a reaction, or the thing the narrator politely leaves out. It never just illustrates a mood. Use what a cartoon can do: things fall, grow, multiply, fly off, tower over a city; someone says two to five words out loud. When a sign, board or screen is in the picture, give the exact words on it. Only one to four characters in the whole reel, in one place, or two when time passes or somebody leaves.
 - Each thing exists once: if the laptop is a character, no other laptop stands beside it.
 - No two pictures use the same gesture, joke or camera idea.
 - title: up to ${LIMITS.title} characters, plain and curious.
@@ -38,9 +36,11 @@ const scriptRules = (options: Options) => {
   const { seconds, words, lines } = lengthOf(options);
   return `- The tone: ${TONE_BRIEFS[options.tone].script}
 - Line 1 is a claim or event so odd that people stay, in under 10 words. No greeting, no question, no "imagine", no "meet", no "did you know".
+- It is heard once, by somebody half listening, and never explained. By the end of line 2 they know who this is about and what is going on. Every line makes sense by its words alone, without the picture.
+- One oddity a story. The idea is the odd thing, and everything around it behaves as in real life. Never add a second made-up thing to get out of trouble: no invented offices, rules, machines or ceremonies. Whatever the second half needs was already there in the first.
 - Then every line causes the next one. If two lines could swap places, rewrite them. Each line raises the stakes, or undercuts the line before it.
 - One narrator from the first word to the last. If the story is told by "I", every line is told by that same "I", and the pictures show that person as the lead. Otherwise the narrator is nobody in the story and never says "I".
-- Write for the ear: say it the way you would tell it to a friend across a table. Short but whole sentences, never headlines or telegrams. Everyday words, one thing a line, and exact details ("at 3:14 in the morning" as "at three fourteen in the morning"). The comedy is in what happens, never in fancy verbs: papers fall, they do not "migrate south".
+- Write for the ear: say it the way you would tell it to a friend across a table. Short but whole sentences, never headlines or telegrams. Name somebody once, then say "he", "she" or "it", as people do. Everyday words that nobody would find in a report, one thing a line, and exact details ("at 3:14 in the morning" as "at three fourteen in the morning"). The comedy is in what happens, never in fancy verbs: papers fall, they do not "migrate south".
 - Banned: puns, slogans, "but here's the thing", "turns out", lists of three adjectives, feelings stated outright, anything that would fit a different idea just as well.
 - It lasts about ${seconds} seconds: ${range(lines)} lines and ${range(words)} words in all, unless the visitor asks for another length.
 - A promo uses only facts the visitor gave you. Name no brands or characters except the visitor's own and ones they mention.
@@ -66,6 +66,7 @@ ${Object.values(SAMPLES).map(({ lines }) => lines.map(({ text }) => text).join("
 const VERDICTS = ["keep", "mend", "cut"] as const;
 /** Line by line, so that whatever already works stays exactly as it was. */
 const tableReadSchema = z.object({
+  retold: z.string(),
   scrolledAwayAt: z.string(),
   endings: z.array(z.object({ text: z.string(), means: z.string() })),
   verdicts: z.array(z.object({ trouble: z.string(), verdict: z.enum(VERDICTS), text: z.string(), picture: z.string() })),
@@ -73,6 +74,7 @@ const tableReadSchema = z.object({
 });
 const tableReadBrief = (brief: Brief) => `You run the table read for a cartoon reel. You did not write this script and owe it nothing. Read it aloud in your head once, as someone about to scroll past.
 
+- retold: the whole story as somebody who heard it once would tell it to a friend, in two or three plain sentences, using only what the words say. Where that needs a guess or a "for some reason", the lines are not clear yet, and those are the first to mend.
 - scrolledAwayAt: the moment you would have scrolled away, and why.
 - endings: the last line decides whether people send this to anyone. Write five that could replace it, each made of something set up earlier. means: what someone who hears it once, at speed, now understands that they did not before. If you cannot say that in plain words, the ending is nonsense, however clever it sounds. No puns.
 - verdicts: one for every line, in order, starting from line 1.
@@ -83,6 +85,8 @@ const tableReadBrief = (brief: Brief) => `You run the table read for a cartoon r
 - title: the old one, unless it gives the ending away. A title says plainly what the reel is about.
 
 The troubles worth mending:
+- It only makes sense with the picture, or to somebody who knows what comes later.
+- It brings in something the story does not need: a second odd idea, an invented rule, a new person or thing late on.
 - It does not follow from the line before, or could swap places with it.
 - The narrator changes: "I" in one line and an outsider in another, or an "I" who is somebody else by the end.
 - It is a joke everybody has heard. Replace it with something only this story could contain.
@@ -139,10 +143,10 @@ export const fitted = ({ source, title, lines }: Draft): Script => {
   return { source, title, leftOut: kept.length < all, lines: kept.map(({ text, picture }) => ({ text, picture })) };
 };
 
-export const draftScript = (brief: Brief, facts: readonly Fact[], angle: string | undefined, rejected: string | undefined, keys: ModelKeys): Promise<Script> => {
+export const draftScript = (brief: Brief, facts: readonly Fact[], angle: string | undefined, rejected: string | undefined, apiKey: string): Promise<Script> => {
   const request = ideaIn(brief) + factsIn(facts) + (angle ? `\n\nThe angle:\n${angle}` : rejectedIn(rejected));
   return persist({
-    askWith: async (correction) => (await ask(keys, { model: SCRIPT_WRITER, effort: "medium", system: draftBrief(brief), content: request + correction, answer: draftSchema })).answer,
+    askWith: (correction) => ask(apiKey, { effort: "medium", system: draftBrief(brief), content: request + correction, answer: draftSchema }),
     finish: fitted,
     problemsIn: (draft) => scriptProblems(draft, brief.idea),
   });
@@ -156,11 +160,11 @@ export const settled = (line: Script["lines"][number], { verdict, text, picture 
 };
 
 /** A fresh pair of eyes: it sees the script and what was asked for, but not the reasoning behind it. */
-export const readAloud = (brief: Brief, facts: readonly Fact[], script: Script, keys: ModelKeys): Promise<Script> => {
+export const readAloud = (brief: Brief, facts: readonly Fact[], script: Script, apiKey: string): Promise<Script> => {
   const request = `${ideaIn(brief)}${factsIn(facts)}\n\nThe script "${script.title}":\n${script.lines.map(({ text, picture }, i) => `${i + 1}. ${text}\n   Picture: ${picture}`).join("\n")}`;
   const everyLineRead = tableReadSchema.extend({ verdicts: tableReadSchema.shape.verdicts.length(script.lines.length) });
   return persist({
-    askWith: async (correction) => (await ask(keys, { model: SCRIPT_WRITER, effort: "high", system: tableReadBrief(brief), content: request + correction, answer: everyLineRead })).answer,
+    askWith: (correction) => ask(apiKey, { effort: "high", system: tableReadBrief(brief), content: request + correction, answer: everyLineRead }),
     finish: ({ title, verdicts }): Script => ({ ...script, title, lines: script.lines.flatMap((line, i) => settled(line, verdicts[i]!)) }),
     problemsIn: (read) => scriptProblems(read, brief.idea),
   });

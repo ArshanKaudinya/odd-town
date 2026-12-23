@@ -135,6 +135,14 @@ test("a script that failed can be tried again with new wording", async () => {
   expect(await site.query(api.reels.watch, { visitor: ADA, address: reelId })).toMatchObject({ forOwner: { idea: "Something clearer" }, stage: "writing" });
 });
 
+test("a script the writers have no requests left for keeps its place and says to come back tomorrow", async () => {
+  const { site, ada } = await setUp();
+  const reelId = await ada.mutation(api.reels.create, { visitor: ADA, idea: "Why cats knock things over", style: "blocky-toon" });
+  const { writing } = (await site.query(internal.reels.read, { reelId }))!;
+  await site.mutation(internal.writing.writersUsedUp, { reelId, step: writing!.step, notes: {} });
+  expect(await site.query(internal.reels.read, { reelId })).toMatchObject({ stage: "failed", unfinished: { step: writing!.step }, problem: expect.stringContaining("tomorrow") });
+});
+
 test("trying again carries on from the step that failed, unless the script should be a different one", async () => {
   const { site } = await setUp();
   const reelId = await site.mutation(api.reels.create, { visitor: ADA, idea: "Something odd", style: "blocky-toon" });

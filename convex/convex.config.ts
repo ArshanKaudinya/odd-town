@@ -6,10 +6,10 @@ import { v } from "convex/values";
 
 const app = defineApp({
   env: {
-    AI_GATEWAY_API_KEY: v.string(),
     ASSEMBLYAI_API_KEY: v.string(),
     DEEPGRAM_API_KEY: v.string(),
     DAYTONA_API_KEY: v.string(),
+    GEMINI_API_KEY: v.string(),
     /** Name of the published render machine image. Set by `npm run machines`. */
     RENDER_IMAGE: v.string(),
     WORKOS_CLIENT_ID: v.string(),

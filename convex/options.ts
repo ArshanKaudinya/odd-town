@@ -6,7 +6,7 @@ export type WritingStep = (typeof WRITING_STEPS)[number];
 export const CARES = [
   { id: "quick", name: "Quick", does: "One draft, straight from your idea.", steps: ["draft", "staging"] },
   { id: "careful", name: "Careful", does: "Tries five angles, writes the best one, then reads it aloud and fixes it.", steps: ["angles", "draft", "tableRead", "staging"] },
-  { id: "researched", name: "Researched", does: "Looks your topic up on the web, then does everything Careful does with real facts.", steps: ["research", "angles", "draft", "tableRead", "staging"] },
+  { id: "researched", name: "Researched", does: "Looks your topic up on Wikipedia, then does everything Careful does with real facts.", steps: ["research", "angles", "draft", "tableRead", "staging"] },
 ] as const satisfies readonly { steps: readonly WritingStep[]; [shown: string]: unknown }[];
 export const REVIEWS = [
   { id: "none", rounds: 0, name: "None", does: "Films the first plan as it is." },

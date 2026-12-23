@@ -11,9 +11,9 @@
 - **Partner stack:** convex, daytona, assemblyai, workos
 - **Convex features:** schema, indexes, queries, mutations, actions, scheduler, file storage, components, HTTP actions, typed environment variables
 - **Auth:** WorkOS AuthKit (development environment)
-- **AI models:** openai/gpt-5.2 (scripts, shot plans and shot reviews), Gemini (trials during development), Deepgram Flux and AssemblyAI (voices), Deepgram nova-3 (word times)
+- **AI models:** Gemini (scripts, shot plans and shot reviews), Deepgram Flux and AssemblyAI (voices), Deepgram nova-3 (word times)
 - **Started:** 2026-12-22T06:04:03Z
-- **Last updated:** 2026-12-23T14:00:19Z
+- **Last updated:** 2026-12-23T16:30:31Z
 
 ## Partner evidence
 
@@ -172,3 +172,13 @@ minutes from pressing "Make the reel". It showed three camera faults, now fixed 
 of a thing in somebody's hand is of the person holding it, a wide thing no longer pushes the camera far
 back, and a close-up with a speech bubble shows the face that speaks (`render/src/director.ts`,
 `render/src/story-spec.ts`).
+
+Moved every AI call from Vercel's AI Gateway to Gemini (`convex/writer/ask.ts`). A model that is busy,
+used up or silent hands over to the next of four, and when all of them are used up for the day the
+script keeps its place and says to come back tomorrow (`convex/writing.ts`). Looking things up now reads
+Wikipedia pages instead of a paid web search (`convex/writer/encyclopedia.ts`).
+
+Rewrote what the writer is asked for, after a reel about a dragon turned into one about chimney permits.
+A story now has one oddity and one place, must make sense when heard once, and answers the idea when it
+asks why or how. The table read first retells the story and mends whatever it had to guess
+(`convex/writer/angles.ts`, `convex/writer/script.ts`, `convex/writer/tones.ts`). Six new tests.

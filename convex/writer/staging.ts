@@ -6,11 +6,10 @@ import type { Style } from "../../render/src/style-names.ts";
 import { ACTIONS, BACKDROPS, DEEDS, FACE_WEAR, FACINGS, FRAMINGS, GROUNDS, HAIR, HATS, LIMITS, MOODS, MOTIONS, OUTFITS, READY_MADE, ROWS, SHAPES, SKIES, SPECIES, storyProblems, thingNamed, tidied, WALL_THINGS, WHERES, type Line, type Shot, type Story, wordsOf } from "../../render/src/story-spec.ts";
 import { FRAGILE } from "../../render/src/design/ready-made.ts";
 import type { Options } from "../options.ts";
-import { ask, persist, type ModelKeys } from "./ask.ts";
+import { ask, persist } from "./ask.ts";
 import type { Script } from "./script.ts";
 import { TONE_BRIEFS } from "./tones.ts";
 
-const STAGE_DIRECTOR = "openai/gpt-5.2";
 
 const color = z.enum(COLOR_NAMES);
 /** The order matters: who and where are settled before what happens. The words are already written, so they are not repeated here. */
@@ -152,10 +151,10 @@ export const withoutUnknown = (story: Story): Story => {
     }),
   });
 };
-export const stage = ({ title, lines }: Script, style: Style, options: Options, keys: ModelKeys): Promise<Story> => {
+export const stage = ({ title, lines }: Script, style: Style, options: Options, apiKey: string): Promise<Story> => {
   const request = `${lookOf(style, options)}\n\nScript "${title}":\n${lines.map(({ text, picture }) => `${numbered(text)}\n  Picture: ${picture}`).join("\n")}`;
   return persist({
-    askWith: async (correction) => (await ask(keys, { model: STAGE_DIRECTOR, effort: "low", system: STAGING_BRIEF, content: request + correction, answer: stagingSchema })).answer,
+    askWith: (correction) => ask(apiKey, { effort: "low", system: STAGING_BRIEF, content: request + correction, answer: stagingSchema }),
     finish: (staging) => withoutUnseen(tidied({ ...staging, title, lines: staging.lines.slice(0, lines.length).map((line, i) => ({ ...filmable(line), text: lines[i]!.text })) })),
     problemsIn: (story) => [...(story.lines.length < lines.length ? [`The script has ${lines.length} lines, but only ${story.lines.length} are staged.`] : []), ...storyProblems(story)],
     lastResort: withoutUnknown,

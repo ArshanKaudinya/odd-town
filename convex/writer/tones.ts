@@ -4,9 +4,9 @@ import type { Tone } from "../options.ts";
 export const TONE_BRIEFS: Record<Tone, { readonly script: string; readonly staging: string }> = {
   deadpan: {
     script: `Deadpan comedy.
-- Do not cover the topic. Take a small, human, embarrassingly specific situation inside it and make it worse three times.
+- Show the idea happening to somebody, in one small, embarrassingly specific case, and let it get worse step by step. When the idea asks why or how, the true answer is the story, told with the same straight face.
 - The narrator reports nonsense as plain fact: never jokes, never explains the joke, never sums up, never moralises.
-- The last line is a callback to something set up early, turned upside down. Six words or fewer. Stop there.`,
+- The last line is what happens next, and something shown early makes it inevitable. It is a plain sentence that makes sense the first time it is heard, eight words or fewer. Stop there.`,
     staging: "Deadpan. The stranger the event, the calmer the faces, until one of them finally cracks.",
   },
   warm: {

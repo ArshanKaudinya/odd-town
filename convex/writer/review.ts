@@ -2,11 +2,9 @@ import { z } from "zod";
 import { LIMITS, storyProblems, tidied, type Line, type Story } from "../../render/src/story-spec.ts";
 import type { Style } from "../../render/src/style-names.ts";
 import type { Options } from "../options.ts";
-import { ask, persist, type ModelKeys } from "./ask.ts";
+import { ask, persist } from "./ask.ts";
 import { filmable, lookOf, numbered, stagingOf, STAGING_RULES, stagingSchema, withoutUnknown, withoutUnseen } from "./staging.ts";
 
-/** Has to see small pictures and write exact staging in the same breath. */
-const REVIEWER = "openai/gpt-5.2";
 const FIXES_AT_MOST = 6;
 
 const { characters, things, places, lines } = stagingSchema.shape;
@@ -56,7 +54,7 @@ export const mended = (story: Story, review: Pick<Story, "characters" | "things"
 export interface Reviewed { readonly story: Story; readonly changes: string[] }
 
 /** `pictures` holds one picture for every shot, in order. */
-export const reviewShots = (story: Story, style: Style, options: Options, pictures: readonly Uint8Array[], keys: ModelKeys): Promise<Reviewed> => {
+export const reviewShots = (story: Story, style: Style, options: Options, pictures: readonly Uint8Array[], apiKey: string): Promise<Reviewed> => {
   const { title, lines } = story;
   const { lines: staged, ...stage } = stagingOf(story);
   const labels = lines.flatMap(({ text, shots }, l) => shots.map((_, s) => `Line ${l + 1}, shot ${s + 1} of ${shots.length}: "${text}"`));
@@ -64,14 +62,14 @@ export const reviewShots = (story: Story, style: Style, options: Options, pictur
   const room = (["characters", "things", "places"] as const).map((group) => `${LIMITS[group] - story[group].length} new ${group}`).join(", ");
   const staging = `${lookOf(style, options)}\n\nThere is room for ${room}.\n\nScript "${title}":\n${lines.map(({ text }, l) => `Line ${l + 1}. ${numbered(text)}`).join("\n")}\n\nStaging:\n${JSON.stringify({ ...stage, lines: staged.map((line, l) => ({ line: l + 1, ...line })) })}`;
   return persist({
-    askWith: async (correction) => (await ask(keys, {
-      model: REVIEWER, system: REVIEW_BRIEF, answer: reviewSchema,
+    askWith: (correction) => ask(apiKey, {
+      system: REVIEW_BRIEF, answer: reviewSchema,
       content: [
         { type: "text", text: `${staging}\n\nThe test pictures:` },
         ...labels.flatMap((label, i) => [{ type: "text" as const, text: label }, { type: "file" as const, data: pictures[i]!, mediaType: "image/jpeg" }]),
         ...(correction ? [{ type: "text" as const, text: correction }] : []),
       ],
-    })).answer,
+    }),
     finish: ({ troubles, ...review }): Reviewed => ({ story: troubles.length ? mended(story, review) : story, changes: troubles.map(({ change }) => change) }),
     problemsIn: (reviewed) => storyProblems(reviewed.story),
     lastResort: (reviewed) => ({ ...reviewed, story: withoutUnknown(reviewed.story) }),
