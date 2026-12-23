@@ -180,8 +180,8 @@ const coverage = (a: Block, b: Block, sight: Vec3): number => {
   if (clear.length) return clear.every(({ side }) => side > 0) ? 1 : clear.every(({ side }) => side < 0) ? -1 : 0;
   const widest = gaps.reduce<Gap | undefined>((best, gap) => (gap.share > (best?.share ?? -SUNK) ? gap : best), undefined);
   if (widest) return widest.side;
-  /** Through and through one another: whichever comes further towards us shows. */
-  const reach = (one: Block) => (Math.abs(sight[2]) >= Math.abs(sight[0]) ? Math.sign(sight[2]) * one.z + one.depth / 2 : Math.sign(sight[0]) * one.x + one.width / 2);
+  /** Through and through one another, as a wheel is in a car: whichever comes further out of the front or back we see shows. */
+  const reach = (one: Block) => (Math.abs(sight[2]) > EDGE_ON ? Math.sign(sight[2]) * one.z + one.depth / 2 : Math.sign(sight[0]) * one.x + one.width / 2);
   return reach(a) - reach(b);
 };
 const apart = (a: Cutout, b: Cutout, above: number) => {

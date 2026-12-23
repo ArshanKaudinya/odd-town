@@ -13,7 +13,7 @@
 - **Auth:** WorkOS AuthKit (development environment)
 - **AI models:** Gemini (scripts, shot plans and shot reviews), Deepgram Flux and AssemblyAI (voices), Deepgram nova-3 (word times)
 - **Started:** 2026-12-22T06:04:03Z
-- **Last updated:** 2026-12-23T16:30:31Z
+- **Last updated:** 2026-12-23T17:55:17Z
 
 ## Partner evidence
 
@@ -182,3 +182,8 @@ Rewrote what the writer is asked for, after a reel about a dragon turned into on
 A story now has one oddity and one place, must make sense when heard once, and answers the idea when it
 asks why or how. The table read first retells the story and mends whatever it had to guess
 (`convex/writer/angles.ts`, `convex/writer/script.ts`, `convex/writer/tones.ts`). Six new tests.
+
+Added the fourth style, Flat Storybook: tall people with clean outlines under dusk skies, drawn without a
+browser in about 0.17 s a frame on one CPU (`render/src/styles/flat-storybook/`). It was built on its own
+branch and reviewed by an agent that had not written it. The review found seven faults, such as a screen
+that went blank when a television turned; all are fixed, with tests for the ones no picture check would catch.

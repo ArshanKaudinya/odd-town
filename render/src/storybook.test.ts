@@ -69,6 +69,18 @@ test("whatever is on the front or the top of a thing shows, however the thing is
   assert.deepEqual([...hidden], []);
 });
 
+test("the near wheels of a car show, however far it is turned", () => {
+  for (const name of ["car", "bus"]) {
+    const { blocks } = createThings({ things: [] })(name);
+    const body = blocks.reduce((a, b) => (b.width * b.height * b.depth > a.width * a.height * a.depth ? b : a));
+    for (const turn of [-75, -60, -46, -30, 0, 30, 46, 60, 75]) {
+      const order = cutOutAll(blocks, rotateY((turn * Math.PI) / 180), 0.15).map(({ block }) => block);
+      const wheels = blocks.filter(({ shape, facing, y, z }) => shape === "cylinder" && facing === "front" && y < body.y && z > 0);
+      assert.ok(wheels.length >= 2 && wheels.every((wheel) => order.indexOf(wheel) > order.indexOf(body)), `${name}, turned ${turn}`);
+    }
+  }
+});
+
 test("only a sail is sewn together", () => {
   const letterT = [box("#cc3333", [0.25, 0.4, 0.05], [0, 0, 0]), box("#cc3333", [1, 0.4, 0.05], [0, 0.4, 0])];
   assert.equal(cutOutAll(letterT, rotateY(0), 0.1).length, 2);
