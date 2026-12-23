@@ -14,7 +14,6 @@ export interface Lens {
   readonly depthOf: (point: Vec3) => number;
   /** Metres from the viewer along the ground, however high something is. */ readonly awayOf: (point: Vec3) => number;
   readonly place: (point: Vec3) => Vec2;
-  /** Where something infinitely far away is seen, by its direction. */ readonly across: (azimuth: number) => number;
   readonly azimuthAt: (x: number) => number;
   readonly horizon: number;
 }
@@ -36,7 +35,6 @@ export const createLens = ({ eye, target, fovDegrees }: Camera): Lens => {
       const scale = focal / Math.max(NEAREST, dot(away, forward));
       return [WIDTH / 2 + dot(away, right) * scale, HEIGHT / 2 - dot(away, up) * scale];
     },
-    across: (angle) => WIDTH / 2 + focal * Math.tan(Math.max(-1.3, Math.min(1.3, angle + azimuth))),
     azimuthAt: (x) => Math.atan((x - WIDTH / 2) / focal) - azimuth,
     horizon: HEIGHT / 2 + (focal * forward[1]) / Math.hypot(forward[0], forward[2]),
   };

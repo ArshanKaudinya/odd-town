@@ -163,7 +163,7 @@ export const figure = (performer: Performer, owner: number, studio: Studio): (Dr
     const inward = (Math.sign(-side * c) || 1) as 1 | -1;
     const sleeve = sleeveOf(character);
     const [short, cuff] = [SHORT_SLEEVED.has(character.outfit) && !alive, mixed(sleeve, "#fff4e0", 0.35)];
-    return [
+    const pieces = [
       pieceOf(rank, [from, elbow, hand], 0.09, () => inMetres((brush) => {
         const whole = limb(a, b, wrist, [0.058 * slim, 0.045 * slim, 0.034 * slim]);
         if (short) {
@@ -176,8 +176,9 @@ export const figure = (performer: Performer, owner: number, studio: Studio): (Dr
         const [dx, dy] = directionOn(b, wrist, [0, -1]);
         if (!short) brush.mass([{ path: band([[wrist[0] - dx * 0.045, wrist[1] - dy * 0.045], [wrist[0] - dx * 0.01, wrist[1] - dy * 0.01]], () => 0.042), color: cuff }], 0.7);
       }), held?.small ? held.owner : undefined),
-      { ...pieceOf(rank + 0.5, [hand], 0.1, () => inMetres((brush) => drawHand(brush, h, away, inward, grip, skin, slim)), held?.owner), ...(blocked && depthsOf([from])) },
+      pieceOf(rank + 0.5, [hand], 0.1, () => inMetres((brush) => drawHand(brush, h, away, inward, grip, skin, slim)), held?.owner),
     ];
+    return blocked ? pieces.map((piece) => ({ ...piece, ...depthsOf([from]) })) : pieces;
   }).flat();
 
   const chin = apply(headAt, [0, 0, 0]);

@@ -25,15 +25,20 @@ test("a hand covers what it holds, wherever its depth puts it", () => {
   assert.deepEqual(names([piece("hand", 1, 0, 4, 4.1, 0.8, 0.9, { over: 2 }), piece("ball", 2, 0, 3.7, 4, 0.7, 1)]), ["ball", "hand"]);
 });
 
-test("a ring of pieces takes nobody apart and leaves whoever stands outside it alone", () => {
-  const ring = [
-    piece("torso", 1, 0, 3, 3.2, 0.6, 1.2), piece("head", 1, 1, 5, 5.2, 0.6, 1.2),
+test("a ring of pieces is opened where it shows least, and takes nobody apart", () => {
+  const order = names([
+    piece("torso", 1, 0, 3, 3.2, 0.6, 1.2), piece("head", 1, 1, 5, 5.2, 0.6, 1.2, { bottom: 5 }),
     piece("post", 2, 0, 4, 4.2, 0.6, 1.2), piece("cup", 3, 0, 1, 1.2, 0.6, 1.2),
-  ];
-  const order = names(ring);
-  assert.equal(order.length, ring.length);
-  assert.ok(order.indexOf("torso") < order.indexOf("head"));
-  assert.equal(order.at(-1), "cup");
+  ]);
+  assert.deepEqual(order, ["post", "torso", "head", "cup"]);
+});
+
+test("a ring never puts a hand behind what it holds", () => {
+  const order = names([
+    piece("arm", 1, 0, 3, 3.4, 0.8, 1.2, { over: 2 }), piece("head", 1, 1, 3.5, 3.7, 0.8, 1.2),
+    piece("ball", 2, 0, 3, 3.2, 0.8, 1.2),
+  ]);
+  assert.deepEqual(order, ["ball", "arm", "head"]);
 });
 
 test("a frame depends only on its number, not on what was drawn before", () => {
