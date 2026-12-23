@@ -5,12 +5,9 @@ import { drawOverlay, FONT, type OverlayLook } from "../overlay.ts";
 import { HEIGHT, WIDTH } from "../timing.ts";
 import type { LookName } from "./index.ts";
 import { CAPTION_TIME } from "./moment.ts";
-import { voxelWorld } from "./voxel-world.ts";
 
-const SETS: Record<LookName, (renderer: THREE.WebGLRenderer) => void> = {
-  "voxel-world": voxelWorld,
-};
-const CAPTIONS: Record<LookName, OverlayLook> = { "voxel-world": "outlined" };
+const SETS: Record<LookName, (renderer: THREE.WebGLRenderer) => void> = {};
+const CAPTIONS: Record<LookName, OverlayLook> = {};
 
 const drawLook = async (name: LookName) => {
   const output = document.createElement("canvas");

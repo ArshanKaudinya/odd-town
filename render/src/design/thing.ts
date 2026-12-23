@@ -6,7 +6,7 @@ import { block, boundsOf, box, moved, scaled, type Block } from "./block.ts";
 import { readyMade } from "./ready-made.ts";
 
 /** Stands on y = 0, centred on x and z. One design is one object, so styles can build it once and reuse it. */
-export interface ThingDesign { readonly name: string; readonly blocks: readonly Block[]; readonly width: number; readonly height: number; readonly depth: number }
+export interface ThingDesign { readonly name: string; readonly blocks: readonly Block[]; readonly width: number; readonly height: number; readonly depth: number; /** For the pieces of a broken thing: what it was. */ readonly whole?: ThingDesign }
 
 export const designOf = (name: string, loose: readonly Block[]): ThingDesign => {
   const { left, right, bottom, top, back, front } = boundsOf(loose);
@@ -48,7 +48,7 @@ export const shattered = (design: ThingDesign): ThingDesign => {
       const [width, height] = [size * (0.3 + 0.25 * noise(seed)), size * (0.2 + 0.2 * noise(seed + 5))];
       return { ...b, shape: "box", facing: "up", tilt: 0, text: "", panels: [], width, height, depth: size * 0.1, x: b.x + (noise(seed + 2) - 0.5) * b.width, y: b.y + ((i + 0.5) / each) * b.height * 0.8, z: b.z + (noise(seed + 3) - 0.5) * b.depth };
     }));
-    shards.set(design, (cutUp = { ...design, blocks }));
+    shards.set(design, (cutUp = { ...design, blocks, whole: design }));
   }
   return cutUp;
 };

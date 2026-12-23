@@ -17,6 +17,9 @@ import { createCartoonWorld } from "./cartoon-3d/world.ts";
 import { TOY_PHYSIQUE } from "./toy-diorama/bodies.ts";
 import { TOY_MANNER } from "./toy-diorama/manner.ts";
 import { createToyWorld } from "./toy-diorama/world.ts";
+import { VOXEL_PHYSIQUE } from "./voxel-world/figure.ts";
+import { VOXEL_MANNER } from "./voxel-world/manner.ts";
+import { createVoxelWorld } from "./voxel-world/world.ts";
 import type { Drawing } from "./browser-style.ts";
 import type { BrowserStyle } from "../style-names.ts";
 
@@ -31,6 +34,7 @@ interface Design {
 const DESIGNS: Record<BrowserStyle, Design> = {
   "cartoon-3d": { physique: CARTOON_PHYSIQUE, manner: CARTOON_MANNER, overlay: "bold", open: createCartoonWorld },
   "blocky-toon": { physique: BLOCKY_PHYSIQUE, manner: BLOCKY_MANNER, overlay: "bold", open: createBlockyWorld },
+  "voxel-world": { physique: VOXEL_PHYSIQUE, manner: VOXEL_MANNER, overlay: "bold", open: createVoxelWorld },
   "toy-diorama": { physique: TOY_PHYSIQUE, manner: TOY_MANNER, overlay: "paper", bringsPicture: true, open: createToyWorld },
 };
 
