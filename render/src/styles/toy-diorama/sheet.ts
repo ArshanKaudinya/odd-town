@@ -1,6 +1,7 @@
 /** Printed sheets: a drawing cut out with a white edge, or a clear one that is laid over another. */
 import * as THREE from "three";
 import type { Vec3 } from "../../geometry.ts";
+import { blank, discard, textureOf } from "./canvas.ts";
 import { PAPER } from "./ink.ts";
 import { Press } from "./press.ts";
 import { printed, shadowOf } from "./shading.ts";
@@ -13,21 +14,18 @@ export interface Print { readonly map: THREE.CanvasTexture; readonly extent: Ext
 
 const STAMPS = 28;
 const RIM = "#c9ab86";
-const canvasOf = (width: number, height: number) => { const canvas = document.createElement("canvas"); [canvas.width, canvas.height] = [width, height]; return canvas; };
 /** Kept as painted, edges and all: the shader turns the colours into light once they are filtered. */
 const paper = (map: THREE.CanvasTexture) => { map.anisotropy = 4; map.premultiplyAlpha = true; return map; };
 
-const drawnOn = (canvas: HTMLCanvasElement, { left, top }: Extent, { pixels, line, dot }: Stock, draw: (press: Press) => void) => {
-  const g = canvas.getContext("2d", { willReadFrequently: true })!;
+const drawOn = (g: CanvasRenderingContext2D, { left, top }: Extent, { pixels, line, dot }: Stock, draw: (press: Press) => void) => {
   g.setTransform(1, 0, 0, 1, 0, 0);
-  g.clearRect(0, 0, canvas.width, canvas.height);
+  g.clearRect(0, 0, g.canvas.width, g.canvas.height);
   g.setTransform(pixels, 0, 0, -pixels, -left * pixels, top * pixels);
   draw(new Press(g, line, dot));
 };
 /** The outline of a drawing, `reach` pixels wider on every side. */
 const spread = (art: HTMLCanvasElement, reach: number, color: string) => {
-  const canvas = canvasOf(art.width, art.height);
-  const g = canvas.getContext("2d")!;
+  const { canvas, g } = blank(art.width, art.height);
   for (let i = 0; i < STAMPS; i++) g.drawImage(art, Math.cos((i / STAMPS) * Math.PI * 2) * reach, Math.sin((i / STAMPS) * Math.PI * 2) * reach);
   g.drawImage(art, 0, 0);
   g.globalCompositeOperation = "source-in";
@@ -35,42 +33,38 @@ const spread = (art: HTMLCanvasElement, reach: number, color: string) => {
   g.fillRect(0, 0, canvas.width, canvas.height);
   return canvas;
 };
-/** Gives a canvas's memory back at once instead of when the browser finds the time. */
-const discard = (canvas: HTMLCanvasElement) => { canvas.width = canvas.height = 0; };
 /** Prints a drawing and cuts it out along a white edge. */
 export const cutOut = (extent: Extent, stock: Stock, draw: (press: Press) => void): Print => {
   const margin = stock.edge * 1.3;
   const roomy = { left: extent.left - margin, right: extent.right + margin, bottom: extent.bottom - margin, top: extent.top + margin };
-  const art = canvasOf(Math.ceil((roomy.right - roomy.left) * stock.pixels), Math.ceil((roomy.top - roomy.bottom) * stock.pixels));
-  drawnOn(art, roomy, stock, draw);
+  const { canvas: art, g: draft } = blank(Math.ceil((roomy.right - roomy.left) * stock.pixels), Math.ceil((roomy.top - roomy.bottom) * stock.pixels));
+  drawOn(draft, roomy, stock, draw);
   const edge = stock.edge * stock.pixels;
-  const canvas = canvasOf(art.width, art.height);
-  const g = canvas.getContext("2d")!;
+  const { canvas, g } = blank(art.width, art.height);
   if (edge) for (const [reach, color] of [[edge * 1.16, RIM], [edge, PAPER]] as const) { const under = spread(art, reach, color); g.drawImage(under, 0, 0); discard(under); }
   g.drawImage(art, 0, 0);
   discard(art);
-  const map = paper(new THREE.CanvasTexture(canvas));
   const [width, height] = [canvas.width, canvas.height];
-  map.onUpdate = () => discard(canvas);
-  return { map, extent: { ...roomy, right: roomy.left + width / stock.pixels, bottom: roomy.top - height / stock.pixels } };
+  return { map: paper(textureOf(canvas)), extent: { ...roomy, right: roomy.left + width / stock.pixels, bottom: roomy.top - height / stock.pixels } };
 };
 /** A sheet that can be printed again and again, and is only when `key` says that something on it changed. */
 export class ChangingPrint implements Print {
   readonly map: THREE.CanvasTexture;
   readonly extent: Extent;
-  private readonly canvas: HTMLCanvasElement;
+  private readonly g: CanvasRenderingContext2D;
   private readonly stock: Stock;
   private shown: string | undefined;
   constructor(extent: Extent, stock: Stock) {
     this.extent = extent;
     this.stock = stock;
-    this.canvas = canvasOf(Math.round((extent.right - extent.left) * stock.pixels), Math.round((extent.top - extent.bottom) * stock.pixels));
-    this.map = paper(new THREE.CanvasTexture(this.canvas));
+    const { canvas, g } = blank(Math.round((extent.right - extent.left) * stock.pixels), Math.round((extent.top - extent.bottom) * stock.pixels));
+    this.g = g;
+    this.map = paper(new THREE.CanvasTexture(canvas));
   }
   show(key: string, draw: (press: Press) => void) {
     if (key === this.shown) return;
     this.shown = key;
-    drawnOn(this.canvas, this.extent, this.stock, draw);
+    drawOn(this.g, this.extent, this.stock, draw);
     this.map.needsUpdate = true;
   }
 }

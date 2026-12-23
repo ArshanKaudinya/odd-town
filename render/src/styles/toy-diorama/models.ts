@@ -7,6 +7,7 @@ import type { StagedThing } from "../../director.ts";
 import type { Transform } from "../../geometry.ts";
 import { fragmentAt } from "../../motion.ts";
 import { PAPER_FONT } from "../../overlay.ts";
+import { blank, textureOf } from "./canvas.ts";
 import { INK, mix } from "./ink.ts";
 import { BACKGROUND, madeWith, picture } from "./shading.ts";
 import { boxSolid, lumpSolid, solidOf, type Lump } from "./solids.ts";
@@ -37,9 +38,7 @@ const labelled = (text: string, color: string, aspect: number, glow: number) => 
   let material = labels.get(key);
   if (!material) {
     const [wide, high] = [LETTERING_WIDTH, Math.max(16, Math.round(LETTERING_WIDTH / aspect))];
-    const canvas = document.createElement("canvas");
-    [canvas.width, canvas.height] = [wide, high];
-    const g = canvas.getContext("2d")!;
+    const { canvas, g } = blank(wide, high);
     g.fillStyle = color;
     g.fillRect(0, 0, wide, high);
     const ink = inkOn(color) === "#26242e" ? INK : inkOn(color);
@@ -55,7 +54,7 @@ const labelled = (text: string, color: string, aspect: number, glow: number) => 
     g.font = `${largest}px "${PAPER_FONT}"`;
     g.font = `${Math.min(largest, (largest * (wide - margin * 5)) / g.measureText(words).width)}px "${PAPER_FONT}"`;
     g.fillText(words, wide / 2, high / 2 + high * 0.02);
-    const map = new THREE.CanvasTexture(canvas);
+    const map = textureOf(canvas);
     map.colorSpace = THREE.SRGBColorSpace;
     map.anisotropy = 4;
     labels.set(key, (material = picture(map, { glow })));

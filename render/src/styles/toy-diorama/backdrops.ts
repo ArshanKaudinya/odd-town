@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import type { SkyDesign } from "../../design/place.ts";
 import { noise } from "../../geometry.ts";
+import { blank, textureOf } from "./canvas.ts";
 import type { Hour } from "./hour.ts";
 import { darker, lighter, mix, PAPER } from "./ink.ts";
 import { BACKGROUND, plain } from "./shading.ts";
@@ -94,10 +95,9 @@ const SKIES: Record<Hour, (g: Paint, sky: SkyDesign) => void> = {
 };
 
 export const backdropFor = (hour: Hour, sky: SkyDesign) => {
-  const canvas = document.createElement("canvas");
-  [canvas.width, canvas.height] = [WIDE, HIGH];
-  SKIES[hour](canvas.getContext("2d")!, sky);
-  const map = new THREE.CanvasTexture(canvas);
+  const { canvas, g } = blank(WIDE, HIGH);
+  SKIES[hour](g, sky);
+  const map = textureOf(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = THREE.MirroredRepeatWrapping;
   const sheet = new THREE.CylinderGeometry(RADIUS, RADIUS, HEIGHT, 64, 1, true).translate(0, HEIGHT / 2 - 0.7, 0);

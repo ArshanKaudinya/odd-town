@@ -1,6 +1,7 @@
 /** What a model maker has in the drawer, painted in greys and tinted by whatever colour a block has. Grey 128 leaves the colour as it is. */
 import * as THREE from "three";
 import { noise } from "../../geometry.ts";
+import { blank, textureOf } from "./canvas.ts";
 
 type Paint = CanvasRenderingContext2D;
 const SIZE = 512;
@@ -158,14 +159,12 @@ const textures = new Map<Surface, THREE.Texture>();
 export const surfaceTexture = (surface: Surface) => {
   let texture = textures.get(surface);
   if (!texture) {
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = SIZE;
-    const g = canvas.getContext("2d", { willReadFrequently: true })!;
+    const { canvas, g } = blank(SIZE, SIZE);
     g.fillStyle = grey(128);
     g.fillRect(0, 0, SIZE, SIZE);
     SURFACES[surface].paint(g);
     raised(g, SURFACES[surface].relief);
-    texture = new THREE.CanvasTexture(canvas);
+    texture = textureOf(canvas);
     texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
     texture.anisotropy = 2;
     textures.set(surface, texture);
