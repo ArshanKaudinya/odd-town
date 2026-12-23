@@ -7,12 +7,13 @@ import type { Vec3 } from "./geometry.ts";
 import { SAMPLES } from "./samples.ts";
 import { BLOCKY_PHYSIQUE } from "./styles/blocky-toon/proportions.ts";
 import { CARTOON_PHYSIQUE } from "./styles/cartoon-3d/body.ts";
+import { STORYBOOK_PHYSIQUE } from "./styles/flat-storybook/body.ts";
 import { PAPER_PHYSIQUE } from "./styles/paper-blocks/figure.ts";
 import { VOXEL_PHYSIQUE } from "./styles/voxel-world/figure.ts";
 
 const story = SAMPLES["cats-and-tables"];
 /** The same person in every style, and the way that style builds bodies. */
-const BUILDS = [CARTOON_PHYSIQUE, PAPER_PHYSIQUE, BLOCKY_PHYSIQUE, VOXEL_PHYSIQUE].map((physique) => castRole(physique, story.characters[1]!, 1, createThings(story)).build);
+const BUILDS = [CARTOON_PHYSIQUE, PAPER_PHYSIQUE, BLOCKY_PHYSIQUE, STORYBOOK_PHYSIQUE, VOXEL_PHYSIQUE].map((physique) => castRole(physique, story.characters[1]!, 1, createThings(story)).build);
 const [BUILD] = BUILDS as [Build];
 const missBy = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 

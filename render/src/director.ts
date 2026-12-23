@@ -18,7 +18,7 @@ import { timedShots, type Production, type TimedShot } from "./production.ts";
 import type { Beat, BodyPart, CastMember, Deed, Mood, Motion, ThingPart } from "./story-spec.ts";
 
 export interface Performer { readonly role: Role; readonly pose: Pose; readonly mood: Mood }
-export interface StagedThing { readonly design: ThingDesign; readonly at: Transform; /** Seconds since it broke apart; 0 while whole. */ readonly broken: number }
+export interface StagedThing { readonly design: ThingDesign; readonly at: Transform; /** Seconds since it broke apart; 0 while whole. */ readonly broken: number; /** The hand it is in, if any. */ readonly inHand?: { readonly performer: Performer; readonly side: Side } }
 /** One moment of a reel, before any style has drawn it. */
 export interface Staged { readonly t: number; readonly camera: Camera; readonly place: PlaceDesign; readonly performers: readonly Performer[]; readonly things: readonly StagedThing[]; readonly speech?: Speech }
 type Company = Pick<Staged, "performers" | "things" | "speech">;
@@ -219,6 +219,7 @@ export const createDirector = (production: Production, physique: Physique, manne
   const equipped = (member: Pick<CastMember, "who" | "mood" | "effect" | "pileOf">, pose: Pose, level: number, t: number, grip?: Grip): Company => {
     const role = roleOf(member.who);
     const { build } = role;
+    const performer: Performer = { role, pose, mood: member.mood };
     const carried: StagedThing[] = [];
     if (grip) {
       const { design, at: { x, y, z, scale: left, heldFor }, side } = grip;
@@ -231,7 +232,7 @@ export const createDirector = (production: Production, physique: Physique, manne
       const arrived = smooth(heldFor / 0.14);
       /** It leaves its place smoothly, rather than jumping into the hand. */
       const jump: Vec3 = arrived < 1 ? sub([x, y, z], apply(inHand, [0, 0, 0])) : [0, 0, 0];
-      carried.push({ design, broken: 0, at: compose(translate(...scaleVec(jump, 1 - arrived)), inHand) });
+      carried.push({ design, broken: 0, at: compose(translate(...scaleVec(jump, 1 - arrived)), inHand), inHand: { performer, side } });
     }
     const count = pileCount(member.effect, level);
     if (count > 0) {
@@ -243,7 +244,7 @@ export const createDirector = (production: Production, physique: Physique, manne
         carried.push({ design, broken: 0, at: compose(head, translate(sway, build.headHeight * build.crown + 0.01 + i * step, 0), rotateZ(-sway * 0.5), rotateY(i ? i * 0.7 - (i % 2) * 0.4 : 0), scale(size * clamp(count - i, 0.01))) });
       }
     }
-    return { performers: [{ role, pose, mood: member.mood }], things: carried };
+    return { performers: [performer], things: carried };
   };
   const together = (companies: readonly Company[]): Company => ({ performers: companies.flatMap((c) => c.performers), things: companies.flatMap((c) => c.things), speech: companies.find((c) => c.speech)?.speech });
 

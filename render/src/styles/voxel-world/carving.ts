@@ -97,7 +97,7 @@ const patch = (x: number, y: number, z: number, wide: number, high: number, seed
 /** What a material does to its colour, from cube to cube. */
 const toneOf = ({ color, matter, facing }: Block, { from, to }: Room, seed: number): Tone => {
   switch (matter) {
-    case "plain": case "wallpaper": return color;
+    case "plain": case "wallpaper": case "cloth": return color;
     case "cloud": return (_, y) => (y < from[1] + (to[1] - from[1]) * 0.35 ? shade(color, 0.93) : color);
     case "leaf": { const tones = [shade(color, 0.84), color, shade(color, 1.13)]; return (x, y, z) => tones[clamp(Math.round((y - from[1]) / (to[1] - from[1]) * 1.4 + lumps(x, y, z, seed, 2) * 1.5), 0, 2)]!; }
     case "stone": { const tones = [shade(color, 0.9), color, shade(color, 1.07)]; return (x, y, z) => tones[Math.floor(patch(x, y, z, 5, 4, seed) * 3)]!; }
