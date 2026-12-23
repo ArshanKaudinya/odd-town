@@ -8,7 +8,7 @@ import { BACKGROUND, inked, outlineMaterial } from "./shading.ts";
 import { boxSolid, solidOf } from "./solids.ts";
 import type { Surface } from "./surfaces.ts";
 
-const SURFACES: Record<Exclude<Matter, "wallpaper">, Surface> = { plain: "brushed", wood: "planks", leaf: "brushed", stone: "plaster", earth: "tufts", cloud: "brushed", shingle: "shingles", masonry: "bricks" };
+const SURFACES: Record<Exclude<Matter, "wallpaper">, Surface> = { plain: "brushed", wood: "planks", leaf: "brushed", stone: "plaster", earth: "tufts", cloud: "brushed", cloth: "brushed", shingle: "shingles", masonry: "bricks" };
 /** Nothing that grew or drifted is square: how much wider and taller its rounded shape is than its box. */
 const ROUNDED: Partial<Record<Matter, readonly [wider: number, taller: number]>> = { leaf: [1.24, 1.3], cloud: [1.16, 1.5], stone: [1.12, 1.35], earth: [1.3, 2.3] };
 export const rounded = (block: Block): Block => {

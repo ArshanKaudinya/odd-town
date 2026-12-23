@@ -13,7 +13,7 @@ import { BACKGROUND, madeWith, picture } from "./shading.ts";
 import { boxSolid, lumpSolid, solidOf, type Lump } from "./solids.ts";
 import type { Surface } from "./surfaces.ts";
 
-const SURFACE_OF: Record<Matter, Surface> = { plain: "painted", wood: "timber", leaf: "foam", stone: "clay", earth: "felt", cloud: "cotton", shingle: "shingles", masonry: "bricks", wallpaper: "wallpaper" };
+const SURFACE_OF: Record<Matter, Surface> = { plain: "painted", wood: "timber", leaf: "foam", stone: "clay", earth: "felt", cloud: "cotton", cloth: "felt", shingle: "shingles", masonry: "bricks", wallpaper: "wallpaper" };
 /** Nothing that grew or drifted is square: what stands in for its box, and how much wider and taller. */
 const LUMP_OF: Partial<Record<Matter, { readonly lump: Lump; readonly wider: number; readonly taller: number }>> = {
   leaf: { lump: "foam", wider: 1.22, taller: 1.34 }, cloud: { lump: "cotton", wider: 1.14, taller: 1.6 }, stone: { lump: "pebble", wider: 1.12, taller: 1.34 }, earth: { lump: "mound", wider: 1.3, taller: 2.3 },

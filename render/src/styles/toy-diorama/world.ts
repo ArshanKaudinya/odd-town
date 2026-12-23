@@ -29,21 +29,18 @@ const GRASPABLE = 0.68;
 const LIFTED = 0.16;
 /** Nobody puts a hand over words or a screen. */
 const isShown = ({ blocks, width }: ThingDesign) => blocks.some((block) => block.text || (block.glow > 0 && block.width > width / 2));
-/** The director hangs what is carried just in front of the hand. Whatever is anywhere else is only being touched. */
-const NEARLY = 0.02;
 /** A hand on something small lies on the side that can be seen. */
 const SMALL = 0.9;
 const NEARBY = 0.06;
 interface InHand extends Held { readonly carried?: StagedThing }
-const heldBy = ({ role: { build }, pose }: Performer, things: readonly StagedThing[]): InHand[] => ([-1, 1] as const).flatMap((side) => {
-  const hand = handAt(build, pose, side);
+const heldBy = (performer: Performer, things: readonly StagedThing[]): InHand[] => ([-1, 1] as const).flatMap((side) => {
+  const hand = handAt(performer.role.build, performer.pose, side);
   const held = things.flatMap((thing): InHand[] => {
     const { design, at } = thing;
     const size = Math.hypot(at[1]!, at[5]!, at[9]!);
     const [x, y, z] = [hand[0] - at[3]!, hand[1] - at[7]!, hand[2] - at[11]!];
     const [height, depth] = [design.height * size, design.depth * size];
-    const [aside, behind] = [x * Math.cos(pose.yaw) - z * Math.sin(pose.yaw), -x * Math.sin(pose.yaw) - z * Math.cos(pose.yaw)];
-    const isCarried = Math.abs(aside) < NEARLY && y > -NEARLY && y < height + NEARLY && [depth / 2 + 0.05, 0.04].some((distance) => Math.abs(behind - distance) < NEARLY);
+    const isCarried = thing.inHand?.performer === performer && thing.inHand.side === side;
     const isTouched = Math.max(design.width * size, height) < SMALL && Math.abs(x) < (design.width * size) / 2 + NEARBY && y > -NEARBY && y < height + NEARBY && Math.abs(z) < depth / 2 + NEARBY;
     const front = depth < GRASPABLE && !isShown(design) ? Math.max(0, depth / 2 - z) + 0.03 : 0;
     return isCarried ? [{ carried: thing, side, front: front && front + LIFTED }] : isTouched ? [{ side, front }] : [];
