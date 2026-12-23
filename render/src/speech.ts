@@ -13,6 +13,7 @@ const SIDE_MARGIN = 60;
 const HIGHEST = 170;
 const PADDING = [44, 30] as const;
 const TAIL = 58;
+const WIDEST_TEXT = WIDTH - 2 * (SIDE_MARGIN + PADDING[0]);
 
 /** The fewest lines that fit, broken where the lines come out most even. */
 const wrapped = (ctx: Ink, text: string) => {
@@ -30,7 +31,10 @@ export const drawSpeech = (ctx: Ink, { text, since, at }: Speech, camera: Camera
   ctx.save();
   ctx.font = `${size}px "${font}"`;
   const lines = wrapped(ctx, text);
-  const [halfWidth, height] = [Math.max(...lines.map((line) => ctx.measureText(line).width)) / 2 + PADDING[0], lines.length * size * 1.16 + PADDING[1] * 2];
+  /** Two lines of the widest letters are smaller, rather than running out of the picture. */
+  const fitted = size * Math.min(1, WIDEST_TEXT / Math.max(...lines.map((line) => ctx.measureText(line).width)));
+  ctx.font = `${fitted}px "${font}"`;
+  const [halfWidth, height] = [Math.max(...lines.map((line) => ctx.measureText(line).width)) / 2 + PADDING[0], lines.length * fitted * 1.16 + PADDING[1] * 2];
   const x = clamp(head[0], halfWidth + SIDE_MARGIN, Math.max(halfWidth + SIDE_MARGIN, WIDTH - halfWidth - SIDE_MARGIN));
   const top = Math.max(HIGHEST, head[1] - TAIL - 14 - height);
   const tip = [clamp(head[0], x - halfWidth + 60, x + halfWidth - 60), Math.max(top + height + 26, Math.min(head[1] - 14, top + height + TAIL))] as const;
@@ -56,6 +60,6 @@ export const drawSpeech = (ctx: Ink, { text, since, at }: Speech, camera: Camera
   ctx.fill();
   ctx.fillStyle = ink;
   ctx.textAlign = "center";
-  lines.forEach((line, i) => ctx.fillText(line, x, top + PADDING[1] + size * (0.94 + i * 1.16)));
+  lines.forEach((line, i) => ctx.fillText(line, x, top + PADDING[1] + fitted * (0.94 + i * 1.16)));
   ctx.restore();
 };

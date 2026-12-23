@@ -94,8 +94,10 @@ const acted = (planned: Pose, playing: Playing): PaperPose => {
   const flutter = temper.flutter * (noise(Math.floor(t * 30) + seed * 9) - 0.5) * 0.06;
   const hopping = temper.hop.metres * Math.abs(wave(temper.hop.perSecond / 2)) * upright;
   const falling = clamp((poseIn(-0.08).y - planned.y) * 1.2, 0, 0.14);
-  const speaking = planned.expression.mouthOpen > 0.12;
-  const syllable = speaking ? clamp(planned.expression.mouthOpen) : 0;
+  const speaking = ({ expression: { mouthOpen } }: Pose) => (mouthOpen > 0.12 ? clamp(mouthOpen) : 0);
+  const syllable = speaking(planned);
+  /** The head comes to rest a moment after the mouth. */
+  const talk = hung(speaking, sheet);
 
   const armed = parts.some((part) => ARM_BEATS.has(part));
   const resting = FREE_HANDED.has(member.action) && !armed ? 1 : 0;
@@ -144,8 +146,8 @@ const acted = (planned: Pose, playing: Playing): PaperPose => {
     lean: hung(({ lean }) => lean, sheet) + stance.lean * upright,
     roll: hung(({ roll }) => roll, sheet) - towards * stance.tip * upright + rocking + dragged + flutter,
     headYaw: hung(({ headYaw }) => headYaw, sheet) + peering,
-    headRoll: hung(({ headRoll }) => headRoll, head) - towards * stance.headTip - rocking * 1.7 + lag(({ roll }) => roll, head, 0.35) + dragged * 0.7 + flutter + (speaking ? wave(2.1) * 0.05 : 0),
-    headPitch: hung(({ headPitch }) => headPitch, head) + stance.nod + syllable * 0.08,
+    headRoll: hung(({ headRoll }) => headRoll, head) - towards * stance.headTip - rocking * 1.7 + lag(({ roll }) => roll, head, 0.35) + dragged * 0.7 + flutter + wave(2.1) * talk * 0.08,
+    headPitch: hung(({ headPitch }) => headPitch, head) + stance.nod + talk * 0.08,
     expression,
     paper: { spin, feeling: { from, to, arrived }, face: mood, hands: [graspOf(0), graspOf(1)], wag: wave(0.7 + temper.rock.perSecond) * (0.08 + temper.rock.radians * 5) - dragged * build.headWidth },
   };

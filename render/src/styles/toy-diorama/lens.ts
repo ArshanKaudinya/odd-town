@@ -1,10 +1,9 @@
 /** A close-up lens over a tiny set: a band in focus, everything before and behind it soft, then the picture is developed warm. */
 import * as THREE from "three";
 import { HEIGHT, WIDTH } from "../../timing.ts";
+import type { Focus } from "./focus.ts";
 import { EXPOSE, UNEXPOSE } from "./shading.ts";
 
-/** The nearest and furthest distances that must stay sharp. */
-export interface Focus { readonly near: number; readonly far: number }
 export interface Development { /** Multiplies the light of the whole picture. */ readonly tone: readonly [number, number, number]; /** How far the corners darken. */ readonly corners: number }
 
 const SAMPLES = 4;

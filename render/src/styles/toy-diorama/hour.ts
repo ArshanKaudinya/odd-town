@@ -15,7 +15,7 @@ export const hourOf = (place: PlaceDesign): Hour => {
 };
 
 type Rgb = readonly [number, number, number];
-export interface HourLight {
+interface HourLight {
   /** The lamp over the desk, what the room gives back from above, and what the desk gives back from below. */
   readonly key: Rgb; readonly above: Rgb; readonly below: Rgb;
   /** How bright the set stays outside the lamp's pool, and how strongly its own bulbs burn. */

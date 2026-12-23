@@ -19,8 +19,9 @@ export const pin = (press: Press, x: number, y: number) => { press.shape(oval(x,
 
 interface Colors { readonly top: string; readonly accent: string; readonly skin: string; readonly furry: boolean }
 type Draw = (press: Press, colors: Colors) => void;
-/** Printed behind the torso, on its front inside its outline, and over it. A back is only what hangs behind. */
-interface Garment { readonly behind?: Draw; readonly front?: Draw; readonly over?: Draw }
+interface Side { readonly under?: Draw; /** Printed inside the outline of the torso. */ readonly inside?: Draw; readonly over?: Draw }
+/** `hanging` is behind the torso from the front, and over everything else from the back. */
+interface Garment { readonly hanging?: Draw; readonly front: Side; readonly back: Side }
 const [BOTTOM, TOP] = [0.44, 1.06];
 const OUTLINE = pillow(0, (BOTTOM + TOP) / 2, 0.2, (TOP - BOTTOM) / 2, 3.1, 0.13);
 
@@ -29,69 +30,136 @@ const collar = (press: Press, color: string) => { for (const s of SIDES) press.s
 const necktie = (press: Press, color: string) => { press.shape([[-0.026, 0.94], [0.026, 0.94], [0.044, 0.68], [0, 0.63], [-0.044, 0.68]], color, { line: press.line * 0.8 }); press.shape([[-0.034, 0.975], [0.034, 0.975], [0.022, 0.92], [-0.022, 0.92]], color, { line: press.line * 0.8, shade: 0 }); };
 const wrapped = (color: string, y: number, height: number, press: Press) => { press.fill([[-0.3, y], [0.3, y], [0.3, y + height], [-0.3, y + height]], color); for (const edge of [y, y + height]) press.stroke([[-0.3, edge], [0.3, edge]], press.line * 0.8); };
 const skirt = (halfTop: number, top: number, halfHem: number, hem: number): Vec2[] => [[-halfTop, top], [halfTop, top], ...arc([halfHem, hem + 0.02], [halfHem * 0.5, hem - 0.035], [0, hem - 0.03]), ...arc([0, hem - 0.03], [-halfHem * 0.5, hem - 0.035], [-halfHem, hem + 0.02])];
+const neckline = (press: Press, color: string) => press.shape([[-0.13, 1.1], [0.13, 1.1], [0.12, 0.985], [0, 0.965], [-0.12, 0.985]], color, { line: press.line * 0.8, shade: 0 });
+const bow = (press: Press, y: number, color: string) => {
+  for (const s of SIDES) press.shape(blob([[s * 0.01, y - 0.01], [s * 0.045, y - 0.13], [s * 0.075, y - 0.12]]), color, { line: press.line * 0.7, shade: 0 });
+  for (const s of SIDES) press.shape(blob([[0, y], [s * 0.09, y + 0.05], [s * 0.1, y - 0.045]]), color, { line: press.line * 0.8, shade: 0 });
+  press.shape(oval(0, y, 0.022), color, { line: press.line * 0.7, shade: 0 });
+};
+const stripes: Draw = (press, { accent }) => { for (const y of [0.46, 0.58, 0.7, 0.82, 0.94]) press.fill([[-0.3, y], [0.3, y], [0.3, y + 0.06], [-0.3, y + 0.06]], accent); };
+const flared: Draw = (press, { top, accent }) => {
+  press.shape(skirt(0.19, 0.7, 0.33, 0.2), top);
+  for (const x of [-0.17, -0.06, 0.06, 0.17]) press.stroke([[x * 0.8, 0.6], [x * 1.45, 0.24]], press.line * 0.7, darker(top, 0.4));
+  for (let x = -0.27; x < 0.3; x += 0.09) press.fill(oval(x, 0.235 - 0.1 * (0.09 - x * x) * 0.6, 0.016), accent);
+  press.shape([[-0.196, 0.73], [0.196, 0.73], [0.2, 0.67], [-0.2, 0.67]], accent, { line: press.line * 0.8, shade: 0.3 });
+};
+const shoulderPlates: Draw = (press, { accent }) => { for (const s of SIDES) press.shape(oval(s * 0.17, 0.94, 0.08, 0.066), lighter(accent, 0.1)); };
+const breastplate: Draw = (press, { accent }) => {
+  press.shape(blob([[-0.25, 1.1], [0.25, 1.1], [0.25, 0.75], [0, 0.62], [-0.25, 0.75]]), lighter(accent, 0.25), { shade: 0.3 });
+  press.stroke([[0, 1], [0, 0.63]], press.line * 0.8);
+  wrapped(darker(accent, 0.15), 0.46, 0.08, press);
+};
 const GARMENTS: Record<Outfit, Garment> = {
-  plain: { front: (press, { top, furry, skin }) => {
-    if (furry) return press.fill(oval(0, 0.71, 0.115, 0.185), lighter(top === skin ? skin : top, 0.5));
-    collar(press, lighter(top, 0.45));
-    press.stroke([[0, 0.92], [0, 0.4]], press.line * 0.7, darker(top, 0.5));
-    buttons(press, 0.03, PAPER, 0.84, 3);
-  } },
-  apron: { front: (press, { accent }) => { for (const s of SIDES) press.strip([[s * 0.08, 0.86], [s * 0.1, 1.1]], 0.024, accent, press.line * 0.7); }, over: (press, { accent }) => {
-    press.shape(blob([[-0.1, 0.89], [0.1, 0.89], [0.12, 0.74], [0.2, 0.68], [0.215, 0.36], [0, 0.32], [-0.215, 0.36], [-0.2, 0.68], [-0.12, 0.74]]), accent, { shade: 0.3 });
-    press.shape(pillow(0, 0.52, 0.085, 0.06, 4), lighter(accent, 0.35), { line: press.line * 0.7, shade: 0 });
-  } },
-  tie: { front: (press, { accent, top }) => { collar(press, lighter(top, 0.7)); necktie(press, accent); } },
-  suit: { front: (press, { accent, top }) => {
-    press.fill([[-0.1, 1.08], [0.1, 1.08], [0.012, 0.62], [-0.012, 0.62]], PAPER);
-    necktie(press, accent);
-    for (const s of SIDES) press.shape([[s * 0.1, 1.06], [s * 0.17, 0.9], [s * 0.115, 0.86], [s * 0.13, 0.81], [0, 0.6]], darker(top, 0.16), { line: press.line * 0.8, shade: 0 });
-    press.stroke([[0, 0.6], [0, 0.4]], press.line * 0.8);
-    buttons(press, 0.026, BRASS, 0.57, 2);
-    press.fill([[0.1, 0.8], [0.16, 0.82], [0.15, 0.85], [0.1, 0.83]], PAPER);
-  } },
-  coat: { behind: (press, { accent }) => press.shape(skirt(0.17, 0.98, 0.28, 0.2), darker(accent, 0.3)), over: (press, { accent }) => {
-    for (const s of SIDES) press.shape(blob([[s * 0.05, 0.99], [s * 0.17, 1.02], [s * 0.21, 0.8], [s * 0.225, 0.55], [s * 0.27, 0.22], [s * 0.09, 0.19], [s * 0.075, 0.6]]), accent);
-    for (const s of SIDES) press.shape([[s * 0.035, 1.0], [s * 0.14, 1.03], [s * 0.15, 0.9], [s * 0.065, 0.8]], darker(accent, 0.2), { line: press.line * 0.8, shade: 0 });
-    for (const y of [0.72, 0.6, 0.48]) press.shape(oval(0.112, y, 0.014), BRASS, { line: press.line * 0.6, shade: 0 });
-  } },
-  dress: { over: (press, { top, accent }) => {
-    press.shape(skirt(0.19, 0.7, 0.33, 0.2), top);
-    for (const x of [-0.17, -0.06, 0.06, 0.17]) press.stroke([[x * 0.8, 0.6], [x * 1.45, 0.24]], press.line * 0.7, darker(top, 0.4));
-    for (let x = -0.27; x < 0.3; x += 0.09) press.fill(oval(x, 0.235 - 0.1 * (0.09 - x * x) * 0.6, 0.016), accent);
-    press.shape([[-0.196, 0.73], [0.196, 0.73], [0.2, 0.67], [-0.2, 0.67]], accent, { line: press.line * 0.8, shade: 0.3 });
-    for (const s of SIDES) press.shape([[0, 0.965], [s * 0.075, 1.005], [s * 0.075, 0.925]], accent, { line: press.line * 0.8, shade: 0 });
-  } },
-  stripes: { front: (press, { accent }) => { for (const y of [0.46, 0.58, 0.7, 0.82, 0.94]) press.fill([[-0.3, y], [0.3, y], [0.3, y + 0.06], [-0.3, y + 0.06]], accent); } },
-  overalls: { front: (press, { accent }) => {
-    press.shape([[-0.3, 0.64], [-0.12, 0.67], [-0.11, 0.87], [0.11, 0.87], [0.12, 0.67], [0.3, 0.64], [0.3, 0.3], [-0.3, 0.3]], accent, { shade: 0.25 });
-    for (const s of SIDES) { press.strip([[s * 0.09, 0.85], [s * 0.12, 1.1]], 0.032, accent, press.line * 0.7); press.shape(oval(s * 0.09, 0.85, 0.018), BRASS, { line: press.line * 0.6, shade: 0 }); }
-    press.shape([[-0.06, 0.81], [0.06, 0.81], [0.055, 0.71], [0, 0.69], [-0.055, 0.71]], lighter(accent, 0.18), { line: press.line * 0.7, shade: 0 });
-  } },
-  belt: { front: (press, { accent, top }) => { collar(press, lighter(top, 0.45)); wrapped(accent, 0.55, 0.075, press); press.stroke(pillow(0, 0.588, 0.04, 0.035, 5), 0.018, BRASS, true); } },
-  sash: { front: (press, { accent }) => { const band: Vec2[] = [[0.2, 1.05], [-0.23, 0.55]]; press.strip(band, 0.1, accent); press.shape(star(0.09, 0.915, 0.048), BRASS, { line: press.line * 0.7, shade: 0 }); } },
-  cape: { behind: (press, { accent }) => press.shape(blob([[-0.15, 1.02], [0.15, 1.02], [0.29, 0.7], [0.36, 0.22], [0.18, 0.15], [0, 0.2], [-0.18, 0.15], [-0.36, 0.22], [-0.29, 0.7]]), accent), front: (press, { accent }) => {
-    for (const s of SIDES) press.shape(blob([[0, 0.93], [s * 0.15, 1.08], [s * 0.22, 0.95], [s * 0.05, 0.88]]), accent, { line: press.line * 0.8, shade: 0 });
-    press.shape(oval(0, 0.915, 0.028), BRASS, { line: press.line * 0.7, shade: 0 });
-  } },
-  backpack: { behind: (press, { accent }) => { press.shape(pillow(0, 0.76, 0.27, 0.24, 3.4), accent); press.shape(pillow(0, 0.68, 0.18, 0.1, 3.4), darker(accent, 0.2), { line: press.line * 0.8 }); }, front: (press, { accent, top }) => { collar(press, lighter(top, 0.45)); for (const s of SIDES) press.strip(arc([s * 0.09, 1.1], [s * 0.13, 0.85], [s * 0.21, 0.6]), 0.038, accent, press.line * 0.7); } },
-  armour: { front: (press, { accent }) => {
-    press.shape(blob([[-0.25, 1.1], [0.25, 1.1], [0.25, 0.75], [0, 0.62], [-0.25, 0.75]]), lighter(accent, 0.25), { shade: 0.3 });
-    press.stroke([[0, 1], [0, 0.63]], press.line * 0.8);
-    wrapped(darker(accent, 0.15), 0.46, 0.08, press);
-    for (const s of SIDES) press.shape(oval(s * 0.11, 0.88, 0.014), BRASS, { line: press.line * 0.6, shade: 0 });
-  }, over: (press, { accent }) => { for (const s of SIDES) press.shape(oval(s * 0.17, 0.94, 0.08, 0.066), lighter(accent, 0.1)); } },
+  plain: {
+    front: { inside: (press, { top, furry, skin }) => {
+      if (furry) return press.fill(oval(0, 0.71, 0.115, 0.185), lighter(top === skin ? skin : top, 0.5));
+      collar(press, lighter(top, 0.45));
+      press.stroke([[0, 0.92], [0, 0.4]], press.line * 0.7, darker(top, 0.5));
+      buttons(press, 0.03, PAPER, 0.84, 3);
+    } },
+    back: { inside: (press, { top, furry }) => { if (!furry) neckline(press, lighter(top, 0.45)); } },
+  },
+  apron: {
+    front: {
+      inside: (press, { accent }) => { for (const s of SIDES) press.strip([[s * 0.08, 0.86], [s * 0.1, 1.1]], 0.024, accent, press.line * 0.7); },
+      over: (press, { accent }) => {
+        press.shape(blob([[-0.1, 0.89], [0.1, 0.89], [0.12, 0.74], [0.2, 0.68], [0.215, 0.36], [0, 0.32], [-0.215, 0.36], [-0.2, 0.68], [-0.12, 0.74]]), accent, { shade: 0.3 });
+        press.shape(pillow(0, 0.52, 0.085, 0.06, 4), lighter(accent, 0.35), { line: press.line * 0.7, shade: 0 });
+      },
+    },
+    back: {
+      inside: (press, { accent }) => { press.strip(arc([-0.1, 1.1], [0, 0.9], [0.1, 1.1]), 0.024, accent, press.line * 0.7); wrapped(accent, 0.63, 0.04, press); for (const s of SIDES) press.shape([[s * 0.3, 0.66], [s * 0.15, 0.66], [s * 0.12, 0.3], [s * 0.3, 0.3]], accent, { shade: 0.3 }); },
+      over: (press, { accent }) => bow(press, 0.65, accent),
+    },
+  },
+  tie: { front: { inside: (press, { accent, top }) => { collar(press, lighter(top, 0.7)); necktie(press, accent); } }, back: { inside: (press, { top }) => neckline(press, lighter(top, 0.7)) } },
+  suit: {
+    front: { inside: (press, { accent, top }) => {
+      press.fill([[-0.1, 1.08], [0.1, 1.08], [0.012, 0.62], [-0.012, 0.62]], PAPER);
+      necktie(press, accent);
+      for (const s of SIDES) press.shape([[s * 0.1, 1.06], [s * 0.17, 0.9], [s * 0.115, 0.86], [s * 0.13, 0.81], [0, 0.6]], darker(top, 0.16), { line: press.line * 0.8, shade: 0 });
+      press.stroke([[0, 0.6], [0, 0.4]], press.line * 0.8);
+      buttons(press, 0.026, BRASS, 0.57, 2);
+      press.fill([[0.1, 0.8], [0.16, 0.82], [0.15, 0.85], [0.1, 0.83]], PAPER);
+    } },
+    back: { inside: (press, { top }) => {
+      neckline(press, darker(top, 0.16));
+      press.stroke([[0, 0.965], [0, 0.4]], press.line * 0.7, darker(top, 0.5));
+      press.stroke([[0, 0.55], [0.02, 0.4]], press.line * 0.8);
+      press.shape([[-0.12, 0.63], [0.12, 0.63], [0.12, 0.6], [-0.12, 0.6]], darker(top, 0.16), { line: press.line * 0.7, shade: 0 });
+      buttons(press, -0.095, BRASS, 0.615, 1);
+      buttons(press, 0.095, BRASS, 0.615, 1);
+    } },
+  },
+  coat: {
+    front: { under: (press, { accent }) => press.shape(skirt(0.17, 0.98, 0.28, 0.2), darker(accent, 0.3)), over: (press, { accent }) => {
+      for (const s of SIDES) press.shape(blob([[s * 0.05, 0.99], [s * 0.17, 1.02], [s * 0.21, 0.8], [s * 0.225, 0.55], [s * 0.27, 0.22], [s * 0.09, 0.19], [s * 0.075, 0.6]]), accent);
+      for (const s of SIDES) press.shape([[s * 0.035, 1.0], [s * 0.14, 1.03], [s * 0.15, 0.9], [s * 0.065, 0.8]], darker(accent, 0.2), { line: press.line * 0.8, shade: 0 });
+      for (const y of [0.72, 0.6, 0.48]) press.shape(oval(0.112, y, 0.014), BRASS, { line: press.line * 0.6, shade: 0 });
+    } },
+    back: { over: (press, { accent }) => {
+      press.shape(blob([[-0.17, 1.02], [0.17, 1.02], [0.21, 0.8], [0.225, 0.55], [0.27, 0.22], [0, 0.18], [-0.27, 0.22], [-0.225, 0.55], [-0.21, 0.8]]), accent);
+      press.stroke([[0, 0.52], [0, 0.2]], press.line * 0.8);
+      press.shape([[-0.13, 0.64], [0.13, 0.64], [0.13, 0.59], [-0.13, 0.59]], darker(accent, 0.2), { line: press.line * 0.8, shade: 0 });
+      for (const x of [-0.105, 0.105]) press.shape(oval(x, 0.615, 0.014), BRASS, { line: press.line * 0.6, shade: 0 });
+    } },
+  },
+  dress: {
+    front: { over: (press, colors) => { flared(press, colors); for (const s of SIDES) press.shape([[0, 0.965], [s * 0.075, 1.005], [s * 0.075, 0.925]], colors.accent, { line: press.line * 0.8, shade: 0 }); } },
+    back: { inside: (press, { top }) => press.stroke([[0, 1.06], [0, 0.7]], press.line * 0.7, darker(top, 0.5)), over: (press, colors) => { flared(press, colors); bow(press, 0.7, colors.accent); } },
+  },
+  stripes: { front: { inside: stripes }, back: { inside: stripes } },
+  overalls: {
+    front: { inside: (press, { accent }) => {
+      press.shape([[-0.3, 0.64], [-0.12, 0.67], [-0.11, 0.87], [0.11, 0.87], [0.12, 0.67], [0.3, 0.64], [0.3, 0.3], [-0.3, 0.3]], accent, { shade: 0.25 });
+      for (const s of SIDES) { press.strip([[s * 0.09, 0.85], [s * 0.12, 1.1]], 0.032, accent, press.line * 0.7); press.shape(oval(s * 0.09, 0.85, 0.018), BRASS, { line: press.line * 0.6, shade: 0 }); }
+      press.shape([[-0.06, 0.81], [0.06, 0.81], [0.055, 0.71], [0, 0.69], [-0.055, 0.71]], lighter(accent, 0.18), { line: press.line * 0.7, shade: 0 });
+    } },
+    back: { inside: (press, { accent }) => {
+      for (const s of SIDES) press.strip([[s * 0.13, 1.1], [s * -0.08, 0.66]], 0.032, accent, press.line * 0.7);
+      press.shape([[-0.3, 0.64], [-0.08, 0.69], [0.08, 0.69], [0.3, 0.64], [0.3, 0.3], [-0.3, 0.3]], accent, { shade: 0.25 });
+      for (const s of SIDES) press.shape([[s * 0.04, 0.59], [s * 0.14, 0.59], [s * 0.135, 0.5], [s * 0.09, 0.48], [s * 0.045, 0.5]], lighter(accent, 0.18), { line: press.line * 0.7, shade: 0 });
+    } },
+  },
+  belt: {
+    front: { inside: (press, { accent, top }) => { collar(press, lighter(top, 0.45)); wrapped(accent, 0.55, 0.075, press); press.stroke(pillow(0, 0.588, 0.04, 0.035, 5), 0.018, BRASS, true); } },
+    back: { inside: (press, { accent, top }) => { neckline(press, lighter(top, 0.45)); wrapped(accent, 0.55, 0.075, press); } },
+  },
+  sash: {
+    front: { inside: (press, { accent }) => { press.strip([[0.2, 1.05], [-0.23, 0.55]], 0.1, accent); press.shape(star(0.09, 0.915, 0.048), BRASS, { line: press.line * 0.7, shade: 0 }); } },
+    back: { inside: (press, { accent }) => press.strip([[-0.2, 1.05], [0.23, 0.55]], 0.1, accent) },
+  },
+  cape: {
+    hanging: (press, { accent }) => press.shape(blob([[-0.15, 1.02], [0.15, 1.02], [0.29, 0.7], [0.36, 0.22], [0.18, 0.15], [0, 0.2], [-0.18, 0.15], [-0.36, 0.22], [-0.29, 0.7]]), accent),
+    front: { inside: (press, { accent }) => {
+      for (const s of SIDES) press.shape(blob([[0, 0.93], [s * 0.15, 1.08], [s * 0.22, 0.95], [s * 0.05, 0.88]]), accent, { line: press.line * 0.8, shade: 0 });
+      press.shape(oval(0, 0.915, 0.028), BRASS, { line: press.line * 0.7, shade: 0 });
+    } },
+    back: {},
+  },
+  backpack: {
+    hanging: (press, { accent }) => { press.shape(pillow(0, 0.76, 0.27, 0.24, 3.4), accent); press.shape(pillow(0, 0.68, 0.18, 0.1, 3.4), darker(accent, 0.2), { line: press.line * 0.8 }); },
+    front: { inside: (press, { accent, top }) => { collar(press, lighter(top, 0.45)); for (const s of SIDES) press.strip(arc([s * 0.09, 1.1], [s * 0.13, 0.85], [s * 0.21, 0.6]), 0.038, accent, press.line * 0.7); } },
+    back: {},
+  },
+  armour: {
+    front: { inside: (press, colors) => { breastplate(press, colors); for (const s of SIDES) press.shape(oval(s * 0.11, 0.88, 0.014), BRASS, { line: press.line * 0.6, shade: 0 }); }, over: shoulderPlates },
+    back: { inside: breastplate, over: shoulderPlates },
+  },
 };
 export const TORSO_EXTENT: Extent = { left: -0.4, right: 0.4, bottom: 0.13, top: 1.12 };
 export const drawTorso = (press: Press, character: Character, fromBehind: boolean) => {
   const { species, outfit, accent } = character;
   const colors: Colors = { top: topInk(character), accent: C[accent], skin: skinInk(character.skin, species), furry: species !== "person" && species !== "robot" };
-  const { behind, front, over } = GARMENTS[outfit];
-  if (!fromBehind) behind?.(press, colors);
+  const { hanging, front, back } = GARMENTS[outfit];
+  const { under, inside, over } = fromBehind ? back : front;
+  if (!fromBehind) hanging?.(press, colors);
+  under?.(press, colors);
   press.shape(OUTLINE, colors.top, { shade: 0.5 });
-  if (fromBehind) return behind?.(press, colors);
-  if (front) press.within(OUTLINE, () => front(press, colors));
+  if (inside) press.within(OUTLINE, () => inside(press, colors));
   press.stroke(OUTLINE, press.line, INK, true);
   over?.(press, colors);
+  if (fromBehind) hanging?.(press, colors);
 };
 
 /** Tails are drawn from their root, reaching to the right. */
@@ -127,8 +195,7 @@ export const drawLimb = (press: Press, piece: LimbPiece, color: string) => {
   pin(press, 0, 0);
 };
 
-export const GRASPS = ["relaxed", "open", "point", "fist"] as const;
-export type Grasp = (typeof GRASPS)[number];
+export type Grasp = "relaxed" | "open" | "point" | "fist";
 export const HAND_EXTENT: Extent = { left: -0.13, right: 0.13, bottom: -0.08, top: 0.17 };
 /** A left hand seen from its back: fingers up, thumb to the right, the origin in its palm. */
 const HANDS: Record<Grasp, Draw> = {

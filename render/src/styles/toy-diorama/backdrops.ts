@@ -8,6 +8,8 @@ import { darker, lighter, mix, PAPER } from "./ink.ts";
 import { BACKGROUND, plain } from "./shading.ts";
 
 const [WIDE, HIGH] = [2048, 1024];
+/** It is always out of focus, so half of that is sharp enough. */
+const SHRUNK = 0.5;
 const RADIUS = 42;
 const HEIGHT = 58;
 /** Most of the picture's sky is painted by this height; the rest of the sheet only shows when a giant is filmed from below. */
@@ -95,7 +97,8 @@ const SKIES: Record<Hour, (g: Paint, sky: SkyDesign) => void> = {
 };
 
 export const backdropFor = (hour: Hour, sky: SkyDesign) => {
-  const { canvas, g } = blank(WIDE, HIGH);
+  const { canvas, g } = blank(WIDE * SHRUNK, HIGH * SHRUNK);
+  g.scale(SHRUNK, SHRUNK);
   SKIES[hour](g, sky);
   const map = textureOf(canvas);
   map.colorSpace = THREE.SRGBColorSpace;

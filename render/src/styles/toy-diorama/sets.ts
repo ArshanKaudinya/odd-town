@@ -11,8 +11,8 @@ import { BACKGROUND, LAID_OVER, LIGHT, madeWith, plain } from "./shading.ts";
 import { boxSolid, lumpSolid, rodSolid, solidOf } from "./solids.ts";
 import type { Surface } from "./surfaces.ts";
 
-/** Where the set ends and the bare desk begins. */
-const FRONT = 3.3;
+/** Where the set ends and the bare desk begins. A room is shallower, so that its front edge is seen more often. */
+const FRONT = { room: 2.5, outdoors: 3.3 } as const;
 const DESK = -0.72;
 const LAYER = 0.09;
 const FAR = -42;
@@ -30,21 +30,22 @@ const casting = <T extends THREE.Object3D>(mesh: T) => { mesh.castShadow = true;
 const slab = (surface: Surface, color: string, [w, h, d]: Vec3, [x, y, z]: Vec3, glow = 0) => placed(boxSolid(w, h, d), surface, color, [x, y + h / 2, z], glow);
 
 const BOARD_WIDTH = 84;
-const board = ({ color, pattern }: GroundDesign): THREE.Object3D[] => {
-  const depth = FRONT - FAR;
-  const top = slab(GROUNDS[pattern], color, [BOARD_WIDTH, LAYER, depth], [0, -LAYER, FRONT - depth / 2]);
+const board = ({ color, pattern }: GroundDesign, front: number, back: number): THREE.Object3D[] => {
+  const depth = front - back;
+  const top = slab(GROUNDS[pattern], color, [BOARD_WIDTH, LAYER, depth], [0, -LAYER, front - depth / 2]);
   top.renderOrder = BACKGROUND - 1;
   return [
     top,
-    slab("timber", "#c98f58", [BOARD_WIDTH, -DESK - LAYER, depth + 0.12], [0, DESK, FRONT - depth / 2]),
+    slab("timber", "#c98f58", [BOARD_WIDTH, -DESK - LAYER, depth + 0.12], [0, DESK, front - depth / 2]),
   ];
 };
 /** What lies about on the desk in front of the set, seen only from far back and always out of focus. */
-const desk = (seed: number): THREE.Object3D[] => {
-  const top = placed(new THREE.PlaneGeometry(90, 40).rotateX(-Math.PI / 2), "planks", "#8a4f30", [0, DESK, FRONT + 14]);
+const DESK_TOP = [90, 76] as const;
+const desk = (seed: number, front: number): THREE.Object3D[] => {
+  const top = placed(new THREE.PlaneGeometry(...DESK_TOP).rotateX(-Math.PI / 2), "planks", "#8a4f30", [0, DESK, 0]);
   top.geometry.setAttribute("tone", new THREE.Float32BufferAttribute(new Float32Array(4), 1));
   const uv = top.geometry.getAttribute("uv");
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 90, uv.getY(i) * 40);
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * DESK_TOP[0], uv.getY(i) * DESK_TOP[1]);
   const side = noise(seed) > 0.5 ? 1 : -1;
   const pencil = (color: string, at: Vec3, turn: number) => {
     const group = new THREE.Group();
@@ -54,13 +55,13 @@ const desk = (seed: number): THREE.Object3D[] => {
     group.position.set(...at);
     return group;
   };
-  const eraser = casting(slab("clay", "#e9e4da", [0.9, 0.28, 0.5], [-side * 1.5, DESK, FRONT + 2.6]));
+  const eraser = casting(slab("clay", "#e9e4da", [0.9, 0.28, 0.5], [-side * 1.5, DESK, front + 2.6]));
   eraser.rotation.y = 0.5;
-  return [top, pencil("#e2a42c", [side * 1.7, DESK + 0.12, FRONT + 0.95], side * 0.22), pencil("#bf4436", [-side * 2.4, DESK + 0.12, FRONT + 4.2], -side * 0.5), eraser];
+  return [top, pencil("#e2a42c", [side * 1.7, DESK + 0.12, front + 0.95], side * 0.22), pencil("#bf4436", [-side * 2.4, DESK + 0.12, front + 4.2], -side * 0.5), eraser];
 };
 
 /** A bulb in the set. */
-export interface Bulb { readonly at: Vec3; readonly color: string }
+interface Bulb { readonly at: Vec3; readonly color: string }
 interface Dressing { readonly parts: readonly THREE.Object3D[]; readonly bulbs: readonly Bulb[] }
 const FLAME = "#ffcf7a";
 /** Lamps that already stand in the place burn too. */
@@ -95,7 +96,38 @@ const bareWall = (blocks: readonly Block[], back: number) => {
   if (half - from > 0.7) gaps.push([from, half]);
   return gaps.sort((a, b) => b[1] - b[0] - (a[1] - a[0]));
 };
-const roomDressing = ({ id, blocks, ground, sky }: PlaceDesign): Dressing => {
+
+/** The walls are cut from one sheet of board, not much higher than what hangs on them, so that the edge and the dim room behind it come into the picture. */
+const LOWEST_CUT = 3.5;
+const cutOf = (blocks: readonly Block[]) => Math.max(LOWEST_CUT, ...blocks.filter(({ matter, z }) => matter !== "wallpaper" && z < -3).map(({ y, height }) => y + height + 0.3));
+/** A room ends right behind its back wall. */
+const backOf = (blocks: readonly Block[]) => Math.min(...blocks.filter(({ matter }) => matter === "wallpaper").map(({ z, depth }) => z - depth / 2)) - 0.25;
+/** Walls end where the board does, and at the cut. */
+const cutDown = (block: Block, cut: number): Block => {
+  const over = Math.max(0, block.z + block.depth / 2 - FRONT.room);
+  const lost = block.matter === "wallpaper" ? Math.max(0, block.height - cut) : 0;
+  return over && block.depth > 4 || lost
+    ? { ...block, depth: block.depth - over, z: block.z - over / 2, height: block.height - lost, panels: block.panels.map((panel) => ({ ...panel, y: panel.y + lost / 2 })) }
+    : block;
+};
+const RAW_BOARD = "#efe0c2";
+const TAPE = "#dcc183";
+/** The pale cut edges of the walls, and the tape that holds them up. */
+const boardEdges = (walls: readonly Block[], cut: number, seed: number): THREE.Object3D[] => {
+  const [behind, ...sides] = walls;
+  if (!behind) return [];
+  const front = behind.z + behind.depth / 2;
+  const tapes = [-1, 1].map((side) => {
+    const strip = slab("card", TAPE, [0.3, 0.66, 0.012], [side * (1.25 + noise(seed + side) * 0.9), cut - 0.5, front + 0.03]);
+    strip.rotation.z = (noise(seed + side + 5) - 0.5) * 0.5;
+    return strip;
+  });
+  return [
+    casting(slab("card", RAW_BOARD, [behind.width, 0.11, behind.depth + 0.05], [0, cut, behind.z])), ...tapes,
+    ...sides.flatMap(({ x, z, width, depth }) => [slab("card", RAW_BOARD, [width + 0.03, 0.11, depth], [x, cut, z]), slab("card", RAW_BOARD, [width + 0.03, cut, 0.03], [x, 0, z + depth / 2])]),
+  ];
+};
+const roomDressing = ({ id, blocks, ground, sky }: PlaceDesign, cut: number): Dressing => {
   const seed = seedOf(id);
   const wall = sky.low;
   const light = brightness(wall) > 0.45;
@@ -106,7 +138,7 @@ const roomDressing = ({ id, blocks, ground, sky }: PlaceDesign): Dressing => {
   const lower = panelled ? [slab(ground.pattern === "checks" ? "tiles" : "card", trim, [width, 0.98, 0.05], [0, 0.14, back + 0.025]), slab("painted", rail, [width, 0.08, 0.1], [0, 1.1, back + 0.05]), slab("painted", rail, [width, 0.17, 0.09], [0, 0, back + 0.045])] : [];
   const battens = panelled && ground.pattern !== "checks" ? Array.from({ length: 13 }, (_, i) => slab("painted", rail, [0.07, 0.94, 0.03], [(i - 6) * 0.78, 0.16, back + 0.06])) : [];
   const lights = bareWall(blocks, back).slice(0, 2).map(([a, b]) => sconce((a + b) / 2, back, darker(trim, 0.5)));
-  return { parts: [...lower, ...battens, slab("painted", rail, [width, 0.12, 0.12], [0, 4.5, back + 0.06]), ...lights.flatMap(({ parts }) => parts), ...(ground.pattern !== "checks" && ground.pattern !== "ripples" && noise(seed + 2) > 0.25 ? rug(seed) : [])], bulbs: lights.flatMap(({ bulbs }) => bulbs) };
+  return { parts: [...lower, ...battens, ...boardEdges(blocks.filter(({ matter }) => matter === "wallpaper").map((wall) => cutDown(wall, cut)), cut, seed), ...lights.flatMap(({ parts }) => parts), ...(ground.pattern !== "checks" && ground.pattern !== "ripples" && noise(seed + 2) > 0.25 ? rug(seed) : [])], bulbs: lights.flatMap(({ bulbs }) => bulbs) };
 };
 
 /** One small shape stood many times about the ground. */
@@ -199,13 +231,7 @@ const halo = ({ at, color }: Bulb) => {
   return mesh;
 };
 
-/** The side walls of a room stop where the board does. */
-const withinBoard = (block: Block): Block => {
-  const front = block.z + block.depth / 2;
-  return front > FRONT && block.depth > 4 ? { ...block, depth: block.depth - (front - FRONT), z: block.z - (front - FRONT) / 2 } : block;
-};
-
-export interface ModelSet { readonly root: THREE.Group; /** Moves whatever lives here, and sets the lights, `spread` times as far as usual. */ readonly animate: (t: number, spread: number) => void }
+export interface ModelSet { readonly root: THREE.Group; /** Moves whatever lives here, and sets the lights, `spread` times as far as usual. */ readonly animate: (t: number, spread: number) => void; /** Gives back the memory of what only this set has. */ readonly putAway: () => void }
 const KEPT = 0.6;
 export const buildSet = (place: PlaceDesign): ModelSet => {
   const { ground, blocks, living, sky } = place;
@@ -214,11 +240,15 @@ export const buildSet = (place: PlaceDesign): ModelSet => {
   const seed = seedOf(place.id);
   const thread = mix(sky.low, PAPER, 0.5);
   const root = new THREE.Group();
-  const { parts, bulbs: added } = isRoom(place) ? roomDressing(place) : { parts: scattered(place), bulbs: [] };
+  const indoors = isRoom(place);
+  const front = indoors ? FRONT.room : FRONT.outdoors;
+  const cut = cutOf(blocks);
+  const { parts, bulbs: added } = indoors ? roomDressing(place, cut) : { parts: scattered(place), bulbs: [] };
   const bulbs = [...standingLamps(blocks), ...added].slice(0, 2);
   const halos = bulbs.map(halo);
-  root.add(backdropFor(hour, sky), ...board(ground), ...desk(seed), ...parts, ...heavenly(blocks, thread), ...halos);
-  stand(root, blocks.map(withinBoard));
+  const backdrop = backdropFor(hour, sky);
+  root.add(backdrop, ...board(ground, front, indoors ? backOf(blocks) : FAR), ...desk(seed, front), ...parts, ...heavenly(blocks, thread), ...halos);
+  stand(root, indoors ? blocks.map((block) => cutDown(block, cut)) : blocks);
   const movers = living.map((one) => moving(one, thread));
   for (const { group } of movers) root.add(group);
   const fall = fallIn(hour, ground);
@@ -226,7 +256,11 @@ export const buildSet = (place: PlaceDesign): ModelSet => {
   if (air) root.add(air.mesh);
 
   const [left, right] = bulbs;
-  return { root, animate: (t, spread) => {
+  const putAway = () => {
+    backdrop.material.uniforms.map!.value.dispose();
+    root.traverse((part) => { if (part instanceof THREE.Mesh) part.geometry.dispose(); if (part instanceof THREE.InstancedMesh) part.dispose(); });
+  };
+  return { root, putAway, animate: (t, spread) => {
     for (const { group, at } of movers) group.position.set(...at(t));
     air?.animate(t);
     LIGHT.key.value.setRGB(...light.key);

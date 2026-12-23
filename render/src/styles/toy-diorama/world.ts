@@ -8,20 +8,15 @@ import { handAt, type Role } from "../../pose.ts";
 import { HEIGHT, WIDTH } from "../../timing.ts";
 import type { Drawing } from "../browser-style.ts";
 import { createStore } from "../store.ts";
-import { createLens, type Focus } from "./lens.ts";
-import { Model } from "./models.ts";
+import { focusOn } from "./focus.ts";
+import { createLens } from "./lens.ts";
+import { forgetLabels, Model } from "./models.ts";
 import { moodLight } from "./mood-light.ts";
-import { Puppet, type Held } from "./puppet.ts";
-import { buildSet, type ModelSet } from "./sets.ts";
-import { LAMP, LIGHT } from "./shading.ts";
-
-/** What stays sharp around whoever and whatever the shot is about, in metres before and behind them. */
-const MARGIN = { before: 0.7, behind: 0.9 } as const;
-const focusOn = (camera: THREE.PerspectiveCamera, spots: readonly THREE.Vector3[]): Focus => {
-  const ahead = camera.getWorldDirection(new THREE.Vector3());
-  const distances = spots.map((spot) => spot.sub(camera.position).dot(ahead)).filter((distance) => distance > 0.2);
-  return { near: Math.max(0.2, Math.min(...distances) - MARGIN.before), far: Math.max(...distances) + MARGIN.behind };
-};
+import { Puppet, type Held, type Wall } from "./puppet.ts";
+import { buildSet } from "./sets.ts";
+import { LAMP, LIGHT, SHADOW_SIZE } from "./shading.ts";
+import { PrintShop } from "./sheet.ts";
+import { forgetSolids } from "./solids.ts";
 
 /** Nobody reaches round something deeper than this: the hand stays behind it. */
 const GRASPABLE = 0.68;
@@ -52,16 +47,24 @@ const nearerTo = (eye: Vec3, { at, ...thing }: StagedThing): StagedThing => {
   return { ...thing, at: at.map((value, i) => value + (i === 3 ? x : i === 7 ? y : i === 11 ? z : 0)) as unknown as StagedThing["at"] };
 };
 
+/** Whatever stands unturned in the set may have sides that stretched legs would go through. */
+const wallsOf = ({ design: { blocks }, at, broken, inHand }: StagedThing): Wall[] => (broken || inHand || Math.abs(at[0]! - 1) > 0.01 ? [] : blocks.map(({ x, y, z, width, height, depth }) => ({
+  left: at[3]! + x - width / 2, right: at[3]! + x + width / 2, bottom: at[7]! + y, top: at[7]! + y + height, back: at[11]! + z - depth / 2,
+})));
+
 const GIANT = 2;
 export const createToyWorld = (renderer: THREE.WebGLRenderer) => {
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
+  /** The usual order depends on what was made first, and so on the pictures drawn before. What is equally far stays in the order of the scene. */
+  renderer.setOpaqueSort((a, b) => a.renderOrder - b.renderOrder || a.z - b.z);
+  renderer.setTransparentSort((a, b) => a.renderOrder - b.renderOrder || b.z - a.z);
   const scene = new THREE.Scene();
   const lamp = new THREE.DirectionalLight("#ffffff", 1);
   lamp.position.copy(LAMP);
   lamp.castShadow = true;
-  lamp.shadow.mapSize.set(2048, 2048);
+  lamp.shadow.mapSize.set(SHADOW_SIZE, SHADOW_SIZE);
   lamp.shadow.bias = -0.0006;
   lamp.shadow.normalBias = 0.02;
   scene.add(lamp);
@@ -75,17 +78,21 @@ export const createToyWorld = (renderer: THREE.WebGLRenderer) => {
   const camera = new THREE.PerspectiveCamera(50, WIDTH / HEIGHT, 0.1, 120);
   const photograph = createLens(renderer);
 
-  const sets = new Map<PlaceDesign, ModelSet>();
-  const setFor = (design: PlaceDesign) => {
-    let set = sets.get(design);
-    if (!set) sets.set(design, (set = buildSet(design)));
-    return set;
+  const shop = new PrintShop(renderer);
+  const furnish = (place: PlaceDesign) => ({ place, set: buildSet(place), models: createStore((design: ThingDesign) => new Model(design)), puppets: createStore((role: Role) => new Puppet(role, shop)) });
+  let desk: ReturnType<typeof furnish> | undefined;
+  /** Only one place stands on the desk at a time. */
+  const deskFor = (place: PlaceDesign) => {
+    if (desk?.place === place) return desk;
+    desk?.set.putAway();
+    forgetSolids();
+    forgetLabels();
+    return (desk = furnish(place));
   };
-  const models = createStore((design: ThingDesign) => new Model(design));
-  const puppets = createStore((role: Role) => new Puppet(role));
 
-  return ({ camera: { eye, target, fovDegrees, roll }, performers, things, place, t }: Staged): Drawing => {
-    const set = setFor(place);
+  return (staged: Staged): Drawing => {
+    const { camera: { eye, target, fovDegrees, roll }, performers, things, place, t } = staged;
+    const { set, models, puppets } = deskFor(place);
     const { spread, ...development } = moodLight(performers);
     set.animate(t, spread);
     reachShadows(performers.some(({ pose: { size } }) => size > GIANT) ? 13 : 8.5);
@@ -97,17 +104,18 @@ export const createToyWorld = (renderer: THREE.WebGLRenderer) => {
     camera.updateMatrixWorld();
     const distance = Math.hypot(eye[0] - target[0], eye[2] - target[2]);
     LIGHT.pool.value.set(target[0], target[2], Math.min(5, distance * 0.3), Math.min(16, distance * 1.3));
-    const spots = [...performers.map(({ pose }) => new THREE.Vector3(pose.x, pose.y + 0.6, pose.z)), ...(performers.length ? [] : [new THREE.Vector3(...target)])];
+    const walls = things.flatMap(wallsOf);
     const away = ({ pose: { x, z } }: Performer) => Math.hypot(eye[0] - x, eye[2] - z);
     const acting = [...performers].sort((a, b) => away(b) - away(a)).map((performer) => ({ performer, held: heldBy(performer, things) }));
-    const cast = acting.flatMap(({ performer, held }, i) => puppets.borrow(performer.role).perform(performer, camera, held, i));
+    const cast = acting.flatMap(({ performer, held }, i) => puppets.borrow(performer.role).perform(performer, { lens: camera, held, walls, depthOrder: i }));
     const inHands = new Set(acting.flatMap(({ held }) => held.map(({ carried }) => carried)));
     const onStage = [set.root, ...cast, ...things.map((thing) => models.borrow(thing.design).show(inHands.has(thing) ? nearerTo(eye, thing) : thing))];
     scene.add(...onStage);
-    photograph(scene, camera, focusOn(camera, spots), development);
+    photograph(scene, camera, focusOn(staged), development);
     scene.remove(...onStage);
     models.returnAll();
     puppets.returnAll();
+    shop.tidy();
     return { tint: place.sky.tint };
   };
 };

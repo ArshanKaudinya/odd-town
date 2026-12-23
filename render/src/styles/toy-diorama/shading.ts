@@ -8,6 +8,8 @@ export const UNEXPOSE = "vec3 unexposed(vec3 c) { return c * c * 2.0; }";
 
 /** Whatever fills the picture is drawn after what stands in front of it, so that nothing hidden costs any light. */
 export const BACKGROUND = 9;
+/** Pixels along each side of the map of what the lamp cannot reach. */
+export const SHADOW_SIZE = 1536;
 /** Points towards the desk lamp. */
 export const LAMP = new THREE.Vector3(11, 17, 12);
 /** The light everything shares. One object, so setting it once reaches every material. */
@@ -75,7 +77,7 @@ const SHADOW_FRAGMENT = /* glsl */ `
 #include <bsdfs>
 #include <lights_pars_begin>
 #include <shadowmap_pars_fragment>
-const float RIM = 2.1 / 2048.0;
+const float RIM = 2.1 / ${SHADOW_SIZE}.0;
 float lampReaches() {
   vec3 p = vDirectionalShadowCoord[0].xyz / vDirectionalShadowCoord[0].w;
   if (!receiveShadow || p.z > 1.0 || p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0) return 1.0;

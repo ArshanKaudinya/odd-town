@@ -10,7 +10,7 @@ import { PAPER_FONT } from "../../overlay.ts";
 import { blank, textureOf } from "./canvas.ts";
 import { INK, mix } from "./ink.ts";
 import { BACKGROUND, madeWith, picture } from "./shading.ts";
-import { boxSolid, lumpSolid, solidOf, type Lump } from "./solids.ts";
+import { boxSolid, lumpSolid, sheetSolid, solidOf, type Lump } from "./solids.ts";
 import type { Surface } from "./surfaces.ts";
 
 const SURFACE_OF: Record<Matter, Surface> = { plain: "painted", wood: "timber", leaf: "foam", stone: "clay", earth: "felt", cloud: "cotton", cloth: "felt", shingle: "shingles", masonry: "bricks", wallpaper: "wallpaper" };
@@ -30,14 +30,16 @@ const geometryOf = (block: Block) => {
   return lump ? lumpSolid(lump.lump, block.width, block.height, block.depth) : solidOf(block);
 };
 
-const LETTERING_WIDTH = 640;
+/** Pixels along the longer side. */
+const LETTERING = 640;
 const labels = new Map<string, THREE.ShaderMaterial>();
+export const forgetLabels = () => { for (const { uniforms } of labels.values()) (uniforms.surface!.value as THREE.Texture).dispose(); labels.clear(); };
 /** Printed words on a label `aspect` times as wide as it is tall. */
 const labelled = (text: string, color: string, aspect: number, glow: number) => {
   const key = [text, color, aspect, glow].join("|");
   let material = labels.get(key);
   if (!material) {
-    const [wide, high] = [LETTERING_WIDTH, Math.max(16, Math.round(LETTERING_WIDTH / aspect))];
+    const [wide, high] = [aspect, 1].map((side) => Math.max(16, Math.round((LETTERING * side) / Math.max(1, aspect)))) as [number, number];
     const { canvas, g } = blank(wide, high);
     g.fillStyle = color;
     g.fillRect(0, 0, wide, high);
@@ -86,8 +88,7 @@ const standing = (block: Block): THREE.Mesh => {
   mesh.receiveShadow = glow <= SHINES;
   if (matter === "wallpaper") mesh.renderOrder = BACKGROUND - 2;
   if (text) {
-    const label = new THREE.Mesh(new THREE.PlaneGeometry(width * 0.96, height * 0.96), labelled(text, color, width / height, glow));
-    label.geometry.setAttribute("tone", new THREE.Float32BufferAttribute(new Float32Array(4), 1));
+    const label = new THREE.Mesh(sheetSolid(width * 0.96, height * 0.96), labelled(text, color, width / height, glow));
     label.position.z = depth / 2 + 0.004;
     label.receiveShadow = true;
     mesh.add(label);

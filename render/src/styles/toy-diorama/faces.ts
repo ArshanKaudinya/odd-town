@@ -112,7 +112,8 @@ export const settled = (face: Face): Face => {
   const { mouthOpen, eyeOpen, gaze, browRaise } = face.expression;
   return { ...face, expression: { ...face.expression, mouthOpen: tenth(clamp(mouthOpen)), eyeOpen: tenth(clamp(eyeOpen, 0, 1.25)), gaze: [tenth(clamp(gaze[0], -1, 1)), tenth(clamp(gaze[1], -1, 1))], browRaise: tenth(clamp(browRaise, -1, 1.3)), browTilt: 0 } };
 };
-export const keyOf = ({ mood, expression: { mouthOpen, eyeOpen, gaze, browRaise }, side }: Face) => [mood, mouthOpen, eyeOpen, ...gaze, browRaise, side].join("|");
+/** Everything a print of a face depends on: whoever has the same shares it. */
+export const keyOf = ({ expression: { mouthOpen, eyeOpen, gaze, browRaise }, ...who }: Face) => [...Object.values(who), mouthOpen, eyeOpen, ...gaze, browRaise].join("|");
 
 const SHUT = 0.2;
 const THROAT = "#7c2438";

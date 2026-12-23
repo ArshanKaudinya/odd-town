@@ -147,11 +147,15 @@ export type Lump = "foam" | "cotton" | "pebble" | "mound";
 const LUMPS: Record<Lump, { readonly depth: number; readonly scale: number }> = { foam: { depth: 0.1, scale: 7 }, cotton: { depth: 0.13, scale: 5.5 }, pebble: { depth: 0.1, scale: 3 }, mound: { depth: 0.04, scale: 4 } };
 
 const geometries = new Map<string, THREE.BufferGeometry>();
+/** They come back on demand, but nobody needs those of a place that is gone. */
+export const forgetSolids = () => { for (const geometry of geometries.values()) geometry.dispose(); geometries.clear(); };
 const remembered = (key: string, build: () => THREE.BufferGeometry) => {
   let geometry = geometries.get(key);
   if (!geometry) geometries.set(key, (geometry = build()));
   return geometry;
 };
+/** A sheet that faces the lens. */
+export const sheetSolid = (w: number, h: number) => remembered(["sheet", w, h].join("|"), () => new THREE.PlaneGeometry(w, h).setAttribute("tone", new THREE.Float32BufferAttribute(new Float32Array(4), 1)));
 export const boxSolid = (w: number, h: number, d: number) => remembered(["box", w, h, d].join("|"), () => buildBox(w, h, d));
 export const lumpSolid = (lump: Lump, w: number, h: number, d: number) => remembered([lump, w, h, d].join("|"), () => { const { depth, scale } = LUMPS[lump]; return buildBall(w, h, d, { depth, lumps: waves(scale, (w * 7 + h * 3) % 5) }); });
 /** A round rod with `sides` flats, standing up. */
