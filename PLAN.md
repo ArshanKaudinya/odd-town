@@ -41,7 +41,7 @@ Removed as repeats:
 - **Cover:** the title over the first good look at a face. Only a reel without one shows its last shot.
 - **Style:** draws the director's people and places in its own materials.
 - **Backend (Convex):** stores reels, runs one render at a time in a visible queue, and streams progress to the page. Every try has a number, so work that reports late can never undo what happened since. A job every five minutes picks up reels whose work got lost and clears away what was left behind.
-- **Render machines (Daytona):** each draws a slice of the reel. One action watches all eight, and keeps every slice as soon as it is drawn. The backend carries files to and from them, and keeps finished videos in Cloudflare R2.
+- **Render machines (Daytona):** each draws a slice of the reel. One action watches all eight, and keeps every slice as soon as it is drawn. They fetch and store video in Cloudflare R2 themselves, through links that last a few minutes. The backend only hands those out, because everything it sends counts towards Convex's monthly traffic.
 - **Voice (Deepgram Flux and AssemblyAI):** ten narrators, each with a demo. One take covers the whole script, so it sounds like one performance. AssemblyAI returns word times; Deepgram takes are transcribed to get them, which also catches misread takes.
 - **Script (Gemini):** the language models that write the story, plan its shots and review them.
 - **Website (Vercel):** style gallery, script editor, live frames, queue and finished reels.

@@ -1,6 +1,7 @@
 import type { Sandbox } from "@daytona/sdk/v0";
 import { beforeEach, expect, test, vi } from "vitest";
 import { VOICE_RATE } from "../render/src/narration.ts";
+import type { Move } from "../render/src/storage.ts";
 import { wordsOf, type Story } from "../render/src/story-spec.ts";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
@@ -16,24 +17,45 @@ vi.mock("./voice", () => ({ narrate: vi.fn() }));
 /** Everything in storage, by name. */
 const shelf = new Map<string, Uint8Array<ArrayBuffer>>();
 const putAway = vi.spyOn(videos, "store");
-vi.spyOn(videos, "getUrl").mockImplementation(async (key) => `https://storage.test/${key}`);
+const linkTo = (key: string) => `https://storage.test/${key}`;
+const keyIn = (link: string) => link.split("/").at(-1)!;
+vi.spyOn(videos, "getUrl").mockImplementation(async (key) => linkTo(key));
+vi.spyOn(videos, "generateUploadUrl").mockImplementation(async (key) => ({ key: key!, url: linkTo(key!) }));
+const noted = vi.spyOn(videos, "syncMetadata");
 const FIRST_STRETCH = ".json 0 ";
 /** The first stretch is the one that brings the cover. */
 const lastLineOf = (command: string) => JSON.stringify({ frame: 0, framesDone: 1, preview: "", ...(command.includes(FIRST_STRETCH) && { cover: "/drawn-cover.jpg" }) });
 
 interface Machine { readonly command: string; readonly exitCode: number }
-/** Machines that run whatever `answer` makes of the command, and count how many are rented at once. */
+/** What `move-files.ts` does. A file sent from a machine holds its own name there. */
+const moveFiles = (moves: readonly Move[]) => {
+  for (const { file, link, storedAs } of moves) {
+    if (storedAs) shelf.set(keyIn(link), new Uint8Array(Buffer.from(file)));
+    else if (!shelf.has(keyIn(link))) return 1;
+  }
+  return 0;
+};
+/** Machines that run whatever `answer` makes of the command, and count how many are rented at once. Moving files is up to them. */
 const machines = { rented: 0, most: 0, commands: [] as string[] };
 const hire = (answer: (command: string) => Promise<Machine["exitCode"]>) => daytona.create.mockImplementation(async () => {
   machines.most = Math.max(machines.most, ++machines.rented);
   let running = Promise.resolve(0);
   let command = "";
+  let uploaded = "";
   return {
     delete: async () => { machines.rented--; },
-    fs: { uploadFile: async () => {}, uploadFiles: async () => {}, downloadFile: async (path: string) => Buffer.from(path) },
+    fs: { uploadFile: async (data: Buffer) => { uploaded = data.toString(); } },
     process: {
       createSession: async () => {}, deleteSession: async () => {},
-      executeSessionCommand: async (_: string, asked: { command: string }) => { command = asked.command; machines.commands.push(command); running = answer(command); return { cmdId: "c" }; },
+      executeSessionCommand: async (_: string, asked: { command: string }) => {
+        command = asked.command;
+        if (command.includes("move-files")) running = Promise.resolve(moveFiles(JSON.parse(uploaded)));
+        else {
+          machines.commands.push(command);
+          running = answer(command);
+        }
+        return { cmdId: "c" };
+      },
       getSessionCommandLogs: async (_: string, __: string, onOutput: (text: string) => void) => { await running; if (command.includes("render-chunk")) onOutput(`${lastLineOf(command)}\n`); },
       getSessionCommand: async () => ({ exitCode: await running }),
     },
@@ -48,9 +70,10 @@ beforeEach(() => {
     shelf.set(key, new Uint8Array(data as Buffer));
     return key;
   });
+  noted.mockReset().mockResolvedValue();
   vi.mocked(videos.deleteObject).mockImplementation(async (_, key) => { shelf.delete(key); });
   vi.stubGlobal("fetch", async (url: string) => {
-    const file = shelf.get(url.split("/").at(-1)!);
+    const file = shelf.get(keyIn(url));
     return file ? new Response(file) : new Response(null, { status: 404 });
   });
   for (const name of ["DAYTONA_API_KEY", "RENDER_IMAGE", "DEEPGRAM_API_KEY", "ASSEMBLYAI_API_KEY"]) vi.stubEnv(name, "test");
@@ -170,7 +193,8 @@ test("a reel stays with the machines it was begun on, and stops them when it is 
   hire(async () => {
     await ada.mutation(api.reels.remove, { visitor: ADA, reelId });
     await vi.advanceTimersByTimeAsync(20_000);
-    return 0;
+    /** It would go on for ever, so only being stopped can end it. */
+    return new Promise<number>(() => {});
   });
   await site.action(internal.production.finishReel, { reelId, run });
   expect(new Set(daytona.create.mock.calls.map(([{ snapshot }]) => snapshot))).toEqual(new Set(["test"]));
@@ -238,7 +262,29 @@ test("files are deleted when their reel cannot be told about them", async () => 
   expect(shelf.size).toBe(0);
 });
 
-test("a finished reel is joined from its pieces, and only the reel and its cover stay", async () => {
+test("a stretch that storage never confirms is not kept", async () => {
+  const { site, reelId } = await recorded();
+  const before = [...shelf.keys()];
+  hire(async () => 0);
+  noted.mockRejectedValue(new Error("storage is down"));
+  await expect(draw(site, reelId)).rejects.toThrow("storage is down");
+  expect(machines.rented).toBe(0);
+  expect(await drawn(site)).toEqual([]);
+  expect([...shelf.keys()]).toEqual(before);
+});
+
+test("a reel that cannot be joined keeps its pieces and leaves no half reel", async () => {
+  const { site, reelId } = await recorded();
+  hire(async () => 0);
+  await draw(site, reelId);
+  await drawRound(site, reelId);
+  const before = [...shelf.keys()];
+  hire(async (command) => (command.includes("check-reel") ? 1 : 0));
+  await expect(site.action(internal.production.finishReel, { reelId, run: await runOf(site, reelId) })).rejects.toThrow("ended with 1");
+  expect([...shelf.keys()]).toEqual(before);
+});
+
+test("a finished reel is joined from its pieces, only the reel and its cover stay, and no video passes through Convex", async () => {
   const { site, reelId } = await recorded();
   hire(async () => 0);
   await draw(site, reelId);
@@ -248,6 +294,7 @@ test("a finished reel is joined from its pieces, and only the reel and its cover
   const { stage, videoKey, posterKey } = (await readReel(site, reelId))!;
   expect(stage).toBe("done");
   expect([...shelf.keys()].sort()).toEqual([videoKey, posterKey].sort());
+  expect(putAway.mock.calls.map(([, , options]) => (options as { type: string }).type)).toEqual(["application/json", "application/octet-stream"]);
   await site.action(internal.production.finishReel, { reelId, run });
   expect(shelf.size).toBe(2);
 });

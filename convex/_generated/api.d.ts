@@ -22,6 +22,7 @@ import type * as http from "../http.js";
 import type * as issuers from "../issuers.js";
 import type * as kept from "../kept.js";
 import type * as machines from "../machines.js";
+import type * as moving from "../moving.js";
 import type * as narrators from "../narrators.js";
 import type * as options from "../options.js";
 import type * as owners from "../owners.js";
@@ -74,6 +75,7 @@ declare const fullApi: ApiFromModules<{
   issuers: typeof issuers;
   kept: typeof kept;
   machines: typeof machines;
+  moving: typeof moving;
   narrators: typeof narrators;
   options: typeof options;
   owners: typeof owners;
