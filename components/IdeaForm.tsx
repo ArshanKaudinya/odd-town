@@ -1,11 +1,12 @@
 "use client";
-import { useMutation, useQuery } from "convex/react";
+import { useMutation } from "convex/react";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from "react";
 import { api } from "@/convex/_generated/api";
 import { USUAL_OPTIONS } from "@/convex/options";
 import { useAttempt } from "@/lib/attempt";
 import { PRODUCT } from "@/lib/product";
+import { useQueryOr } from "@/lib/use-query-or";
 import { useVisitor } from "@/lib/visitor";
 import { STYLES, type Style } from "../render/src/style-names.ts";
 import { Alert } from "./Alert";
@@ -19,31 +20,40 @@ export const IdeaForm = () => {
   const visitor = useVisitor();
   const router = useRouter();
   const create = useMutation(api.reels.create);
-  const { attempt, problem, busy } = useAttempt();
+  const { attempt, problem } = useAttempt();
   const [idea, setIdea] = useState("");
-  const usual = useQuery(api.settings.mine, visitor ? { visitor } : "skip");
+  const usual = useQueryOr(api.settings.mine, visitor ? { visitor } : "skip", { style: STYLES[0] });
   const [picked, setPicked] = useState<Style | null>(null);
-  const style = picked ?? usual?.style ?? STYLES[0];
+  /** Unknown until the saved settings arrive. Showing a guess would pass it off as the visitor’s choice. */
+  const style = picked ?? usual?.style;
   const [options, setOptions] = useState(USUAL_OPTIONS);
-  const [opening, setOpening] = useState(false);
+  const [sent, setSent] = useState(false);
+  const opening = useRef(false);
   const [missing, setMissing] = useState(false);
 
   const write = (text: string) => {
     setIdea(text);
     setMissing(false);
   };
-  const send = async (event: FormEvent) => {
+  const send = (event: FormEvent) => {
     event.preventDefault();
+    if (sent) return;
     if (idea.trim().length < 3) return setMissing(true);
-    if (!visitor || busy || opening) return;
-    await attempt(async () => {
-      const reelId = await create({ visitor, idea, style, options });
-      setOpening(true);
-      router.push(`/reels/${reelId}`);
-    });
+    setSent(true);
   };
+  const open = useEffectEvent(() => {
+    if (!visitor || !style || opening.current) return;
+    opening.current = true;
+    attempt(async () => router.push(`/reels/${await create({ visitor, idea, style, options })}`)).then((opened) => {
+      if (opened) return;
+      opening.current = false;
+      setSent(false);
+    });
+  });
+  /** A press that comes before the visitor or their style is known goes through once both are. */
+  const ready = Boolean(visitor && style);
+  useEffect(() => { if (sent && ready) open(); }, [sent, ready]);
   const alert = missing ? "Add an idea first. A few words is enough." : problem;
-  const working = busy || opening;
 
   return (
     <form className="ot-wrap ot-hero" onSubmit={send} noValidate>
@@ -62,12 +72,12 @@ export const IdeaForm = () => {
         <div className="ot-starters" role="group" aria-label="Starter ideas">
           {STARTERS.map((starter) => <button key={starter} type="button" className="ot-chip" onClick={() => write(starter)}>{starter}</button>)}
         </div>
-        <MoreOptions options={options} onChange={setOptions} />
+        <MoreOptions style={style ?? STYLES[0]} options={options} onChange={setOptions} />
       </div>
       <StyleCarousel chosen={style} onChoose={setPicked} />
       <div className="ot-go">
         {alert && <Alert>{alert}</Alert>}
-        <button type="submit" className={`ot-btn ot-btn--pop${working ? " is-down" : ""}`} disabled={working}>{working ? "Opening your reel" : "Write the script"}</button>
+        <button type="submit" className={`ot-btn ot-btn--pop${sent ? " is-down" : ""}`} disabled={sent}>{sent ? "Opening your reel" : "Write the script"}</button>
       </div>
     </form>
   );

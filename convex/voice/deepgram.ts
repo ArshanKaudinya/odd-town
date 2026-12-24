@@ -2,6 +2,7 @@ import { VOICE_RATE, type SpokenAudio } from "../../render/src/narration.ts";
 import { wordsOf } from "../../render/src/story-spec.ts";
 import { matchWords, type HeardWord } from "../../render/src/take.ts";
 import { requestWithRetries } from "./request.ts";
+import { UnreadableError } from "./unreadable.ts";
 
 const API = "https://api.deepgram.com";
 const SPEED = 1.1;
@@ -28,5 +29,5 @@ export const readWithDeepgram = async (text: string, voice: string, apiKey: stri
     if (agreement >= ACCEPTABLE) return { samples: new Int16Array(audio.slice(0, audio.byteLength & ~1)), words };
     console.warn(`${voice} read ${Math.round(agreement * 100)}% as written, taking it again`);
   }
-  throw new Error(`Deepgram: ${voice} could not read this script`);
+  throw new UnreadableError(`Deepgram: ${voice} could not read this script`);
 };

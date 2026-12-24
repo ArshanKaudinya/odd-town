@@ -1,4 +1,5 @@
 import { createCanvas, GlobalFonts, type Canvas } from "@napi-rs/canvas";
+import { COVER } from "../../cover.ts";
 import { createDirector } from "../../director.ts";
 import type { PlaceDesign } from "../../design/place.ts";
 import { clamp, convexHull, noise, translate, type Vec2, type Vec3 } from "../../geometry.ts";
@@ -200,7 +201,9 @@ export const createPaperRenderer = (production: Production) => {
     return crossfaded(lightingFor(place, mood), lightingFor(place, lead?.moodAfter ?? mood), clamp((posed - hitAt) / RELIGHT_SECONDS));
   };
 
-  return (frame: number): Canvas => {
+  return (index: number): Canvas => {
+    const isCover = index === COVER;
+    const frame = isCover ? director.coverFrame() : index;
     const t = frame / FPS;
     const timed = director.shots.findLast(({ from }) => t >= from) ?? director.shots[0]!;
     const posed = posedAt(setClock(timed), frame);
@@ -236,7 +239,7 @@ export const createPaperRenderer = (production: Production) => {
     ctx.drawImage(gloom, 0, 0);
     ctx.globalAlpha = 1;
     for (const item of items) if (!item.solid.wall) block(item, casters, exposed);
-    drawOverlay(ctx as unknown as CanvasRenderingContext2D, { ...staged, camera, place, performers, things });
+    drawOverlay(ctx as unknown as CanvasRenderingContext2D, { ...staged, camera, place, performers, things }, isCover);
     ctx.save();
     ctx.globalCompositeOperation = "multiply";
     ctx.drawImage(plates[Math.floor(noise(Math.floor(posed * BOILS_PER_SECOND)) * plates.length)]!, 0, 0);

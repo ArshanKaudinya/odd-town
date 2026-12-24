@@ -98,3 +98,30 @@ test("scenery can be looked at but not picked up", () => {
   assert.equal(problemsWith("look-at").length, 0);
   assert.equal(problemsWith("pick-up").length, 1);
 });
+
+test("on a crowded table the tall thing stands behind the short one it would run into", () => {
+  const resting = (...onTheTable: CastMember[]) => {
+    const [scene] = laidOut(tale(shot([act("touch", "mug"), act("touch", "best-vase")], onTheTable)));
+    return { mug: whereIs(scene!, "mug", 0), vase: whereIs(scene!, "best-vase", 0) };
+  };
+  const [roomy, crowded] = [resting(cat), resting(cat, { ...owner, where: "on" })];
+  assert.equal(roomy.vase.z, roomy.mug.z);
+  assert.ok(crowded.vase.z < crowded.mug.z);
+  assert.equal(crowded.mug.z, roomy.mug.z);
+});
+
+test("a thing carried off is back once a shot without its holder is about it, and gone until then", () => {
+  const taken = shot([act("pick-up", "mug", "", "owner")], [cat, owner]);
+  const [, unmentioned, wanted] = laidOut(tale(taken, shot([]), shot([act("push-off", "mug")])));
+  assert.equal(whereIs(unmentioned!, "mug", 0).holder, "owner");
+  const { holder, y } = whereIs(wanted!, "mug", 0);
+  assert.ok(!holder && y > 0.5);
+  assert.ok(whereIs(wanted!, "mug", 4).broken > 0);
+});
+
+test("nothing stands inside the back of a sofa, however crowded it is", () => {
+  const story = tale(shot([act("touch", "mug"), act("touch", "best-vase")], [cat, { ...owner, where: "on" }]));
+  const [scene] = laidOut({ ...story, places: story.places.map((place) => ({ ...place, centre: "sofa" })) });
+  const backrest = Math.max(...scene!.centre!.design.blocks.filter(({ width, y }) => y > 0.4 && width > 1).map(({ z, depth }) => z + depth / 2));
+  for (const { design, slot } of scene!.items) assert.ok(slot[2] - design.depth / 2 >= backrest - 1e-9, design.name);
+});

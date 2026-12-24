@@ -47,7 +47,9 @@ export const scoreFor = ({ story, timing }: Production): Note[] => {
     if (drive && beat % 2) add(at, 0.05, 0, "tick", 1);
   }
   const home = CHARACTERS[feelings.at(-1)!].chords[0];
-  home.forEach((pitch, i) => add(last.end + 0.12 + i * 0.05, 0.9, key + pitch + 12, "mallet", 1));
-  add(last.end + 0.12, 0.9, key + home[0] - 12, "bass", 1);
+  /** The closing chord rings until the reel ends, never past it. */
+  const closing = (at: number, pitch: number, voice: Voice) => add(at, timing.duration - at, key + pitch, voice, 1);
+  home.forEach((pitch, i) => closing(last.end + 0.1 + i * 0.05, pitch + 12, "mallet"));
+  closing(last.end + 0.1, home[0] - 12, "bass");
   return notes;
 };

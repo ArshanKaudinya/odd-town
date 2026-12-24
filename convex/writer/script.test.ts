@@ -30,6 +30,14 @@ test("a long sentence is split where a speaker would pause", () => {
   expect(lines.every((line) => wordsOf(line.text).length <= LIMITS.wordsPerLine) && !leftOut).toBe(true);
 });
 
+test("a line of very long words is split as well, and one endless word is sent back", () => {
+  const long = "extraordinarily".repeat(3);
+  const { lines } = fitted({ source: "script", title: "Long", lines: [{ text: Array(5).fill(long).join(" "), picture: "", missed: 5 }] });
+  expect(lines.every(({ text }) => text.length <= LIMITS.charactersPerLine)).toBe(true);
+  const endless = fitted({ source: "script", title: "Long", lines: [{ text: "a".repeat(300), picture: "", missed: 5 }, ...kept.lines.map((line) => ({ ...line, missed: 5 }))] });
+  expect(scriptProblems(endless, endless.lines.map(({ text }) => text).join(" "))).toEqual(["Line 1 is longer than 160 characters. Split it."]);
+});
+
 test("a table read changes only the lines it mends or cuts", () => {
   const line = { text: "The bus was late.", picture: "A wet bus stop." };
   expect(settled(line, { verdict: "keep", trouble: "", text: "ignored", picture: "ignored" })).toEqual([line]);

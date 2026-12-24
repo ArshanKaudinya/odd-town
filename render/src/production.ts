@@ -14,6 +14,12 @@ const CUT_LEAD = 0.07;
 
 export const frameCount = ({ timing }: Production) => Math.round(timing.duration * FPS);
 
+/** When a word of a shot's line is said. The first one counts from the cut, so the picture never waits for it. */
+export const secondsIn = ({ timing }: Production) => ({ line, shot, from }: TimedShot, word: number) => {
+  const { words } = timing.lines[line]!;
+  return word <= shot.startWord ? from : words[Math.min(word, words.length - 1)]!.start;
+};
+
 export const timedShots = ({ story, timing }: Production): TimedShot[] => {
   const starts = story.lines.flatMap(({ shots }, line) => shots.map((shot) => {
     const { words } = timing.lines[line]!;

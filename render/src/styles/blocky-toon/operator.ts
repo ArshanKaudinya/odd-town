@@ -3,7 +3,6 @@ import type { Camera } from "../../camera.ts";
 import { add, lerpVec, noise, smooth, sub, scaleVec, type Vec3 } from "../../geometry.ts";
 import type { Moment } from "../../manner.ts";
 import type { Mood } from "../../story-spec.ts";
-import { sinceImpact } from "./impact.ts";
 import { click, clicks, ring, swell, wave } from "./rhythm.ts";
 
 /** How far the camera is moved: `closer` as a share of the distance, the rest in radians, or in distances for `across` and `up`. */
@@ -30,7 +29,6 @@ const LOWEST_EYE = 0.25;
 const NEAREST = 1.08;
 export const operated = (camera: Camera, { t, since, sinceHit, progress, shot, shotIndex }: Moment): Camera => {
   const [lead] = shot.cast;
-  const impact = sinceImpact(shot, sinceHit);
   const moves: Move[] = [];
   if (lead) {
     const later = lead.moodAfter && sinceHit >= 0 ? lead.moodAfter : undefined;
@@ -39,7 +37,6 @@ export const operated = (camera: Camera, { t, since, sinceHit, progress, shot, s
     moves.push(steadied(HANDS[lead.mood].holding(since, t, progress), 1 - taken));
     if (later) moves.push(steadied(HANDS[later].holding(sinceHit, t, progress), taken), HANDS[later].catching(sinceHit));
   }
-  if (impact !== undefined) moves.push({ up: -0.035 * ring(impact, 6, 6), roll: 0.02 * ring(impact - 0.03, 5, 6) });
   const total = (key: keyof Move) => moves.reduce((sum, move) => sum + (move[key] ?? 0), 0);
   const tilting = noise(shotIndex + 0.5) > 0.5 ? 1 : -1;
   const { eye, target } = camera;

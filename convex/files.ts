@@ -9,6 +9,8 @@ import { videos } from "./videos";
 
 /** Long enough to outlast a page somebody leaves open. */
 const LINK_SECONDS = 24 * 60 * 60;
+/** A finished cover never changes, and its link still has half its life left when a browser last uses the answer it kept. */
+const COVER_KEPT_SECONDS = LINK_SECONDS / 2;
 
 export const linksTo = ({ _id, videoKey, posterKey }: Doc<"reels">) => {
   const address = `${env.CONVEX_SITE_URL}/reels/${_id}`;
@@ -37,5 +39,5 @@ export const serveReelFile = httpAction(async (ctx, request) => {
   const link = await getSignedUrl(videos.client, new GetObjectCommand({
     Bucket: env.R2_BUCKET, Key: key, ResponseContentDisposition: file === "download" ? `attachment; ${name}` : undefined,
   }), { expiresIn: LINK_SECONDS });
-  return new Response(null, { status: 302, headers: { Location: link, "Cache-Control": "no-store" } });
+  return new Response(null, { status: 302, headers: { Location: link, "Cache-Control": file === "poster" ? `public, max-age=${COVER_KEPT_SECONDS}` : "no-store" } });
 });

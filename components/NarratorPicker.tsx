@@ -2,7 +2,7 @@
 import { useRef, useState } from "react";
 import { NARRATORS, type Narrator } from "@/convex/narrators";
 
-export const NarratorPicker = ({ chosen, onChoose }: { chosen: Narrator; onChoose: (narrator: Narrator) => void }) => {
+export const NarratorPicker = ({ chosen, disabled, onChoose }: { chosen?: Narrator; disabled?: boolean; onChoose: (narrator: Narrator) => void }) => {
   const player = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState<Narrator | null>(null);
   const [demoSeconds, setDemoSeconds] = useState(0);
@@ -17,7 +17,7 @@ export const NarratorPicker = ({ chosen, onChoose }: { chosen: Narrator; onChoos
     }
   };
   return (
-    <fieldset>
+    <fieldset disabled={disabled}>
       <legend className="ot-head">Narrator</legend>
       <audio ref={player} preload="none" onDurationChange={(event) => setDemoSeconds(event.currentTarget.duration)} onPause={() => setPlaying(null)} onEnded={() => setPlaying(null)} />
       <div className="ot-voices">

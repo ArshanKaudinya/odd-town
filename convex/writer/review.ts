@@ -53,8 +53,8 @@ export const mended = (story: Story, review: Pick<Story, "characters" | "things"
 
 export interface Reviewed { readonly story: Story; readonly changes: string[] }
 
-/** `pictures` holds one picture for every shot, in order. */
-export const reviewShots = (story: Story, style: Style, options: Options, pictures: readonly Uint8Array[], apiKey: string): Promise<Reviewed> => {
+/** `pictures` holds one picture for every shot, in order. After `until`, nobody is waiting for the review any more. */
+export const reviewShots = (story: Story, style: Style, options: Options, pictures: readonly Uint8Array[], apiKey: string, until: number): Promise<Reviewed> => {
   const { title, lines } = story;
   const { lines: staged, ...stage } = stagingOf(story);
   const labels = lines.flatMap(({ text, shots }, l) => shots.map((_, s) => `Line ${l + 1}, shot ${s + 1} of ${shots.length}: "${text}"`));
@@ -63,7 +63,7 @@ export const reviewShots = (story: Story, style: Style, options: Options, pictur
   const staging = `${lookOf(style, options)}\n\nThere is room for ${room}.\n\nScript "${title}":\n${lines.map(({ text }, l) => `Line ${l + 1}. ${numbered(text)}`).join("\n")}\n\nStaging:\n${JSON.stringify({ ...stage, lines: staged.map((line, l) => ({ line: l + 1, ...line })) })}`;
   return persist({
     askWith: (correction) => ask(apiKey, {
-      system: REVIEW_BRIEF, answer: reviewSchema,
+      system: REVIEW_BRIEF, answer: reviewSchema, until,
       content: [
         { type: "text", text: `${staging}\n\nThe test pictures:` },
         ...labels.flatMap((label, i) => [{ type: "text" as const, text: label }, { type: "file" as const, data: pictures[i]!, mediaType: "image/jpeg" }]),

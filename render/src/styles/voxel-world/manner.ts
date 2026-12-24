@@ -2,11 +2,11 @@
  * How cube people move: like clockwork toys. Joints click from one place to the next and hold there, bodies keep time by
  * dipping on a beat, and a new feeling lands with a hop and a squash. Movement the story wrote itself always comes first.
  */
-import type { Camera } from "../../camera.ts";
 import { clamp, lerp, noise, smooth, type Vec2 } from "../../geometry.ts";
-import type { Manner, Moment, Playing } from "../../manner.ts";
+import type { Manner, Playing } from "../../manner.ts";
+import { MOTION_LANDS } from "../../motion.ts";
 import type { Expression, Pose } from "../../pose.ts";
-import type { Action, BodyPart, CastMember, Mood, Motion, Shot } from "../../story-spec.ts";
+import type { Action, BodyPart, CastMember, Mood, Shot } from "../../story-spec.ts";
 import type { LivelyPose } from "./liveliness.ts";
 import { TEMPERS, type Posture, type Temper } from "./temper.ts";
 
@@ -52,9 +52,8 @@ const hopping = (since: number, height: number, squash: number): Bounce => ({
   stretch: squash * ((height ? 1.1 * arc(since, HOP_SECONDS * 0.7) - squashed(since - HOP_SECONDS) : -squashed(since)) - 0.7 * smooth((since + CROUCH_BEFORE) / CROUCH_BEFORE) * (1 - smooth(since / 0.05))),
 });
 
-/** Seconds from the hit word until each of these thumps down on the floor. */
-const THUMPS: Partial<Record<Motion, number>> = { "drop-in": 0, "tip-over": 0.4, "fall-off": 0.4 };
-const thumpOf = ({ exhibits }: Shot) => exhibits.flatMap(({ motion }) => THUMPS[motion] ?? [])[0];
+/** Seconds from the hit word until something thumps down on the floor. A thing that breaks where it stands does not. */
+const thumpOf = ({ exhibits }: Shot) => exhibits.flatMap(({ motion }) => (motion === "break" ? [] : MOTION_LANDS[motion] ?? []))[0];
 const THUMP = { hop: 0.07, squash: 0.08 } as const;
 
 /** Where the eyes rest now, and where they rested before that, from -1 to 1. */
@@ -148,14 +147,4 @@ const pose = (planned: Pose, playing: Playing): LivelyPose => {
   };
 };
 
-/** The ground shakes when something heavy lands: one drop, one smaller bounce. */
-const camera = (steady: Camera, { shot, sinceHit }: Moment): Camera => {
-  const thump = thumpOf(shot);
-  const since = thump === undefined ? -1 : sinceHit - thump;
-  if (since < 0) return steady;
-  const drop = -0.07 * Math.exp(-8 * since) * Math.sin(26 * since);
-  const [eye, target] = [steady.eye, steady.target];
-  return { ...steady, eye: [eye[0], eye[1] + drop, eye[2]], target: [target[0], target[1] + drop, target[2]] };
-};
-
-export const VOXEL_MANNER: Manner = { pose, camera };
+export const VOXEL_MANNER: Manner = { pose, camera: (steady) => steady };

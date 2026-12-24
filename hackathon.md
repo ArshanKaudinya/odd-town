@@ -9,11 +9,11 @@
 - **Convex deployment:** production (`exuberant-herring-976`) and development (`glad-fox-274`)
 - **Components:** @convex-dev/rate-limiter, @convex-dev/workpool, @convex-dev/r2
 - **Partner stack:** convex, daytona, assemblyai, workos
-- **Convex features:** schema, indexes, queries, mutations, actions, scheduler, file storage, components, HTTP actions, typed environment variables
+- **Convex features:** schema, indexes, queries, mutations, actions, scheduler, cron jobs, file storage, components, HTTP actions, typed environment variables
 - **Auth:** WorkOS AuthKit (development environment)
 - **AI models:** Gemini (scripts, shot plans and shot reviews), Deepgram Flux and AssemblyAI (voices), Deepgram nova-3 (word times)
 - **Started:** 2026-12-22T06:04:03Z
-- **Last updated:** 2026-12-23T17:55:17Z
+- **Last updated:** 2026-12-23T20:52:55Z
 
 ## Partner evidence
 
@@ -187,3 +187,47 @@ Added the fourth style, Flat Storybook: tall people with clean outlines under du
 browser in about 0.17 s a frame on one CPU (`render/src/styles/flat-storybook/`). It was built on its own
 branch and reviewed by an agent that had not written it. The review found seven faults, such as a screen
 that went blank when a television turned; all are fixed, with tests for the ones no picture check would catch.
+
+### 2026-12-24
+Added the last two styles, each on its own branch and reviewed by an agent that had not written it.
+Voxel World sculpts everything from small cubes (`render/src/styles/voxel-world/`), and Toy Diorama puts
+jointed paper people in a model set on a desk (`render/src/styles/toy-diorama/`). All six styles can now
+make reels.
+
+Both reviews found stories that ran a one-gigabyte render machine out of memory. One style then hung, and
+the other delivered black frames as if all was well. Both now draw the same stories in local containers of
+that size without being stopped, in about 860 MB. A page or graphics engine that dies fails its run at once,
+so the retry can start (`render/src/browser.ts`, `render/src/styles/browser-page.ts`). The first version of
+that fix kept every drawn frame in memory. It was live for a little over an hour before a measurement
+for the next style caught it.
+
+Releases now install the drawing engine's packages, because its tests need them (`vercel.json`). The
+release of Flat Storybook had failed without them, while the site kept running the version before.
+
+Rebuilt how a reel is made, after an audit showed that a machine reporting late could turn a finished reel
+into a failed one (`convex/`). Every try now has a number, and reports from an older one are refused
+(`convex/tries.ts`). One action watches all eight machines instead of eight actions waiting for one each, and
+keeps every stretch as soon as it is drawn (`convex/production.ts`). A retry goes on from there: when a Toy
+Diorama reel failed on the development backend, trying again drew the one missing stretch and used the other
+seven and the voice as they were. A job every five minutes picks up reels whose work got lost
+(`convex/upkeep.ts`, `convex/crons.ts`). People can stop a reel, delete it, or delete everything they have
+(`convex/account.ts`), and a try that fails on our side is given back (`convex/allowance.ts`).
+
+Improved the reels themselves (`render/src/`). Captions break where a phrase ends and light up word by word
+(`captions.ts`), the sound of a fall comes when the thing really lands (`landings.ts`), and every reel gets a
+cover with a face and its title (`cover.ts`). Then made reels in all six styles on the development
+backend, from ready-made stories with narrators from Deepgram and AssemblyAI. All of them passed every check,
+though the first in Toy Diorama needed another try and a longer time limit.
+
+Measured where the drawing time goes and cut it. The graphics library starts a thread for every processor it
+sees, 48 to 64 on the cloud machines, while each machine may use one. Allowing one thread saved 20 to 25% in
+runs inside the same machine (`render/Dockerfile`). Shadows and copying pixels got cheaper too
+(`render/src/styles/thrifty-shadows.ts`, `render/src/styles/browser-page.ts`). Part of the saving pays for a
+cleaner video file (`render/src/encode.ts`). From start to finish, a 21-second Blocky Toon reel now took 2 minutes 37
+seconds, and a 13-second Flat Storybook reel 57 seconds.
+
+Gave the website loading, error and offline states, link previews with the reel's cover, and a first view that
+does not wait for the live connection (`app/reels/[id]/`, `components/`). Agents that had not written the code
+reviewed the backend, the engine and the website. Among what they proved: a double click could delete a reel,
+two open tabs could overwrite each other's edits, and a story in which somebody picks a thing up could stop a
+render in the next shot.

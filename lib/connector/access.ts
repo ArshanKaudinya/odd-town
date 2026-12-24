@@ -1,6 +1,6 @@
 /** Who may use the connector: people signed in through AuthKit, with a pass made out to this address. */
 import { OAuthError, OAuthErrorCode, type AuthInfo, type OAuthMetadata, type OAuthTokenVerifier } from "@modelcontextprotocol/server";
-import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from "jose";
+import { createRemoteJWKSet, errors, jwtVerify, type JWTVerifyGetKey } from "jose";
 
 const required = (name: "CONNECTOR_ADDRESS" | "CONNECTOR_ISSUER") => {
   const value = process.env[name];
@@ -28,11 +28,19 @@ export const claudeCanSignIn = async () => {
   }
 };
 
+/** Everything that can be wrong with a pass itself. Any other failure is ours or AuthKit's, and a person should not be asked to sign in again for it. */
+const PASS_FAULTS = [
+  errors.JWTClaimValidationFailed, errors.JWTExpired, errors.JWTInvalid, errors.JWSInvalid, errors.JWSSignatureVerificationFailed,
+  errors.JOSEAlgNotAllowed, errors.JOSENotSupported, errors.JWKSNoMatchingKey, errors.JWKSMultipleMatchingKeys,
+];
+
 export const verifierUsing = (keys: JWTVerifyGetKey): OAuthTokenVerifier => ({
   verifyAccessToken: async (token): Promise<AuthInfo> => {
     const resource = connectorAddress();
     const { payload } = await jwtVerify(token, keys, { issuer: signInAddress(), audience: resource.href, requiredClaims: ["sub", "exp"] }).catch((error) => {
-      throw new OAuthError(OAuthErrorCode.InvalidToken, `This pass was not accepted: ${error instanceof Error ? error.message : "unreadable"}`);
+      if (PASS_FAULTS.some((Fault) => error instanceof Fault)) throw new OAuthError(OAuthErrorCode.InvalidToken, `This pass was not accepted: ${error.message}`);
+      console.error("a pass could not be checked:", error);
+      throw error;
     });
     if (payload.sub_profile === "ai_agent") throw new OAuthError(OAuthErrorCode.InvalidToken, "This pass belongs to a program, not to a person.");
     return { token, clientId: String(payload.client_id ?? payload.sub), scopes: String(payload.scope ?? "").split(" ").filter(Boolean), expiresAt: payload.exp, resource };

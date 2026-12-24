@@ -5,7 +5,7 @@ import { dirname } from "node:path";
 import { timedShots, type Production, type TimedShot } from "./production.ts";
 import { actedAt } from "./scene.ts";
 import { isStyle, STYLES } from "./style-names.ts";
-import { createRenderer } from "./styles/index.ts";
+import { createRenderer, pictureOf } from "./styles/index.ts";
 import { FPS, HEIGHT, WIDTH } from "./timing.ts";
 
 const [style = "", productionFile = "", out = ""] = process.argv.slice(2);
@@ -29,7 +29,7 @@ const h = HEIGHT / 4;
 const sheet = createCanvas(columns * w, Math.ceil(frames.length / columns) * h);
 const ctx = sheet.getContext("2d");
 const renderer = await createRenderer(style, production);
-for (const [i, frame] of frames.entries()) ctx.drawImage(await renderer.still(frame), (i % columns) * w, Math.floor(i / columns) * h, w, h);
+for (const [i, frame] of frames.entries()) ctx.drawImage(await pictureOf(renderer, await renderer.frame(frame)), (i % columns) * w, Math.floor(i / columns) * h, w, h);
 await renderer.close();
 mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, sheet.toBuffer("image/jpeg", 88));

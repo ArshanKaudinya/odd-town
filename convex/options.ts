@@ -40,5 +40,9 @@ export const USUAL_OPTIONS: Options = { care: "careful", review: "once", length:
 export const stepsOf = ({ care }: Pick<Options, "care">): readonly WritingStep[] => CARES.find(({ id }) => id === care)!.steps;
 /** Whether two choices ask for the same script. Reviews only matter once it is written. */
 export const writtenAlike = (a: Options, b: Options) => (["care", "length", "tone"] as const).every((option) => a[option] === b[option]);
+/** Questions each step puts to a model when nothing has to be corrected. */
+const QUESTIONS: Record<WritingStep, number> = { research: 2, angles: 1, draft: 1, tableRead: 1, staging: 1 };
+/** What a script costs the models: its steps, and the reviews that follow once it is made. */
+export const questionsIn = (steps: readonly WritingStep[], options: Options) => steps.reduce<number>((sum, step) => sum + QUESTIONS[step], roundsOf(options));
 export const roundsOf = ({ review }: Options) => REVIEWS.find(({ id }) => id === review)!.rounds;
 export const lengthOf = ({ length }: Options) => LENGTHS.find(({ id }) => id === length)!;

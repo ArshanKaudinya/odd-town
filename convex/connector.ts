@@ -2,14 +2,14 @@
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { mutation } from "./_generated/server";
-import { spend } from "./allowance";
-import { PICTURE_LENGTH, USUAL_OPTIONS } from "./options";
+import { charge } from "./allowance";
+import { PICTURE_LENGTH, questionsIn, USUAL_OPTIONS } from "./options";
 import { signedInOwner } from "./owners";
 import { checkIdea, rewritableReel } from "./reels";
 import { startingChoices } from "./settings";
 import { narratorValidator, styleValidator, toneValidator } from "./validators";
 import { scriptProblems, type Script } from "./writer/script";
-import { startStaging } from "./writing";
+import { clearScript, startStaging } from "./writing";
 
 export const saveScript = mutation({
   args: {
@@ -26,12 +26,11 @@ export const saveScript = mutation({
     ];
     if (problems.length) return { saved: null, problems };
     const options = { ...USUAL_OPTIONS, care: "quick" as const, tone };
-    const reel = { idea: checkIdea(idea), style, options, stage: "writing" as const };
     const before = replaces && (await rewritableReel(ctx, replaces, ""));
-    await spend(ctx, owner, "script");
-    const saved = before?._id ?? (await ctx.db.insert("reels", { ...reel, owner, narrator: narrator ?? (await startingChoices(ctx, owner)).narrator }));
-    if (before) await ctx.db.patch("reels", saved, { ...reel, narrator: narrator ?? before.narrator, problem: undefined, unfinished: undefined, story: undefined, facts: undefined, shortened: undefined, review: undefined });
-    await startStaging(ctx, saved, options, script);
+    const reel = { idea: checkIdea(idea), style, options, charges: await charge(ctx, before || { owner }, "writing", questionsIn(["staging"], options)) };
+    const saved = before?._id ?? (await ctx.db.insert("reels", { ...reel, owner, narrator: narrator ?? (await startingChoices(ctx, owner)).narrator, stage: "writing" }));
+    if (before) await clearScript(ctx, before, { ...reel, narrator: narrator ?? before.narrator });
+    await startStaging(ctx, before || { _id: saved }, options, script);
     return { saved, problems };
   },
 });

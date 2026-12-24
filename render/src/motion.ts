@@ -12,13 +12,17 @@ const FALL_SECONDS = 0.32;
 /** Falls for `FALL_SECONDS` and lands at 0 with one small bounce. */
 const landing = (sinceLanding: number, from: number) => (sinceLanding < 0 ? from * (1 - clamp(1 + sinceLanding / FALL_SECONDS) ** 2) : Math.max(0, Math.sin(sinceLanding * 14)) * 0.16 * Math.exp(-sinceLanding * 9));
 
+const TIP_SECONDS = 0.4;
+/** How long after the hit word each of these meets the floor. */
+export const MOTION_LANDS: Partial<Record<Motion, number>> = { "drop-in": 0, "tip-over": TIP_SECONDS, "fall-off": TIP_SECONDS, break: 0 };
+
 const MOTIONS: Record<Motion, (moment: Moment) => Partial<Movement>> = {
   still: () => ({}),
   "pop-in": ({ sinceHit }) => ({ scale: Math.max(GONE, spring(sinceHit)) }),
   "drop-in": ({ sinceHit }) => ({ y: landing(sinceHit, 6), scale: sinceHit < -FALL_SECONDS ? GONE : 1 }),
   "slide-in": ({ sinceHit, side }) => ({ x: side * 6 * (1 - smooth((sinceHit + 0.35) / 0.55)) }),
-  "tip-over": ({ sinceHit, side, height }) => { const k = sinceHit <= 0 ? 0 : clamp((sinceHit / 0.4) ** 2); return { roll: -side * k * 1.5, x: side * k * height * 0.4, y: k >= 1 ? landing(sinceHit - 0.4, 0) : 0 }; },
-  "fall-off": ({ sinceHit, side, perch, perchDepth, height }) => { const k = Math.max(0, sinceHit); const out = clamp(k / 0.35); return { x: side * out * 0.35, z: out * (perchDepth / 2 + height * 0.6), y: k < 0.4 ? -perch * (k / 0.4) ** 2 : -perch + landing(k - 0.4, 0), roll: -side * Math.min(1.57, k * 4) }; },
+  "tip-over": ({ sinceHit, side, height }) => { const k = sinceHit <= 0 ? 0 : clamp((sinceHit / TIP_SECONDS) ** 2); return { roll: -side * k * 1.5, x: side * k * height * 0.4, y: k >= 1 ? landing(sinceHit - TIP_SECONDS, 0) : 0 }; },
+  "fall-off": ({ sinceHit, side, perch, perchDepth, height }) => { const k = Math.max(0, sinceHit); const out = clamp(k / 0.35); return { x: side * out * 0.35, z: out * (perchDepth / 2 + height * 0.6), y: k < TIP_SECONDS ? -perch * (k / TIP_SECONDS) ** 2 : -perch + landing(k - TIP_SECONDS, 0), roll: -side * Math.min(1.57, k * 4) }; },
   "fly-away": ({ sinceHit, side }) => { const k = Math.max(0, sinceHit); return { x: side * k * k * 1.6, y: k * k * 5, roll: -side * k * 0.9 }; },
   grow: ({ sinceHit }) => ({ scale: 0.5 + 0.9 * spring(sinceHit) }),
   shrink: ({ sinceHit }) => ({ scale: 1.15 - 0.75 * spring(sinceHit) }),

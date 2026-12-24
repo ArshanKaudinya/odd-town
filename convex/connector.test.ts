@@ -30,8 +30,8 @@ beforeEach(() => {
 });
 
 /** Stands in for our own shot planner, which asks a model. */
-const plan = (site: Awaited<ReturnType<typeof setUp>>["site"], reelId: Id<"reels">) =>
-  site.mutation(internal.writing.stepWritten, { reelId, step: "staging", notes: { script: { source: "script", leftOut: false, title: handedIn.title, lines: handedIn.lines } }, story });
+const plan = async (site: Awaited<ReturnType<typeof setUp>>["site"], reelId: Id<"reels">) =>
+  site.mutation(internal.writing.stepWritten, { reelId, run: (await site.query(internal.reels.read, { reelId }))!.run, step: "staging", notes: { script: { source: "script", leftOut: false, title: handedIn.title, lines: handedIn.lines } }, story });
 
 test("a script handed in through Claude only needs its shots planned, and then waits for the same person on the website", async () => {
   const { site, ada, adaOnTheWebsite } = await setUp();
