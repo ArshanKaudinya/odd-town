@@ -14,7 +14,7 @@ const STRETCH_SECONDS = 240;
 export const START_SECONDS = 30;
 /** How long a machine may draw. A crowded scene takes twice as long as the one before it, so a stretch gets all the time there is. */
 export const DRAWING_SECONDS = 420;
-/** When an action gives up on its machines, whatever they are at. That leaves it time to fetch what is finished and send the machines back. */
+/** When an action gives up on its machines, whatever they are at. That leaves it time to have what is finished stored and to send the machines back. */
 export const PATIENCE_SECONDS = 480;
 
 export interface Stretch { readonly from: number; readonly frames: number }

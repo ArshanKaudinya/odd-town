@@ -231,3 +231,9 @@ does not wait for the live connection (`app/reels/[id]/`, `components/`). Agents
 reviewed the backend, the engine and the website. Among what they proved: a double click could delete a reel,
 two open tabs could overwrite each other's edits, and a story in which somebody picks a thing up could stop a
 render in the next shot.
+
+Reached Convex's free limit of 1 GB of outgoing traffic a month. Every reel's video passed through the backend
+three times on its way between the render machines and Cloudflare R2, about 58 MB for a 22-second reel. The
+machines now fetch and store files themselves, through links that last a few minutes, and the backend only
+hands those out (`convex/moving.ts`, `render/src/storage.ts`). The logs of the next reel on the development
+backend showed 2.9 MB, most of it the voice.
