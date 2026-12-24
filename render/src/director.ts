@@ -2,7 +2,8 @@
 import { act, carrying, chatter, SEATED, spring, striding, type Cue } from "./acting.ts";
 import { partAt } from "./beats.ts";
 import { BYSTANDERS } from "./bystanders.ts";
-import { frameSubject, keepingInSight, steered, type Camera, type Head, type Subject } from "./camera.ts";
+import { aboveFloor, anglesFor, areaOf, arriving, between, frameSubject, keepingInSight, PICTURE, shareWithin, shaken, steered, type Camera, type Head, type Subject } from "./camera.ts";
+import { coverFrameOf } from "./cover.ts";
 import { buildPlace, type PlaceDesign } from "./design/place.ts";
 import { createThings, shattered, type ThingDesign } from "./design/thing.ts";
 import type { Speech } from "./speech.ts";
@@ -10,12 +11,14 @@ import { bodyUnder, copiesOf, copyReach, pileCount, pileSway } from "./effect.ts
 import { apply, clamp, compose, lerp, rotateY, rotateZ, scale, scaleVec, smooth, sub, translate, type Transform, type Vec3 } from "./geometry.ts";
 import { placementAt, SLIDE, type Placement } from "./journey.ts";
 import type { Manner, Moment } from "./manner.ts";
+import { landingsIn } from "./landings.ts";
 import { move } from "./motion.ts";
 import { castRole, handAt, headCenter, headTop, headTransform, STANDING, type Build, type Physique, type Pose, type Role } from "./pose.ts";
 import { approaching, handFor, reaching, type Side } from "./reach.ts";
-import { layOutScenes, type Item, type Scene, type Spot, type TimedAct } from "./scene.ts";
-import { timedShots, type Production, type TimedShot } from "./production.ts";
-import type { Beat, BodyPart, CastMember, Deed, Mood, Motion, ThingPart } from "./story-spec.ts";
+import { biggest, layOutScenes, type Item, type Scene, type Spot, type TimedAct } from "./scene.ts";
+import { secondsIn, timedShots, type Production, type TimedShot } from "./production.ts";
+import type { BodyPart, CastMember, Deed, Mood, Motion, ThingPart } from "./story-spec.ts";
+import { FPS } from "./timing.ts";
 
 export interface Performer { readonly role: Role; readonly pose: Pose; readonly mood: Mood }
 export interface StagedThing { readonly design: ThingDesign; readonly at: Transform; /** Seconds since it broke apart; 0 while whole. */ readonly broken: number; /** The hand it is in, if any. */ readonly inHand?: { readonly performer: Performer; readonly side: Side } }
@@ -44,7 +47,6 @@ const DEGREES = Math.PI / 180;
 const TIPPED_OVER = 60;
 const fallsOver = ({ action, beats = [] }: CastMember) => action === "fall-over" || beats.some(({ part, to }) => part === "tip" && Math.abs(to) >= TIPPED_OVER);
 const trembling = (t: number, amount: number, seed: number) => Math.sin(t * 47 + seed) * 0.03 * amount;
-const biggest = ({ beats = [] }: { readonly beats?: readonly Beat<string>[] }) => Math.max(1, ...beats.filter(({ part }) => part === "size").map(({ to }) => to / 100));
 
 /** Plays a member's own beats over the pose their action gives them. */
 const choreographed = (pose: Pose, { beats = [] }: CastMember, partner: Spot["partner"], { t, sinceWord }: StagedCue): Pose => {
@@ -71,7 +73,7 @@ const choreographed = (pose: Pose, { beats = [] }: CastMember, partner: Spot["pa
 };
 
 const LEAVING: ReadonlySet<Motion> = new Set(["fly-away", "vanish", "fall-off", "break"]);
-const headOf = ({ role: { build }, pose }: Pick<Performer, "role" | "pose">): Head => ({ at: apply(headTransform(build, pose), [0, build.headHeight / 2, 0]), radius: (Math.max(build.headHeight, build.headWidth) / 2) * pose.headScale * pose.size });
+export const headOf = ({ role: { build }, pose }: Pick<Performer, "role" | "pose">): Head => ({ at: apply(headTransform(build, pose), [0, build.headHeight / 2, 0]), radius: (Math.max(build.headHeight, build.headWidth) / 2) * pose.headScale * pose.size });
 
 interface Bulk { readonly headScale: number; readonly size: number; readonly y: number; readonly top: number; readonly headCenter: number; readonly halfWidth: number }
 
@@ -84,10 +86,20 @@ const SURPRISES: ReadonlySet<Deed> = new Set(["push-off", "drop", "smash", "thro
 const FURTHEST_STEP = { floor: 1.1, on: 0.3, behind: 0.35 } as const;
 const [ENTER_SECONDS, LEAVE_SECONDS, JUMP_SECONDS] = [0.75, 0.9, 0.42];
 const OFFSTAGE = 2.6;
+/** The camera makes room for whoever comes in from just before they set out until just before they are there. */
+const ROOM_FOR_ARRIVAL = { ahead: 0.35, seconds: 0.8 } as const;
+/** The camera stays with whoever throws a thing at nobody, and lets it fly. */
+const thrownAwayAt = ({ happenings }: Item) => happenings.find(({ does, to }) => does === "throw" && !to)?.at ?? Infinity;
 const HAND_HEIGHT = 0.6;
 const LONGEST_HELD = 1.5;
 const LONG_IN_HAND = 0.75;
 const MOST_IN_PROFILE = 0.7;
+
+/** What shows behind a thing distracts from it, but less than what hides it. */
+const SEEN_BEHIND = 0.3;
+/** A blink closes the eyes further than any mood does, and is over within this many frames. */
+const EYES_OPEN = 0.3;
+const LONGEST_BLINK = 12;
 
 export const createDirector = (production: Production, physique: Physique, manner: Manner) => {
   const { story, timing } = production;
@@ -97,7 +109,7 @@ export const createDirector = (production: Production, physique: Physique, manne
   const roleOf = (id: string) => roles.get(id)!;
   const shots = timedShots(production);
   const narratingAt = (t: number) => timing.lines.some((line) => t >= line.start && t <= line.end);
-  const secondOf = ({ line, shot, from }: TimedShot, word: number) => { const { words } = timing.lines[line]!; return word <= shot.startWord ? from : words[Math.min(word, words.length - 1)]!.start; };
+  const secondOf = secondsIn(production);
 
   const pileThing = (name: string, { headWidth }: Build) => { const design = things(name); return { design, size: Math.min((headWidth * 1.15) / design.width, 0.5 / design.height) }; };
   const bulkOf = (member: CastMember, level: number): Bulk => {
@@ -119,6 +131,7 @@ export const createDirector = (production: Production, physique: Physique, manne
     return { halfWidth: Math.max(before.halfWidth, after.halfWidth), top: Math.max(before.top, after.top) };
   };
   const scenes = layOutScenes({ story, things, shots, secondOf, extentOf, landmarkOf: (place, name) => places.get(place)!.landmarks.get(name)?.at });
+  const landings = landingsIn(production);
 
   const placed = ({ start, happenings, body }: Item, t: number) => placementAt(start, happenings, body, t);
   const itemOf = ({ items }: Scene, name: string) => items.find((item) => item.name === name);
@@ -137,8 +150,8 @@ export const createDirector = (production: Production, physique: Physique, manne
     return scene.acts.some(({ who, does }) => does === "jump-off" && who === scene.timed.shot.cast[i]!.who) ? onFoot(scene, i, spot) : spot;
   };
 
-  /** What the camera has to show, and where it is. */
-  const subjectFor = (scene: Scene, t: number): Subject => {
+  /** What the camera has to show, and where it is. Whoever is still absent does not count. */
+  const subjectFor = (scene: Scene, t: number, absent: ReadonlySet<string> = new Set()): Subject => {
     const { timed: { shot, hitAt }, items, centre, acts } = scene;
     const settle = smooth((t - hitAt) / 0.45);
     const focusItem = shot.focus ? itemOf(scene, shot.focus) : undefined;
@@ -180,20 +193,20 @@ export const createDirector = (production: Production, physique: Physique, manne
     const reach = shot.cast[0]?.effect === "copies" ? copyReach(lerp(shot.cast[0].level, shot.cast[0].levelAfter, settle)) : 0;
     /** Where each thing is once this shot has played out. */
     const endOf = ({ start, happenings, body }: Item) => placementAt(start, happenings, body, Math.max(scene.timed.until, ...happenings.map(({ at }) => at + 2)));
-    const thrownAway = ({ happenings }: Item) => happenings.some(({ does, to }) => does === "throw" && !to);
-    const crashing = items.some((item) => !thrownAway(item) && !item.start.broken && item.start.y + (item.start.holder ? 1 : 0) > 0.05 && item.happenings.length > 0 && !endOf(item).holder && endOf(item).y < 0.2);
+    const crashing = items.some((item) => thrownAwayAt(item) === Infinity && !item.start.broken && item.start.y + (item.start.holder ? 1 : 0) > 0.05 && item.happenings.length > 0 && !endOf(item).holder && endOf(item).y < 0.2);
     const waisted = shot.framing === "medium" && !falling && !crashing;
     interface Extents { readonly left: number; readonly right: number; readonly top: number; readonly bottom: number; readonly leaving: boolean }
-    const people = bodies.map((b, i): Extents => {
+    const everybody = bodies.map((b, i): Extents => {
       const { x, y } = spotAfterMoves(scene, i);
       const halfWidth = Math.max(b.halfWidth, fallsOver(shot.cast[i]!) ? b.top * 1.05 * settle : 0);
       const seated = loweredBy(shot.cast[i]!);
       const waist = y > 0 ? y - 0.08 : shot.cast[i]!.where === "behind" && centre ? centre.height - 0.1 : b.y + b.size * 0.5;
       return { left: x - halfWidth, right: x + halfWidth, top: y + b.top - seated, bottom: waisted ? waist : 0, leaving: false };
     });
-    const looming = shot.framing === "low" && shot.focus ? leading : -1;
+    const people = everybody.filter((_, i) => !absent.has(shot.cast[i]!.who));
+    const looming = lead && shot.framing === "low" && shot.focus ? leading : -1;
     const shown = centre ? items.filter((item) => item.exhibit || handled.includes(item)) : items;
-    const props = shown.filter((item) => !endOf(item).holder && !thrownAway(item)).map((item): Extents => {
+    const props = shown.filter((item) => !endOf(item).holder && thrownAwayAt(item) === Infinity).map((item): Extents => {
       const { design, growth, start, exhibit, perch } = item;
       const to = endOf(item);
       const from = start.holder ? to : start;
@@ -204,7 +217,7 @@ export const createDirector = (production: Production, physique: Physique, manne
     const furniture: Extents[] = centre && !(waisted && people.length) ? [{ left: -centre.design.width / 2, right: centre.design.width / 2, top: centre.design.height, bottom: 0, leaving: false }] : [];
     const boxAround = (extents: readonly Extents[]) => ({ left: Math.min(-reach, ...extents.map((e) => e.left)) , right: Math.max(reach, ...extents.map((e) => e.right)), top: Math.max(...extents.map((e) => e.top)), bottom: Math.min(...extents.map((e) => e.bottom)) });
     /** Looking up at one person, nothing else has to fit. */
-    const everyone = looming >= 0 ? [{ ...people[looming]!, bottom: spotAfterMoves(scene, looming).y + bodies[looming]!.size * 0.45 }] : [...people, ...props, ...furniture];
+    const everyone = looming >= 0 ? [{ ...everybody[looming]!, bottom: spotAfterMoves(scene, looming).y + bodies[looming]!.size * 0.45 }] : [...people, ...props, ...furniture];
     if (!everyone.length) return { x: 0, z: 0, top: 1.8, bottom: 0, halfWidth: 1 };
     const around = (extents: readonly Extents[]) => { const box = boxAround(extents); return reach ? box : { ...box, left: Math.min(...extents.map((e) => e.left)), right: Math.max(...extents.map((e) => e.right)) }; };
     const everything = around(everyone);
@@ -214,6 +227,32 @@ export const createDirector = (production: Production, physique: Physique, manne
     const [left, right, top] = [lerp(everything.left, remaining.left, settle), lerp(everything.right, remaining.right, settle), lerp(everything.top, remaining.top, settle)];
     return { x: (left + right) / 2, z: 0, top, bottom: everything.bottom, halfWidth: (right - left) / 2 };
   };
+
+  /** How badly one angle shows a close-up of a thing at the hit word: neighbours in its way, and faces cut in two by the edge of the picture. */
+  const clutterOf = (scene: Scene, thing: { readonly middle: Vec3; readonly width: number; readonly height: number }, angle: number) => {
+    const { timed: { shot, hitAt }, items } = scene;
+    const camera = frameSubject("close", subjectFor(scene, hitAt), angle, 0.5, 0);
+    const shown = areaOf(camera, thing.middle, thing.width, thing.height);
+    if (!shown) return Infinity;
+    const neighbours = [
+      ...shot.cast.map((member, i) => { const [{ x, y, z }, { halfWidth, top }] = [spotAfterMoves(scene, i), extentOf(member)]; const height = top - loweredBy(member); return { at: [x, y + height / 2, z] as Vec3, width: halfWidth * 2, height }; }),
+      ...items.filter(({ name }) => name !== shot.focus).map((item) => ({ item, now: placed(item, hitAt) })).filter(({ now }) => !now.holder && now.scale > 0.01).map(({ item: { design: { width, height } }, now }) => ({ at: middleOf(now, height), width, height })),
+    ];
+    const faces = shot.cast.map((member) => { const across = bulkOf(member, member.level).halfWidth * 2; return areaOf(camera, faceOf(scene, member.who), across, across); });
+    const awayFrom = ([x, , z]: Vec3) => Math.hypot(x - camera.eye[0], z - camera.eye[2]);
+    const covered = neighbours.reduce((sum, { at, width, height }) => { const area = areaOf(camera, at, width, height); return sum + (area ? shareWithin(shown, area) * (awayFrom(at) < awayFrom(thing.middle) ? 1 : SEEN_BEHIND) : 0); }, 0);
+    const cut = faces.reduce((sum, face) => { const inside = face ? shareWithin(face, PICTURE) : 0; return sum + 2 * Math.min(inside, 1 - inside); }, 0);
+    return covered + cut;
+  };
+  const angles = anglesFor(scenes.map((scene) => {
+    const { shot, hitAt } = scene.timed;
+    if (shot.framing !== "close" || !shot.focus) return undefined;
+    const item = itemOf(scene, shot.focus);
+    const landmark = places.get(shot.place)!.landmarks.get(shot.focus);
+    const at = item && placed(item, hitAt);
+    const thing = item && at && !at.holder ? { ...item.design, middle: middleOf(at, item.design.height) } : landmark && { ...landmark, middle: landmark.at };
+    return thing && ((angle: number) => clutterOf(scene, thing, angle));
+  }));
 
   /** A performer with whatever they hold and carry on their head. */
   const equipped = (member: Pick<CastMember, "who" | "mood" | "effect" | "pileOf">, pose: Pose, level: number, t: number, grip?: Grip): Company => {
@@ -498,6 +537,12 @@ export const createDirector = (production: Production, physique: Physique, manne
     const alone = shot.framing === "close" || (shot.framing === "low" && shot.focus);
     return !alone || who === (shot.focus || shot.cast[0]?.who);
   };
+  /** Whoever comes in while others are already there. Until then the picture is of the others. */
+  const arrivalsIn = ({ acts, timed: { shot } }: Scene) => {
+    const entering = acts.filter(({ does }) => does === "enter");
+    const ofOne = shot.framing === "close" || (shot.framing === "low" && shot.focus);
+    return ofOne || entering.length >= shot.cast.length ? [] : entering;
+  };
   const stage = (timed: TimedShot, t: number, progress: number): Company & { readonly camera: Camera } => {
     const { shot, index, from, hitAt } = timed;
     const place = places.get(shot.place)!;
@@ -509,13 +554,23 @@ export const createDirector = (production: Production, physique: Physique, manne
     const { indoors } = story.places.find(({ id }) => id === shot.place)!;
     const actors = shot.cast.map((m, i) => person(m, scene.spots[i]!, cue));
     /** The camera follows where people are going, not how a manner takes them there, which would make it shake. */
-    const heads = shot.cast.map((m, i) => ({ m, i })).filter(({ m }) => inSight(scene, m)).map(({ m, i }) => scene.acts.some(({ who, does }) => who === m.who && does === "enter") ? { at: faceOf(scene, m.who), radius: bulkOf(m, m.level).halfWidth } : headOf({ role: roleOf(m.who), pose: directed(m, scene.spots[i]!, cue).pose }));
-    /** Things people handle stay in the picture. */
+    const headsWithout = (absent: ReadonlySet<string>) => shot.cast.map((m, i) => ({ m, i })).filter(({ m }) => inSight(scene, m) && !absent.has(m.who)).map(({ m, i }) => scene.acts.some(({ who, does }) => who === m.who && does === "enter") ? { at: faceOf(scene, m.who), radius: bulkOf(m, m.level).halfWidth } : headOf({ role: roleOf(m.who), pose: directed(m, scene.spots[i]!, cue).pose }));
+    /** Things people handle stay in the picture, until they are thrown away. */
     const closeOn = shot.framing === "close" ? shot.focus || shot.cast[0]?.who : undefined;
-    const handled = shot.framing === "low" && shot.focus ? [] : scene.items.filter(({ name, perch }) => perch > 0 && scene.acts.some(({ thing, who }) => thing === name && (!closeOn || who === closeOn))).map((item) => ({ item, at: placed(item, t) }))
+    const handled = shot.framing === "low" && shot.focus ? [] : scene.items.filter(({ name, perch }) => perch > 0 && scene.acts.some(({ thing, who }) => thing === name && (!closeOn || who === closeOn))).map((item) => ({ item, at: placed(item, Math.min(t, thrownAwayAt(item) - 1 / FPS)) }))
       .filter(({ at }) => !at.holder).map(({ item: { design }, at }): Head => ({ at: middleOf(at, design.height), radius: design.width / 2 + 0.04 }));
+    const { framing } = shot;
+    const cameraWithout = (absent: ReadonlySet<string>) =>
+      keepingInSight(manner.camera(steered(frameSubject(framing, subjectFor(scene, t, absent), angles[index]!, progress, t - hitAt), shot.camera, t, sinceWord), moment), headsWithout(absent), handled);
+    const arrivals = arrivalsIn(scene);
+    const stillAway = (arrived: number) => new Set(arrivals.slice(arrived).map(({ who }) => who));
+    const framed = arrivals.reduce((camera, { time }, i) => {
+      const k = smooth((t - time + ROOM_FOR_ARRIVAL.ahead) / ROOM_FOR_ARRIVAL.seconds);
+      return k > 0 ? between(camera, cameraWithout(stillAway(i + 1)), k) : camera;
+    }, cameraWithout(stillAway(0)));
+    const settled = index ? framed : arriving(framed, t);
     return {
-      camera: keepingInSight(manner.camera(steered(frameSubject(shot.framing, subjectFor(scene, t), index, progress, t - hitAt), shot.camera, t, sinceWord), moment), heads, handled),
+      camera: aboveFloor(landings.filter(({ shotIndex }) => shotIndex === index).reduce((camera, { at, weight }) => shaken(camera, t - at, weight), settled)),
       ...together([
         ...actors,
         { performers: [], things: [...furniture(scene), ...scene.items.flatMap((item) => standing(item, cue))] },
@@ -531,6 +586,14 @@ export const createDirector = (production: Production, physique: Physique, manne
     const { performers, things: staged, speech } = stage(timed, Math.max(poseTime, timed.from), progress);
     return { t, place: places.get(timed.shot.place)!, camera: stage(timed, t, progress).camera, performers, things: staged, speech };
   };
-  return { shots, stageAt };
+  /** The first frame from the cover's moment on in which nobody it is about is blinking. */
+  const coverFrame = () => {
+    const first = coverFrameOf(production);
+    const { shot, until } = shots.findLast(({ from }) => first / FPS >= from) ?? shots[0]!;
+    const awake = (frame: number) => stageAt(frame / FPS).performers.every(({ role, pose }) => role.character.id !== shot.cast[0]?.who || pose.expression.eyeOpen > EYES_OPEN);
+    for (let frame = first; frame < Math.min(first + LONGEST_BLINK, until * FPS); frame++) if (awake(frame)) return frame;
+    return first;
+  };
+  return { shots, stageAt, coverFrame };
 };
 export type Director = ReturnType<typeof createDirector>;

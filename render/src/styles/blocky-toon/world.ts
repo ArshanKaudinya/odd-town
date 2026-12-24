@@ -87,10 +87,11 @@ const CLOSE = 13;
 export const createBlockyWorld = (renderer: THREE.WebGLRenderer) => {
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   const scene = new THREE.Scene();
   const sky = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 16), skyMaterial);
-  sky.renderOrder = -10;
+  /** After everything solid, so that only the part of it that shows is drawn. */
+  sky.renderOrder = 1;
   const sun = createSun();
   const fill = new THREE.HemisphereLight();
   const grade = createGrade();

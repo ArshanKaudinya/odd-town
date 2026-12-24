@@ -2,6 +2,7 @@ import { createCanvas, GlobalFonts, type Canvas } from "@napi-rs/canvas";
 import { moved, type Block, type Panel } from "../../design/block.ts";
 import type { PlaceDesign } from "../../design/place.ts";
 import type { ThingDesign } from "../../design/thing.ts";
+import { COVER } from "../../cover.ts";
 import { createDirector, type Performer } from "../../director.ts";
 import { apply, applyInverse, clamp, smooth, translate, type Transform, type Vec2, type Vec3 } from "../../geometry.ts";
 import { fragmentAt } from "../../motion.ts";
@@ -223,8 +224,9 @@ export const createStorybookRenderer = (production: Production) => {
     pen.fill();
   };
 
-  return (frame: number): Canvas => {
-    const t = frame / FPS;
+  return (index: number): Canvas => {
+    const isCover = index === COVER;
+    const t = (isCover ? director.coverFrame() : index) / FPS;
     const timed = director.shots.findLast(({ from }) => t >= from) ?? director.shots[0]!;
     const staged = director.stageAt(t);
     const { place, camera, performers, things } = staged;
@@ -318,7 +320,7 @@ export const createStorybookRenderer = (production: Production) => {
     paintWeather(pen, light, { sky: setting.sky, indoors: setting.indoors, ground: setting.ground }, t);
     pen.restore();
     paintClosing(pen, light.ink, wash.closing);
-    drawOverlay(pen as unknown as CanvasRenderingContext2D, staged);
+    drawOverlay(pen as unknown as CanvasRenderingContext2D, staged, isCover);
     return canvas;
   };
 };

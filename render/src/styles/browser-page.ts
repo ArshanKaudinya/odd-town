@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import dejavuUrl from "../../assets/fonts/DejaVuSans-Bold.ttf";
 import lilitaUrl from "../../assets/fonts/LilitaOne-Regular.ttf";
+import { COVER } from "../cover.ts";
 import { createDirector, type Staged } from "../director.ts";
 import { applyTint, BOLD_FONT, createOverlay, PAPER_FONT, type OverlayLook } from "../overlay.ts";
 import type { Manner } from "../manner.ts";
@@ -21,6 +22,7 @@ import { VOXEL_PHYSIQUE } from "./voxel-world/figure.ts";
 import { VOXEL_MANNER } from "./voxel-world/manner.ts";
 import { createVoxelWorld } from "./voxel-world/world.ts";
 import type { Drawing } from "./browser-style.ts";
+import { makeShadowsThrifty } from "./thrifty-shadows.ts";
 import type { BrowserStyle } from "../style-names.ts";
 
 interface Design {
@@ -38,26 +40,47 @@ const DESIGNS: Record<BrowserStyle, Design> = {
   "toy-diorama": { physique: TOY_PHYSIQUE, manner: TOY_MANNER, overlay: "paper", bringsPicture: true, open: createToyWorld },
 };
 
+/** Whatever stands in front hides what is behind it, and hidden parts cost nothing if they come later. */
+interface InOrder { readonly groupOrder: number; readonly renderOrder: number; readonly z: number; readonly id: number }
+const nearestFirst = (a: InOrder, b: InOrder) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || a.z - b.z || a.id - b.id;
+
+/** Reads a finished picture out of the graphics engine, which costs a tenth of drawing it on a canvas. The engine counts its rows from the bottom. */
+const createReader = (gl: WebGLRenderingContext | WebGL2RenderingContext) => {
+  const upsideDown = new Uint8Array(WIDTH * HEIGHT * 4);
+  const picture = new ImageData(WIDTH, HEIGHT);
+  const row = WIDTH * 4;
+  return () => {
+    gl.readPixels(0, 0, WIDTH, HEIGHT, gl.RGBA, gl.UNSIGNED_BYTE, upsideDown);
+    for (let y = 0; y < HEIGHT; y++) picture.data.set(upsideDown.subarray(y * row, (y + 1) * row), (HEIGHT - 1 - y) * row);
+    return picture;
+  };
+};
+
 const load = (style: BrowserStyle, production: Production) => {
   const { physique, manner, overlay, bringsPicture, open } = DESIGNS[style];
   const renderer = new THREE.WebGLRenderer({ antialias: !bringsPicture, depth: !bringsPicture, preserveDrawingBuffer: true });
+  makeShadowsThrifty();
+  renderer.setOpaqueSort(nearestFirst);
   renderer.setPixelRatio(1);
   renderer.setSize(WIDTH, HEIGHT);
   const gl = renderer.getContext();
   const output = document.createElement("canvas");
   output.width = WIDTH;
   output.height = HEIGHT;
-  const g = output.getContext("2d")!;
+  const g = output.getContext("2d", { willReadFrequently: true })!;
   const director = createDirector(production, physique, manner);
+  const readPicture = createReader(gl);
   const drawOverlay = createOverlay(production, overlay);
   const draw = open(renderer);
-  const drawFrame = (frame: number) => {
+  const drawFrame = (index: number) => {
+    const isCover = index === COVER;
+    const frame = isCover ? director.coverFrame() : index;
     const staged = director.stageAt(frame / FPS);
     const { tint } = draw(staged);
-    g.drawImage(renderer.domElement, 0, 0);
+    g.putImageData(readPicture(), 0, 0);
     applyTint(g, tint);
-    drawOverlay(g, staged);
-    const picture = output.toDataURL("image/jpeg", 0.95).slice("data:image/jpeg;base64,".length);
+    drawOverlay(g, staged, isCover);
+    const picture = output.toDataURL("image/jpeg", 1).slice("data:image/jpeg;base64,".length);
     if (gl.isContextLost()) throw new Error(`the graphics engine was lost while drawing frame ${frame}`);
     return picture;
   };

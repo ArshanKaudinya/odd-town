@@ -1,5 +1,5 @@
 import { requireBearerAuth } from "@modelcontextprotocol/server";
-import { exportJWK, generateKeyPair, createLocalJWKSet, SignJWT } from "jose";
+import { exportJWK, generateKeyPair, createLocalJWKSet, createRemoteJWKSet, SignJWT } from "jose";
 import { beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { claudeCanSignIn, connectorAddress, verifierUsing } from "./access";
 
@@ -35,6 +35,16 @@ test("nobody else gets in", async () => {
     const answer = await show(token);
     expect(answer).toBeInstanceOf(Response);
     expect((answer as Response).status).toBe(401);
+  }
+});
+
+test("a pass that cannot be checked right now is not called a bad one", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const unreachable = createRemoteJWKSet(new URL(`${SIGN_IN}/oauth2/jwks`));
+  gate = requireBearerAuth({ verifier: verifierUsing(unreachable), expectedResource: connectorAddress() });
+  for (const answer of [() => { throw new TypeError("fetch failed"); }, () => new Response(null, { status: 503 }), () => new Response("not keys")]) {
+    vi.stubGlobal("fetch", async () => answer());
+    expect((await show(await pass()) as unknown as Response).status).toBe(500);
   }
 });
 

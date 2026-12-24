@@ -8,6 +8,8 @@ import { useAttempt } from "@/lib/attempt";
 import { signInLink } from "@/lib/sign-in";
 import { useVisitor } from "@/lib/visitor";
 import { Alert } from "./Alert";
+import { Bone } from "./Bone";
+import { DeleteEverything } from "./DeleteEverything";
 import { NarratorPicker } from "./NarratorPicker";
 import { Notice } from "./Notice";
 import { StylePicker } from "./StylePicker";
@@ -21,13 +23,12 @@ export const Settings = ({ children }: { children: ReactNode }) => {
   });
   const { attempt, problem } = useAttempt();
   if (!loading && !user) return <Notice title="Sign in to see your settings."><a className="ot-btn ot-btn--pop" href={signInLink("/settings")}>Sign in</a></Notice>;
-  if (!user || !choices) return <main aria-busy />;
   return (
-    <main className="ot-wrap ot-plain">
-      <h1>Settings</h1>
+    <main className="ot-wrap ot-plain" aria-busy={!user || !choices}>
+      <h1 tabIndex={-1}>Settings</h1>
       <section className="ot-who" aria-label="Your account">
-        <span className="ot-avatar is-large" aria-hidden>{initialOf(user)}</span>
-        <p><b className="ot-head">{nameOf(user) || "Signed in"}</b><br /><span className="ot-soft">{user.email}</span></p>
+        <span className="ot-avatar is-large" aria-hidden>{user && initialOf(user)}</span>
+        <p><b className="ot-head">{user ? nameOf(user) || "Signed in" : <Bone width="8em" />}</b><br /><span className="ot-soft">{user?.email ?? <Bone width="13em" />}</span></p>
       </section>
       <section className="ot-defaults" aria-labelledby="defaults">
         <div>
@@ -35,10 +36,11 @@ export const Settings = ({ children }: { children: ReactNode }) => {
           <p className="ot-soft">You can still change both for any reel.</p>
           {problem && <Alert>{problem}</Alert>}
         </div>
-        <StylePicker chosen={choices.style} onChoose={(style) => attempt(() => save({ style }))} />
-        <NarratorPicker chosen={choices.narrator} onChoose={(narrator) => attempt(() => save({ narrator }))} />
+        <StylePicker chosen={choices?.style} disabled={!choices} onChoose={(style) => attempt(() => save({ style }))} />
+        <NarratorPicker chosen={choices?.narrator} disabled={!choices} onChoose={(narrator) => attempt(() => save({ narrator }))} />
       </section>
       {children}
+      {user && <DeleteEverything />}
     </main>
   );
 };

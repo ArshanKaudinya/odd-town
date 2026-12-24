@@ -1,26 +1,31 @@
 import type { Metadata, Viewport } from "next";
-import { Bagel_Fat_One, Onest } from "next/font/google";
 import type { ReactNode } from "react";
+import { ConnectionStrip } from "@/components/ConnectionStrip";
 import { ConvexClientProvider } from "@/components/ConvexClientProvider";
+import { FinishNotices } from "@/components/FinishNotices";
+import { Optional } from "@/components/Optional";
 import { TopBar } from "@/components/TopBar";
 import { PRODUCT } from "@/lib/product";
+import { fonts } from "./fonts";
 import "./globals.css";
 
-const text = Onest({ subsets: ["latin"], variable: "--font-text" });
-const display = Bagel_Fat_One({ subsets: ["latin"], weight: "400", variable: "--font-display" });
-
 export const metadata: Metadata = {
+  metadataBase: new URL(PRODUCT.address),
   title: { default: `${PRODUCT.name}: ${PRODUCT.promise}`, template: `%s | ${PRODUCT.name}` },
-  description: "Type an idea, choose a look, and get a narrated 1080p cartoon reel.",
+  description: PRODUCT.description,
+  openGraph: { type: "website", siteName: PRODUCT.name },
+  twitter: { card: "summary_large_image" },
 };
 export const viewport: Viewport = { themeColor: "#F5F1E8" };
 
 const RootLayout = ({ children }: { children: ReactNode }) => (
-  <html lang="en" className={`${text.variable} ${display.variable}`}>
+  <html lang="en" className={fonts}>
     <body className="ot">
       <ConvexClientProvider>
+        <ConnectionStrip />
         <TopBar />
         {children}
+        <Optional><FinishNotices /></Optional>
       </ConvexClientProvider>
     </body>
   </html>

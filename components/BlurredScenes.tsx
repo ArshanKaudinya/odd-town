@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { useCalmMotion } from "@/lib/calm-motion";
 import { ReelFrame } from "./ReelFrame";
 
 /** Stills from the example reels, blurred in the files themselves so the browser has no blurring to do. */
@@ -11,11 +12,12 @@ const anotherScene = (shown: number) => (shown + 1 + Math.floor(Math.random() * 
 /** Stands in for a reel that has no pictures of its own yet, and looks like a video that is still loading. `first` sets neighbours apart. */
 export const BlurredScenes = ({ still = false, first = 0 }: { still?: boolean; first?: number }) => {
   const [shown, setShown] = useState(first % SCENES.length);
+  const calm = useCalmMotion();
   useEffect(() => {
-    if (still || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (still || calm) return;
     const timer = setInterval(() => setShown(anotherScene), SCENE_MS);
     return () => clearInterval(timer);
-  }, [still]);
+  }, [still, calm]);
   return (
     <ReelFrame>
       <span className={still ? "ot-scenes" : "ot-scenes is-moving"}>

@@ -15,6 +15,12 @@ test("every sample can be filmed, and tidying leaves it filmable", () => {
   }
 });
 
+test("a line has room for long words, but not for one that never ends", () => {
+  const saying = (text: string): Story => ({ ...story, lines: story.lines.map((line, i) => (i ? line : rewriteLine(line, text))) });
+  assert.deepEqual(storyProblems(saying("a".repeat(160))), []);
+  assert.deepEqual(storyProblems(saying("a".repeat(161))), ["Line 1 is longer than 160 characters."]);
+});
+
 test("a hit outside its shot is moved inside", () => {
   assert.equal(tidied(withShot({ hitWord: 99 })).lines[0]!.shots[0]!.hitWord, story.lines[0]!.text.split(" ").length - 1);
 });

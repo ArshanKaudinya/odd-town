@@ -3,7 +3,7 @@ import { ClaudeConnection } from "@/components/ClaudeConnection";
 import { Settings } from "@/components/Settings";
 import { claudeCanSignIn, connectorAddress } from "@/lib/connector/access";
 
-export const metadata: Metadata = { title: "Settings" };
+export const metadata: Metadata = { title: "Settings", robots: { index: false } };
 
 const SettingsPage = async () => (
   <Settings>

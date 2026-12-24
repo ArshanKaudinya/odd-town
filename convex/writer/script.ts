@@ -24,7 +24,7 @@ export interface Script {
 
 const [, MOST_WORDS] = LIMITS.words;
 const everyScript = `Every script:
-- At most ${LIMITS.wordsPerLine} words a line; split longer sentences where a speaker would breathe. ${range(LIMITS.lines)} lines, at most ${MOST_WORDS} words. In your own writing, spell numbers and symbols as spoken words.
+- At most ${LIMITS.wordsPerLine} words and ${LIMITS.charactersPerLine} characters a line; split longer sentences where a speaker would breathe. ${range(LIMITS.lines)} lines, at most ${MOST_WORDS} words. In your own writing, spell numbers and symbols as spoken words.
 - picture: one or two sentences saying what we SEE while the line is spoken: who does what, where, with which object, and the look on their face. The picture adds a second joke, a reaction, or the thing the narrator politely leaves out. It never just illustrates a mood. Use what a cartoon can do: things fall, grow, multiply, fly off, tower over a city; someone says two to five words out loud. When a sign, board or screen is in the picture, give the exact words on it. Only one to four characters in the whole reel, in one place, or two when time passes or somebody leaves.
 - Each thing exists once: if the laptop is a character, no other laptop stands beside it.
 - No two pictures use the same gesture, joke or camera idea.
@@ -119,6 +119,7 @@ export const scriptProblems = ({ source, title, lines }: Script, pasted: string)
     ...(lines.length < LIMITS.lines[0] || lines.length > LIMITS.lines[1] ? [`There are ${lines.length} lines; there must be ${range(LIMITS.lines)}.`] : []),
     ...(words < LIMITS.words[0] || words > MOST_WORDS ? [`There are ${words} words; there must be ${range(LIMITS.words)}.`] : []),
     ...lines.flatMap(({ text }) => (wordsOf(text).length > LIMITS.wordsPerLine ? [`"${text}" is longer than ${LIMITS.wordsPerLine} words. Split it.`] : [])),
+    ...lines.flatMap(({ text }, i) => (text.length > LIMITS.charactersPerLine ? [`Line ${i + 1} is longer than ${LIMITS.charactersPerLine} characters. Split it.`] : [])),
     ...(source === "script" ? changedLines(lines, pasted).map(({ text }) => `"${text}" is not in the visitor's script, word for word and in this order.`) : []),
   ];
 };
@@ -126,7 +127,7 @@ const wordsIn = (lines: readonly { readonly text: string }[]) => lines.reduce((s
 /** Breaks a line that is too long to say in one breath, at the pause nearest its middle. */
 const breathing = <Spoken extends { readonly text: string }>(line: Spoken): Spoken[] => {
   const words = wordsOf(line.text);
-  if (words.length <= LIMITS.wordsPerLine) return [line];
+  if (words.length < 2 || (words.length <= LIMITS.wordsPerLine && line.text.length <= LIMITS.charactersPerLine)) return [line];
   const middle = words.length / 2;
   const breaks = words.flatMap((word, i) => (i + 1 < words.length && /[,;:.!?…—–-]$/.test(word) ? [i + 1] : []));
   const at = breaks.length ? breaks.reduce((a, b) => (Math.abs(b - middle) < Math.abs(a - middle) ? b : a)) : Math.round(middle);

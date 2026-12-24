@@ -1,6 +1,6 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
-import { factValidator, narratorValidator, notesValidator, optionsValidator, reviewValidator, stageValidator, storyValidator, styleValidator, writingStepValidator } from "./validators";
+import { chargesValidator, factValidator, narratorValidator, notesValidator, optionsValidator, recordingValidator, reviewValidator, stageValidator, storyValidator, styleValidator, writingStepValidator } from "./validators";
 
 export default defineSchema({
   reels: defineTable({
@@ -12,6 +12,12 @@ export default defineSchema({
     /** Missing on reels made before there was a choice. */
     options: v.optional(optionsValidator),
     stage: stageValidator,
+    /** Which try at writing or making this is. See `tries.ts`. */
+    run: v.optional(v.number()),
+    /** What was charged for it and not made good yet. See `allowance.ts`. */
+    charges: v.optional(chargesValidator),
+    /** When `upkeep.ts` has to step in. See `due.ts`. */
+    dueAt: v.optional(v.number()),
     /** Why the last step failed, in words for the owner. */
     problem: v.optional(v.string()),
     story: v.optional(storyValidator),
@@ -24,9 +30,15 @@ export default defineSchema({
     /** Whether the owner's own script was too long to fit. */
     shortened: v.optional(v.boolean()),
     review: v.optional(reviewValidator),
+    /** One picture of every shot, only while a reviewer looks at them. */
+    testPictures: v.optional(v.array(v.id("_storage"))),
     queuedAt: v.optional(v.number()),
-    /** What the machines work from while the reel is being drawn: files kept with the videos. */
-    recording: v.optional(v.object({ production: v.string(), voice: v.string() })),
+    /** What the machines work from: files kept with the videos until the reel is finished, also when making it fails. */
+    recording: v.optional(recordingValidator),
+    /** The round of drawing the machines are at. */
+    drawingRound: v.optional(v.number()),
+    /** Whether this try went on from work that an earlier one left behind. */
+    resumed: v.optional(v.boolean()),
     /** Length in frames, known once the voice is recorded. */
     frames: v.optional(v.number()),
     /** When each line starts to be spoken, in seconds. */
@@ -35,10 +47,14 @@ export default defineSchema({
     posterKey: v.optional(v.string()),
   })
     .index("by_owner", ["owner"])
-    .index("by_stage_and_queuedAt", ["stage", "queuedAt"]),
+    .index("by_stage_and_queuedAt", ["stage", "queuedAt"])
+    .index("by_dueAt", ["dueAt"]),
 
-  /** The stretches a reel is drawn in, how far each has got, and its piece of video once it is drawn. */
-  chunks: defineTable({ reelId: v.id("reels"), index: v.number(), from: v.number(), frames: v.number(), framesDone: v.number(), video: v.optional(v.string()) })
+  /** One small row for every reel in the queue, so that counting them never reads the reels. */
+  waiting: defineTable({ reelId: v.id("reels") }).index("by_reel", ["reelId"]),
+
+  /** The stretches a reel is drawn in, how far each has got, and its piece of video once it is drawn. One of them brings the cover along. */
+  chunks: defineTable({ reelId: v.id("reels"), index: v.number(), from: v.number(), frames: v.number(), framesDone: v.number(), video: v.optional(v.string()), cover: v.optional(v.string()) })
     .index("by_reel_and_index", ["reelId", "index"]),
 
   /** Small pictures of a reel in the making, deleted once the video exists. */
@@ -49,5 +65,5 @@ export default defineSchema({
   settings: defineTable({ owner: v.string(), style: styleValidator, narrator: narratorValidator }).index("by_owner", ["owner"]),
 
   /** Sent from the contact page. */
-  messages: defineTable({ owner: v.string(), email: v.string(), text: v.string() }),
+  messages: defineTable({ owner: v.string(), email: v.string(), text: v.string() }).index("by_owner", ["owner"]),
 });

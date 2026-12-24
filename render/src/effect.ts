@@ -15,10 +15,13 @@ const between = (table: readonly number[], level: number) => {
   return table[low]! + ((table[low + 1] ?? table[low]!) - table[low]!) * (at - low);
 };
 
+/** How high above the floor it floats. */
+export const hoverUnder = (effect: Effect, level: number) => (effect === "float" ? between(FLOAT_HEIGHTS, level) : 0);
+export const sizeUnder = (effect: Effect, level: number) => (effect === "size" ? (level >= 0 ? 1 + 0.6 * level : 1 / (1 - 0.6 * level)) : 1);
 export const bodyUnder = (effect: Effect, level: number, { headGrowth }: Physique): Pick<Pose, "headScale" | "size" | "y"> => ({
   headScale: effect === "big-head" ? 1 + headGrowth * Math.max(0, level) : 1,
-  size: effect === "size" ? (level >= 0 ? 1 + 0.6 * level : 1 / (1 - 0.6 * level)) : 1,
-  y: effect === "float" ? between(FLOAT_HEIGHTS, level) : 0,
+  size: sizeUnder(effect, level),
+  y: hoverUnder(effect, level),
 });
 
 /** Things on the head. The fraction is how far the newest one has popped in. */

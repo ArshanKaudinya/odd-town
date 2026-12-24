@@ -1,5 +1,6 @@
 "use client";
 import { CARES, LENGTHS, REVIEWS, TONES, type Options } from "@/convex/options";
+import type { Style } from "../render/src/style-names.ts";
 import { minutesToMake, minutesToWrite } from "@/lib/waits";
 
 interface Choice<Id extends string> { readonly id: Id; readonly name: string; readonly does: string }
@@ -16,7 +17,7 @@ const Choices = <Id extends string>({ label, choices, chosen, onChoose }: { labe
   </fieldset>
 );
 
-export const MoreOptions = ({ options, onChange }: { options: Options; onChange: (options: Options) => void }) => {
+export const MoreOptions = ({ style, options, onChange }: { style: Style; options: Options; onChange: (options: Options) => void }) => {
   const choose = <Key extends keyof Options>(key: Key) => (id: Options[Key]) => onChange({ ...options, [key]: id });
   return (
     <details className="ot-more">
@@ -26,7 +27,7 @@ export const MoreOptions = ({ options, onChange }: { options: Options; onChange:
         <Choices label="Time on the shots" choices={REVIEWS} chosen={options.review} onChoose={choose("review")} />
         <Choices label="Length" choices={LENGTHS} chosen={options.length} onChoose={choose("length")} />
         <Choices label="Tone" choices={TONES} chosen={options.tone} onChoose={choose("tone")} />
-        <p className="ot-small">Your script is ready in {minutesToWrite(options)}. After that, making the reel takes {minutesToMake(options)}.</p>
+        <p className="ot-small">Your script is ready in {minutesToWrite(options)}. After that, making the reel takes {minutesToMake(options, style)}.</p>
         <p className="ot-small ot-soft">If you paste a finished script, your words stay as they are, whatever the length and tone.</p>
       </div>
     </details>

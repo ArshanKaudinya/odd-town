@@ -1,4 +1,3 @@
-import { loadImage } from "@napi-rs/canvas";
 import { openPage } from "../browser.ts";
 import type { Production } from "../production.ts";
 import type { BrowserStyle } from "../style-names.ts";
@@ -9,5 +8,5 @@ export const createBrowserRenderer = async (style: BrowserStyle, production: Pro
   const device = String(await evaluate(`window.load(${JSON.stringify(style)}, ${JSON.stringify(production)})`));
   if (!/swiftshader/i.test(device)) throw new Error(`expected software graphics, got ${device}`);
   const frame = async (index: number) => Buffer.from((await evaluate(`window.drawFrame(${index})`)) as string, "base64");
-  return { pixelFormat: "jpeg", frame, still: async (index) => loadImage(await frame(index)), close };
+  return { pixelFormat: "jpeg", frame, close };
 };

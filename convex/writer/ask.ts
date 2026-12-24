@@ -6,7 +6,7 @@ const ATTEMPTS = 3;
 /** The longest answers take two minutes. Anything slower has been lost on the way. */
 const PATIENCE_MS = 140_000;
 
-/** The model kept getting it wrong, so asking the same thing again would not help. */
+/** The model kept getting it wrong, or took too long over it, so asking the same thing again would not help. */
 export class GaveUpError extends Error {}
 
 /** No model will answer again before tomorrow. */
@@ -23,16 +23,20 @@ interface Question<Schema extends z.ZodType> {
   readonly system: string;
   readonly content: string | Exclude<UserContent, string>;
   readonly answer: Schema;
+  /** When the answer stops being of use to anybody. */
+  readonly until?: number;
 }
 
 /** A step in which every model fails is started again later by the pool it runs in. */
-export const ask = async <Schema extends z.ZodType>(apiKey: string, { effort, system, content, answer }: Question<Schema>): Promise<z.infer<Schema>> => {
+export const ask = async <Schema extends z.ZodType>(apiKey: string, { effort, system, content, answer, until = Infinity }: Question<Schema>): Promise<z.infer<Schema>> => {
   const google = createGoogle({ apiKey });
   const refusals: unknown[] = [];
   for (const model of MODELS) {
+    const left = until - Date.now();
+    if (left <= 0) throw new GaveUpError("no model answered in time");
     try {
       const { output } = await generateText({
-        model: google(model), maxRetries: 0, timeout: PATIENCE_MS, system, messages: [{ role: "user", content }], output: Output.object({ schema: answer }),
+        model: google(model), maxRetries: 0, timeout: Math.min(PATIENCE_MS, left), system, messages: [{ role: "user", content }], output: Output.object({ schema: answer }),
         providerOptions: effort && { google: { thinkingConfig: { thinkingLevel: effort } } },
       });
       return output as z.infer<Schema>;

@@ -36,16 +36,18 @@ Removed as repeats:
 
 - **Story:** for each idea, the writer designs the characters, places and things out of simple building blocks and about 60 ready-made things that every style can draw. It picks actions, camera framings and movements from fixed lists and never writes animation code, so an unusual idea cannot break a render.
 - **Safety net:** code settles slips with one sensible fix, such as a piece floating just off its object. Anything else goes back to the writer with the reason, up to three drafts.
-- **Director:** turns any valid story into shots, poses, camera moves and sounds. All styles share it.
+- **Director:** turns any valid story into shots, poses, camera moves and sounds. All styles share it. It works out when something really lands, and the sound, the camera shake and the sticker all wait for that moment.
+- **Captions:** break where a phrase ends, stay long enough to read, and light up each word as it is spoken.
+- **Cover:** the title over the first good look at a face. Only a reel without one shows its last shot.
 - **Style:** draws the director's people and places in its own materials.
-- **Backend (Convex):** stores reels, runs one render at a time in a visible queue, and streams progress to the page.
-- **Render machines (Daytona):** each draws a slice of the reel. The backend carries files to and from them, and keeps finished videos in Cloudflare R2.
+- **Backend (Convex):** stores reels, runs one render at a time in a visible queue, and streams progress to the page. Every try has a number, so work that reports late can never undo what happened since. A job every five minutes picks up reels whose work got lost and clears away what was left behind.
+- **Render machines (Daytona):** each draws a slice of the reel. One action watches all eight, and keeps every slice as soon as it is drawn. The backend carries files to and from them, and keeps finished videos in Cloudflare R2.
 - **Voice (Deepgram Flux and AssemblyAI):** ten narrators, each with a demo. One take covers the whole script, so it sounds like one performance. AssemblyAI returns word times; Deepgram takes are transcribed to get them, which also catches misread takes.
 - **Script (Gemini):** the language models that write the story, plan its shots and review them.
 - **Website (Vercel):** style gallery, script editor, live frames, queue and finished reels.
 - **Accounts (WorkOS):** anyone can write a script. Making a reel needs a sign-in, which moves that browser's scripts into the account. Finished reels stay public to anyone with the link.
 
-Every reel has an owner, and starting a reel passes through one allowance check.
+Every reel has an owner, who can stop it or delete it at any time. Writing and making pass through one allowance check, and a try that fails on our side is given back.
 
 ## Rules
 
@@ -59,9 +61,6 @@ Every reel has an owner, and starting a reel passes through one allowance check.
 | Risk | What we do |
 |---|---|
 | Ink and blur are slow without a graphics card | Measure each style on the real machines and show an honest wait |
-| Strangers use up the credits | Limit reels per person and per day, one render at a time |
-| A render machine fails midway | Redraw only that machine's slice |
-
-## Trials waiting to be ported
-
-`render/src/looks/` holds the single-frame trials of the remaining styles. They were drawn for the old story format, so they no longer run and are left out of type-checking. Each one is deleted when its style is ported.
+| Strangers use up the credits | Limits per person, per network and per day, one render at a time |
+| The writer's daily limit on the free Gemini key | One number in `convex/allowance.ts` sets every limit on writing, and a script that runs into it keeps its place |
+| A render machine fails midway | Redraw only that machine's slice. The voice and the other slices are kept, also for a later try |

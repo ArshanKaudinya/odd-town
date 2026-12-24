@@ -25,6 +25,11 @@ export const reviewValidator = v.object({
   /** What the reviewer changed, in words for the owner. */
   changes: v.array(v.string()),
 });
+/** `image` is what the machines ran. A newer one may draw differently, so its stretches are never joined to older ones. */
+export const recordingValidator = v.object({ production: v.string(), voice: v.string(), image: v.optional(v.string()) });
+/** A charge is "spent" until its try fails on our side. Then a try is "owed", and the one that makes up for it is "free". */
+const chargeValidator = v.optional(oneOf(["spent", "owed", "free"]));
+export const chargesValidator = v.object({ writing: chargeValidator, reel: chargeValidator });
 const color = oneOf(COLOR_NAMES);
 const beatsOf = <Part extends string>(parts: Record<Part, unknown>) => v.optional(v.array(v.object({ at: v.number(), part: oneOf(partsOf(parts)), to: v.number(), pace: oneOf(PACES), repeats: v.number() })));
 export const storyValidator = v.object({

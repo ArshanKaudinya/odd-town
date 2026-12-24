@@ -22,6 +22,9 @@ const MOODS: Record<Mood, Partial<Expression>> = {
   tired: { mouth: "flat", eyeOpen: 0.42, browRaise: -0.1, gaze: [0, -0.4] },
 };
 
+/** How long somebody takes to fall over. */
+export const TOPPLE_SECONDS = 0.35;
+
 export interface Cue {
   readonly t: number; readonly since: number; readonly sinceHit: number;
   readonly narrating: boolean; readonly seed: number;
@@ -81,7 +84,7 @@ const ACTING: Record<Action, (cue: Cue) => Acting> = {
   eat: ({ t }) => ({ pose: { rightArm: [0.95 + 0.3 * Math.max(0, Math.sin(t * 5)), -0.2] }, face: { mouthOpen: 0.3 + 0.6 * Math.abs(Math.sin(t * 10)) } }),
   sit: ({ t, seed }) => ({ pose: { legs: [1.42, 1.42], leftArm: [0.35, 0.08], rightArm: [0.35 + Math.sin(t * 2 + seed) * 0.06, 0.08] } }),
   sleep: ({ t }) => ({ pose: { legs: [1.42, 1.42], headPitch: 0.26 + Math.sin(t * 1.6) * 0.05, headRoll: 0.16, leftArm: [0.3, 0.02], rightArm: [0.3, 0.02] }, face: { eyeOpen: 0.05, mouth: "round", mouthOpen: 0 } }),
-  "fall-over": ({ sinceHit, partner, t }) => { const k = sinceHit <= 0 ? 0 : clamp((sinceHit / 0.35) ** 2); return { pose: { roll: (partner || -1) * k * 1.45, y: k * 0.32, leftArm: [0.1, 0.3 + 1.6 * k], rightArm: [0.1, 0.3 + 1.6 * k], legs: apart(Math.sin(t * 14) * 0.25 * k) } }; },
+  "fall-over": ({ sinceHit, partner, t }) => { const k = sinceHit <= 0 ? 0 : clamp((sinceHit / TOPPLE_SECONDS) ** 2); return { pose: { roll: (partner || -1) * k * 1.45, y: k * 0.32, leftArm: [0.1, 0.3 + 1.6 * k], rightArm: [0.1, 0.3 + 1.6 * k], legs: apart(Math.sin(t * 14) * 0.25 * k) } }; },
   swim: ({ t }) => { const k = Math.sin(t * 5); return { pose: { y: 0.45 + k * 0.08, lean: 0.35, leftArm: [0.6, 1 + 0.6 * k], rightArm: [0.6, 1 + 0.6 * k], legs: apart(Math.sin(t * 13) * 0.4) } }; },
   dance: ({ t, seed }) => {
     const beat = t * 8.5 + seed;

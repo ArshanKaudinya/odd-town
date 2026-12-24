@@ -14,6 +14,8 @@ const isDrawn = (shares: readonly Share[], frame: number) => {
   return false;
 };
 
+export const framesDrawn = (shares: readonly Share[]) => shares.reduce((sum, { framesDone }) => sum + framesDone, 0);
+
 /** The picture for each spoken line, once the middle of that line has been drawn. */
 export const storyboard = (lineStarts: readonly number[], frames: number, shares: readonly Share[], previews: readonly Preview[]) =>
   lineStarts.map((start, i) => {

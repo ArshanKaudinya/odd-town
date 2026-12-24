@@ -25,7 +25,7 @@ const style = z.enum(STYLES).describe(STYLES.map((id) => `${id}: ${STYLE_CARDS[i
 const reelId = z.string().describe("The reel_id that save_script or list_reels gave you.");
 const [LEAST_WORDS, MOST_WORDS] = LIMITS.words;
 const lines = z.array(z.object({
-  text: z.string().describe(`What the narrator says, at most ${LIMITS.wordsPerLine} words.`),
+  text: z.string().describe(`What the narrator says, at most ${LIMITS.wordsPerLine} words and ${LIMITS.charactersPerLine} characters.`),
   picture: z.string().describe(`What we see meanwhile, in a sentence or two of plain words. At most ${PICTURE_LENGTH} characters.`),
 })).describe(`The script, line by line: at most ${LIMITS.lines[1]} lines and ${LEAST_WORDS} to ${MOST_WORDS} words in all. About 75 words last half a minute.`);
 
@@ -69,7 +69,7 @@ export const buildConnector = (token: string) => {
 
   connector.registerTool("make_reel", {
     title: "Make the reel",
-    description: "Films a reel whose shots are planned. This uses one of the person's reels for the day, so ask them first. Takes four to twelve minutes, depending on its length; follow it with check_reel.",
+    description: "Films a reel whose shots are planned. This uses one of the person's reels for the day, so ask them first. Takes two to twenty minutes, depending on its length and style; follow it with check_reel.",
     inputSchema: z.object({ reel_id: reelId }), annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
   }, ({ reel_id }) => orRefusal(async () => {
     await fetchMutation(api.reels.make, { ...NO_BROWSER, reelId: reel_id as Id<"reels"> }, { token });
@@ -88,7 +88,11 @@ export const buildConnector = (token: string) => {
       if (reel.stage === "done") return says(`"${reel.title}" is finished.\nWatch: ${pageOf(reel_id)}\nVideo: ${reel.video}\nDownload: ${reel.download}`);
       if (reel.stage === "failed") return refuses(reel.forOwner?.problem ?? "This reel could not be made.");
       if (reel.stage === "script") return says(`"${reel.title}" is ready to be made. Ask the person, then call make_reel. They can read and edit it at ${pageOf(reel_id)}`);
-      if (Date.now() >= giveUpAt) return says(`${reel.writing ? WRITING_STEP_CARDS[reel.writing.step].name : stageNote({ stage: reel.stage, frames: reel.frames, framesDone: reel.chunks.reduce((sum, { framesDone }) => sum + framesDone, 0) })}. Not finished yet.`);
+      if (Date.now() >= giveUpAt) {
+        if (reel.writing) return says(`${WRITING_STEP_CARDS[reel.writing.step].name}. Not finished yet.`);
+        const { chunks } = await fetchQuery(api.reels.progress, { address: reel_id });
+        return says(`${stageNote({ stage: reel.stage, frames: reel.frames, framesDone: chunks.reduce((sum, { framesDone }) => sum + framesDone, 0) })}. Not finished yet.`);
+      }
       await pause(LOOK_EVERY_SECONDS * 1000);
     }
   }));

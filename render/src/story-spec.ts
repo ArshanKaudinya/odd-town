@@ -177,7 +177,7 @@ export interface Line { readonly text: string; readonly highlight: string; reado
 export interface Story { readonly title: string; readonly characters: Character[]; readonly things: Thing[]; readonly places: Place[]; readonly lines: Line[] }
 
 export const LIMITS = {
-  title: 40, lines: [1, 26], words: [5, 180], wordsPerLine: 18, shotsPerLine: 3, castPerShot: 3, exhibitsPerShot: 2, props: 3, actsPerShot: 4, sticker: 12, says: 32, beats: 14, repeats: 12,
+  title: 40, lines: [1, 26], words: [5, 180], wordsPerLine: 18, charactersPerLine: 160, shotsPerLine: 3, castPerShot: 3, exhibitsPerShot: 2, props: 3, actsPerShot: 4, sticker: 12, says: 32, beats: 14, repeats: 12,
   characters: 4, things: 8, places: 4, placements: 10, pieces: 14, thingSize: 8, text: 14, height: [0.35, 1.4],
 } as const;
 export const MAX_LEVEL = 4;
@@ -418,6 +418,7 @@ export const storyProblems = (story: Story): string[] => {
     const at = `Line ${l + 1}`;
     const words = wordsOf(line.text).length;
     count(`${at} words`, words, 1, LIMITS.wordsPerLine);
+    say(line.text.length <= LIMITS.charactersPerLine, `${at} is longer than ${LIMITS.charactersPerLine} characters.`);
     count(`${at} shots`, line.shots.length, 1, LIMITS.shotsPerLine);
     line.shots.forEach((shot, s) => {
       const where = `${at}, shot ${s + 1}`;
