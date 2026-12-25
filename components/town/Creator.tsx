@@ -4,7 +4,7 @@ import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "rea
 import { api } from "@/convex/_generated/api";
 import { keepPass } from "@/lib/town-pass";
 import { useEscape } from "@/lib/use-escape";
-import type { Street } from "@/town/live/engine";
+import type { LiveTown, Street } from "@/town/live/engine";
 import { changed, type LookChange } from "@/town/src/look";
 import { isKnownName } from "@/town/src/making";
 import { FittingRoom, type Deed } from "./FittingRoom";
@@ -25,11 +25,12 @@ type Step = (typeof STEPS)[number][0];
 const STAMP_SHOWS = 1500;
 
 interface Props {
+  /** Stands still behind this. */ readonly town: LiveTown | null;
   readonly visitor: string | null; readonly isSignedIn: boolean; readonly time: number; /** Unknown until the town is open. */ readonly streets?: readonly Street[]; readonly plot?: string;
   readonly onPlot: (plot: string) => void; readonly onClose: () => void; readonly onMade: (made: { readonly id: string; readonly home: string; readonly name: string; /** Whether this device will know them next time. */ readonly isKept: boolean }) => void;
 }
 /** Where somebody makes the one character they will be. What they have so far is always kept. */
-export const Creator = ({ visitor, isSignedIn, time, streets = [], plot, onPlot, onClose, onMade }: Props) => {
+export const Creator = ({ town, visitor, isSignedIn, time, streets = [], plot, onPlot, onClose, onMade }: Props) => {
   const create = useAction(api.town.characters.create);
   const refusals = useRefusals(time);
   const [draft, setDraft] = useState<Draft>(() => keptDraft.read() ?? anybody());
@@ -43,6 +44,7 @@ export const Creator = ({ visitor, isSignedIn, time, streets = [], plot, onPlot,
   const problem = useNameProblem(draft.name);
   const isBusy = refusals.busy || isStamped;
   useEffect(() => keptDraft.write(draft), [draft]);
+  useEffect(() => { town?.setCovered(true); return () => town?.setCovered(false); }, [town]);
   useEffect(() => { heading.current?.focus(); }, [isLeaving]);
   useEffect(() => { body.current?.scrollTo(0, 0); }, [step, isLeaving]);
   useEscape(!isBusy, () => { if (isLeaving) setLeaving(false); else onClose(); });

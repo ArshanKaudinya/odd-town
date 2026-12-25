@@ -115,6 +115,7 @@
 .lv-then b { display: block; font: 400 22px/1.1 var(--display); } .lv-then div > span { font-size: 15px; color: var(--ink-soft); }
 .lv-mid { position: absolute; z-index: 3; left: 50%; top: 44%; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 12px; width: min(420px, calc(100% - 32px)); padding: 28px; text-align: center; }
 .lv-mid b { font: 400 30px/1.08 var(--display); text-wrap: balance; } .lv-mid p { color: var(--ink-soft); text-wrap: balance; }
+.lv-fetching { position: absolute; z-index: 3; left: 50%; bottom: 40px; translate: -50% 0; padding: 14px 22px; font: 400 21px/1.2 var(--display); white-space: nowrap; }
 .lv-toast { display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 18px; line-height: 1.35; animation: lv-drop .4s var(--ease); }
 
 /* the first thing somebody new sees: neighbours looking over the edge of a card */

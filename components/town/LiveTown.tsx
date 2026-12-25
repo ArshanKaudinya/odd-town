@@ -30,7 +30,8 @@ import { Welcome } from "./Welcome";
 import { shortName } from "./wording";
 
 /** Most people who come by only want to look, so it is not sent along with the page. */
-const Creator = dynamic(() => import("./Creator"), { ssr: false });
+const loadCreator = () => import("./Creator");
+const Creator = dynamic(loadCreator, { ssr: false, loading: () => <p className="lv-card lv-fetching" role="status">Getting your wardrobe out…</p> });
 
 type Panel = { readonly kind: "map" | "now" | "gossip" | "history" | "story" | "clothes" | "house" } | { readonly kind: "card"; readonly id: string };
 const DOORS = [["map", "Map", MapIcon], ["now", "Right now", ClockIcon], ["gossip", "Gossip", TalkIcon], ["history", "History", BookIcon]] as const;
@@ -70,7 +71,9 @@ export const LiveTown = () => {
   const { stage, town, looks, failed, watching, part, viewers, isOld, onPressRef } = useLiveTown(mine?.id);
   const character = useOwnCharacter(visitor, looks?.time ?? 0);
   useEffect(() => { if (hasPass()) askForPass().catch((error) => console.error("could not renew the town pass:", error)); }, []);
-  useEffect(() => { town?.setCovered(isMaking); }, [town, isMaking]);
+  /** Fetched while people read the welcome, so that it is there when they press. */
+  const mayMake = mine === null;
+  useEffect(() => { if (town && mayMake) loadCreator().catch((error) => console.error("could not fetch the wardrobe yet:", error)); }, [town, mayMake]);
 
   const isPhone = () => (root.current?.clientWidth ?? Infinity) <= PHONE;
   const close = () => setPanel(undefined);
@@ -198,7 +201,7 @@ export const LiveTown = () => {
           </aside>}
         </>}
       </div>
-      {isMaking && <Creator visitor={visitor} isSignedIn={isAuthenticated} time={looks?.time ?? 0} streets={looks?.streets} plot={plot} onPlot={setPlot} onClose={() => setMaking(false)} onMade={settled} />}
+      {isMaking && <Creator town={town} visitor={visitor} isSignedIn={isAuthenticated} time={looks?.time ?? 0} streets={looks?.streets} plot={plot} onPlot={setPlot} onClose={() => setMaking(false)} onMade={settled} />}
     </main>
   );
 };
