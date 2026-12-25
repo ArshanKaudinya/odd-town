@@ -4,12 +4,12 @@ import { clamp, lerp, noise, smooth } from "../../render/src/geometry.ts";
 import type { Burst } from "../src/script.ts";
 
 /** What people and things give off by themselves. */
-export type Trail = "dust" | "sweat" | "tears" | "impact" | "dizzy" | "speed" | "boom" | "twinkle";
+export type Trail = "dust" | "sweat" | "tears" | "impact" | "dizzy" | "speed" | "boom" | "twinkle" | "hit" | "clap" | "splat" | "brawl";
 export type EffectKind = Burst | Trail;
 export interface Effect3 {
   /** The same for as long as it is the same effect. It decides on every particle's luck. */ readonly key: string; readonly burst: EffectKind;
   readonly at: readonly [x: number, y: number, z: number]; /** Seconds. */ readonly since: number;
-  /** 1 fits a grown-up. */ readonly size?: number; /** Which way it is thrown, as a yaw. */ readonly heading?: number;
+  /** 1 fits a grown-up. */ readonly size?: number; /** Which way it is thrown, as a yaw. */ readonly heading?: number; /** Seconds, for a cloud that is there until somebody ends it. */ readonly lasts?: number;
 }
 type Triple = readonly [number, number, number];
 const SHAPES = ["ball", "heart", "star", "note", "drop", "coin", "bill", "spike", "question", "exclamation", "zed", "anger", "streak", "square", "dot", "halo"] as const;
@@ -21,7 +21,7 @@ interface Particle {
   /** Radians, as seen by whoever watches. */ readonly tilt?: number; /** Tumbles in space instead of facing whoever watches. */ readonly tumble?: Triple;
   /** Wider or longer than it is. */ readonly stretch?: readonly [number, number];
 }
-interface Moment { readonly since: number; readonly size: number; readonly heading: number; readonly luck: (i: number, salt?: number) => number }
+interface Moment { readonly since: number; readonly lasts: number; readonly size: number; readonly heading: number; readonly luck: (i: number, salt?: number) => number }
 interface Recipe { readonly lasts: number; readonly particles: (moment: Moment) => readonly Particle[] }
 
 const TAU = Math.PI * 2;
@@ -160,6 +160,26 @@ const RECIPES: Record<EffectKind, Recipe> = {
   impact: { lasts: 0.8, particles: (m) => [...many(1, () => (m.since < 0.15 ? { shape: "spike", color: "#fff6d8", at: [0, 0.12 * m.size, 0.35], size: 1.25 * popped(m.since, 0.08) * m.size, tilt: m.luck(1) * TAU } : undefined)), ...many(14, (i) => { const k = m.since / 0.5; const out = (0.35 + (1 - (1 - k) ** 2) * 0.95) * m.size; return k >= 1 ? undefined : { shape: "ball", color: from([PUFF, "#e6d4b4"], m.luck(i)), at: [Math.cos(ANGLES(14, i)) * out, (0.1 + k * 0.16) * m.size, Math.sin(ANGLES(14, i)) * out * 0.8], size: lerp(0.26, 0.4, m.luck(i, 1)) * (1 - k * k) * m.size }; }), ...spray(m, { count: 6, lasts: 0.75, shape: "star", colors: [GOLD], scale: 0.25, up: 3, out: 3, falls: 3, spins: 10 })] },
   dizzy: { lasts: 1.6, particles: (m) => many(5, (i) => { const angle = m.since * 5.2 + ANGLES(5, i); return m.since >= 1.6 ? undefined : { shape: i % 2 ? "star" : "dot", color: i % 2 ? GOLD : "#ff9fb8", at: [Math.cos(angle) * 0.44 * m.size, (0.06 + Math.sin(angle * 2) * 0.04) * m.size, Math.sin(angle) * 0.44 * m.size], size: (i % 2 ? 0.23 : 0.12) * popped(m.since) * gone(m.since / 1.6, 0.85) * m.size, tilt: m.since * 4 }; }) },
   speed: { lasts: 0.26, particles: (m) => many(3, (i) => { const k = m.since / 0.26; const behind = 0.45 + k * 0.5 + m.luck(i) * 0.3; return k >= 1 ? undefined : { shape: "streak", color: "#fffaf0", at: [-Math.sin(m.heading) * behind * m.size, lerp(0.25, 1.5, (i + m.luck(i, 1)) / 3) * m.size, -Math.cos(m.heading) * behind * m.size], size: 0.62 * (1 - k) * m.size, tilt: 0, stretch: [Math.max(0.25, Math.abs(Math.sin(m.heading))), 0.45] }; }) },
+  hit: { lasts: 0.7, particles: (m) => [
+    ...(m.since < 0.2 ? [{ shape: "spike" as const, color: "#ff8a3c", at: [0, 0, 0.12] as const, size: 1.35 * popped(m.since, 0.06) * gone(m.since / 0.2, 0.7) * m.size, tilt: m.luck(1) * TAU }, { shape: "spike" as const, color: "#fff3b8", at: [0, 0, 0.16] as const, size: 0.85 * popped(m.since, 0.05) * gone(m.since / 0.2, 0.7) * m.size, tilt: m.luck(1) * TAU + 0.28 }] : []),
+    ...many(9, (i) => { const k = (m.since - 0.03) / 0.3; const angle = ANGLES(9, i) + m.luck(2); const out = 0.55 + (1 - (1 - k) ** 3) * 0.75; return k <= 0 || k >= 1 ? undefined : { shape: "streak", color: i % 2 ? GOLD : "#fffaf0", at: [Math.cos(angle) * out * m.size, Math.sin(angle) * out * m.size, 0.12], size: 0.34 * (1 - k * k) * m.size, tilt: angle, stretch: [1.2, 0.7] }; }),
+    ...spray(m, { count: 6, lasts: 0.65, shape: "star", colors: [GOLD, "#ff9f45"], scale: 0.3, up: 2.6, out: 3.4, falls: 3.2, spins: 12 }),
+  ] },
+  clap: { lasts: 0.45, particles: (m) => [...(m.since < 0.13 ? [{ shape: "spike" as const, color: "#fff3b8", at: [0, 0, 0.14] as const, size: 0.62 * popped(m.since, 0.05) * m.size, tilt: 0.3 }] : []), ...many(8, (i) => { const k = m.since / 0.34; const angle = ANGLES(8, i) + 0.2; const out = 0.26 + (1 - (1 - k) ** 3) * 0.42; return k >= 1 ? undefined : { shape: "streak", color: GOLD, at: [Math.cos(angle) * out * m.size, Math.sin(angle) * out * m.size, 0.12], size: 0.2 * (1 - k * k) * m.size, tilt: angle }; })] },
+  splat: { lasts: 1.5, particles: (m) => [
+    ...many(8, (i) => { const k = m.since / lerp(1, 1.45, m.luck(i)); const angle = ANGLES(8, i) + m.luck(i, 1); const out = i ? lerp(0.12, 0.34, m.luck(i, 2)) : 0; return k >= 1 ? undefined : { shape: "ball", color: from([PUFF, "#ffd9a0", "#f7c5c5"], m.luck(i, 3)), at: [Math.cos(angle) * out * m.size, (Math.sin(angle) * out - 0.34 * k * k * (1 + m.luck(i, 5))) * m.size, 0.1 + i * 0.004], size: lerp(0.24, 0.42, m.luck(i, 4)) * popped(m.since, 0.08) * gone(k, 0.8) * m.size, stretch: [1, 1 + 0.5 * k] }; }),
+    ...spray(m, { count: 14, lasts: 0.7, shape: "ball", colors: [PUFF, "#ffd9a0", "#e58a8a"], scale: 0.15, up: 2.8, out: 3.6, falls: 4.6 }),
+  ] },
+  brawl: { lasts: 6, particles: (m) => {
+    const [comes, goes] = [popped(m.since, 0.2), gone(m.since / m.lasts, 1 - 0.3 / m.lasts)];
+    if (m.since >= m.lasts) return [];
+    const shakes = Math.sin(m.since * 31) * 0.05;
+    return [
+      ...many(20, (i) => { const [angle, up] = [ANGLES(20, i) * 3 + m.since * (i % 2 ? 2.6 : -2.1), m.luck(i, 1)]; const rolls = 0.5 + 0.5 * Math.sin(m.since * lerp(7, 12, m.luck(i, 2)) + i * 2); const out = lerp(0.5, 0.98, m.luck(i, 3)) * Math.sqrt(1 - (up - 0.45) ** 2 * 1.6); return { shape: "ball", color: from([PUFF, PUFF, PUFF_SHADE, "#dccab0"], m.luck(i, 4)), at: [(Math.cos(angle) * out + shakes) * m.size, (0.2 + up * 1.25 + rolls * 0.12) * m.size, Math.sin(angle) * out * 0.7 * m.size], size: lerp(0.45, 0.82, rolls * 0.5 + m.luck(i, 5) * 0.5) * comes * goes * m.size }; }),
+      ...many(10, (i) => { const every = 0.42; const now = m.since - i * (every / 10); const nth = Math.floor(now / every); const k = (now % every) / every; const angle = noise(nth * 3.7 + i * 9.1) * TAU; const out = 0.7 + k * 1; return now < 0 ? undefined : { shape: i % 3 ? "star" : "streak", color: i % 2 ? GOLD : "#ff8a3c", at: [Math.cos(angle) * out * m.size, (0.85 + Math.sin(angle) * out * 0.8) * m.size, 0.3], size: (i % 3 ? 0.3 : 0.42) * Math.sin(Math.PI * k) * goes * m.size, tilt: angle }; }),
+      ...many(2, (i) => { const every = 0.7; const now = m.since - 0.2 - i * 0.35; const nth = Math.floor(now / every); const k = (now % every) / every; const side = noise(nth * 5.1 + i * 3.3) * 2 - 1; return now < 0 || k > 0.4 ? undefined : { shape: "spike", color: i ? "#fff3b8" : "#ff8a3c", at: [side * 0.8 * m.size, (0.6 + noise(nth + i * 7) * 0.9) * m.size, 0.75], size: 0.8 * popped(k * every, 0.06) * gone(k / 0.4, 0.6) * goes * m.size, tilt: nth }; }),
+    ];
+  } },
   boom: { lasts: 1.4, particles: (m) => [...many(1, () => (m.since < 0.16 ? { shape: "spike", color: "#fff0a8", at: [0, 0, 0], size: 2.3 * popped(m.since, 0.08) * m.size, tilt: 0.2 } : undefined)), ...cloud(m, { count: 20, lasts: 1.3, reach: 1.05, puff: 0.95, colors: [PUFF, "#cfc6c4", "#ffb35c"], rise: 0.6 }), ...spray(m, { count: 8, lasts: 0.8, shape: "star", colors: [GOLD, "#ff7a3c"], scale: 0.32, up: 4, out: 4.5, falls: 2.5, spins: 9 })] },
   twinkle: { lasts: 1, particles: (m) => many(9, (i) => { const now = m.since - m.luck(i, 3) * 0.45; const k = now / 0.5; const angle = ANGLES(9, i) + m.luck(i); return k <= 0 || k >= 1 ? undefined : { shape: "star", color: from(["#fff6d8", GOLD], m.luck(i, 1)), at: [Math.cos(angle) * lerp(0.4, 0.72, m.luck(i, 2)) * m.size, (m.luck(i, 4) * 1.5 - 0.75) * m.size, Math.sin(angle) * 0.4 * m.size], size: 0.27 * Math.sin(Math.PI * k) * m.size, tilt: k * 1.5 }; }) },
 };
@@ -168,11 +188,11 @@ const seeds = new Map<string, number>();
 const seedFor = (key: string) => { let seed = seeds.get(key); if (seed === undefined) { if (seeds.size > 600) seeds.clear(); seeds.set(key, (seed = [...key].reduce((sum, letter) => (sum * 33 + letter.charCodeAt(0)) % 9973, 5))); } return seed; };
 export const lastsFor = (burst: EffectKind) => RECIPES[burst].lasts;
 /** Every particle of an effect at its moment, on the map. */
-export const particlesOf = ({ key, burst, at: [x, y, z], since, size = 1, heading = 0 }: Effect3): readonly Particle[] => {
+export const particlesOf = ({ key, burst, at: [x, y, z], since, size = 1, heading = 0, lasts: wanted }: Effect3): readonly Particle[] => {
   const { lasts, particles } = RECIPES[burst];
   if (since < 0 || since >= lasts) return [];
   const seed = seedFor(key);
-  return particles({ since, size, heading, luck: (i, salt = 0) => noise(seed + i * 1.618 + salt * 37.7) }).map((one) => ({ ...one, at: [x + one.at[0], y + one.at[1], z + one.at[2]] }));
+  return particles({ since, lasts: wanted ?? lasts, size, heading, luck: (i, salt = 0) => noise(seed + i * 1.618 + salt * 37.7) }).map((one) => ({ ...one, at: [x + one.at[0], y + one.at[1], z + one.at[2]] }));
 };
 /** How brightly fireworks and flashes light up the street, and from where. */
 const glowOf = (effects: readonly Effect3[]): { readonly at: Triple; readonly color: string; readonly strength: number } | undefined => effects.flatMap(({ key, burst, at, since }) => {

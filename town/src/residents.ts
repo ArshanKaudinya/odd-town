@@ -94,5 +94,8 @@ export const readResident = (value: unknown): Resident => {
   };
 };
 
+const TITLES = new Set(["Officer", "Mayor", "Lord", "Lady", "Sir", "Dame", "King", "Queen", "Prince", "Princess", "Captain", "Doctor", "Dr", "Mr", "Mrs", "Ms", "Miss", "The", "Little", "Big"]);
+/** What to call somebody for short. On their own, titles could be anybody. */
+export const shortName = (name: string) => { const [first = name, second] = name.split(" "); return second && TITLES.has(first) ? `${first} ${second}` : first; };
 /** A name made from an id, for whoever comes along with an idea. */
 export const nameFrom = (id: string) => id.split("-").map((word) => word.replace(/^./, (letter) => letter.toUpperCase())).join(" ");

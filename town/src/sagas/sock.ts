@@ -1,7 +1,7 @@
 /** One sock of every pair has gone, and the only one left at the scene is put on trial. */
 import { cross, feel, warm } from "../scenes/arc.ts";
 import type { Saga } from "./saga.ts";
-import { act, all, arrive, built, burst, change, chapter, choice, disc, ending, move, paint, prop, readyMade, say, sky, solid, wear, weather, type Newcomer } from "./writing.ts";
+import { act, all, arrive, built, burst, change, chapter, choice, disc, ending, move, paint, prop, readyMade, say, sky, solid, task, wear, weather, type Newcomer } from "./writing.ts";
 
 const sockShape = (id: string, main: "red" | "teal", trim: "yellow" | "pink") => built(id, [
   solid("box", main, [0.8, 1.7, 0.6], [0, 0, 0]), solid("box", main, [1, 0.7, 0.6], [0.65, 0, 0]), solid("ball", trim, [0.72, 0.7, 0.62], [1.1, 0, 0]), ...[0.8, 1.2].map((y) => solid("box", trim, [0.82, 0.16, 0.62], [0, y, 0.01])), solid("box", trim, [0.9, 0.24, 0.68], [0, 1.65, 0]),
@@ -42,6 +42,7 @@ export const SOCK_SAGA: Saga = {
   id: "sock", title: "The Great Sock Trial", opening: "arrest", chapters: {
     arrest: chapter({
       heading: "A crime with feet in it", told: "one sock of every pair went missing and Officer Stoop arrested the one that was left",
+      task: task("{goal} witnesses have to say that they saw nothing", ["shrug", "think", "salute", "secret"], "The police has a very long list of people who saw nothing."),
       whispers: ["somebody out there has a hundred left feet", "the sock has done this before, in Paris", "Gus is wearing a glove on one foot and will not discuss it"],
       cast: ["gus", "stoop", "agnes"], newcomers: [SOCK], things: [LEFT_SOCK], feelings: [feel("stoop", "the-sock", -2), feel("gus", "the-sock", -1)],
       steps: [
@@ -60,6 +61,7 @@ export const SOCK_SAGA: Saga = {
 
     dot: chapter({
       heading: "No more questions", told: "Dot defended a sock and got the police to doubt their own feet",
+      task: task("{goal} gasps are wanted in court, at the right moments", ["faint", "panic", "clap", "facepalm"], "The jury has had to lie down, and Dot is charging them for it."),
       whispers: ["Dot is paid in left shoes", "the judge has been bought and is worth four coins", "Officer Stoop is now a suspect"],
       cast: ["mayor", "stoop", "dot"], newcomers: [SOCK], things: [COURT, LEFT_SOCK], feelings: [...cross("stoop", "dot"), feel("the-sock", "dot", 2)],
       steps: [
@@ -74,6 +76,7 @@ export const SOCK_SAGA: Saga = {
 
     kevin: chapter({
       heading: "Chart nine", told: "Kevin defended a sock with forty charts and proved that the mayor did it",
+      task: task("{goal} naps have to be stayed awake through, starting with chart ten", ["sleep", "yawn", "think"], "Somebody was awake for each of the forty charts, in turns."),
       whispers: ["Kevin's charts have been arrested", "the mayor has three feet and one is secret", "the sock is doing Kevin's taxes"],
       cast: ["mayor", "kevin", "nell"], newcomers: [SOCK], things: [COURT, readyMade("chart", "board", "white", "FEET: 2"), LEFT_SOCK], feelings: [feel("mayor", "kevin", -1), feel("the-sock", "kevin", 2)],
       steps: [
@@ -89,6 +92,7 @@ export const SOCK_SAGA: Saga = {
 
     sock: chapter({
       heading: "We were a pair", told: "the sock told the court how it lost the other one and the judge wept on his robe",
+      task: task("{goal} good cries have to be had, out of respect", ["cry", "hug", "faint"], "There is not a dry handkerchief left, and one was a sock."),
       whispers: ["the sock was once in love with a mitten", "the mayor cried so hard that he shrank", "the sock has sold its story and it is short"],
       cast: ["mayor", "agnes", "stoop"], newcomers: [SOCK], things: [COURT, LEFT_SOCK], feelings: [feel("mayor", "the-sock", 2), feel("agnes", "the-sock", 2)],
       steps: [
@@ -104,6 +108,7 @@ export const SOCK_SAGA: Saga = {
 
     search: chapter({
       heading: "Every drawer in town", told: "Officer Stoop searched every drawer and it rained socks",
+      task: task("{goal} pairs of ankles have to be shown to the police", ["twist", "handstand", "cartwheel", "photo"], "Everybody's ankles have been looked at, and two were remarkable."),
       whispers: ["Ivo wears nine socks and none of them on a foot", "Odile has a drawer of retired buns", "the police found a drawer that led to another street"],
       cast: ["stoop", "ivo", "bertrand"], things: [LOOSE_SOCK, MACHINE], feelings: [feel("ivo", "stoop", -1), feel("bertrand", "stoop", 1)],
       steps: [
@@ -118,6 +123,7 @@ export const SOCK_SAGA: Saga = {
 
     follow: chapter({
       heading: "It knows the way", told: "the whole town crept after a sock at night and it led them to a washing machine",
+      task: task("{goal} people have to tiptoe, because the sock hears everything", ["tiptoe", "moonwalk", "secret"], "The sock has not looked round once, and it does not have to know."),
       whispers: ["the machine has no plug and never had one", "it hums the names of the missing", "Kevin asked it to dance and it was on spin"],
       cast: ["stoop", "kevin", "nell"], newcomers: [SOCK], things: [MACHINE, LEFT_SOCK], feelings: [feel("kevin", "the-sock", 1), feel("stoop", "the-sock", 1)],
       steps: [
@@ -133,6 +139,7 @@ export const SOCK_SAGA: Saga = {
 
     confession: chapter({
       heading: "How does it plead?", told: "the washing machine confessed that it only wanted something warm that stayed",
+      task: task("{goal} kind words have to be said to a washing machine", ["secret", "hug", "sorry", "sing"], "The washing machine has stopped shaking and only drips."),
       whispers: ["the machine is sorry and has said so in foam", "it is a cousin of Bertrand and the family is upset", "the machine wants to be a lighthouse"],
       cast: ["mayor", "agnes", "bertrand"], newcomers: [SOCK, OTHER_SOCK], things: [MACHINE, LEFT_SOCK, RIGHT_SOCK], feelings: [...warm("the-sock", "the-other-sock"), feel("bertrand", "agnes", 1)],
       steps: [
@@ -147,6 +154,7 @@ export const SOCK_SAGA: Saga = {
 
     inside: chapter({
       heading: "It is only a small door", told: "Lorna climbed into a washing machine and found all the odd socks dancing",
+      task: task("{goal} dances will teach us what the socks are doing in there", ["disco", "twist", "breakdance", "waltz"], "The socks have made room, and somebody has lost a shoe."),
       whispers: ["it is bigger inside and has a mayor", "Lorna was elected queen of it", "time goes round in there at forty degrees"],
       cast: ["lorna", "gus"], newcomers: [SOCK, OTHER_SOCK], things: [LEFT_SOCK, RIGHT_SOCK, MACHINE], feelings: [...warm("the-sock", "the-other-sock"), feel("lorna", "the-other-sock", 2)],
       steps: [

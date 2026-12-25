@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { shade } from "../../render/src/colors.ts";
 import { chanceFor } from "../src/chance.ts";
 import { hourOf } from "../src/clock.ts";
+import { placeCalled, type PlaceId } from "../src/places.ts";
 import { SIGNPOSTS, SQUARE } from "../src/street.ts";
 import { roundsOf, seconds, whenDrawn } from "./ambience.ts";
 import { Carving, type Pair, type Triple } from "./carving.ts";
@@ -12,9 +13,9 @@ import { BRASS, DARK_WOOD, IRON, STONE, WOOD } from "./houses.ts";
 import { manyOf, placed } from "./many.ts";
 import { asScenery, outdoors } from "./outdoors.ts";
 import { lamplight, Solids } from "./solids.ts";
-import { touchable, type Touchable } from "./touch.ts";
+import { touchable, touchablePlace, type Touchable } from "./touch.ts";
 
-const [MIDDLE_Z, FOUNTAIN_Z, TOWER_Z] = [-0.6, -8.6, -14.4];
+const [MIDDLE_Z, TOWER_Z] = [-0.6, -14.4];
 const SIDES = [-1, 1] as const;
 const [PAVING, PALE, WARM, COOL, BORDER] = ["#dcc8a0", "#ece0c6", "#d3a983", "#a9b8a6", "#b79f78"];
 
@@ -133,8 +134,8 @@ const bandstand = () => {
   to.tube(IRON, [0.03, 0.03, 1.1], [0.2, 1, 0.9], { sides: 5 }).slab("#fffaf0", [0.6, 0.42, 0.04], [0.2, 1.6, 0.9], { turn: [-0.4, 0, 0] }).tube("#e8604f", [0.5, 0.5, 0.42], [-0.9, 0.72, -0.4], { sides: 12 }).tube("#fffaf0", [0.51, 0.51, 0.06], [-0.9, 0.92, -0.4], { sides: 12 });
   return to.done();
 };
-interface Cart { readonly color: string; readonly sign: string; readonly wares: (to: Carving) => void }
-const cart = ({ color, sign, wares }: Cart) => {
+interface Cart { readonly id: PlaceId; readonly yaw: number; readonly color: string; readonly sign: string; readonly wares: (to: Carving) => void }
+const cart = ({ color, sign, wares }: Omit<Cart, "id" | "yaw">) => {
   const to = Carving.start();
   to.crate(color, [2.3, 0.75, 1.1], [0, 0.95, 0]).crate("#fff6e2", [2.5, 0.09, 1.25], [0, 1.36, 0]);
   for (const x of SIDES) { to.tube("#fbf6ea", [0.05, 0.05, 1.5], [x * 1.1, 2.1, 0.45], { sides: 6 }).tube("#fbf6ea", [0.05, 0.05, 1.5], [x * 1.1, 2.1, -0.45], { sides: 6 }).ring(DARK_WOOD, [0.42, 0.06], [x * 0.7, 0.44, 0.6], { sides: 14 }).ball(BRASS, [0.16, 0.16, 0.16], [x * 0.7, 0.44, 0.62], { sides: 6 }); for (let i = 0; i < 3; i++) to.slab(DARK_WOOD, [0.8, 0.05, 0.05], [x * 0.7, 0.44, 0.6], { turn: [0, 0, (i * Math.PI) / 3], bare: true }); }
@@ -143,9 +144,9 @@ const cart = ({ color, sign, wares }: Cart) => {
   wares(to.within([0, 1.41, 0]));
   return to.done();
 };
-const CARTS: readonly (Cart & { readonly at: Pair; readonly yaw: number })[] = [
-  { at: [-13.2, -10.6], yaw: -0.35, color: "#e889a8", sign: "ICES", wares: (to) => { for (const [i, one] of ["#fbd3dc", "#c9e6c4", "#8a5a43"].entries()) to.cone("#d99a5a", [0.13, 0.4, 7], [(i - 1) * 0.55, 0.24, 0.2], { turn: [Math.PI, 0, 0] }).ball(one, [0.32, 0.3, 0.32], [(i - 1) * 0.55, 0.52, 0.2], { sides: 8 }); } },
-  { at: [-40.2, -4.6], yaw: 1.2, color: "#5aa9a8", sign: "PIES", wares: (to) => { for (const x of [-0.7, 0, 0.7]) to.turned("#d99a4e", [[0.24, 0], [0.32, 0.16], [0.2, 0.28], [0, 0.32]], [x, 0, 0.12], { sides: 9 }); } },
+const CARTS: readonly Cart[] = [
+  { id: "ices", yaw: -0.35, color: "#e889a8", sign: "ICES", wares: (to) => { for (const [i, one] of ["#fbd3dc", "#c9e6c4", "#8a5a43"].entries()) to.cone("#d99a5a", [0.13, 0.4, 7], [(i - 1) * 0.55, 0.24, 0.2], { turn: [Math.PI, 0, 0] }).ball(one, [0.32, 0.3, 0.32], [(i - 1) * 0.55, 0.52, 0.2], { sides: 8 }); } },
+  { id: "pies", yaw: 1.2, color: "#5aa9a8", sign: "PIES", wares: (to) => { for (const x of [-0.7, 0, 0.7]) to.turned("#d99a4e", [[0.24, 0], [0.32, 0.16], [0.2, 0.28], [0, 0.32]], [x, 0, 0.12], { sides: 9 }); } },
 ];
 const poles: readonly Pair[] = [[-42, -11.6], [-33.4, -13], [-16.6, -13], [-8.2, -11.6]];
 const furnishings = () => {
@@ -220,10 +221,10 @@ const springy = (k: number) => 1 + 2.4 * (k - 1) ** 3 + 1.4 * (k - 1) ** 2;
 export const buildSquare = () => {
   const root = new THREE.Group();
   const [spouting, tower, stage] = [fountain(), clockTower(), bandstand()];
-  spouting.position.set(SQUARE.x, 0, FOUNTAIN_Z);
   tower.root.position.set(SQUARE.x, 0, TOWER_Z);
-  stage.position.set(-37.2, 0, -10.2); stage.rotation.y = 0.5;
-  const carts = CARTS.map(({ at: [x, z], yaw, ...one }) => { const made = cart(one); made.position.set(x, 0, z); made.rotation.y = yaw; return made; });
+  /** What can be used there. */
+  const usable = (id: PlaceId, model: THREE.Object3D, size: Triple, yaw = 0) => { const place = placeCalled(id)!; model.position.set(place.at.x, 0, place.at.z); model.rotation.y = yaw; return touchablePlace(place, model, size); };
+  const places = [usable("fountain", spouting, [6.4, 4.6, 6.4]), usable("bandstand", stage, [5.8, 5, 5.8], 0.5), ...CARTS.map(({ id, yaw, ...one }) => usable(id, cart(one), [2.6, 3.3, 1.7], yaw))];
   const balloons = Carving.start();
   for (const [i, color] of FLAG_COLORS.entries()) { const angle = i * 1.05; const [x, y, z] = [Math.sin(angle) * 0.42, 1.5 + (i % 3) * 0.34, Math.cos(angle) * 0.42]; balloons.ball(color, [0.52, 0.62, 0.52], [x, y, z], { sides: 9 }).bent("#fbf3e0", [[0, 0, 0], [x * 0.6, y * 0.55, z * 0.6], [x, y - 0.3, z]], 0.012, { segments: 4, sides: 3, bare: true }); }
   const bunch = balloons.done();
@@ -231,12 +232,12 @@ export const buildSquare = () => {
   whenDrawn(bunch, (time) => { bunch.rotation.set(Math.sin(time * roundsOf(5)) * 0.1, 0, Math.sin(time * roundsOf(3.7)) * 0.12); });
   const lamps: readonly Pair[] = [[-41.9, -8.2], [-28.9, -12.4], [-21.1, -12.4], [-8.4, -9.4], [-41.4, 8], [-9, 8]];
   const signs = SIGNPOSTS.map((_, i) => signpost(i));
-  root.add(asScenery(new THREE.Group().add(paving(), spouting, tower.root, stage, ...carts, bunch, furnishings())), manyOf(lampModel(), lamps.map(([x, z]) => placed(x, 0, z, 1, z > 0 ? Math.PI : 0))).root, poolsOfLight(lamps.map(([x, z]): Pair => [x, z + (z > 0 ? -0.6 : 0.6)])), ...signs.map(({ touch }) => touch.root));
+  root.add(asScenery(new THREE.Group().add(paving(), tower.root, bunch, furnishings())), ...places.map(({ root: place }) => place), manyOf(lampModel(), lamps.map(([x, z]) => placed(x, 0, z, 1, z > 0 ? Math.PI : 0))).root, poolsOfLight(lamps.map(([x, z]): Pair => [x, z + (z > 0 ? -0.6 : 0.6)])), ...signs.map(({ touch }) => touch.root));
   let choices: readonly Choice[] | undefined;
   return {
     root,
-    /** The signs, while they are up. */
-    get touchables(): readonly Touchable[] { return signs.filter((_, i) => choices?.[i]).map(({ touch }) => touch); },
+    /** What can be used, and the signs while they are up. */
+    get touchables(): readonly Touchable[] { return [...places, ...signs.filter((_, i) => choices?.[i]).map(({ touch }) => touch)]; },
     /** They come out of the ground, and go back when there is nothing to choose. */
     showSigns: (next: readonly Choice[] | undefined) => {
       choices = next;

@@ -15,6 +15,8 @@ steps.needsUpdate = true;
 const paint = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: steps });
 /** Its own, because a material that goes to and fro between still and bending solids is set up anew each time. */
 const paintOnJoints = paint.clone();
+/** For shadows, and of their own for the same reason. */
+const depthOnJoints = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
 /** Lit windows. They keep their colour in the dark. */
 export const lamplight = new THREE.MeshBasicMaterial({ vertexColors: true });
 
@@ -275,6 +277,7 @@ export class Solids {
       if (nearness === "near") { geometry.setDrawRange(seen, close - seen); outline.setDrawRange(close, all - close); } else { geometry.setDrawRange(0, seen); outline.setDrawRange(0, casts); }
     };
     body.castShadow = body.receiveShadow = true;
+    body.customDepthMaterial = depthOnJoints;
     let shown = geometry.drawRange;
     body.onBeforeShadow = () => { shown = { ...geometry.drawRange }; geometry.setDrawRange(0, casts); };
     body.onAfterShadow = () => geometry.setDrawRange(shown.start, shown.count);

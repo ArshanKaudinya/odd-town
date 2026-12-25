@@ -1,9 +1,10 @@
 /** The joints that every body has, and how poses move them. */
 import { Vector3 } from "three";
 import { clamp, lerp, smooth, type Vec2 } from "../../render/src/geometry.ts";
-import { CROUCH_DEPTH, type Pose } from "../../render/src/pose.ts";
+import type { Pose } from "../../render/src/pose.ts";
 import type { Look } from "../src/look.ts";
 import { ANKLE, type Anatomy } from "./anatomy.ts";
+import { legsOf } from "./legs.ts";
 import { type Joint, Puppet } from "./puppet.ts";
 import type { Tie } from "./solids.ts";
 
@@ -90,24 +91,18 @@ export const bodyFor = (look: Look, anatomy: Anatomy, isCloseUp: boolean): Weare
   let hanging: number | undefined;
   const hangs = () => (hanging ??= alive ? 0 : clamp(Math.max(...[0.06, 0.3, 0.5].map((share) => { const y = torso.at(share); return Math.atan2(torso.halfWidth(y) + 0.045 - shoulderX, shoulderY - y); })), 0, 1.1));
 
-  const leg = 2 * half;
   puppet.moves(({ seated, pose: { crouch, legs, leftArm, rightArm, elbows, headPitch, headYaw, headRoll, headScale } }) => {
-    /** Knees fold as far as the hips come down, so that feet stay where they are. */
-    const folded = Math.acos(clamp((leg - hip * CROUCH_DEPTH * crouch) / leg, 0.05, 1));
-    const reaches = thighs.map((joint, i) => {
+    const { hips: height, folded, standing, each } = legsOf(hip, { crouch, legs });
+    each.forEach(({ thigh, knee }, i) => {
       const swing = legs[i as 0 | 1];
-      const lifted = Math.max(0, -swing) * 1.15 + (swing > 1 ? 0.12 : 0);
-      const knee = folded * 2 + lifted;
-      joint.rotation.x = -swing - folded;
+      thighs[i]!.rotation.x = thigh;
       shins[i]!.rotation.x = knee;
       feet[i]!.rotation.x = -folded + clamp(swing * 0.35, -0.25, 0.2) + Math.max(0, -swing) * 0.25;
       fronts[i]!.rotation.x = -Math.max(0, swing * (swing > 1 ? 0.92 : 1) + folded * 0.8);
       fronts[i]!.position.y = -0.1 * smooth((swing - 0.5) / 0.9);
       backs[i]!.rotation.x = Math.max(0, -swing) * 0.95 + folded * 0.2 + seated * 1.3;
-      return half * (Math.cos(swing + folded) + Math.cos(swing + folded - knee));
     });
-    const standing = 1 - smooth((Math.max(...legs.map(Math.abs)) - 0.95) / 0.3);
-    hips.position.y = lerp(hip, Math.max(...reaches) + ANKLE, standing);
+    hips.position.y = height;
     const twist = clamp((legs[0] - legs[1]) * 0.1, -0.12, 0.12) * standing;
     if (chest !== hips) { hips.rotation.y = -twist * 0.6; chest.rotation.y = twist * 1.6; }
     head.rotation.set(headPitch, headYaw - (chest === hips ? 0 : twist), headRoll, "YXZ");

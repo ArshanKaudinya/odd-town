@@ -37,21 +37,28 @@ export type Making = Infer<typeof makingValidator>;
 export type LookOrder = Infer<typeof lookChangeValidator>;
 
 export const moodValidator = oneOf(MOODS);
-const deeds = [
+const wordless = [
   v.object({ do: v.literal("go"), x: v.number(), z: v.number() }),
-  v.object({ do: v.literal("act"), action: oneOf(ACTIONS), mood: moodValidator, holds: v.optional(oneOf(HOLDS)) }),
+  v.object({ do: v.literal("act"), action: oneOf(ACTIONS), mood: moodValidator }),
   v.object({ do: v.literal("meet"), other: v.string() }),
+  /** Deeds come and go, so that it is one of them is checked in `characters.ts`. */
+  v.object({ do: v.literal("deed"), deed: v.string(), other: v.optional(v.string()), always: v.optional(v.boolean()) }),
+  v.object({ do: v.literal("answer"), other: v.string(), yes: v.boolean() }),
   v.object({ do: v.literal("wear"), change: lookChangeValidator }),
   v.object({ do: v.literal("vote"), choice: v.number() }),
   v.object({ do: v.literal("rest") }),
 ] as const;
 /** What people have their character do without a word of their own in it. */
-export const wordlessOrderValidator = v.union(...deeds, v.object({ do: v.literal("build"), change: v.object(houseChangeFields) }));
+export const wordlessOrderValidator = v.union(...wordless, v.object({ do: v.literal("build"), change: v.object(houseChangeFields) }));
 export type WordlessOrder = Infer<typeof wordlessOrderValidator>;
-const orderValidator = v.union(...deeds, v.object({ do: v.literal("build"), change: v.object({ ...houseChangeFields, sign: v.optional(v.string()) }) }), v.object({ do: v.literal("say"), text: v.string(), mood: moodValidator }));
+/** Those with words in them, which somebody has judged. */
+export const wordedOrderValidator = v.union(
+  v.object({ do: v.literal("say"), text: v.string(), mood: moodValidator }), v.object({ do: v.literal("build"), change: v.object({ sign: v.string() }) }),
+  v.object({ do: v.literal("talk"), other: v.string(), text: v.string(), mood: moodValidator, reply: v.string(), feels: moodValidator, warmth: v.number() }),
+);
 
 const reelColor = oneOf(COLOR_NAMES);
-/** Rows from the first release of the town, when people looked like characters of a reel and houses had two named colours. They stay as they are, and `town/src/stored.ts` reads both. */
+/** Rows from earlier releases: people looked like characters of a reel, houses had two named colours, and what somebody held was part of an order. They stay as they are, and `town/src/stored.ts` reads both. */
 const LEGACY = {
   resident: v.object({
     id: v.string(), name: v.string(), job: v.string(), voice: v.string(), house: v.object({ wall: reelColor, roof: reelColor, sign: v.string() }),
@@ -62,6 +69,7 @@ const LEGACY = {
     }),
   }),
   go: v.object({ do: v.literal("go"), x: v.number() }),
+  act: v.object({ do: v.literal("act"), action: oneOf(ACTIONS), mood: moodValidator, holds: oneOf(HOLDS) }),
   wear: v.object({ do: v.literal("wear"), hat: oneOf(reels.HATS), outfit: oneOf(OUTFITS), top: reelColor }),
   /** Nobody wrote down whose idea it was, and it had to wait its turn before it was stored. */
   idea: v.object({ kind: v.literal("idea"), draft: v.string(), x: v.number(), until: v.number() }),
@@ -72,17 +80,26 @@ const residentValidator = v.object({
   home: v.string(), work: v.string(), want: v.string(), known: v.string(), wakes: v.number(), sleeps: v.number(),
   look: v.object({ id: v.string(), ...lookFields }),
 });
+const choiceValidator = v.object({ label: v.string(), means: v.string() });
+const taskPlanFields = { label: v.string(), deeds: v.array(v.string()), done: v.string() };
+/** A chapter that is ready for the square. How many deeds its task takes is only known once it is played. */
+export const writtenChapterValidator = v.object({
+  saga: v.string(), title: v.string(), number: v.number(), of: v.number(), heading: v.string(), draft: v.string(), question: v.string(), choices: v.array(choiceValidator),
+  task: v.optional(v.object(taskPlanFields)), thanks: v.optional(v.array(v.string())),
+});
+export type WrittenChapter = Infer<typeof writtenChapterValidator>;
 /** The id of a chapter is that of its event. */
 const chapterValidator = v.object({
   saga: v.string(), sagaTitle: v.string(), number: v.number(), of: v.number(), heading: v.string(), draft: v.string(),
-  question: v.string(), choices: v.array(v.object({ label: v.string(), means: v.string() })), closes: v.number(),
+  question: v.string(), choices: v.array(choiceValidator), closes: v.number(),
+  task: v.optional(v.object({ ...taskPlanFields, goal: v.number() })), thanks: v.optional(v.array(v.string())),
 });
 /** What was done to the town. Drafts are kept as text, and read and checked again by every device. */
 export const doneValidator = v.union(
   v.object({ kind: v.literal("idea"), draft: v.string(), x: v.number(), by: v.string() }), LEGACY.idea,
   v.object({ kind: v.literal("arrival"), resident: v.union(residentValidator, LEGACY.resident) }),
   v.object({ kind: v.literal("departure"), who: v.string() }),
-  v.object({ kind: v.literal("order"), who: v.string(), order: v.union(orderValidator, LEGACY.go, LEGACY.wear) }),
+  v.object({ kind: v.literal("order"), who: v.string(), order: v.union(wordlessOrderValidator, wordedOrderValidator, LEGACY.go, LEGACY.act, LEGACY.wear) }),
   v.object({ kind: v.literal("chapter"), chapter: chapterValidator }),
 );
 export type Done = Infer<typeof doneValidator>;

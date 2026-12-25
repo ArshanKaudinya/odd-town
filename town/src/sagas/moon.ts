@@ -1,7 +1,7 @@
 /** The moon hands in her notice, because from up there she can see everybody go in to supper. */
 import { feel, warm } from "../scenes/arc.ts";
 import type { Saga } from "./saga.ts";
-import { act, all, arrive, built, burst, change, chapter, choice, disc, ending, move, paint, prop, readyMade, say, sky, solid, wear, weather, type Newcomer } from "./writing.ts";
+import { act, all, arrive, built, burst, change, chapter, choice, disc, ending, move, paint, prop, readyMade, say, sky, solid, task, wear, weather, type Newcomer } from "./writing.ts";
 
 const MOONFACE = built("moonface", [disc("cream", [1.6, 1.6, 0.5], [0, 0, 0]), ...([[-0.45, 1.1, 0.3], [0.5, 1.15, 0.2], [0.55, 0.3, 0.26], [-0.5, 0.25, 0.16]] as const).map(([x, y, size]) => disc("tan", [size, size, 0.04], [x, y, 0.26]))]);
 const MOON: Newcomer = { id: "the-moon", species: "thing", madeOf: "moonface", height: 1.3, paint: { skin: "cream", top: "cream", legs: "light-grey" }, eyes: "sleepy" };
@@ -30,6 +30,7 @@ export const MOON_SAGA: Saga = {
   id: "moon", title: "The moon takes a room", opening: "lands", chapters: {
     lands: chapter({
       heading: "The moon comes down", told: "the moon handed in her notice and asked Agnes what supper was",
+      task: task("{goal} hands have to show the moon round before it gets dark", ["wave", "handshake", "high-five", "hug"], "The moon knows everybody by name, and gets most of them right."),
       whispers: ["the moon has left the sky over money", "the moon was only ever lodging up there", "there are two moons and this is the rude one"],
       cast: ["stoop", "agnes"], newcomers: [MOON], things: [MOONFACE], feelings: warm("agnes", "the-moon"),
       steps: [
@@ -50,6 +51,7 @@ export const MOON_SAGA: Saga = {
 
     bakery: chapter({
       heading: "She rose overnight", told: "the moon slept beside the sourdough and had risen to four metres by morning",
+      task: task("{goal} star jumps have to shake the crumbs off the moon", ["star-jump", "bounce", "twist", "spin"], "The moon is back to three metres and only a little floury."),
       whispers: ["Odile has baked the moon", "the moon was undercooked and had to go back in", "the bakery is now a planet"],
       cast: ["odile", "gus"], newcomers: [MOON], things: [MOONFACE, MOON_BUN], feelings: [feel("odile", "the-moon", 2)],
       steps: [
@@ -65,6 +67,7 @@ export const MOON_SAGA: Saga = {
 
     bertrand: chapter({
       heading: "Two cold lights", told: "the moon told Bertrand he was practically a stove and he went pink",
+      task: task("{goal} hugs have to warm the square, now that two cold things live on it", ["hug", "campfire", "waltz"], "Bertrand and the moon have both stopped humming in the cold."),
       whispers: ["Bertrand and the moon are engaged", "Bertrand has swallowed the moon and it shows", "the café is only open at full moon"],
       cast: ["bertrand", "nell"], newcomers: [MOON], things: [MOONFACE], feelings: warm("bertrand", "the-moon"),
       steps: [
@@ -81,6 +84,7 @@ export const MOON_SAGA: Saga = {
 
     lamp: chapter({
       heading: "A sensible job", told: "Gus screwed the moon to a lamp post and Dot charged for the light",
+      task: task("{goal} evening songs will let the moon know when her shift ends", ["sing", "serenade", "air-guitar"], "The moon clocks off on time and hums the last one on the way in."),
       whispers: ["the moon now takes coins", "the moon is held on with chewing gum", "Gus has the sun in his shed as a spare"],
       cast: ["gus", "dot", "stoop"], newcomers: [MOON], things: [MOONFACE, TALL_LAMP], feelings: [feel("the-moon", "gus", -1), feel("dot", "the-moon", 1)],
       steps: [
@@ -96,6 +100,7 @@ export const MOON_SAGA: Saga = {
 
     tide: chapter({
       heading: "The tide wants a word", told: "the tide walked up the street asking which door was the moon's",
+      task: task("{goal} dry places have to be found before the tide sits down", ["handstand", "rest", "tiptoe", "bounce"], "Nobody has wet feet except those who wanted them."),
       whispers: ["the sea has moved in with a suitcase", "the tide owes the moon a great deal of money", "Ivo is hiding on a roof and says it is a mast"],
       cast: ["ivo", "dot"], newcomers: [TIDE, MOON], things: [MOONFACE], feelings: [feel("ivo", "the-tide", -1), ...warm("the-tide", "the-moon")],
       steps: [
@@ -114,6 +119,7 @@ export const MOON_SAGA: Saga = {
 
     vacancy: chapter({
       heading: "Wanted: one moon", told: "Dot held auditions for a new moon and the mayor came as one",
+      task: task("{goal} people have to stand in for the moon until there is one", ["stargaze", "yoga", "spin", "photo"], "The gap in the sky has been filled with neighbours, one after another."),
       whispers: ["Kevin came second, behind a lamp", "the job comes with a car and no floor", "the last moon was let go for being late"],
       cast: ["dot", "kevin", "mayor"], things: [readyMade("poster", "board", "navy", "MOON WANTED")], feelings: [feel("kevin", "dot", 1), feel("mayor", "dot", 1)],
       steps: [
@@ -131,6 +137,7 @@ export const MOON_SAGA: Saga = {
 
     supper: chapter({
       heading: "The moon's first supper", told: "the moon and the tide came to supper and Ivo held the tide's cup",
+      task: task("{goal} jokes have to be laughed at so that the moon stays for pudding", ["laugh", "clap", "cheer", "tickle"], "The moon has laughed, and the whole street was lit up by it."),
       whispers: ["the tide drank the soup, the tea and the pond", "the moon ate the table", "Ivo and the sea are now cousins"],
       cast: ["odile", "agnes", "ivo"], newcomers: [MOON, TIDE], things: [SUPPER_TABLE, MOONFACE], feelings: [...warm("ivo", "the-tide"), feel("the-moon", "odile", 2)],
       steps: [
@@ -149,6 +156,7 @@ export const MOON_SAGA: Saga = {
 
     plum: chapter({
       heading: "Mayor Plum goes up", told: "the mayor was the moon for one night and read out a speech of forty pages",
+      task: task("{goal} yawns will tell the mayor that it is bedtime", ["yawn", "sleep", "sulk"], "The mayor has skipped to the last page of his speech."),
       whispers: ["the mayor is stuck up there and it is his hat", "the mayor has been made of cheese all along", "the stars have asked to be moved"],
       cast: ["gus", "mayor", "nell"], newcomers: [MOON], things: [MOONFACE], feelings: [feel("gus", "mayor", -1), feel("the-moon", "mayor", 1)],
       steps: [

@@ -3,8 +3,11 @@ import { test } from "node:test";
 import type { Pose } from "../../render/src/pose.ts";
 import type { Thing } from "../../render/src/story-spec.ts";
 import { HOUR } from "../src/clock.ts";
+import { DEEDS } from "../src/deeds.ts";
 import { createHistory } from "../src/history.ts";
+import { lifeOf } from "../src/lives.ts";
 import { lookFrom } from "../src/look.ts";
+import { RESIDENTS, type Resident } from "../src/residents.ts";
 import { BURSTS, cuesOf, GAITS, lengthOf, WAYS, WEATHERS, type Step } from "../src/script.ts";
 import { LENGTH, plotX, STRIDE } from "../src/street.ts";
 import { everybodyIn, openTown, runTown, scenesAt, type Scene, type TownState } from "../src/town.ts";
@@ -197,4 +200,36 @@ test("the camera goes to one's own idea at once, and stays until it is over", ()
   const [others, director] = [[scene, { ...scene, id: "second", x: 50, by: "you", byViewer: true }], createDirector(false)];
   assert.notEqual(director.choose(others, START + 1, "me")?.id, "own");
   for (let into = 2; into < 40; into += 0.5) assert.equal(director.choose([...others, own], START + into, "me")?.id, "own");
+});
+test("every deed can be watched until everybody has gone their way again", () => {
+  const at = 13.2 * HOUR;
+  const bea: Resident = { ...RESIDENTS[1]!, id: "bea", name: "Bea", look: { ...RESIDENTS[1]!.look, id: "bea" }, home: "plot-1-3", work: "plot-1-3" };
+  const begun = runTown(openTown(), at + 90, [{ id: "in", at, kind: "arrival", resident: bea }]);
+  const rich: TownState = { ...begun, lives: { bea: { ...lifeOf(begun, "bea"), coins: 50 } } };
+  for (const { id, needs } of DEEDS) {
+    let town = runTown(rich, at + 91.5, [{ id: "told", at: at + 91, kind: "order", who: "bea", order: { do: "deed", deed: id, always: false, ...(needs === "somebody" && { other: "gus" }) } }]);
+    const { until } = town.log.find((scene) => scene.id === "told")!;
+    /** The page only ever has the town as it is at that moment. */
+    for (let time = town.time; time < until + 4; time += 0.4) {
+      town = runTown(town, time, []);
+      const { people } = seen(town, time);
+      for (const { id: who, pose } of people) assert.ok(Object.values(pose).flat().every((one) => typeof one !== "number" || Number.isFinite(one)), `${id}: ${who} is nowhere after ${time - until} s`);
+      assert.equal(new Set(people.map(({ id: who }) => who)).size, people.length, `${id}: somebody is there twice`);
+    }
+  }
+});
+test("nobody is in two places on an ordinary evening", () => {
+  let town = runTown(openTown(), 17 * HOUR, []);
+  for (let time = town.time; time < 23 * HOUR; time += 11) {
+    town = runTown(town, time, []);
+    const changed = new Set(town.log.filter(({ until }) => until + 4 > time).flatMap(({ script }) => script.steps.flatMap((step) => (step.kind === "change" ? [step.who] : []))));
+    const seenNow = seen(town, time).people.map(({ id }) => id).filter((id) => !changed.has(id));
+    assert.equal(new Set(seenNow).size, seenNow.length, `at ${time}: ${seenNow.filter((id, i) => seenNow.indexOf(id) !== i).join()}`);
+  }
+});
+test("what was left behind makes room for whatever is played there next, and comes back", () => {
+  const { town, scene } = playedAs([{ kind: "say", who: "kevin", text: "Mind the cake.", mood: "happy" }]);
+  const littered: TownState = { ...town, relics: [{ thing: CAKE, x: scene.x, since: scene.from - 60, scene: "before" }] };
+  const isThere = (time: number) => seen(littered, time).things.some(({ key }) => key.startsWith("relic-before"));
+  assert.deepEqual([scene.from - 30, scene.from + 0.5, scene.until + 30].map(isThere), [true, false, true]);
 });

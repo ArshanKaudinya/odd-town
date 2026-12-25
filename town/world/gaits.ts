@@ -83,6 +83,7 @@ export const DROP_LANDS = 0.52;
 
 /** Turns a body about its middle and leaves the middle where it is. */
 export const tumbled = (pose: Pose, { angle, height }: NonNullable<Carried["spin"]>): Pose => {
-  const [back, down] = [Math.sin(angle) * height, (1 - Math.cos(angle)) * height];
-  return { ...pose, lean: pose.lean + angle, x: pose.x - Math.sin(pose.yaw) * back, z: pose.z - Math.cos(pose.yaw) * back, y: pose.y + down };
+  const [before, after] = [pose.lean, pose.lean + angle];
+  const [back, down] = [(Math.sin(after) - Math.sin(before)) * height, (Math.cos(before) - Math.cos(after)) * height];
+  return { ...pose, lean: after, x: pose.x - Math.sin(pose.yaw) * back, z: pose.z - Math.cos(pose.yaw) * back, y: pose.y + down };
 };

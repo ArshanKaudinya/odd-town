@@ -1,11 +1,13 @@
 /** What everybody would do with a day if nothing happened to them. */
-import type { Action, Mood } from "../../render/src/story-spec.ts";
+import type { Action, Mood, Thing } from "../../render/src/story-spec.ts";
 import { chanceFor, type Chance } from "./chance.ts";
 import { DAY, HOUR, MINUTE } from "./clock.ts";
+import type { AnyMove, MoveName } from "./moves.ts";
+import { clearOf, PLACES, type PlaceId } from "./places.ts";
 import type { Resident } from "./residents.ts";
-import { doorOf, FRONT, isOnSquare, LENGTH, onGround, SQUARE, workspotOf, type Spot } from "./street.ts";
+import { doorOf, FRONT, isOnSquare, LENGTH, onGround, SQUARE, stretchAt, workspotOf, type Spot } from "./street.ts";
 
-export interface Pastime { readonly action: Action; readonly mood: Mood; /** What it looks like from outside, as it follows their name. */ readonly told: string; readonly holds?: string }
+export interface Pastime { readonly action: Action; readonly mood: Mood; /** What it looks like from outside, as it follows their name. */ readonly told: string; readonly holds?: string | Thing; /** Done over and over instead of `action`. */ readonly move?: AnyMove }
 export interface Stay { /** When they are there. They set out early enough. */ readonly from: number; readonly spot: Spot; readonly pastime: Pastime }
 
 const ASLEEP: Pastime = { action: "sleep", mood: "tired", told: "is asleep" };
@@ -29,17 +31,51 @@ const PASTIMES: Record<string, readonly Pastime[]> = {
   lorna: [doing("look-up", "happy", "is waving at one particular star"), doing("stand", "calm", "is standing like a local"), doing("nod", "worried", "is learning how doors work here")],
 };
 
+const moving = (move: MoveName, mood: Mood, told: string): Pastime => ({ action: "stand", mood, told, move });
+/** What anybody might be at between two other things. */
+const PASSING: readonly Pastime[] = [
+  doing("look-up", "calm", "is looking at a cloud that looks back"), doing("wave", "happy", "is waving at the wrong person"), doing("nod", "calm", "is agreeing with a lamp post"), doing("think", "calm", "has forgotten why they came out"), doing("look-down", "sly", "is stepping over the cracks"),
+  moving("stretch", "calm", "is stretching for no reason"), moving("yawn", "tired", "is yawning"), moving("sing", "happy", "is humming loudly"), moving("peer", "sly", "is having a closer look"), moving("sneeze", "worried", "is about to sneeze"), moving("spin", "delighted", "is trying a turn when nobody looks"), moving("flex", "proud", "is checking their arms"),
+];
+/** What people who come by do with the things that stand about. */
+const AT_PLACES: Readonly<Record<PlaceId, Pastime>> = {
+  "cash-machine": moving("knock", "worried", "is asking the cash machine to be reasonable"), "letter-box": moving("read", "shocked", "is reading a letter that is not theirs"), "lemonade": moving("drink", "happy", "is having a lemonade"), "ices": moving("eat-up", "delighted", "is having an ice"), "pies": moving("eat-up", "happy", "is on their second pie"),
+  "flowers": moving("peer", "happy", "is smelling the flowers one by one"), "fountain": moving("throw", "happy", "is throwing a coin and wishing"), "bandstand": moving("strum", "proud", "is playing to an empty square"), "ring": moving("karate", "proud", "is fighting nobody and winning"), "trampoline": moving("bounce", "delighted", "is on the trampoline"),
+  "dance-floor": moving("twist", "delighted", "has the dance floor to themselves"), "campfire": doing("sit", "happy", "is keeping the fire company"), "pond": moving("fish", "calm", "is fishing for something"), "telescope": moving("peer", "shocked", "has seen something out there"), "chess": doing("think", "calm", "is losing at chess against themselves"),
+  "photo-board": doing("present", "proud", "is waiting for somebody with a camera"), "bench": doing("sit", "calm", "is sitting and seeing how it goes"),
+};
 const NEWCOMER: readonly Pastime[] = [doing("look-up", "happy", "is getting to know the street"), doing("wave", "delighted", "is greeting everybody twice"), doing("think", "calm", "is deciding which door is theirs")];
 
 const STAND = workspotOf("stand");
 /** Nobody lingers in front of Dot's stand, where they would hide her. */
 const besideStand = (x: number) => (Math.abs(x - STAND.x) < 1.7 ? STAND.x + (x < STAND.x ? -1.7 : 1.7) : x);
 /** Most stay on the pavement, and some stand about further out. On the square, they are all over the place. */
-const outside = (chance: Chance, near: number): Spot => (isOnSquare(near)
-  ? onGround(near + chance.between(-13, 13), chance.between(-5, 5))
-  : onGround(besideStand(near + chance.between(-7, 7)), chance.roll() < 0.6 ? chance.between(-1.9, -0.7) : chance.between(0.8, 4.5)));
+const outside = (chance: Chance, near: number): Spot => {
+  if (isOnSquare(near)) return onGround(near + chance.between(-13, 13), chance.between(-5, 5));
+  const x = besideStand(near + chance.between(-7, 7));
+  return onGround(x, chance.roll() < 0.6 ? chance.between(-1.9, -0.7) : Math.min(clearOf(x), chance.between(0.8, 4.5)));
+};
 const hours = (hour: number) => hour * HOUR;
+/** Nobody stands still for long. They stroll from one spot to the next around where they went. */
+const [STROLLS, NEARBY] = [[24, 85], 24] as const;
+const strolling = (id: string, chance: Chance, near: number, from: number, until: number): Stay[] => {
+  const own = (Object.hasOwn(PASTIMES, id) && PASTIMES[id]) || NEWCOMER;
+  const places = PLACES.filter(({ spot }) => Math.abs(spot.x - near) < NEARBY && isOnSquare(spot.x) === isOnSquare(near) && stretchAt(spot.x) === stretchAt(near));
+  const stays: Stay[] = [];
+  for (let at = from; at < until; at += chance.between(...STROLLS)) {
+    const place = places.length && chance.roll() < 0.3 ? chance.pick(places) : undefined;
+    const beside = chance.between(-0.5, 0.5);
+    stays.push(place ? { from: at, spot: onGround(place.spot.x + beside, place.spot.z), pastime: AT_PLACES[place.id] } : { from: at, spot: outside(chance, near), pastime: chance.pick(chance.roll() < 0.6 ? own : PASSING) });
+  }
+  return stays;
+};
 
+/** Puts off whatever they could not have walked to by then. */
+const withinReach = (stays: readonly Stay[]): readonly Stay[] => {
+  let before: Stay | undefined;
+  return stays.map((stay) => (before = before ? { ...stay, from: Math.max(stay.from, before.from + walkingSeconds(before.spot, stay.spot) + LOOKS_ROUND) } : stay));
+};
+const LOOKS_ROUND = 4;
 /** From one midnight to the next. Whoever goes to bed late is still up when the day begins. */
 export const routineOf = (resident: Resident, day: number): readonly Stay[] => {
   const { id, home, work, wakes, sleeps } = resident;
@@ -55,8 +91,9 @@ export const routineOf = (resident: Resident, day: number): readonly Stay[] => {
     if (goesOut) {
       /** Most time outside is spent near home. The rest is spent on Main Street and the square, where everybody meets. */
       const near = work === "stand" ? desk.x : chance.pick([desk.x, desk.x, indoors.x, chance.between(3, LENGTH - 3), SQUARE.x]);
-      stays.push({ from: at, spot: work === "stand" ? { ...desk, x: desk.x + chance.between(-0.5, 0.5) } : outside(chance, near), pastime: chance.pick((Object.hasOwn(PASTIMES, id) && PASTIMES[id]) || NEWCOMER) });
-      at += chance.between(8, 22) * MINUTE;
+      const until = at + chance.between(8, 22) * MINUTE;
+      stays.push(...(work === "stand" ? [{ from: at, spot: { ...desk, x: desk.x + chance.between(-0.5, 0.5) }, pastime: chance.pick(PASTIMES[id] ?? NEWCOMER) }] : strolling(id, chance, near, at, until)));
+      at = until;
     } else {
       const working = at < start + hours(18);
       stays.push({ from: at, spot: working ? desk : indoors, pastime: working ? AT_WORK : AT_HOME });
@@ -64,7 +101,7 @@ export const routineOf = (resident: Resident, day: number): readonly Stay[] => {
     }
   }
   if (sleeps <= 24) stays.push({ from: bed, spot: indoors, pastime: ASLEEP });
-  return stays;
+  return withinReach(stays);
 };
 export const isAsleep = ({ pastime }: Pick<Stay, "pastime">) => pastime === ASLEEP;
 

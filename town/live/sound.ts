@@ -2,9 +2,12 @@
 import type { Mood } from "../../render/src/story-spec.ts";
 import { chanceFor } from "../src/chance.ts";
 import { hourOf } from "../src/clock.ts";
-import type { Step, Weather } from "../src/script.ts";
-import type { Scene } from "../src/town.ts";
+import type { MoveName } from "../src/moves.ts";
+import { moveOf } from "../src/movements.ts";
+import type { PlaceId } from "../src/places.ts";
+import { GETS_THERE, secondsOf, type Step, type Weather } from "../src/script.ts";
 import { cuesIn } from "../world/acting.ts";
+import type { Drawn } from "../world/world.ts";
 
 const SYLLABLE = 0.115;
 const BEAT = 0.42;
@@ -12,15 +15,33 @@ type Harmony = readonly (readonly [number, number, number])[];
 const HARMONIES: Record<"easy" | "sly" | "tense" | "night", Harmony> = {
   easy: [[0, 4, 7], [5, 9, 12], [2, 5, 9], [7, 11, 14]], sly: [[0, 3, 7], [1, 5, 8], [0, 3, 7], [-1, 2, 7]], tense: [[0, 3, 6], [1, 4, 7], [0, 3, 6], [-1, 2, 5]], night: [[0, 3, 7], [-4, 0, 3], [3, 7, 10], [-2, 2, 5]],
 };
+/** Seconds until it is all there, and until it is gone. */
+const [COMES_IN, GOES_OUT] = [2, 0.25];
+const LEVELS = { all: 1, street: 1, band: 0.28, underSpeech: 0.14 } as const;
+/** How much of the street is still heard from high up. */
+const FROM_HIGH_UP = 0.2;
+/** Somebody who talks nearby, next to whoever it is about. */
+const NEARBY = 0.3;
+/** Only so far into something is it still worth starting its noise. */
+const TOO_LATE = 0.4;
+/** The tune rests after so many beats, for as long as `RESTS`. */
+const [PLAYS, RESTS] = [128, 48];
 const FEELS: Partial<Record<Mood, keyof typeof HARMONIES>> = { sly: "sly", worried: "sly", angry: "tense", scared: "tense", shocked: "tense", sad: "night", tired: "night" };
 
 export const createSound = () => {
   let speaker: AudioContext | undefined;
   let out: GainNode;
   let band: GainNode;
+  let door: GainNode;
   let hiss: AudioBuffer;
   let air: { readonly filter: BiquadFilterNode; readonly gain: GainNode };
-  const played = new Set<string>();
+  let isWanted = false;
+  let started = "";
+  let talking: ReadonlySet<string> = new Set();
+  const listeners = new Set<() => void>();
+  const tell = () => listeners.forEach((listener) => listener());
+  const isOn = () => isWanted && speaker?.state === "running";
+  const swing = (gain: AudioParam, to: number, seconds: number) => { const now = speaker!.currentTime; gain.cancelScheduledValues(now); gain.setValueAtTime(gain.value, now); gain.linearRampToValueAtTime(to, now + seconds); };
   let nextBeat = 0;
   let beat = 0;
 
@@ -45,7 +66,7 @@ export const createSound = () => {
   const chime = (at: number, notes: readonly number[], apart: number) => notes.forEach((f, i) => tone(out, at + i * apart, 0.45, f, f, 0.12, "triangle"));
   const steps = (at: number, count: number, apart: number, loudness = 0.14) => { for (let i = 0; i < count; i++) tone(out, at + i * apart, 0.07, 300, 150, loudness); };
   /** One voice a person: how high it is and how it is shaped never change. */
-  const babble = (who: string, text: string, mood: Mood, at: number) => {
+  const babble = (who: string, text: string, mood: Mood, at: number, loudness = 1) => {
     const own = chanceFor("voice", who);
     const [pitch, first, second] = [own.between(120, 330), own.between(420, 760), own.between(1100, 2300)];
     const said = chanceFor(text);
@@ -60,13 +81,42 @@ export const createSound = () => {
       wave.frequency.setValueAtTime(f, start);
       wave.frequency.linearRampToValueAtTime(f * said.between(0.9, 1.08), start + SYLLABLE);
       gain.gain.setValueAtTime(0, start);
-      gain.gain.linearRampToValueAtTime(0.34, start + 0.02);
+      gain.gain.linearRampToValueAtTime(0.34 * loudness, start + 0.02);
       gain.gain.linearRampToValueAtTime(0, start + SYLLABLE * 0.94);
       wave.connect(one).connect(gain); wave.connect(two).connect(gain); gain.connect(out);
       wave.start(start); wave.stop(start + SYLLABLE);
     }
   };
+  const whoosh = (at: number, seconds = 0.26, loudness = 0.3) => { breath(at, seconds, loudness, 700); breath(at + seconds * 0.4, seconds * 0.6, loudness, 1700); };
+  const thump = (at: number, loudness = 0.5) => { tone(out, at, 0.17, 170, 50, loudness); breath(at, 0.05, loudness * 0.6, 1500); };
+  const slap = (at: number) => { breath(at, 0.07, 0.55, 2400); breath(at, 0.03, 0.4, 5200); };
+  const boing = (at: number) => { tone(out, at, 0.13, 150, 420, 0.24); tone(out, at + 0.12, 0.3, 400, 210, 0.16); };
+  const splash = (at: number) => { breath(at, 0.55, 0.36, 1300); for (const [after, high] of [[0.12, 520], [0.24, 760], [0.33, 610]] as const) tone(out, at + after, 0.09, high, high * 1.7, 0.09); };
+  const coins = (at: number) => chime(at, [1568, 2093, 1760, 2349], 0.06);
+  const clink = (at: number) => { for (const high of [2637, 3951]) tone(out, at, 0.4, high, high, 0.05); };
+  const bell = (at: number) => { for (const after of [0, 0.24]) for (const [high, loudness] of [[740, 0.16], [2040, 0.07], [3990, 0.03]] as const) tone(out, at + after, 1.3, high, high, loudness, "sine", 0.002); };
+  const shutter = (at: number) => { breath(at, 0.03, 0.4, 4200); breath(at + 0.09, 0.05, 0.3, 2600); };
+  const tap = (at: number) => tone(out, at, 0.06, 420, 210, 0.3);
+  /** What a movement sounds like each time, and when within it that is, from 0 to 1. */
+  const MOVES: Partial<Record<MoveName, readonly [noise: (at: number) => void, ...when: number[]]>> = {
+    punch: [thump, 0.42], uppercut: [thump, 0.47], kick: [thump, 0.45], karate: [whoosh, 0.12, 0.33, 0.62], block: [whoosh, 0.18], dodge: [whoosh, 0.15], "high-five": [slap, 0.42], facepalm: [slap, 0.26], spin: [whoosh, 0.1], backflip: [whoosh, 0.3], cartwheel: [whoosh, 0.2],
+    "star-jump": [tap, 0.02, 0.4], stomp: [thump, 0.47], tantrum: [tap, 0.02, 0.5], faint: [thump, 0.72], sneeze: [(at) => { breath(at, 0.28, 0.45, 2100); tone(out, at, 0.2, 520, 180, 0.12, "triangle"); }, 0.48], bounce: [boing, 0.03], knock: [tap, 0.28, 0.46, 0.64], hammer: [tap, 0.34],
+    drum: [tap, 0.02, 0.5], strum: [(at) => chime(at, [330, 415, 494, 659], 0.025), 0.1, 0.55], sing: [(at) => chime(at, [523, 659, 587], 0.3), 0.1], throw: [whoosh, 0.42], juggle: [tap, 0.02, 0.5], drink: [(at) => { for (const after of [0, 0.22, 0.44]) tone(out, at + after, 0.1, 190, 330, 0.16); }, 0.35], toast: [clink, 0.38], row: [splash, 0.3], fish: [splash, 0.45], dig: [(at) => breath(at, 0.2, 0.3, 1900), 0.24],
+  };
+  /** What is heard of a place when something begins there. */
+  const PLACES: Partial<Record<PlaceId, (at: number) => void>> = {
+    ring: bell, "cash-machine": (at) => { for (const after of [0, 0.16, 0.32]) tone(out, at + after, 0.08, 1180, 1180, 0.08, "square"); for (let i = 0; i < 6; i++) breath(at + 0.65 + i * 0.07, 0.05, 0.22, 2800); coins(at + 1.15); }, "letter-box": (at) => { tap(at); thump(at + 0.2, 0.2); },
+    lemonade: clink, ices: (at) => chime(at, [1047, 880, 784, 1047], 0.16), fountain: splash, pond: splash, trampoline: boing, "photo-board": (at) => { shutter(at); shutter(at + 0.7); }, campfire: (at) => { for (const after of [0, 0.13, 0.19, 0.42, 0.61]) breath(at + after, 0.03, 0.3, 3600); }, telescope: clink,
+  };
+  const perform = (step: Extract<Step, { kind: "perform" }>, at: number) => {
+    const { id, seconds } = moveOf(step.move);
+    const [noise, ...when] = MOVES[id as MoveName] ?? [];
+    const begins = step.with === undefined ? 0 : GETS_THERE;
+    if (noise) for (let nth = 0; nth < step.times; nth++) for (const share of when) { const after = begins + (nth + share) * seconds; if (after < secondsOf(step)) noise(at + after); }
+  };
   const NOISES: Record<string, (at: number) => void> = {
+    throw: (at) => { whoosh(at + 0.45); thump(at + 1.1, 0.25); }, give: (at) => tone(out, at + 0.8, 0.12, 440, 660, 0.12, "triangle"),
+    brawl: (at) => { breath(at, 3, 0.2, 220); for (const [after, loudness] of [[0.15, 0.3], [0.5, 0.45], [0.72, 0.25], [1.15, 0.5], [1.6, 0.3], [1.85, 0.45], [2.4, 0.3], [2.75, 0.55]] as const) thump(at + after, loudness); slap(at + 0.95); boing(at + 2.1); },
     "drop-in": (at) => { tone(out, at + 0.3, 0.32, 150, 48, 0.6); breath(at + 0.3, 0.16, 0.35, 500); }, "pop-in": (at) => tone(out, at + 0.3, 0.12, 380, 980, 0.24), "slide-in": (at) => breath(at, 0.4, 0.2, 900),
     "fly-away": (at) => { breath(at + 0.3, 0.8, 0.22, 1200); tone(out, at + 0.3, 0.8, 240, 900, 0.12); }, vanish: (at) => tone(out, at + 0.3, 0.2, 900, 300, 0.2), break: (at) => { breath(at + 0.35, 0.5, 0.5, 3000); for (const f of [2300, 3170, 4090]) tone(out, at + 0.35, 0.5, f, f, 0.05); },
     "tip-over": (at) => tone(out, at + 0.7, 0.3, 130, 50, 0.5), "fall-off": (at) => tone(out, at + 0.7, 0.3, 160, 60, 0.45), grow: (at) => tone(out, at + 0.3, 0.35, 200, 720, 0.24), shrink: (at) => tone(out, at + 0.3, 0.2, 800, 380, 0.2), change: (at) => tone(out, at, 0.35, 220, 760, 0.24),
@@ -75,8 +125,8 @@ export const createSound = () => {
     "move-walk": (at) => steps(at, 5, 0.26), "move-run": (at) => steps(at, 9, 0.14), "move-sneak": (at) => steps(at, 4, 0.36, 0.05), "move-hop": (at) => { for (let i = 0; i < 4; i++) tone(out, at + i * 0.36, 0.2, 180, 420, 0.16); }, "move-fly": (at) => breath(at, 1.4, 0.24, 800), "move-roll": (at) => tone(out, at, 1.3, 90, 140, 0.24),
     "burst-hearts": (at) => chime(at, [659, 880], 0.12), "burst-stars": (at) => chime(at, [1047, 1319, 1568], 0.06), "burst-confetti": (at) => { tone(out, at, 0.12, 300, 900, 0.3); breath(at, 0.4, 0.25, 4000); }, "burst-smoke": (at) => breath(at, 0.6, 0.35, 400), "burst-poof": (at) => breath(at, 0.35, 0.4, 700),
     "burst-notes": (at) => chime(at, [523, 587, 659, 523], 0.14), "burst-fireworks": (at) => { for (const [after, high] of [[0, 1], [0.35, 1.2], [0.7, 0.9]] as const) { tone(out, at + after, 0.3, 400 * high, 1500 * high, 0.06); tone(out, at + after + 0.3, 0.5, 120, 40, 0.6); breath(at + after + 0.3, 0.7, 0.4, 2400 * high); } },
-    "burst-sparks": (at) => { for (let i = 0; i < 6; i++) breath(at + i * 0.06, 0.05, 0.3, 5000); }, "burst-splash": (at) => breath(at, 0.6, 0.45, 1400), "burst-question": (at) => tone(out, at, 0.35, 330, 660, 0.2, "triangle"), "burst-exclamation": (at) => tone(out, at, 0.16, 880, 880, 0.24, "square"),
-    "burst-anger": (at) => tone(out, at, 0.4, 130, 90, 0.35, "sawtooth"), "burst-zzz": (at) => { for (const after of [0, 0.7]) tone(out, at + after, 0.5, 110, 80, 0.14, "sawtooth", 0.2); }, "burst-money": (at) => chime(at, [1568, 2093, 1568, 2093], 0.07),
+    "burst-sparks": (at) => { for (let i = 0; i < 6; i++) breath(at + i * 0.06, 0.05, 0.3, 5000); }, "burst-splash": splash, "burst-question": (at) => tone(out, at, 0.35, 330, 660, 0.2, "triangle"), "burst-exclamation": (at) => tone(out, at, 0.16, 880, 880, 0.24, "square"),
+    "burst-anger": (at) => tone(out, at, 0.4, 130, 90, 0.35, "sawtooth"), "burst-zzz": (at) => { for (const after of [0, 0.7]) tone(out, at + after, 0.5, 110, 80, 0.14, "sawtooth", 0.2); }, "burst-money": coins,
   };
   const noiseOf = (step: Step) => (step.kind === "thing" ? step.motion : step.kind === "move" ? `move-${step.gait}` : step.kind === "burst" ? `burst-${step.burst}` : step.kind);
   /** What goes on in the air for as long as the weather lasts. */
@@ -86,6 +136,7 @@ export const createSound = () => {
     const now = speaker!.currentTime;
     if (nextBeat < now) nextBeat = now + 0.05;
     while (nextBeat < now + 0.3) {
+      if (beat % (PLAYS + RESTS) >= PLAYS) { beat++; nextBeat += BEAT / 2; continue; }
       const feel = (mood && FEELS[mood]) ?? (hourOf(time) > 20 || hourOf(time) < 6 ? "night" : "easy");
       const chord = HARMONIES[feel][Math.floor(beat / 8) % 4]!;
       const chance = chanceFor("tune", beat, feel);
@@ -99,49 +150,75 @@ export const createSound = () => {
     }
   };
 
+  const open = () => {
+    const session = (navigator as { audioSession?: { type: string } }).audioSession;
+    if (session) session.type = "playback";
+    speaker = new AudioContext();
+    const press = new DynamicsCompressorNode(speaker, { threshold: -16, ratio: 5 });
+    const mix = new GainNode(speaker, { gain: LEVELS.all });
+    door = new GainNode(speaker, { gain: 0 });
+    out = new GainNode(speaker, { gain: LEVELS.street });
+    band = new GainNode(speaker, { gain: LEVELS.band });
+    out.connect(mix); band.connect(mix); mix.connect(press).connect(door).connect(speaker.destination);
+    hiss = new AudioBuffer({ length: speaker.sampleRate, sampleRate: speaker.sampleRate });
+    const samples = hiss.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+    air = { filter: new BiquadFilterNode(speaker, { type: "bandpass", frequency: 1000, Q: 0.4 }), gain: new GainNode(speaker, { gain: 0 }) };
+    const blowing = new AudioBufferSourceNode(speaker, { buffer: hiss, loop: true });
+    blowing.connect(air.filter).connect(air.gain).connect(out);
+    blowing.start();
+    speaker.onstatechange = tell;
+    document.addEventListener("visibilitychange", hush);
+  };
+  /** Nobody wants to hear a town that they are not looking at. */
+  const hush = () => { if (isWanted) void (document.hidden ? speaker?.suspend() : speaker?.resume()); };
+
   return {
-    /** Browsers only allow sound from inside a click. */
-    turnOn: async () => {
-      if (!speaker) {
-        const session = (navigator as { audioSession?: { type: string } }).audioSession;
-        if (session) session.type = "playback";
-        speaker = new AudioContext();
-        const press = new DynamicsCompressorNode(speaker, { threshold: -16, ratio: 5 });
-        out = new GainNode(speaker, { gain: 0.5 });
-        band = new GainNode(speaker, { gain: 0.32 });
-        out.connect(press); band.connect(out); press.connect(speaker.destination);
-        hiss = new AudioBuffer({ length: speaker.sampleRate, sampleRate: speaker.sampleRate });
-        const samples = hiss.getChannelData(0);
-        for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
-        air = { filter: new BiquadFilterNode(speaker, { type: "bandpass", frequency: 1000, Q: 0.4 }), gain: new GainNode(speaker, { gain: 0 }) };
-        const blowing = new AudioBufferSourceNode(speaker, { buffer: hiss, loop: true });
-        blowing.connect(air.filter).connect(air.gain).connect(out);
-        blowing.start();
-      }
-      await speaker.resume();
+    /** Browsers only allow sound from inside a press, and it comes in softly. */
+    turnOn: () => {
+      if (!speaker) open();
+      if (!isWanted) { isWanted = true; swing(door.gain, 1, COMES_IN); tell(); }
+      void speaker!.resume();
     },
-    turnOff: () => speaker?.suspend(),
-    isOn: () => speaker?.state === "running",
+    turnOff: () => {
+      if (!speaker || !isWanted) return;
+      isWanted = false;
+      swing(door.gain, 0, GOES_OUT);
+      setTimeout(() => { if (!isWanted) void speaker?.suspend(); }, GOES_OUT * 1000);
+      tell();
+    },
+    /** Whether it can be heard. */
+    isOn,
+    onChange: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
     /** Keeps the sound in step with the picture. */
-    follow: (scene: Scene | undefined, time: number, weather: Weather | undefined) => {
-      if (speaker?.state !== "running") return;
+    follow: ({ scene, spoken, height }: Drawn, time: number, weather: Weather | undefined) => {
+      if (!isOn() || !speaker) return;
+      const at = speaker.currentTime + 0.02;
       const into = scene ? time - scene.from : 0;
-      const cues = scene ? cuesIn(scene) : [];
-      const cue = cues.findLast(({ from }) => from <= into);
-      const [step, key] = [cue?.step, cue && `${scene!.id}|${cue.from}`];
-      if (cue && key && !played.has(key) && into - cue.from < 0.4) {
-        played.add(key);
-        const at = speaker.currentTime + 0.02;
-        if (step?.kind === "say") babble(step.who, step.text, step.mood, at);
-        else if (step) NOISES[noiseOf(step)]?.(at);
+      const cue = scene && cuesIn(scene).findLast(({ from }) => from <= into);
+      const step = cue?.step;
+      const [key, since] = [scene ? `${scene.id}|${cue?.from ?? "opening"}` : "", into - (cue?.from ?? 0)];
+      if (scene && key !== started) {
+        started = key;
+        if (since < TOO_LATE) {
+          if (!step) { if (scene.place) PLACES[scene.place]?.(at); }
+          else if (step.kind === "say") babble(step.who, step.text, step.mood, at);
+          else if (step.kind === "perform") perform(step, at);
+          else NOISES[noiseOf(step)]?.(at);
+        }
       }
+      const others = spoken.filter(({ who }) => !(step?.kind === "say" && step.who === who));
+      for (const { who, text } of others) if (!talking.has(`${who}|${text}`)) babble(who, text, "calm", at, NEARBY);
+      talking = new Set(spoken.map(({ who, text }) => `${who}|${text}`));
       const [loudness, pitch] = (weather && AIR[weather]) ?? [0, 1000];
       air.gain.gain.setTargetAtTime(loudness, speaker.currentTime, 1.2);
       air.filter.frequency.setTargetAtTime(pitch, speaker.currentTime, 1.2);
-      band.gain.setTargetAtTime(step?.kind === "say" && into < cue!.until ? 0.16 : 0.32, speaker.currentTime, 0.15);
-      music(time, scene && step && "mood" in step ? step.mood : undefined);
+      out.gain.setTargetAtTime(LEVELS.street * (1 - (1 - FROM_HIGH_UP) * height), speaker.currentTime, 0.3);
+      band.gain.setTargetAtTime(step?.kind === "say" && into < cue!.until ? LEVELS.underSpeech : LEVELS.band, speaker.currentTime, 0.15);
+      music(time, step && "mood" in step ? step.mood : undefined);
     },
     /** So that a scene can be heard again. */
-    forget: () => played.clear(),
+    forget: () => { started = ""; },
+    close: () => { document.removeEventListener("visibilitychange", hush); listeners.clear(); void speaker?.close(); },
   };
 };

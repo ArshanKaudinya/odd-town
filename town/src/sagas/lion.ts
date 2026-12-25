@@ -1,7 +1,7 @@
 /** A circus comes to the square with the bravest lion in the world, who would rather not. */
 import { feel, warm } from "../scenes/arc.ts";
 import type { Saga } from "./saga.ts";
-import { act, all, arrive, become, built, burst, change, chapter, choice, ending, leave, move, paint, prop, readyMade, say, sky, solid, wear, weather, type Newcomer } from "./writing.ts";
+import { act, all, arrive, become, built, burst, change, chapter, choice, ending, leave, move, paint, prop, readyMade, say, sky, solid, task, wear, weather, type Newcomer } from "./writing.ts";
 
 const ZAZA: Newcomer = { id: "madame-zaza", species: "person", height: 1.25, paint: { skin: "skin-brown", hair: "black", top: "red", legs: "black", hat: "red" }, eyes: "round", hair: "curly", hat: "top-hat", garments: [{ kind: "coat", color: "red" }, { kind: "medal", color: "gold" }] };
 const LEOPOLD: Newcomer = { id: "leopold", species: "cat", height: 1.5, build: { girth: 0.6, head: 0.5, arms: 0.3, ears: -0.6 }, paint: { skin: "gold", belly: "cream", hair: "brown", top: "gold", legs: "gold" }, eyes: "big", hair: "afro" };
@@ -38,6 +38,7 @@ export const LION_SAGA: Saga = {
   id: "lion", title: "One very shy lion", opening: "tent", chapters: {
     tent: chapter({
       heading: "Two coins to faint", told: "the bravest lion in the world came to town and hid behind Kevin",
+      task: task("{goal} friendly waves will get the lion out from behind Kevin", ["wave", "bow", "tiptoe"], "The lion has come out as far as the ears."),
       whispers: ["the lion is two cats in a coat", "the lion has eaten a town and is sorry", "Kevin is a lion tamer and never mentioned it"],
       cast: ["dot", "kevin"], newcomers: [ZAZA, LEOPOLD], things: [TENT], feelings: warm("kevin", "leopold"),
       steps: [
@@ -56,6 +57,7 @@ export const LION_SAGA: Saga = {
 
     disguise: chapter({
       heading: "How to be a local", told: "Lorna taught a lion to pass for a local and he complained about the rain so well that it came",
+      task: task("{goal} grumbles have to show the lion how it is done here", ["sulk", "shrug", "facepalm", "yawn"], "The lion can complain about anything, and has started on the benches."),
       whispers: ["Leopold has lived here for thirty years", "the new neighbour has a tail and is a dentist", "Lorna has a manual for it and it is translated"],
       cast: ["lorna", "agnes"], newcomers: [LEOPOLD], feelings: [...warm("lorna", "leopold"), feel("agnes", "leopold", 1)],
       steps: [
@@ -72,6 +74,7 @@ export const LION_SAGA: Saga = {
 
     away: chapter({
       heading: "Nobody saw a thing", told: "the lion did the best show ever given and the whole town had its back turned",
+      task: task("{goal} people have to be busy with something else, and look it", ["chess", "fish", "think", "rest"], "The lion has done his whole show twice, because nobody was looking."),
       whispers: ["the lion flew twice round the bank", "Gus peeped and now he only speaks in centimetres", "it was a very loud sandwich"],
       cast: ["stoop", "gus", "nell"], newcomers: [LEOPOLD], feelings: [feel("leopold", "stoop", 1), feel("nell", "leopold", 2)],
       steps: [
@@ -87,6 +90,7 @@ export const LION_SAGA: Saga = {
 
     dough: chapter({
       heading: "He sits with the dough", told: "the lion whispered to a loaf and it rose to the size of a car",
+      task: task("{goal} whispers will help the loaves rise as well as he does it", ["secret", "yawn", "sleep", "tiptoe"], "Odile has sold every loaf, and each of them is very calm."),
       whispers: ["the loaf roars if you cut it", "Odile has promised the lion half the bakery", "the lion was bread all along"],
       cast: ["odile", "bertrand"], newcomers: [LEOPOLD], things: [LOAF], feelings: warm("odile", "leopold"),
       steps: [
@@ -102,6 +106,7 @@ export const LION_SAGA: Saga = {
 
     practice: chapter({
       heading: "A small roar first", told: "Ivo told the lion what he was afraid of and the lion roared the leaves off the trees",
+      task: task("{goal} loud things have to be done so that a roar is nothing special", ["headbang", "karate", "sing", "tantrum"], "The lion has roared, said sorry, and roared again."),
       whispers: ["Ivo is afraid of soup", "the roar went to sea and came back with a fish", "the station lost its roof and Officer Stoop has charged the wind"],
       cast: ["ivo", "kevin"], newcomers: [LEOPOLD], feelings: warm("ivo", "leopold"),
       steps: [
@@ -117,6 +122,7 @@ export const LION_SAGA: Saga = {
 
     understudy: chapter({
       heading: "The other lion", told: "the mayor stood in for a lion and the real one laughed for the first time in years",
+      task: task("{goal} turns have to fill the show in case there is no lion", ["juggle", "cartwheel", "backflip", "handstand"], "There is a whole evening's show, and it is not even about lions."),
       whispers: ["the mayor has eaten Dot, who was not on the menu", "the mayor's mane is a rug and the rug wants it back", "there were three lions and one was the piano"],
       cast: ["mayor", "tobias"], newcomers: [ZAZA, LEOPOLD], things: [DRUM], feelings: [...warm("mayor", "leopold"), feel("madame-zaza", "mayor", -1)],
       steps: [
@@ -133,6 +139,7 @@ export const LION_SAGA: Saga = {
 
     ring: chapter({
       heading: "Everybody goes on", told: "the whole town was the circus and the lion only got up to catch the tent pole",
+      task: task("{goal} circus tricks will share out the looking", ["juggle", "cartwheel", "spin", "backflip"], "With so much to look at, nobody is looking at Leopold in particular."),
       whispers: ["Bertrand is still up there, being applauded", "Gus balanced the bank on his chin", "the pole fell because it was bored"],
       cast: ["gus", "bertrand"], newcomers: [ZAZA, LEOPOLD], things: [POLE, readyMade("plate-pile", "plate", "light-blue")], feelings: [feel("gus", "leopold", 2), feel("bertrand", "leopold", 2)],
       steps: [
@@ -147,6 +154,7 @@ export const LION_SAGA: Saga = {
 
     seat: chapter({
       heading: "A full house of one", told: "Kevin was the whole audience and the lion was not shy at all",
+      task: task("{goal} rounds of very quiet clapping are wanted from outside the tent", ["clap", "bow", "cheer"], "The lion has heard it through the canvas and only hid for a moment."),
       whispers: ["Kevin clapped so hard that he lost a bolt", "Kevin was given the ticket by mistake and framed it", "there was a second seat and nobody will say who sat there"],
       cast: ["kevin", "agnes"], newcomers: [ZAZA, LEOPOLD], things: [ONE_CHAIR, DRUM], feelings: [...warm("kevin", "leopold"), feel("madame-zaza", "kevin", 2)],
       steps: [

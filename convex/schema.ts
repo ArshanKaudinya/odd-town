@@ -1,6 +1,6 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
-import { doneValidator, wishStageValidator } from "./town/shapes";
+import { doneValidator, wishStageValidator, writtenChapterValidator } from "./town/shapes";
 import { chargesValidator, factValidator, narratorValidator, notesValidator, optionsValidator, recordingValidator, reviewValidator, stageValidator, storyValidator, styleValidator, writingStepValidator } from "./validators";
 
 export default defineSchema({
@@ -69,16 +69,21 @@ export default defineSchema({
   townEvents: defineTable({ at: v.number(), done: doneValidator, who: v.optional(v.string()) }).index("by_at", ["at"]).index("by_who", ["who"]),
   /** The town as it was at a moment, as text. */
   townCopies: defineTable({ at: v.number(), state: v.string() }).index("by_at", ["at"]),
+  /** What of a copy does not fit into its own document, in order. */
+  townCopyParts: defineTable({ copy: v.id("townCopies"), nth: v.number(), text: v.string() }).index("by_copy_and_nth", ["copy", "nth"]),
   /** Whose character is whose. `plainName` tells names apart however they are typed; those from before names were typed freely have none. */
   townResidents: defineTable({ owner: v.string(), resident: v.string(), name: v.string(), plainName: v.optional(v.string()), home: v.string(), stretch: v.number() })
     .index("by_owner", ["owner"]).index("by_resident", ["resident"]).index("by_home", ["home"]).index("by_plainName", ["plainName"]).index("by_stretch", ["stretch"]),
   /** What the judge said about words people typed, by a key from which nobody can tell the words. */
   townVerdicts: defineTable({ key: v.string(), fine: v.boolean(), expiresAt: v.number() }).index("by_key", ["key"]).index("by_expiresAt", ["expiresAt"]),
-  /** One row: when the town's story goes on, who is writing it, and when people can choose. All in the town's own seconds. */
+  /** One row: when people can choose, and the chapter that is being prepared. All in the town's own seconds. */
   townStory: defineTable({
-    nextAt: v.number(), /** Since when somebody has been writing the next chapter. */ writingSince: v.optional(v.number()),
     voting: v.optional(v.object({ from: v.number(), until: v.number(), choices: v.number() })),
+    preparing: v.optional(v.object({ startsAt: v.number(), /** Once a model has written it. */ written: v.optional(writtenChapterValidator) })),
+    /** From before chapters began on the hour. Nothing reads them. */ nextAt: v.optional(v.number()), writingSince: v.optional(v.number()),
   }),
+  /** What people would like to happen next in the story, one line each, until a chapter is made of them. */
+  townSuggestions: defineTable({ by: v.string(), text: v.string() }).index("by_by", ["by"]),
   /** `text` is forgotten as soon as the idea is written or turned down. `by` is the sender's character. */
   townWishes: defineTable({ owner: v.string(), text: v.optional(v.string()), x: v.number(), by: v.optional(v.string()), stage: wishStageValidator, eventId: v.optional(v.id("townEvents")), startsAt: v.optional(v.number()), plain: v.optional(v.boolean()) }).index("by_owner", ["owner"]),
   townLog: defineTable({ at: v.number(), who: v.array(v.string()), title: v.optional(v.string()), told: v.string(), kind: v.union(v.literal("scene"), v.literal("idea"), v.literal("chapter"), v.literal("note")), scene: v.optional(v.string()) }).index("by_at", ["at"]).index("by_scene", ["scene"]),

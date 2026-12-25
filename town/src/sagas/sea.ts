@@ -1,7 +1,7 @@
 /** The town comes loose and floats out to sea, and everybody looks to the one pirate they have, who is afraid of water. */
 import { feel, warm } from "../scenes/arc.ts";
 import type { Saga } from "./saga.ts";
-import { act, all, arrive, become, built, burst, change, chapter, choice, disc, ending, leave, move, paint, prop, readyMade, say, sky, solid, wear, weather, type Newcomer } from "./writing.ts";
+import { act, all, arrive, become, built, burst, change, chapter, choice, disc, ending, leave, move, paint, prop, readyMade, say, sky, solid, task, wear, weather, type Newcomer } from "./writing.ts";
 
 const WHALE: Newcomer = { id: "wilhelmina", species: "shark", height: 1.6, build: { girth: 1, head: 0.6, legs: -0.8 }, paint: { skin: "navy", belly: "light-blue", top: "navy", legs: "navy", hat: "pink" }, eyes: "sleepy", hat: "bow", garments: [{ kind: "necklace", color: "white" }] };
 const GULL: Newcomer = { id: "inspector-beak", species: "bird", height: 0.95, paint: { skin: "white", belly: "white", top: "navy", legs: "orange", hat: "navy" }, eyes: "angry", hat: "cap", garments: [{ kind: "tie", color: "yellow" }] };
@@ -36,6 +36,7 @@ export const SEA_SAGA: Saga = {
   id: "sea", title: "Oddtown goes to sea", opening: "loose", chapters: {
     loose: chapter({
       heading: "The pavement is moving", told: "the whole town floated out to sea and Ivo was made captain against his will",
+      task: task("{goal} people have to jump on the side that is sticking up", ["star-jump", "bounce", "push-up"], "The town is level, and the soup has stopped leaning."),
       whispers: ["somebody forgot to tie the street up", "Ivo has sunk eleven towns before this one", "the sea came here on holiday and is taking us back"],
       cast: ["gus", "mayor", "ivo"], feelings: [feel("mayor", "ivo", 2), feel("ivo", "mayor", -1)],
       steps: [
@@ -54,6 +55,7 @@ export const SEA_SAGA: Saga = {
 
     sail: chapter({
       heading: "She had one ready", told: "Agnes hoisted a knitted sail and the town went faster than the post",
+      task: task("{goal} puffs of wind have to be made by hand", ["spin", "cartwheel", "sing", "headbang"], "The sail is full, and Agnes has begun a second one."),
       whispers: ["the sail is a cardigan for the town hall", "Ivo steers with his eyes shut and has hit Wednesday", "Tobias is delivering to dolphins"],
       cast: ["agnes", "ivo", "tobias"], things: [SAIL], feelings: [feel("ivo", "agnes", 1), feel("tobias", "ivo", 1)],
       steps: [
@@ -68,6 +70,7 @@ export const SEA_SAGA: Saga = {
 
     under: chapter({
       heading: "Heavier than it looked", told: "the anchor was so heavy that it took the whole town down with it",
+      task: task("{goal} breaths have to be held, and shared out fairly", ["yoga", "think", "sleep"], "There is air enough for everybody, and a little for the sourdough."),
       whispers: ["Bertrand held the sea out with his door", "the fish have asked us to keep it down", "Officer Stoop gave a haddock a parking ticket"],
       cast: ["ivo", "bertrand", "stoop"], things: [ANCHOR], feelings: [...warm("ivo", "bertrand"), feel("stoop", "bertrand", 1)],
       steps: [
@@ -82,6 +85,7 @@ export const SEA_SAGA: Saga = {
 
     whale: chapter({
       heading: "It was all true", told: "the whale from Ivo's story turned up and said he had left out the best part",
+      task: task("{goal} songs will keep the whale in a good mood", ["sing", "serenade", "air-guitar"], "The whale knows all the words now, and does the low part."),
       whispers: ["Ivo owes the whale a hill", "the whale is Nell's aunt on the wet side", "the whale swallowed the truth and it was fine"],
       cast: ["ivo", "nell", "dot"], newcomers: [WHALE], feelings: [...warm("ivo", "wilhelmina"), feel("nell", "ivo", 2)],
       steps: [
@@ -96,6 +100,7 @@ export const SEA_SAGA: Saga = {
 
     picnic: chapter({
       heading: "The island sneezed", told: "the town had a picnic on an island and the island asked them to mind the pegs",
+      task: task("{goal} fish have to be caught, because the sandwiches went over the side", ["fish", "give", "campfire"], "There is supper for everybody, and the island has asked for some."),
       whispers: ["the island is married and has two rocks", "Gus tried to put up a shelf on her", "Odile left a bun behind and it has a view now"],
       cast: ["odile", "gus"], newcomers: [WHALE], things: [readyMade("picnic-tent", "tent", "yellow"), readyMade("picnic-palm", "palm")], feelings: [feel("wilhelmina", "gus", -1), feel("wilhelmina", "odile", 2)],
       steps: [
@@ -110,6 +115,7 @@ export const SEA_SAGA: Saga = {
 
     inspector: chapter({
       heading: "Boat or town?", told: "a sea inspector asked whether we were a boat or a town and the mayor said yes",
+      task: task("{goal} sharp salutes will make us look like a boat", ["salute", "bow", "handshake"], "The inspector has ticked something, and it was not the box he feared."),
       whispers: ["the sea shuts at six and we are still in it", "Kevin has been registered as a lighthouse", "Dot sold the inspector his own whistle"],
       cast: ["mayor", "kevin", "dot"], newcomers: [GULL], things: [BARRIER], feelings: [feel("inspector-beak", "mayor", -1), feel("dot", "inspector-beak", 1), feel("kevin", "inspector-beak", 1)],
       steps: [
@@ -125,6 +131,7 @@ export const SEA_SAGA: Saga = {
 
     tow: chapter({
       heading: "We know, dear", told: "Ivo told the whole town that he was afraid of water and they had always known",
+      task: task("{goal} strong arms have to pull on the rope", ["arm-wrestle", "push-up", "flex", "race"], "The rope has held, and so has everybody's trousers."),
       whispers: ["Ivo is afraid of soup, tea and the letter W", "the knot he tied cannot be undone and has been listed", "the whale is afraid of land and they have talked"],
       cast: ["agnes", "ivo", "dot"], newcomers: [WHALE], things: [ROPE], feelings: [...warm("ivo", "agnes"), feel("dot", "ivo", 2), feel("wilhelmina", "ivo", 2)],
       steps: [
@@ -140,6 +147,7 @@ export const SEA_SAGA: Saga = {
 
     dive: chapter({
       heading: "Wet all the way down", told: "Ivo jumped into the sea on purpose and pulled out the plug",
+      task: task("{goal} cheers will tell Ivo which way is up", ["cheer", "clap", "wave"], "Ivo followed the noise, and says that it was very bad and very kind."),
       whispers: ["Ivo lives down there now and has a garden", "the plug was holding the whole coast together", "he met the pond he used to sail on"],
       cast: ["ivo", "stoop"], things: [PLUG], feelings: [feel("stoop", "ivo", 2)],
       steps: [

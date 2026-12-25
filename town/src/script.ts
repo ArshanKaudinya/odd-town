@@ -2,6 +2,8 @@
 import type { Action, Effect, Mood, Motion, Sky, Thing } from "../../render/src/story-spec.ts";
 import type { HouseChange } from "./house.ts";
 import type { Look, LookChange } from "./look.ts";
+import { moveSeconds } from "./movements.ts";
+import type { AnyMove } from "./moves.ts";
 
 export const WEATHERS = ["clear", "rain", "snow", "leaves", "petals", "confetti", "stars", "bubbles", "fog", "things"] as const;
 export const BURSTS = ["hearts", "stars", "confetti", "smoke", "notes", "fireworks", "sparks", "splash", "poof", "question", "exclamation", "anger", "zzz", "money"] as const;
@@ -16,6 +18,16 @@ export type Step =
   | { readonly kind: "say"; readonly who: string; readonly text: string; readonly mood: Mood; readonly action?: Action }
   | { readonly kind: "act"; readonly who: string; readonly action: Action; readonly mood: Mood }
   | { readonly kind: "all"; readonly action: Action; readonly mood: Mood }
+  /** Any movement of the body, so many times. With somebody, they go up to them first. */
+  | { readonly kind: "perform"; readonly who: string; readonly move: AnyMove; readonly with?: string; readonly times: number }
+  /** They have a thing of the scene in their hand from here on. An empty one lets go. */
+  | { readonly kind: "hold"; readonly who: string; readonly thing: string }
+  /** Hands it over, or throws it at somebody or something. */
+  | { readonly kind: "give" | "throw"; readonly who: string; readonly thing: string; readonly to: string }
+  /** Both are in a cloud of dust, with a fist or a foot now and then. */
+  | { readonly kind: "brawl"; readonly who: string; readonly with: string }
+  /** Gets on somebody or something, and off they go together. They stay on until they have to be elsewhere. */
+  | { readonly kind: "ride"; readonly who: string; readonly on: string; readonly to: string; readonly gait: Gait }
   | { readonly kind: "arrive" | "leave"; readonly who: string }
   /** `to` is somebody, a thing, or one of `WAYS`. */
   | { readonly kind: "move"; readonly who: string; readonly to: string; readonly gait: Gait }
@@ -39,12 +51,23 @@ const wordsIn = (text: string) => text.trim().split(/\s+/).length;
 /** Long enough to read a bubble at an easy pace. */
 export const readingSeconds = (text: string) => 1.1 + wordsIn(text) * 0.33;
 const ARRIVING = 1.6;
+/** To walk up to somebody before doing something with them. */
+export const GETS_THERE = 0.6;
+export const LONGEST_PERFORMANCE = 6;
+/** To get up on whatever they ride. */
+export const MOUNTS = 0.9;
 
 export const secondsOf = (step: Step): number => {
   switch (step.kind) {
     case "say": return readingSeconds(step.text);
     case "act": return 1.8;
     case "all": return 2.4;
+    case "perform": return Math.min(LONGEST_PERFORMANCE, moveSeconds(step.move) * step.times) + (step.with ? GETS_THERE : 0);
+    case "hold": return 0.7;
+    case "give": return 1.8;
+    case "throw": return 1.6;
+    case "brawl": return 3.2;
+    case "ride": return MOUNTS + (step.to === "round" ? 4.2 : 2.2);
     case "arrive": case "leave": return ARRIVING;
     case "move": return step.to === "round" ? 2.8 : 1.7;
     case "thing": return 2.2;

@@ -2,12 +2,16 @@
 import { lerp, noise } from "../../render/src/geometry.ts";
 import type { Pose } from "../../render/src/pose.ts";
 import type { Motion } from "../../render/src/story-spec.ts";
+import type { MoveName } from "../src/moves.ts";
 import type { Burst } from "../src/script.ts";
 import type { Scene } from "../src/town.ts";
-import { VANISHES, type HouseAt, type Performer, type Played, type setOf } from "./acting.ts";
+import { brawlAt, groundAt, isWet, pathOf, VANISHES, type HouseAt, type Performer, type Played, type setOf } from "./acting.ts";
 import { footfalls, LANDS_AFTER, standingAt, type Leg, type Place } from "./blocking.ts";
 import { lastsFor, type Effect3, type EffectKind } from "./effects.ts";
+import { spotOn, handOf, type Body } from "./contacts.ts";
 import { DROP_LANDS, STRIDES } from "./gaits.ts";
+import { isSoft } from "./handling.ts";
+import { BRAWLS } from "./performing.ts";
 
 type At = Effect3["at"];
 /** One effect after another for as long as something goes on. */
@@ -25,8 +29,18 @@ const upAlong = ({ x, y, z, yaw, lean, roll }: Pose, metres: number): At => {
 };
 const crownOf = ({ pose, role: { build } }: Performer) => (build.neck + build.headHeight * build.crown * pose.headScale) * pose.size;
 
+const MUSICAL: ReadonlySet<string> = new Set<MoveName>(["strum", "sing", "drum", "conduct", "air-guitar"]);
+/** What comes out of a movement, and how long after it began. */
+const COMES_OUT: Partial<Record<MoveName, readonly [EffectKind, number]>> = { "blow-kiss": ["hearts", 0.9], hug: ["hearts", 0.6], swoon: ["hearts", 0.3], waltz: ["hearts", 0.8], sneeze: ["poof", 0.75], stomp: ["impact", 0.4] };
+const byMove = (key: string, { pose, doing: { move } }: Performer, crown: number, size: number): Effect3[] => {
+  if (!move) return [];
+  if (MUSICAL.has(move.id)) return streamed(`${key}-${move.id}`, "notes", move.since, 1.15, () => upAlong(pose, crown * 0.8), { size });
+  const comes = Object.hasOwn(COMES_OUT, move.id) ? COMES_OUT[move.id as MoveName] : undefined;
+  return comes ? once(`${key}-${move.id}`, comes[0], move.since - comes[1], comes[0] === "impact" ? [pose.x, groundAt(pose), pose.z] : comes[0] === "poof" ? [pose.x + Math.sin(pose.yaw) * 0.6 * size, crown * 0.75, pose.z + Math.cos(pose.yaw) * 0.6 * size] : upAlong(pose, crown), { size: comes[0] === "poof" ? size * 0.5 : size }) : [];
+};
 /** What somebody gives off while they are at something. */
-export const givenOff = (key: string, performer: Performer): Effect3[] => {
+export const givenOff = (key: string, performer: Performer): Effect3[] => [...byMove(key, performer, crownOf(performer), Math.max(0.6, performer.pose.size)), ...byAction(key, performer)];
+const byAction = (key: string, performer: Performer): Effect3[] => {
   const { pose, mood, doing: { action, since, speaking } } = performer;
   const [size, crown] = [Math.max(0.6, pose.size), crownOf(performer)];
   const [over, face] = [upAlong(pose, crown + 0.1), upAlong(pose, crown * 0.78)];
@@ -50,7 +64,7 @@ export const givenOff = (key: string, performer: Performer): Effect3[] => {
 const raisedBy = (key: string, leg: Leg, into: number, size: number): Effect3[] => {
   const stride = STRIDES[leg.manner];
   const heading = (at: number) => standingAt({ start: { x: 0, z: 0 }, legs: [leg], comesAt: 0, goesAt: 0 }, at).going?.heading ?? 0;
-  const steps = stride === undefined || leg.keepsFacing ? [] : footfalls(leg, stride * size).flatMap(({ x, z, at }, i) => once(`${key}-step-${i}`, "dust", into - at, [x, 0, z], { size: size * (leg.manner === "hop" ? 1.2 : 1), heading: heading(at) }));
+  const steps = stride === undefined || leg.keepsFacing ? [] : footfalls(leg, stride * size).flatMap(({ x, z, at }, i) => once(`${key}-step-${i}`, "dust", into - at, [x, groundAt({ x, z }), z], { size: size * (leg.manner === "hop" ? 1.2 : 1), heading: heading(at) }));
   if (leg.manner !== "run" && leg.manner !== "roll" && leg.manner !== "fly") return steps;
   const now = standingAt({ start: { x: 0, z: 0 }, legs: [leg], comesAt: 0, goesAt: 0 }, into);
   if (!now.going || now.going.speed < 2.4) return steps;
@@ -62,7 +76,44 @@ const raisedBy = (key: string, leg: Leg, into: number, size: number): Effect3[] 
 const LEVELS: Record<Burst, "ground" | "middle" | "top"> = { hearts: "top", stars: "middle", confetti: "middle", smoke: "middle", notes: "top", fireworks: "ground", sparks: "middle", splash: "ground", poof: "middle", question: "top", exclamation: "top", anger: "top", zzz: "top", money: "middle" };
 const STIRS: Partial<Record<Motion, EffectKind>> = { "pop-in": "poof", "drop-in": "impact", "tip-over": "impact", "fall-off": "impact", break: "smoke", vanish: "poof", grow: "twinkle", shrink: "twinkle", "slide-in": "dust", "fly-away": "boom" };
 
-export const flourishesIn = (scene: Scene, { cues, blocking: { tracks, things: spots }, things }: ReturnType<typeof setOf>, { performers }: Played, into: number, houseAt: HouseAt): Effect3[] => {
+/** How long whoever has been in a cloud, or was hit on the head, sees stars. */
+const DIZZY = { brawl: 2.4, blow: 1.3 } as const;
+const bodyIn = ({ pose, role: { build } }: Performer): Body => ({ pose, build });
+/** Where a blow lands, a thing hits, and two people roll about. */
+const struckIn = (scene: Scene, set: ReturnType<typeof setOf>, { performers }: Played, into: number): Effect3[] => {
+  const bodyOf = (id: string | undefined) => performers.find(({ look }) => look.id === id);
+  const sized = (one: Performer) => Math.max(0.6, one.pose.size);
+  const dizzy = (key: string, one: Performer, since: number, lasts: number) => (since < 0 || since > lasts ? [] : streamed(key, "dizzy", since, 1.45, () => { const [x, y, z] = upAlong(one.pose, crownOf(one)); return [x, y - 0.02 * sized(one), z]; }, { size: sized(one) }));
+  const blows = set.blows.flatMap(({ at, by, to, contact }, i): Effect3[] => {
+    const [one, other] = [bodyOf(by), bodyOf(to)];
+    if (!one || !other || into < at) return [];
+    const key = `${scene.id}-blow-${i}`;
+    const [from, whom] = [bodyIn(one), bodyIn(other)];
+    if (contact.lands === "clap") { const [a, b] = [handOf(from, 1), handOf(whom, -1)]; return once(key, "clap", into - at, [(a[0] + b[0]) / 2, Math.max(a[1], b[1]), Math.max(a[2], b[2])], { size: sized(other) }); }
+    const track = set.blocking.tracks.get(to)!;
+    const stood = standingAt(track, at);
+    /** The star stays where it was, and they reel away from it. */
+    const [x, y, z] = spotOn(contact.at === "between" ? "chest" : contact.at, { ...whom, pose: { ...whom.pose, x: stood.x, y: groundAt(stood), z: stood.z, lean: 0, roll: 0, crouch: 0, stretch: 0 } }, from.pose);
+    return [...once(key, "hit", into - at, [x, y, z + 0.1], { size: sized(other) * 0.8 }), ...dizzy(`${key}-dizzy`, other, into - at - 0.4, DIZZY.blow)];
+  });
+  const thrown = set.handling.flights.flatMap((flight): Effect3[] => {
+    const { to, floor } = pathOf(scene, set, flight);
+    const [since, hit, key] = [into - flight.until, bodyOf(flight.to), `${scene.id}-${flight.key}`];
+    if (since < 0 || flight.isCaught) return [];
+    if (!flight.to) return scene.place && isWet(scene.place) ? once(key, "splash", since, [to[0], floor + 0.5, to[2]], { size: 0.8 }) : once(key, "dust", since, [to[0], floor, to[2]], { size: 0.7 });
+    const face = hit && spotOn("face", bodyIn(hit), { ...hit.pose, x: hit.pose.x + Math.sin(hit.pose.yaw), z: hit.pose.z + Math.cos(hit.pose.yaw) });
+    if (isSoft(flight.design)) return once(key, "splat", since, face ?? [to[0], to[1], to[2] + 0.25], { size: hit ? sized(hit) * 0.95 : 1 });
+    return [...once(key, "hit", since, [to[0], to[1], to[2] + 0.1], { size: 0.7 }), ...(hit ? dizzy(`${key}-dizzy`, hit, since - 0.4, DIZZY.blow) : [])];
+  });
+  const brawl = brawlAt(set, into);
+  const cloud: Effect3[] = brawl ? [{ key: `${scene.id}-${brawl.key}-brawl`, burst: "brawl", at: [brawl.middle.x, groundAt(brawl.middle), brawl.middle.z], since: brawl.since, lasts: brawl.lasts, size: 1.15 * Math.max(...brawl.who.map((id) => sized(bodyOf(id) ?? performers[0]!))) }] : [];
+  const after = set.cues.flatMap(({ step, until }, i) => (step.kind === "brawl" ? [step.who, step.with].flatMap((id) => { const one = bodyOf(id); return one ? dizzy(`${scene.id}-${i}-${id}-dizzy`, one, into - until + BRAWLS.until - 0.1, DIZZY.brawl) : []; }) : []));
+  return [...blows, ...thrown, ...cloud, ...after];
+};
+
+export const flourishesIn = (scene: Scene, set: ReturnType<typeof setOf>, played: Played, into: number, houseAt: HouseAt): Effect3[] => {
+  const { cues, blocking: { tracks, things: spots }, things } = set;
+  const { performers } = played;
   const bodyOf = (id: string) => performers.find(({ look }) => look.id === id);
   const placeOf = (id: string, at: number): Place | undefined => { const track = tracks.get(id); return track ? standingAt(track, at) : spots.get(id); };
   const seen = new Set<string>();
@@ -114,5 +165,5 @@ export const flourishesIn = (scene: Scene, { cues, blocking: { tracks, things: s
     }
     return [];
   });
-  return [...people, ...ways, ...steps];
+  return [...people, ...ways, ...steps, ...struckIn(scene, set, played, into)];
 };

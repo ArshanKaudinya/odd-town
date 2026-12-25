@@ -1,8 +1,9 @@
 import { useId, useState, type RefObject } from "react";
 import { signInLink } from "@/lib/sign-in";
+import { shortName } from "@/town/src/residents";
 import type { Draft } from "./making";
 import { LookPicture } from "./pictures";
-import { article, capital, plainName, shortName } from "./wording";
+import { article, capital, plainName } from "./wording";
 
 /** The last step. It says what stays for good and what does not, and nothing is made before somebody has agreed. */
 export const Passport = ({ draft: { name, look, job, want }, place, isSignedIn, isStamped, title }: { draft: Draft; place: string; isSignedIn: boolean; isStamped: boolean; title: RefObject<HTMLHeadingElement | null> }) => (

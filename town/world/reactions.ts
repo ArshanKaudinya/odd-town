@@ -1,8 +1,11 @@
 /** What everybody in and around a scene does about each of its steps: what they were told to do, and how they take what the others do. */
 import { noise } from "../../render/src/geometry.ts";
 import type { Action, Mood, Motion } from "../../render/src/story-spec.ts";
-import type { Burst, Cue, Weather } from "../src/script.ts";
+import { moveOf } from "../src/movements.ts";
+import type { MoveName } from "../src/moves.ts";
+import { GETS_THERE, MOUNTS, type Burst, type Cue, type Weather } from "../src/script.ts";
 import { LANDS_AFTER } from "./blocking.ts";
+import { blowsIn, HANDS_OVER, HITS, isCaught } from "./performing.ts";
 
 /** Something somebody does from a moment on, until their next one. */
 export interface Beat { readonly from: number; readonly action: Action; readonly mood: Mood; /** Their mouth moves until then. */ readonly speaksUntil?: number; /** Which side it is done towards. */ readonly side: -1 | 1 }
@@ -40,6 +43,22 @@ const SPARKED: Record<Burst, readonly Take[]> = {
   hearts: [["stand", "happy"], ["clap", "delighted"]], stars: [["stand", "delighted"], ["clap", "happy"]], confetti: [["cheer", "delighted"], ["clap", "delighted"], ["dance", "delighted"]], fireworks: [["cheer", "delighted"], ["look-up", "delighted"], ["clap", "delighted"]], notes: [["dance", "delighted"], ["clap", "happy"]], money: [["cheer", "delighted"], ["stand", "shocked"]],
   smoke: [["stand", "worried"], ["stand", "shocked"]], sparks: [["stand", "shocked"], ["stand", "worried"]], splash: [["shiver", "shocked"], ["laugh", "delighted"]], poof: [["stand", "shocked"], ["stand", "worried"]], question: [["think", "worried"], ["shrug", "calm"]], exclamation: [["stand", "shocked"]], anger: [["stand", "worried"]], zzz: [["stand", "tired"], ["stand", "calm"]],
 };
+type Kind = "fight" | "dance" | "stunt" | "tender" | "mishap" | "odd";
+const KINDS: Partial<Record<MoveName, Kind>> = {
+  punch: "fight", uppercut: "fight", kick: "fight", "reel-back": "fight", "arm-wrestle": "stunt", stomp: "mishap", tantrum: "mishap", faint: "mishap", sneeze: "mishap", zombie: "odd", tiptoe: "odd", yoga: "odd", facepalm: "odd", moonwalk: "stunt",
+  karate: "stunt", backflip: "stunt", cartwheel: "stunt", handstand: "stunt", breakdance: "stunt", juggle: "stunt", bounce: "stunt", "push-up": "stunt", "star-jump": "stunt", flex: "stunt",
+  spin: "dance", twist: "dance", "robot-dance": "dance", headbang: "dance", "air-guitar": "dance", "chicken-dance": "dance", worm: "dance", catwalk: "dance", conga: "dance", waltz: "dance", sing: "dance", strum: "dance", drum: "dance", conduct: "dance",
+  hug: "tender", "high-five": "tender", handshake: "tender", kneel: "tender", accept: "tender", "blow-kiss": "tender", bow: "tender", pat: "tender", toast: "tender", swoon: "tender",
+};
+const kindOf = (id: string) => (Object.hasOwn(KINDS, id) ? KINDS[id as MoveName] : undefined);
+const DONE: Record<Kind, readonly Take[]> = {
+  fight: [["stand", "shocked"], ["panic", "worried"], ["stand", "worried"], ["cheer", "delighted"]], dance: [["clap", "delighted"], ["dance", "delighted"], ["laugh", "delighted"], ["clap", "happy"]], stunt: [["clap", "delighted"], ["cheer", "delighted"], ["stand", "shocked"], ["point", "shocked"]],
+  tender: [["clap", "happy"], ["stand", "delighted"], ["stand", "happy"]], mishap: [["stand", "shocked"], ["stand", "worried"], ["laugh", "delighted"]], odd: [["think", "worried"], ["shrug", "calm"], ["laugh", "delighted"]],
+};
+/** How the one it is done to takes it, unless the movement has an answer of its own. */
+const TAKEN: Partial<Record<MoveName, Take>> = { tickle: ["laugh", "delighted"], kneel: ["stand", "shocked"], pat: ["stand", "happy"], "blow-kiss": ["laugh", "delighted"], bow: ["nod", "happy"] };
+/** What whoever does it feels. */
+const FEELS: Record<Kind, Mood> = { fight: "angry", dance: "delighted", stunt: "proud", tender: "happy", mishap: "worried", odd: "calm" };
 /** Hands held out to feel it, or a dance in it, as each of them pleases. */
 const FALLEN: Record<Weather, readonly Take[]> = {
   clear: [["look-up", "happy"]], rain: [["shiver", "worried"], ["present", "worried"], ["dance", "delighted"]], snow: [["present", "delighted"], ["shiver", "worried"], ["look-up", "delighted"]], leaves: [["look-up", "happy"], ["present", "happy"]], petals: [["dance", "delighted"], ["present", "delighted"]], confetti: [["cheer", "delighted"], ["dance", "delighted"]],
@@ -51,10 +70,10 @@ const LOUD: ReadonlySet<Motion> = new Set(["pop-in", "drop-in", "tip-over", "fal
 const BANGS: ReadonlySet<Burst> = new Set(["fireworks", "smoke", "sparks", "splash", "poof", "exclamation"]);
 const CARRIES_ON = 1.2;
 
-export interface Company { readonly cues: readonly Cue[]; readonly seedOf: (id: string) => number; readonly addressee: (cue: Cue) => string | undefined; readonly sideOf: (who: string, sight: Sight, into: number) => -1 | 1; /** Which way somebody topples. */ readonly topples: (who: string, into: number) => -1 | 1 }
+export interface Company { readonly cues: readonly Cue[]; readonly seedOf: (id: string) => number; readonly addressee: (cue: Cue) => string | undefined; readonly sideOf: (who: string, sight: Sight, into: number) => -1 | 1; readonly isKnown: (id: string) => boolean; /** Which way somebody topples. */ readonly topples: (who: string, into: number) => -1 | 1 }
 
 const actorIn = ({ step }: Cue) => ("who" in step ? step.who : undefined);
-export const partOf = (who: string, standing: Standing, { cues, seedOf, addressee, sideOf, topples }: Company): Part => {
+export const partOf = (who: string, standing: Standing, { cues, seedOf, addressee, sideOf, isKnown, topples }: Company): Part => {
   const seed = seedOf(who);
   const isCast = standing === "cast";
   const beats: Beat[] = [{ from: -Infinity, action: "stand", mood: "calm", side: 1 }];
@@ -65,6 +84,8 @@ export const partOf = (who: string, standing: Standing, { cues, seedOf, addresse
   let at: Sight = { kind: "front" };
   const look = (from: number, next: Sight) => { at = next; sights.push({ from, at }); };
   const beat = (from: number, action: Action, mood: Mood, speaksUntil?: number) => beats.push({ from, action, mood, speaksUntil, side: action === "fall-over" ? topples(who, from) : sideOf(who, at, from) });
+
+  const isPerson = (id: string) => cues.some((one) => actorIn(one) === id) || isKnown(id);
 
   for (const [i, cue] of cues.entries()) {
     const { step: now, from, until } = cue;
@@ -85,6 +106,17 @@ export const partOf = (who: string, standing: Standing, { cues, seedOf, addresse
           if (!GOES_ON.has(last().action)) beat(until, "stand", now.mood);
           break;
         }
+        case "perform": {
+          const mood = FEELS[kindOf(moveOf(now.move).id) ?? "odd"];
+          look(from - 0.05, now.with ? { kind: "person", id: now.with } : { kind: "front" });
+          beat(from, "stand", mood);
+          break;
+        }
+        case "hold": look(from - 0.05, { kind: "front" }); beat(from, "stand", now.thing ? "happy" : last().mood); break;
+        case "give": look(from - 0.05, { kind: "person", id: now.to }); beat(from, "stand", "happy"); beat(from + HANDS_OVER + 0.3, "stand", "delighted"); break;
+        case "throw": look(from - 0.05, isPerson(now.to) ? { kind: "person", id: now.to } : { kind: "thing", id: now.to }); beat(from, "stand", "sly"); beat(until, "stand", "delighted"); break;
+        case "brawl": look(from - 0.05, { kind: "person", id: now.with }); beat(from, "stand", "angry"); beat(until, "stand", "tired"); break;
+        case "ride": look(from - 0.1, isPerson(now.on) ? { kind: "person", id: now.on } : { kind: "thing", id: now.on }); look(from + MOUNTS, { kind: "front" }); beat(from, "stand", "sly"); beat(from + MOUNTS, "stand", "delighted"); break;
         case "arrive": look(until - 0.3, { kind: "front" }); beat(until - 0.1, "wave", luck > 0.4 ? "delighted" : "happy"); beat(until + 1.1, "stand", "happy"); break;
         case "leave": beat(from, "stand", last().mood); break;
         case "move": look(from - 0.1, cues.some((one) => actorIn(one) === now.to) || now.to === who ? { kind: "person", id: now.to } : { kind: "front" }); beat(from, "stand", now.gait === "sneak" ? "sly" : now.gait === "run" ? "worried" : now.gait === "walk" ? last().mood : "delighted"); break;
@@ -102,6 +134,40 @@ export const partOf = (who: string, standing: Standing, { cues, seedOf, addresse
       continue;
     }
     switch (now.kind) {
+      case "perform": {
+        const { id } = moveOf(now.move);
+        const [kind, blow] = [kindOf(id), blowsIn(cue).at(0)];
+        const begins = from + (now.with ? GETS_THERE : 0);
+        look(now.with === who ? from : quickly, { kind: "person", id: now.who });
+        if (now.with === who) { const taken = Object.hasOwn(TAKEN, id) ? TAKEN[id as MoveName] : undefined; take(begins + 0.25, taken ?? ["stand", kind === "fight" ? "worried" : kind === "odd" || !kind ? "shocked" : "happy"]); break; }
+        if (kind === "fight" && blow) start(blow.at + 0.04 + luck * 0.1, 0.85);
+        if (kind) take((blow?.at ?? begins + 0.35) + 0.2 + later * 0.4, !isCast && kind === "dance" ? ["clap", "delighted"] : pick(DONE[kind]));
+        break;
+      }
+      case "hold": if (now.thing) look(quickly, { kind: "person", id: now.who }); break;
+      case "give": look(quickly, { kind: "person", id: now.who }); if (now.to === who) { take(from + GETS_THERE, ["stand", "delighted"]); look(from + HANDS_OVER + 0.35, { kind: "front" }); } else take(from + HANDS_OVER + later * 0.4, pick([["clap", "happy"], ["stand", "happy"], ["stand", "delighted"]])); break;
+      case "throw": {
+        const caught = isCaught(cues, i);
+        look(quickly, { kind: "person", id: now.who });
+        if (now.to === who) { take(from + HITS - 0.3, ["stand", "shocked"]); if (!caught) take(until + 0.2, ["stand", pick(["angry", "sad", "shocked"])]); break; }
+        look(from + HITS - 0.36, isPerson(now.to) ? { kind: "person", id: now.to } : { kind: "thing", id: now.to });
+        if (!caught) start(from + HITS + 0.05 + luck * 0.1, 0.6);
+        take(from + HITS + 0.25 + later * 0.3, caught ? ["clap", "delighted"] : pick<Take>([["laugh", "delighted"], ["stand", "shocked"], ["laugh", "delighted"]]));
+        break;
+      }
+      case "ride": {
+        look(quickly, { kind: "person", id: now.who });
+        if (now.on === who) { start(from + MOUNTS - 0.1, 1); take(from + MOUNTS, ["stand", "shocked"]); take(until, ["stand", pick(["tired", "worried", "delighted"])]); break; }
+        take(from + MOUNTS + 0.3 + later * 0.6, pick<Take>([["laugh", "delighted"], ["cheer", "delighted"], ["clap", "happy"], ["stand", "shocked"]]));
+        break;
+      }
+      case "brawl": {
+        look(quickly, { kind: "person", id: now.who });
+        if (now.with === who) { take(from, ["stand", "angry"]); take(until, ["stand", "tired"]); break; }
+        start(from + GETS_THERE + luck * 0.15, 1);
+        take(from + GETS_THERE + 0.5 + later * 0.5, pick(DONE.fight));
+        break;
+      }
       case "all": if (isCast) { if (now.action === "look-up") look(quickly, { kind: "sky" }); beat(from + luck * 0.28, now.action, now.mood); if (!GOES_ON.has(now.action)) beat(until + CARRIES_ON + later * 0.4, "stand", now.mood); } else if (now.action === "dance" || now.action === "cheer" || now.action === "clap") take(quickly + 0.3, ["clap", "delighted"]); break;
       case "say": {
         look(quickly, { kind: "person", id: now.who });
@@ -146,4 +212,4 @@ export const partOf = (who: string, standing: Standing, { cues, seedOf, addresse
   return { beats: settled(inOrder, cues.filter((cue) => actorIn(cue) === who)), sights: [...sights].sort((a, b) => a.from - b.from), starts, nods, whirls };
 };
 /** Nothing that was still on its way to somebody comes between them and what they are told to do. */
-const settled = (beats: readonly Beat[], own: readonly Cue[]) => beats.filter(({ from, speaksUntil, action }) => speaksUntil !== undefined || !own.some((cue) => (cue.step.kind === "say" || cue.step.kind === "act") && from > cue.from && from < cue.until - 0.05 && action !== "fall-over"));
+const settled = (beats: readonly Beat[], own: readonly Cue[]) => beats.filter(({ from, speaksUntil, action }) => speaksUntil !== undefined || !own.some((cue) => (cue.step.kind === "say" || cue.step.kind === "act" || cue.step.kind === "perform") && from > cue.from && from < cue.until - 0.05 && action !== "fall-over"));

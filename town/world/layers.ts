@@ -10,9 +10,14 @@ export interface Layer extends Movable { readonly face?: Partial<Expression> }
 
 const mixedPair = (a: Vec2, b: Vec2, k: number): Vec2 => [lerp(a[0], b[0], k), lerp(a[1], b[1], k)];
 /** From one pose to another. The face changes at once. */
-export const flowing = (a: Pose, b: Pose, k: number): Pose => (k >= 1 ? b : k <= 0 ? { ...a, expression: b.expression } : {
-  ...b, ...Object.fromEntries(NUMBERS.map((part) => [part, lerp(a[part], b[part], k)])), ...Object.fromEntries(PAIRS.map((part) => [part, mixedPair(a[part], b[part], k)])),
-});
+export const flowing = (a: Pose, b: Pose, k: number): Pose => {
+  if (k >= 1) return b;
+  if (k <= 0) return { ...a, expression: b.expression };
+  const now: { -readonly [Part in keyof Pose]: Pose[Part] } = { ...b };
+  for (const part of NUMBERS) now[part] = lerp(a[part], b[part], k);
+  for (const part of PAIRS) now[part] = mixedPair(a[part], b[part], k);
+  return now;
+};
 export const laidOver = (pose: Pose, { face, ...moves }: Layer, share = 1): Pose => {
   if (share <= 0) return pose;
   const next: Record<string, unknown> = { ...pose };

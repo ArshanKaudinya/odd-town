@@ -1,0 +1,88 @@
+/* Posters while the town opens, and the shutter that lets people in. Sits inside .lv, whose size it measures in cqw and cqh. */
+.op { --plum: #2B1628; --cream: #FFF6E2; --amber: #FFC93C; --pink: #FF7DAF; --lean: 10cqh; --edge: clamp(18px, 3.4cqw, 56px); --foot: clamp(74px, 13cqh, 118px);
+  position: absolute; z-index: 20; inset: 0; overflow: hidden; background: var(--plum); color: var(--cream); font-family: var(--font-town), "Lilita One", var(--display); cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+/* It is there with the first line of the page, so the page does not fade in around it. */
+.ot:has(.op) { animation: none; }
+.op-posters { position: absolute; inset: 0; }
+
+/* A poster comes in behind a leaning edge. Its sheet moves the other way by as much, so the picture stands still while the edge crosses it. */
+.op-poster { --from: 1; position: absolute; inset: 0 calc(-1 * var(--lean)); overflow: hidden; transform: translateX(0) skewX(-10deg); animation: op-wipe .52s cubic-bezier(.7, 0, .2, 1) backwards; }
+.op-poster.is-from-left { --from: -1; }
+.op-sheet { position: absolute; inset: 0; background: linear-gradient(var(--high), var(--mid) 46%, var(--low)); transform: skewX(10deg) translateX(0); animation: op-hold .52s cubic-bezier(.7, 0, .2, 1) backwards; }
+.op-poster::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 7cqw; background: linear-gradient(90deg, var(--cream) 34%, var(--second) 0); transform: translateX(-101%); animation: op-edge .7s ease-in; }
+.op-poster.is-from-left::after { left: auto; right: 0; transform: translateX(101%) scaleX(-1); animation-name: op-edge-left; }
+.op-poster.is-first, .op-poster.is-first .op-sheet, .op-poster.is-first::after { animation: none; }
+@keyframes op-wipe { from { transform: translateX(calc(var(--from) * 100%)) skewX(-10deg); } }
+@keyframes op-hold { from { transform: skewX(10deg) translateX(calc(var(--from) * -100%)); } }
+@keyframes op-edge { 0%, 70% { transform: none; } }
+@keyframes op-edge-left { 0%, 70% { transform: scaleX(-1); } }
+
+.op-poster.is-plum { --high: #7A2A8C; --mid: #F2557A; --low: #E0885A; --second: #FFC93C; }
+.op-poster.is-stoop { --high: #3F7F94; --mid: #7DA79C; --low: #DB8A4E; --second: #FFB36B; }
+.op-poster.is-ivo { --high: #F0908E; --mid: #FFC06F; --low: #1E9AA0; --second: #7CF0DA; }
+.op-poster.is-dot { --high: #EC5A33; --mid: #F7923F; --low: #DD8736; --second: #FFE15A; }
+.op-poster.is-kevin { --high: #3B1D85; --mid: #6B2FC0; --low: #5B4A9A; --second: #FF7DAF; }
+.op-poster.is-odile { --high: #B47CCB; --mid: #F08FB0; --low: #D9866E; --second: #FFD66B; }
+
+.op-back { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: op-drift 14s cubic-bezier(.2, .6, .4, 1) both; }
+/* The same picture in 24 by 15 dots, until the first one has come. */
+.op-poster.is-first .op-back { background: url("data:image/webp;base64,UklGRpwAAABXRUJQVlA4IJAAAABQBACdASoYAA8APu1iqU2ppaOiMAgBMB2JbACdMoADfzPMulejL7svDVdAAPzAAPenwIF2ZcLtRPGV1ScvOTA3Lr9+WUWRx9+DJ0IOTJ/R9pE1U0Cw6rWmY3ICVPjA5UZzq6YMzkAxfD7uozBoN46R5i3YhYlyI+g/IEJmOSmhxVHhuz6Fmg2RWNNKks0wAAA=") center / cover; }
+.op-hero { position: absolute; right: calc(var(--lean) + 1cqw); bottom: -4cqh; width: auto; height: 108cqh; transform-origin: 50% 25%; animation: op-push 14s cubic-bezier(.2, .6, .4, 1) both, op-arrive .75s .08s cubic-bezier(.1, .9, .25, 1) backwards; }
+.op-poster:is(.is-stoop, .is-odile) .op-hero { right: calc(var(--lean) - 6cqw); }
+@keyframes op-drift { from { transform: scale(1.18) translateX(-3%); } to { transform: scale(1.05) translateX(2%); } }
+@keyframes op-push { from { transform: scale(1); } to { transform: scale(1.12) translateX(-3%); } }
+@keyframes op-arrive { from { translate: calc(var(--from) * 34%) 0; } }
+.op-sheet::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, #2B1628E0, #2B16284D 20%, #2B162800 40%); }
+
+.op-words { position: absolute; z-index: 1; left: calc(var(--lean) + var(--edge)); bottom: var(--foot); margin: 0; transform: rotate(-3deg); transform-origin: 0 100%; }
+.op-words > span { display: block; width: max-content; }
+.op-who { margin-bottom: 1.6cqh; padding: .22em .6em .26em; background: var(--second); color: var(--plum); font-size: clamp(17px, 2.1cqw, 32px); line-height: 1.1; animation: op-slam .5s .34s cubic-bezier(.1, .9, .25, 1) backwards; }
+.op-boast { font-size: min(11.6cqw, 25cqh); line-height: .86; letter-spacing: -.008em; text-transform: uppercase; }
+.op-boast > span { display: block; -webkit-text-stroke: .1em var(--plum); paint-order: stroke fill; text-shadow: 0 .035em 0 var(--plum), .02em .075em 0 var(--plum), .03em .11em 0 var(--plum); animation: op-slam .5s .18s cubic-bezier(.1, .9, .25, 1) backwards; }
+.op-boast > span + span { margin-left: .28em; color: var(--second); animation-delay: .27s; }
+.op-truth { margin-top: 2.4cqh; -webkit-text-stroke: .2em var(--plum); paint-order: stroke fill; font-size: min(5.6cqw, 5.4cqh, 50px); line-height: 1.1; animation: op-say .35s .85s ease-out backwards; }
+@keyframes op-slam { from { opacity: 0; transform: translateX(-46cqw); } 30% { opacity: 1; } }
+@keyframes op-say { from { opacity: 0; transform: translateY(.6em); } }
+
+.op-mark { position: absolute; left: var(--edge); top: clamp(14px, 3cqh, 30px); margin: 0; -webkit-text-stroke: .2em var(--plum); paint-order: stroke fill; font: 400 clamp(26px, 2.6cqw, 38px)/1 var(--display); }
+.op-foot { position: absolute; right: var(--edge); bottom: 14px; left: var(--edge); display: flex; align-items: center; justify-content: flex-end; height: calc(var(--foot) - 14px); }
+.op-state { margin: 0; -webkit-text-stroke: .24em var(--plum); paint-order: stroke fill; font-size: clamp(17px, 1.7cqw, 24px); }
+.op-enter { min-height: 58px; padding: .3em .85em .36em; border: 3px solid var(--plum); border-radius: 18px; background: var(--pink); color: var(--plum); box-shadow: 0 6px 0 var(--plum); font: inherit; font-size: clamp(27px, 3.4cqw, 54px); line-height: 1.1; cursor: pointer; animation: op-stamp .4s cubic-bezier(.2, 1.7, .4, 1), op-beckon 1.2s .5s ease-in-out infinite; }
+.op-enter:focus-visible { outline: 3px solid var(--cream); outline-offset: 4px; }
+@keyframes op-stamp { from { opacity: 0; transform: scale(1.7) rotate(-5deg); } }
+@keyframes op-beckon { 50% { transform: scale(1.05); } }
+.op-bar { position: absolute; inset: auto 0 0; height: 14px; overflow: hidden; background: var(--plum); }
+.op-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--pink), var(--amber)); transform-origin: 0 50%; transition: transform .7s cubic-bezier(.2, .8, .2, 1); }
+.op-bar::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 40%, #FFF6E2B0 50%, transparent 60%); animation: op-shine 1.6s linear infinite; }
+@keyframes op-shine { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+
+.op-failed { position: absolute; left: 50%; top: 50%; display: grid; justify-items: center; gap: 12px; width: min(440px, calc(100% - 32px)); padding: 28px; border: 3px solid var(--plum); border-radius: 18px; background: var(--cream); color: var(--plum); font: 400 var(--t-ui)/1.4 var(--text); text-align: center; transform: translate(-50%, -50%); cursor: auto; }
+.op-failed b { font: 400 30px/1.08 var(--font-town); } .op-failed p { margin: 0; }
+
+/* Two halves of the name fall shut over the posters, hold for a beat, and open on to the town. */
+.op.is-revealing { background: none; pointer-events: none; }
+.op.is-revealing > :not(.op-shutter) { animation: op-behind .34s step-end forwards; }
+@keyframes op-behind { to { visibility: hidden; } }
+.op-shutter { position: absolute; inset: -14cqmax; transform: rotate(-6deg); }
+.op-shutter > div { position: absolute; inset: 0 0 50%; overflow: hidden; background: var(--pink); animation: op-shutter 1.25s both; --off: -101%; }
+.op-shutter > div + div { inset: calc(50% - 1px) 0 0; background: var(--amber); --off: 101%; }
+.op-shutter b { position: absolute; left: 50%; top: 100%; color: var(--cream); font-size: min(20.5cqw, 62cqh); font-weight: 400; line-height: 1; text-transform: uppercase; white-space: nowrap; -webkit-text-stroke: .07em var(--plum); paint-order: stroke fill; transform: translate(-50%, -53%); }
+.op-shutter > div + div b { top: 1px; }
+@keyframes op-shutter { 0% { transform: translateY(var(--off)); animation-timing-function: cubic-bezier(.6, 0, .9, .5); } 24% { transform: none; } 52% { transform: none; animation-timing-function: cubic-bezier(.75, 0, .2, 1); } 100% { transform: translateY(var(--off)); } }
+
+@container lv (max-aspect-ratio: 1/1) {
+  .op-poster .op-hero.op-hero { right: 50%; bottom: -3cqh; height: 96cqh; margin-right: -38.4cqh; }
+  .op-boast { font-size: min(15.4cqw, 13cqh); }
+  .op-words { bottom: calc(var(--foot) + 12px); }
+  .op-foot { justify-content: center; }
+}
+@container lv (max-height: 480px) { .op { --foot: 70px; } .op-who { font-size: 15px; } .op-truth { margin-top: 6px; font-size: 20px; } .op-enter { min-height: 48px; font-size: 22px; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .op *::after { animation: none !important; }
+  .op .op-poster { animation: op-fade .6s ease-out backwards !important; }
+  .op.is-revealing { animation: op-leave 1s ease-in-out both !important; }
+  .op-shutter { display: none; }
+}
+@keyframes op-fade { from { opacity: 0; } }
+@keyframes op-leave { to { opacity: 0; } }

@@ -7,6 +7,7 @@ import { useEscape } from "@/lib/use-escape";
 import type { LiveTown, Street } from "@/town/live/engine";
 import { changed, type LookChange } from "@/town/src/look";
 import { isKnownName } from "@/town/src/making";
+import { shortName } from "@/town/src/residents";
 import { FittingRoom, type Deed } from "./FittingRoom";
 import { HouseTab } from "./HouseTab";
 import { BodyIcon, CloseIcon, DiceIcon, HairIcon, HomeIcon, LifeIcon, PaintIcon, PersonIcon, ShirtIcon, UndoIcon } from "./icons";
@@ -17,7 +18,7 @@ import { Agreement, Passport } from "./Passport";
 import { addressOf, PlotPicker } from "./PlotPicker";
 import { useRefusals } from "./use-refusals";
 import { useNameProblem, WhoTab } from "./WhoTab";
-import { article, plainName, shortName } from "./wording";
+import { article, plainName } from "./wording";
 
 const STEPS = [["who", "Who", PersonIcon], ["body", "Body", BodyIcon], ["colours", "Colours", PaintIcon], ["face", "Face", HairIcon], ["clothes", "Clothes", ShirtIcon], ["house", "House", HomeIcon], ["life", "Life", LifeIcon]] as const;
 type Step = (typeof STEPS)[number][0];

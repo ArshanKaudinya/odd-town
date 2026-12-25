@@ -19,7 +19,8 @@ import { onlyShadow, withoutShadow } from "./shadows.ts";
 import { layFarTree, treeModel, type Tree } from "./plants.ts";
 import { laySilhouette } from "./silhouettes.ts";
 import { discard, fromBlocks, Solids } from "./solids.ts";
-import { touchable, type Touchable } from "./touch.ts";
+import { isLawnTaken, placeCalled } from "../src/places.ts";
+import { touchable, touchablePlace, type Touchable } from "./touch.ts";
 import { layYard } from "./yards.ts";
 
 const HOUSE_Z = FRONT - FRONT_WALL;
@@ -135,7 +136,10 @@ const dressing = function* ({ stretch, z, sites, gaps, lampGaps }: Plan, isSmall
   yield;
   lampGaps.slice(1).forEach((gap, i) => { const [a, b] = [middleOf(gaps[lampGaps[i]!]!), middleOf(gaps[gap]!)]; if (!stretch || (stretch + i) % 3 === 0) bunting(at((a + b) / 2), [a, LAMP_HEIGHT - 0.05, KERB], [b, LAMP_HEIGHT - 0.05, KERB], 0.42); });
   if (!stretch) for (const x of [LOTS[4]!.x - 1.2, LOTS[8]!.x - 1.2, LOTS[10]!.x + 1.35]) bench(at(x), [x, 0, KERB - 0.02]);
-  for (let x = 2; x < LENGTH; x += isSmall ? 6 : 2.7) flowerPatch(at(x), x + chance.between(-0.8, 0.8), WALKABLE.front + chance.between(0.45, 0.8), chance, 1.5);
+  for (let x = 2; x < LENGTH; x += isSmall ? 6 : 2.7) {
+    const spot = x + chance.between(-0.8, 0.8);
+    if (stretch || !isLawnTaken(spot, 0.5)) flowerPatch(at(x), spot, WALKABLE.front + chance.between(0.45, 0.8), chance, 1.5);
+  }
   if (!isSmall) {
     for (const { x } of sites) {
       if (chance.roll() < 0.45) vegetableBed(at(x), x + chance.between(-0.6, 0.6), GARDEN + chance.between(-0.5, 0.2), chance);
@@ -176,7 +180,7 @@ const buildFull = (plan: Plan, isSmall: boolean) => {
   const { stretch, z, gaps, lampGaps, trees, free } = plan;
   const root = new THREE.Group();
   const lamps = lampGaps.map((gap) => touchable("prop", `lamp-${stretch}-${gap}`, bare(middleOf(gaps[gap]!), z + KERB), [0.7, LAMP_HEIGHT, 0.8]));
-  const stall = stretch ? [] : [touchable("prop", "stand", new THREE.Group(), [2.4, 2.9, 1])];
+  const stall = stretch ? [] : [touchablePlace(placeCalled("lemonade")!, new THREE.Group(), [2.4, 2.9, 1])];
   for (const one of [...lamps, ...stall]) root.add(one.root);
   const stands: Stand[] = [];
   const homes = new Map<string, { readonly home: Home; readonly touch: Touchable }>();

@@ -8,6 +8,8 @@ import { useVisitor } from "./visitor";
 
 /** What signs in the town are written in. They are painted once, so it has to be there first. */
 const SIGN_FONT = '40px "Lilita One"';
+/** The engine, the copy of the town, the lettering, the town itself, and what has happened since the copy. */
+const STEPS_TO_OPEN = 5;
 const LOOK_EVERY = 500;
 const BEAT_EVERY = 60_000;
 /** Events can be written a little out of order. */
@@ -32,6 +34,7 @@ export const useLiveTown = (own: string | undefined) => {
   const [takenDown, setTakenDown] = useState<number>();
   const [looks, setLooks] = useState<Snapshot | null>(null);
   const [failed, setFailed] = useState(false);
+  const [stepsDone, setStepsDone] = useState(0);
   const [watching, setWatching] = useState<Watching>(AT_FIRST);
   const [part, setPart] = useState<PartOfDay>("day");
   const caughtUpTo = useRef(0);
@@ -49,20 +52,23 @@ export const useLiveTown = (own: string | undefined) => {
   useEffect(() => {
     let opened: LiveTown | undefined;
     let left = false;
+    const step = <Done,>(done: Done) => { if (!left) setStepsDone((steps) => steps + 1); return done; };
     const open = async () => {
-      const [engine, copy] = await Promise.all([import("@/town/live/engine"), fetch("/live/town").then((answer) => { if (!answer.ok) throw new Error(`no copy of the town: ${answer.status}`); return answer.json() as Promise<{ at: number; state: string; takenDown: number } | null>; }), document.fonts.load(SIGN_FONT)]);
+      const [engine, copy] = await Promise.all([import("@/town/live/engine").then(step), fetch("/live/town").then((answer) => { if (!answer.ok) throw new Error(`no copy of the town: ${answer.status}`); return answer.json() as Promise<{ at: number; state: string; takenDown: number } | null>; }).then(step), document.fonts.load(SIGN_FONT).then(step)]);
       if (left || !stage.current) return;
       opened = engine.openLive({ host: stage.current, copy: copy?.state, onPress: (pressed) => onPressRef.current(pressed), onWatching: setWatching, onPartOfDay: setPart });
+      step(opened);
       caughtUpTo.current = copy?.at ?? 0;
-      await catchUp(opened);
+      await Promise.all([catchUp(opened), opened.whenShown]);
       if (left) return;
+      step(opened);
       setRelease(engine.RELEASE);
       setTakenDown(copy?.takenDown);
       setTown(opened);
       setWatching(AT_FIRST);
     };
     open().catch((error) => { console.error("the town could not be opened:", error); if (!left) setFailed(true); });
-    return () => { left = true; opened?.close(); };
+    return () => { left = true; opened?.close(); setStepsDone(0); };
   }, [catchUp]);
 
   useEffect(() => { town?.setOwn(own); }, [town, own]);
@@ -100,7 +106,7 @@ export const useLiveTown = (own: string | undefined) => {
     return () => clearTimeout(timer);
   }, [isOld]);
 
-  return { stage, town, looks, failed, watching, part, viewers: pulse?.watching ?? 0, isOld, onPressRef };
+  return { stage, town, looks, failed, progress: stepsDone / STEPS_TO_OPEN, watching, part, viewers: pulse?.watching ?? 0, isOld, onPressRef };
 };
 /** Answers what people press in the picture. Apart from the town itself, because the answer depends on what is going on in it. */
 export const useOnPress = (onPressRef: RefObject<OnPress>, onPress: OnPress) => { useEffect(() => { onPressRef.current = onPress; }, [onPressRef, onPress]); };

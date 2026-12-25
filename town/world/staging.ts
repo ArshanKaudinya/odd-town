@@ -1,10 +1,11 @@
 /** Who can be seen at one moment, where they are on the map and what they are doing. */
-import { createThings, shattered, type ThingDesign, type Things } from "../../render/src/design/thing.ts";
+import { shattered, type ThingDesign, type Things } from "../../render/src/design/thing.ts";
 import { clamp, lerp, noise, smooth, type Transform } from "../../render/src/geometry.ts";
 import type { Pose, Role } from "../../render/src/pose.ts";
 import type { Piece, Sky, Thing } from "../../render/src/story-spec.ts";
 import { alongTheWay, isAsleep } from "../src/day.ts";
 import type { Look } from "../src/look.ts";
+import { PLACES } from "../src/places.ts";
 import { nameFrom, type Resident } from "../src/residents.ts";
 import { FRONT, isOnSquare, LOTS, plotOf, plotX, WALKABLE } from "../src/street.ts";
 import { everybodyIn, scenesAt, whereabouts, type Scene, type TownState, type Whereabouts } from "../src/town.ts";
@@ -13,8 +14,10 @@ import { standingAt, type Place } from "./blocking.ts";
 import type { Effect3 } from "./effects.ts";
 import type { Held } from "./figure.ts";
 import { flourishesIn, givenOff } from "./flourishes.ts";
+import { designOf } from "./handling.ts";
 import { flowing } from "./layers.ts";
 import { onMap } from "./map.ts";
+import { ridesOf } from "./riding.ts";
 
 export interface Somebody { /** One for every body, because a story can bring copies of somebody. */ readonly key: string; readonly id: string; readonly role: Role; readonly look: Look; /** What living things and trinkets are made from. */ readonly things: Things; readonly pose: Pose; readonly held?: Held }
 export interface Spoken { readonly who: string; readonly name: string; readonly text: string }
@@ -52,8 +55,6 @@ const thingOnStreet = (at: Transform): Transform => {
 const effectOnStreet = (effect: Effect3): Effect3 => { const [x, y, z] = effect.at; const spot = onMap(x, z); return { ...effect, at: [spot.x, y, spot.z], ...(effect.heading !== undefined && spot.turned && { heading: -effect.heading }) }; };
 const standingThing = (x: number, z: number, y = 0): Transform => [1, 0, 0, x, 0, 1, 0, y, 0, 0, 1, z];
 
-const designs = new WeakMap<Thing, ThingDesign>();
-export const designOf = (thing: Thing) => { let made = designs.get(thing); if (!made) designs.set(thing, (made = createThings({ things: [thing] })(thing.id))); return made; };
 const isBig = ({ width, height }: ThingDesign) => width > 1.5 || height > 1.9;
 export const houseAt: HouseAt = (place) => { const plot = plotOf(place); const x = plot ? plotX(plot) : LOTS.find(({ id }) => id === place)?.x; return x === undefined ? undefined : { x, z: FRONT }; };
 
@@ -82,52 +83,64 @@ const isAlike = (a: Look, b: Look) => a === b || JSON.stringify(a) === JSON.stri
 const startsOf = (town: TownState, scene: Scene): ReadonlyMap<string, Place> => new Map(scene.script.cast.flatMap((id) => { const visit = town.visits.findLast(({ who, until }) => who === id && until === scene.until); return visit ? [[id, visit.at] as const] : []; }));
 interface Around { readonly scene: Scene; readonly set: ReturnType<typeof setOf>; readonly into: number; /** From 0 to 1: how much of the ground is the scene's own. */ readonly holds: number }
 
+/** Where a thing is when its scene is over: on its spot, or wherever somebody got off it. */
+const leftAt = ({ scene, set: { blocking: { things, tracks } } }: Around, thing: string): Place | undefined => {
+  const ride = ridesOf(cuesIn(scene), (id) => things.has(id)).findLast(({ on }) => on === thing);
+  const track = ride && tracks.get(ride.who);
+  return track ? standingAt(track, Math.min(ride.until, scene.until - scene.from)) : things.get(thing);
+};
+
 /** The ground a scene is played on. Whoever watches from there wants to see it, so it is open to the front. */
-const GROUND = { wide: 4.3, back: 2.5, front: 11, z: 0.3 } as const;
+const GROUND = { wide: 4.3, back: 2.5, front: 11, ahead: 0.3 } as const;
 /** Moves somebody to the edge of a scene, by more the deeper they are in it, so that nobody jumps. */
 const madeWay = (spot: Place, around: readonly Around[]): Place => around.reduce((at, { scene, holds }) => {
-  const [dx, dz] = [at.x - scene.x || 0.01, at.z - GROUND.z];
+  const middle = (scene.z ?? 0) + GROUND.ahead;
+  const [dx, dz] = [at.x - scene.x || 0.01, at.z - middle];
   const deep = Math.hypot(dx / GROUND.wide, dz / (dz < 0 ? GROUND.back : GROUND.front));
   if (deep >= 1 || !holds) return at;
   const out = lerp(1, (0.84 + 0.16 * deep) / Math.max(deep, 0.04), holds);
-  return { x: scene.x + dx * out, z: clamp(GROUND.z + dz * out, isOnSquare(scene.x) ? -9 : WALKABLE.back, WALKABLE.front) };
+  return { x: scene.x + dx * out, z: clamp(middle + dz * out, isOnSquare(scene.x) ? -9 : WALKABLE.back, WALKABLE.front) };
 }, spot);
 
 /** Whoever stands in front of a scene goes to one side of it, in the order in which they stood, so that the camera looks through between them. */
-const AISLE = { from: 1.2, wide: 4.3, squeezes: 0.35 } as const;
+const AISLE = { ahead: 1.2, wide: 4.3, squeezes: 0.35 } as const;
 const asideFor = (spot: Place, around: readonly Around[]): number => around.reduce((by, { scene, holds }) => {
-  const dx = spot.x - scene.x;
-  if (spot.z < AISLE.from || Math.abs(dx) >= AISLE.wide) return by;
-  return by + ((dx < 0 ? -1 : 1) * (AISLE.wide + Math.abs(dx) * AISLE.squeezes) - dx) * holds * smooth((spot.z - AISLE.from) / 0.8) * (1 - smooth((Math.abs(dx) / AISLE.wide - 0.8) / 0.2));
+  const [dx, ahead] = [spot.x - scene.x, spot.z - (scene.z ?? 0) - AISLE.ahead];
+  if (ahead < 0 || Math.abs(dx) >= AISLE.wide) return by;
+  return by + ((dx < 0 ? -1 : 1) * (AISLE.wide + Math.abs(dx) * AISLE.squeezes) - dx) * holds * smooth(ahead / 0.8) * (1 - smooth((Math.abs(dx) / AISLE.wide - 0.8) / 0.2));
 }, 0);
 
 /** From the middle of one to the middle of the other. In a scene people stand closer. */
 const [ELBOW_ROOM, ROOM_ON_STAGE] = [1, 0.55];
 /** Two who meet pass each other on opposite sides. */
-const PASSES_BY = 0.15;
+const PASSES_BY = 0.18;
 const ALOFT = 2;
 /** Moves the ones who are only passing out of everybody else, by more the deeper they are in them, so that nobody jumps. */
 const stepAside = (people: readonly Somebody[], /** From 0 for those who have only just played in a scene to 1. Without it, they stay where they are. */ passing: (one: Somebody) => number | undefined): Somebody[] => {
-  let now = [...people];
-  for (let round = 0; round < 4; round++) now = now.map((one) => {
-    const free = passing(one);
-    if (free === undefined || one.pose.y > ALOFT) return one;
-    let [dx, dz] = [0, 0];
-    for (const other of now) {
-      if (other === one || other.pose.y > ALOFT) continue;
-      const [x, z] = [one.pose.x - other.pose.x, one.pose.z - other.pose.z + (one.key < other.key ? PASSES_BY : -PASSES_BY)];
-      const apart = Math.hypot(x, z);
-      const theirs = passing(other);
-      const room = lerp(ROOM_ON_STAGE, ELBOW_ROOM, Math.min(free, theirs ?? 1));
-      if (apart >= room) continue;
-      const by = ((room - apart) / apart) * (theirs === undefined ? 1 : 0.5);
-      dx += x * by; dz += z * by;
+  const grounded = people.filter(({ pose }) => pose.y <= ALOFT).map((one) => ({ one, free: passing(one), x: one.pose.x, z: one.pose.z, dx: 0, dz: 0 }));
+  for (let round = 0; round < 4; round++) {
+    for (const mover of grounded) {
+      mover.dx = mover.dz = 0;
+      if (mover.free === undefined) continue;
+      for (const other of grounded) {
+        const x = mover.x - other.x;
+        if (other === mover || x >= ELBOW_ROOM || x <= -ELBOW_ROOM) continue;
+        const z = mover.z - other.z + (mover.one.key < other.one.key ? PASSES_BY : -PASSES_BY);
+        const apart = Math.hypot(x, z);
+        const room = lerp(ROOM_ON_STAGE, ELBOW_ROOM, Math.min(mover.free, other.free ?? 1));
+        if (apart >= room) continue;
+        const by = ((room - apart) / apart) * (other.free === undefined ? 1 : 0.5);
+        mover.dx += x * by; mover.dz += z * by;
+      }
     }
-    return dx || dz ? { ...one, pose: { ...one.pose, x: one.pose.x + dx, z: one.pose.z + dz } } : one;
-  });
-  return now;
+    for (const mover of grounded) { mover.x += mover.dx; mover.z += mover.dz; }
+  }
+  const moved = new Map(grounded.filter(({ one, x, z }) => x !== one.pose.x || z !== one.pose.z).map(({ one, x, z }) => [one, { ...one, pose: { ...one.pose, x, z } }]));
+  return people.map((one) => moved.get(one) ?? one);
 };
 
+/** So near to its spot, somebody is at a place. */
+const AT_PLACE = 0.6;
 const WALKING = 1.35;
 interface Walk { readonly heading: number; readonly gone: number; readonly far: number; readonly speed: number; readonly share: number; readonly seconds: number }
 const walkOf = ({ walking, since }: Whoabouts): Walk | undefined => {
@@ -166,7 +179,7 @@ export const stage = (town: TownState, time: number, places: readonly Whoabouts[
   const residents = places.map(({ resident }) => resident);
   const around = [...new Set([...scenes, ...town.log.filter(({ from, until }) => from - GATHERS < time && time < until + SCATTERS)])].filter(isInSight).map((scene): Around => {
     const into = time - scene.from;
-    return { scene, into, set: setOf(scene, residents, startsOf(town, scene)), holds: smooth(1 + into / GATHERS) * (1 - smooth((time - scene.until) / SCATTERS)) };
+    return { scene, into, set: setOf(scene, residents, startsOf(town, scene), (who) => town.lives[who]?.holds), holds: smooth(1 + into / GATHERS) * (1 - smooth((time - scene.until) / SCATTERS)) };
   });
   const played = around.filter(({ scene }) => scenes.includes(scene)).map((one) => ({ ...one, played: playing(one.scene, residents, one.set, one.into, t, houseAt) }));
 
@@ -215,14 +228,14 @@ export const stage = (town: TownState, time: number, places: readonly Whoabouts[
     const told = company && about.find(({ resident }) => resident.id === company.id)?.says;
     const point = company && ([company.at.x, 1.4 * look.height, company.at.z] as const);
     const chat = !company || !isMutual || !point ? [] : says || told ? [{ weight: Math.min(own.there, company.there), at: point }] : [chatting(id, company.id, point, t, Math.min(own.there, company.there) * talkative(id, company.id, t))];
-    const show = around.map((one) => ({ ...one, apart: Math.hypot(at.x - one.scene.x, at.z) })).filter(({ apart }) => apart < SEES).sort((a, b) => a.apart - b.apart)[0];
+    const show = around.map((one) => ({ ...one, apart: Math.hypot(at.x - one.scene.x, at.z - (one.scene.z ?? 0)) })).filter(({ apart }) => apart < SEES).sort((a, b) => a.apart - b.apart)[0];
     if (!show || says || isTakingPart(id)) return chat;
     const weight = Math.min(own.there, clamp((SEES - show.apart) / (SEES - SEES_WELL)), clamp(show.into / 0.8), clamp(1 - (time - show.scene.until - APPLAUDS) / 0.8));
     return [...chat, watching(show.scene, show.set, id, at, show.into, weight, houseAt)];
   };
 
   const passerOf = ({ resident, at, pastime, since, says, walk, drawn }: Pick<Whoabouts, "resident" | "pastime" | "since" | "says"> & { readonly at: Place; readonly walk?: Walk; readonly drawn: readonly Drawn[] }) =>
-    passing(resident, at, { t, action: pastime.action, mood: pastime.mood, since, holds: pastime.holds, says: Boolean(says), drawn, walking: walk }).performers[0];
+    passing(resident, at, { t, action: pastime.action, mood: pastime.mood, since, holds: pastime.holds, move: pastime.move, faces: PLACES.find(({ spot }) => Math.hypot(spot.x - at.x, spot.z - at.z) < AT_PLACE)?.faces, says: Boolean(says), drawn, walking: walk }).performers[0];
   /** Scenes that have only just ended, as they were at their end. */
   const ended = around.filter(({ scene: { until } }) => time >= until && time - until < TURNS_TO).map(({ scene, set }) => ({ share: smooth((time - scene.until) / TURNS_TO), since: time - scene.until, performers: playing(scene, residents, set, scene.until - scene.from - 1e-3, t, houseAt).performers }));
   const passers = about.filter(({ walking }) => !walking?.flying).map((one) => {
@@ -257,7 +270,7 @@ export const stage = (town: TownState, time: number, places: readonly Whoabouts[
   const somebody = ({ role, look, things, held }: Performer, pose: Pose, flip: 1 | -1): Somebody => {
     const nth = bodies.get(look.id) ?? 0;
     bodies.set(look.id, nth + 1);
-    return { key: `${look.id}#${nth}`, id: look.id, role, look, things, pose, ...(held && { held: { design: held.design, side: (held.side * flip) as -1 | 1 } }) };
+    return { key: `${look.id}#${nth}`, id: look.id, role, look, things, pose, ...(held && { held: { design: held.design, side: (held.side * flip) as -1 | 1, grown: held.grown } }) };
   };
   const grounded = (performer: Performer) => somebody(performer, onStreet(performer.pose), onMap(performer.pose.x).turned ? -1 : 1);
   const passersBy = new Set(passers.map(({ performer }) => performer.look.id));
@@ -271,8 +284,12 @@ export const stage = (town: TownState, time: number, places: readonly Whoabouts[
     const own = { x, z: isBig(design) ? Math.max(-1.5, -2.9 + design.depth / 2) : -1.7 };
     const left = around.find((one) => one.scene.id === scene);
     const share = left ? smooth((time - left.scene.until) / SCATTERS) : 1;
-    const before = left?.set.blocking.things.get(thing.id) ?? own;
-    return [{ key: `relic-${scene}-${i}`, design, broken: 0, at: standingThing(lerp(before.x, own.x, share), lerp(before.z, own.z, share), Math.abs(Math.sin(share * Math.PI * 3)) * 0.2 * Math.hypot(before.x - own.x, before.z - own.z) * (1 - share)) }];
+    const before = (left && leftAt(left, thing.id)) ?? own;
+    /** Whatever was left behind goes under the ground while something else is played there. */
+    const taken = Math.max(0, ...around.filter((one) => one !== left && Math.abs(one.scene.x - own.x) < GROUND.wide + design.width / 2 && Math.abs((one.scene.z ?? 0) - own.z) < GROUND.back + design.depth / 2 + 1.5).map(({ holds }) => holds));
+    if (taken >= 1) return [];
+    const hops = Math.abs(Math.sin(share * Math.PI * 3)) * 0.2 * Math.hypot(before.x - own.x, before.z - own.z) * (1 - share);
+    return [{ key: `relic-${scene}-${i}`, design, broken: 0, at: standingThing(lerp(before.x, own.x, share), lerp(before.z, own.z, share), hops - taken * (design.height + 0.3)) }];
   });
 
   return {

@@ -1,4 +1,4 @@
-/** The words over the picture: what people say, who somebody is, what is going on, and the names of the streets. */
+/** The words over the picture: what people say, who somebody is and what is going on, and from high up the markers of the map. */
 import * as THREE from "three";
 import { clamp } from "../../render/src/geometry.ts";
 import type { Covered } from "./camera.ts";
@@ -13,7 +13,12 @@ export interface Labels {
   readonly bubbles: readonly Bubble[]; readonly tag?: Tag; /** Whoever has just got another name or job. */ readonly titles: readonly (Tag & { readonly who: string })[];
   /** Over the character of whoever watches. */ readonly own?: { readonly name: string; readonly at: Spot3 };
   readonly caption?: { readonly text: string; readonly isIdea: boolean };
-  readonly streets: readonly { readonly stretch: number; readonly name: string; readonly at: Spot3 }[]; readonly pin?: { readonly title: string; readonly at: Spot3 };
+  /** The most important first. */ readonly markers: readonly Marker[]; /** From 0 in the street to 1 on the map, where only the markers are left. */ readonly height: number;
+}
+export type Destination = { readonly kind: "person"; readonly who: string } | { readonly kind: "street"; readonly stretch: number } | { readonly kind: "plot"; readonly plot: string } | { readonly kind: "spot"; readonly x: number; readonly z: number; readonly distance: number };
+export interface Marker {
+  readonly key: string; readonly kind: "own" | "square" | "home" | "street" | "happening"; readonly name: string; readonly note?: string;
+  /** The places it may stand at, the best first. */ readonly spots: readonly Spot3[]; readonly leadsTo: Destination;
 }
 const MARGIN = 12;
 const TAIL_ROOM = 40;
@@ -51,17 +56,38 @@ export const laidOut = (wanted: readonly Wanted[], area: Area, faces: readonly B
   });
 };
 
+/** Between two markers, in pixels. One that has a place already may stay a little nearer to another, so that none comes and goes. */
+const [APART, APART_STILL] = [10, 2];
+const NOWHERE = { x: -Infinity, y: -Infinity } as const;
+export interface Room { readonly width: number; readonly height: number; /** Where the middle of its lower edge may be, the best first. */ readonly places: readonly { readonly x: number; readonly y: number }[]; /** Which of them it had. */ readonly had?: number }
+/** Gives every marker the first of its places that is free, or none. The first ones choose first, so none ever lies over another. */
+export const placed = (wanted: readonly Room[], area: Area & { readonly bottom: number }): readonly (number | undefined)[] => {
+  const taken: Box[] = [];
+  return wanted.map(({ width, height, places, had }) => {
+    const boxOf = ({ x, y }: { readonly x: number; readonly y: number }): Box => ({ left: x - width / 2, right: x + width / 2, top: y - height, bottom: y });
+    const isFree = (i: number, apart: number) => {
+      const place = places[i];
+      if (!place) return false;
+      const { left, right, top, bottom } = boxOf(place);
+      return left >= area.left && right <= area.right && top >= area.top && bottom <= area.bottom && !taken.some((other) => overlap({ left: left - apart, right: right + apart, top: top - apart, bottom: bottom + apart }, other) > 0);
+    };
+    const at = had !== undefined && isFree(had, APART_STILL) ? had : places.findIndex((_, i) => isFree(i, APART));
+    if (at < 0) return undefined;
+    taken.push(boxOf(places[at]!));
+    return at;
+  });
+};
+
 interface Said { readonly element: HTMLElement; readonly lead: HTMLElement; /** How far it stands from where it belongs. */ shifted?: { x: number; y: number } }
 
-export const createLabels = (host: HTMLElement, { onStreet, onPin }: { readonly onStreet: (stretch: number) => void; readonly onPin: () => void }) => {
+export const createLabels = (host: HTMLElement, { onMarker }: { readonly onMarker: (leadsTo: Destination) => void }) => {
   const layer = Object.assign(document.createElement("div"), { className: "t3" });
   host.append(layer);
   const said = new Map<string, Said>();
-  const streets = new Map<number, HTMLElement>();
+  const markers = new Map<string, { readonly element: HTMLButtonElement; had?: number; leadsTo: Destination }>();
   const add = <T extends HTMLElement>(element: T, className: string) => { element.className = className; element.style.display = "none"; layer.append(element); return element; };
   const titled = (className: string) => { const element = add(document.createElement("div"), className); element.append(document.createElement("b"), document.createElement("span")); return element; };
-  const pressable = (className: string, press: () => void) => { const button = add(document.createElement("button"), className); button.type = "button"; button.onclick = press; return button; };
-  const [tag, own, caption, pin] = [titled("t3-tag"), add(document.createElement("div"), "t3-own"), add(document.createElement("div"), "t3-cap"), pressable("t3-pin", onPin)];
+  const [tag, own, caption] = [titled("t3-tag"), add(document.createElement("div"), "t3-own"), add(document.createElement("div"), "t3-cap")];
   const write = (element: HTMLElement, text: string) => {
     if (element.textContent === text) return;
     element.textContent = text;
@@ -80,7 +106,15 @@ export const createLabels = (host: HTMLElement, { onStreet, onPin }: { readonly 
     return [{ left: middle.x - reach, right: middle.x + reach, top: middle.y - reach, bottom: middle.y + reach }];
   };
   const move = (element: HTMLElement, x: number, y: number) => { element.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`; };
-  const put = (element: HTMLElement, at: Spot3, lens: THREE.Camera) => { const spot = seenAt(at, lens); element.style.display = spot ? "" : "none"; if (spot) move(element, spot.x, spot.y); };
+  /** Not on top of what is being said. */
+  const putClearOf = (element: HTMLElement, at: Spot3, lens: THREE.Camera, taken: readonly Box[]) => {
+    const spot = seenAt(at, lens);
+    element.style.display = spot ? "" : "none";
+    if (!spot) return;
+    move(element, spot.x, spot.y);
+    const [half, height] = [element.offsetWidth / 2, element.offsetHeight];
+    if (taken.some(({ left, right, top, bottom }) => spot.x + half > left && spot.x - half < right && spot.y > top - NAME_ROOM && spot.y - height < bottom)) element.style.display = "none";
+  };
   /** Keeps the box on the picture, and its tail on whoever it belongs to. */
   const putInside = (element: HTMLElement, at: Spot3, lens: THREE.Camera, covered: Covered) => {
     const spot = seenAt(at, lens);
@@ -96,7 +130,8 @@ export const createLabels = (host: HTMLElement, { onStreet, onPin }: { readonly 
     element.append(lead);
     return { element, lead };
   };
-  const say = (all: readonly { readonly key: string; readonly className: string; readonly name: string; readonly text: string; readonly at: Spot3 }[], faces: readonly Face[], lens: THREE.Camera, covered: Covered, seconds: number) => {
+  /** Gives back the room that is taken by what is said. */
+  const say = (all: readonly { readonly key: string; readonly className: string; readonly name: string; readonly text: string; readonly at: Spot3 }[], faces: readonly Face[], lens: THREE.Camera, covered: Covered, seconds: number): readonly Box[] => {
     const speaking = new Set(all.map(({ key }) => key));
     for (const [key, { element }] of said) if (!speaking.has(key)) { element.remove(); said.delete(key); }
     const shown = all.flatMap(({ key, className, name, text, at }) => {
@@ -108,7 +143,7 @@ export const createLabels = (host: HTMLElement, { onStreet, onPin }: { readonly 
       return spot ? [{ one, spot, wanted: { ...spot, width: one.element.offsetWidth, height: one.element.offsetHeight } }] : [];
     });
     const places = laidOut(shown.map(({ wanted }) => wanted), { left: MARGIN, right: layer.clientWidth - covered.right - MARGIN, top: covered.top + MARGIN }, faces.flatMap((face) => faceAt(face, lens)));
-    shown.forEach(({ one, spot, wanted }, i) => {
+    return shown.map(({ one, spot, wanted }, i) => {
       const { x, y } = places[i]!;
       const k = 1 - Math.exp(-seconds / GIVES_WAY);
       const before = one.shifted ?? { x: x - spot.x, y: y - spot.y };
@@ -120,29 +155,59 @@ export const createLabels = (host: HTMLElement, { onStreet, onPin }: { readonly 
       const lifted = Math.max(0, -now.y - TAIL);
       one.element.style.setProperty("--lift", `${lifted.toFixed(1)}px`);
       one.lead.style.display = lifted > 4 ? "" : "none";
+      const [middle, bottom] = [spot.x + now.x, spot.y + now.y];
+      return { left: middle - half, right: middle + half, top: bottom - wanted.height, bottom };
+    });
+  };
+  const markerFor = ({ key, kind, leadsTo }: Marker) => {
+    const known = markers.get(key);
+    if (known) { known.leadsTo = leadsTo; return known; }
+    const element = Object.assign(document.createElement("button"), { type: "button", className: `t3-mark is-${kind}` });
+    element.append(document.createElement("b"), document.createElement("span"));
+    layer.append(element);
+    const made: { readonly element: HTMLButtonElement; had?: number; leadsTo: Destination } = { element, leadsTo };
+    element.onclick = () => onMarker(made.leadsTo);
+    markers.set(key, made);
+    return made;
+  };
+  const mark = (all: readonly Marker[], lens: THREE.Camera, covered: Covered) => {
+    const wanted = new Set(all.map(({ key }) => key));
+    for (const [key, { element }] of markers) if (!wanted.has(key)) { element.remove(); markers.delete(key); }
+    const area = { left: MARGIN, right: layer.clientWidth - covered.right - MARGIN, top: covered.top, bottom: layer.clientHeight - covered.bottom };
+    const shown = all.map((one) => {
+      const marker = markerFor(one);
+      const [name, note] = marker.element.children as unknown as readonly [HTMLElement, HTMLElement];
+      if (name.textContent !== one.name) name.textContent = one.name;
+      if (note.textContent !== (one.note ?? "")) note.textContent = one.note ?? "";
+      const { offsetWidth: width, offsetHeight: height } = marker.element;
+      const beside = width + APART * 2;
+      const places = one.spots.flatMap((spot) => {
+        const seen = seenAt(spot, lens);
+        const isInside = seen && seen.x > area.left && seen.x < area.right;
+        /** A street's name lies on the road. What goes on stands over its place, and the rest there or right next to it. */
+        const shifts = one.kind === "street" ? [[0, height / 2]] as const : one.kind === "happening" ? [[0, 0]] as const : [[0, 0], [beside, 0], [-beside, 0], [0, height + APART]] as const;
+        return shifts.map(([x, y]) => (isInside ? { x: clamp(seen.x + x, area.left + width / 2, Math.max(area.left, area.right) - width / 2), y: seen.y + y } : NOWHERE));
+      });
+      return { marker, room: { width, height, places, had: marker.had } };
+    });
+    const found = placed(shown.map(({ room }) => room), area);
+    shown.forEach(({ marker, room }, i) => {
+      marker.had = found[i];
+      const place = marker.had === undefined ? undefined : room.places[marker.had];
+      marker.element.classList.toggle("is-hidden", !place);
+      if (place) move(marker.element, place.x, place.y);
     });
   };
   return {
     show: (labels: Labels, lens: THREE.Camera, covered: Covered, seconds: number) => {
-      say([...labels.bubbles.map(({ who, name, text, at }) => ({ key: `say ${who}`, className: "t3-say", name, text, at })), ...labels.titles.map(({ who, name, note, at }) => ({ key: `title ${who}`, className: "t3-title", name, text: note, at }))], labels.faces, lens, covered, seconds);
+      layer.style.setProperty("--height", labels.height.toFixed(2));
+      layer.classList.toggle("is-map", labels.height > 0.5);
+      mark(labels.markers, lens, covered);
+      const taken = say([...labels.bubbles.map(({ who, name, text, at }) => ({ key: `say ${who}`, className: "t3-say", name, text, at })), ...labels.titles.map(({ who, name, note, at }) => ({ key: `title ${who}`, className: "t3-title", name, text: note, at }))], labels.faces, lens, covered, seconds);
       if (labels.tag) { fill(tag, labels.tag.name, labels.tag.note); putInside(tag, labels.tag.at, lens, covered); } else tag.style.display = "none";
-      if (labels.own) { write(own, labels.own.name); put(own, labels.own.at, lens); } else own.style.display = "none";
+      if (labels.own) { write(own, labels.own.name); putClearOf(own, labels.own.at, lens, taken); } else own.style.display = "none";
       caption.style.display = labels.caption ? "" : "none";
       if (labels.caption) { write(caption, labels.caption.text); caption.classList.toggle("is-idea", labels.caption.isIdea); }
-      const named = new Set(labels.streets.map(({ stretch }) => stretch));
-      for (const [stretch, element] of streets) if (!named.has(stretch)) { element.remove(); streets.delete(stretch); }
-      /** Seen from far away, only some streets have room for their name. */
-      let taken = Infinity;
-      for (const { stretch, name, at } of labels.streets) {
-        let element = streets.get(stretch);
-        if (!element) { streets.set(stretch, (element = pressable("t3-street", () => onStreet(stretch)))); element.textContent = name; }
-        put(element, at, lens);
-        const y = seenAt(at, lens)?.y;
-        const isFree = y !== undefined && taken - y > element.offsetHeight + 4;
-        element.style.visibility = isFree ? "" : "hidden";
-        if (isFree) taken = y;
-      }
-      if (labels.pin) { write(pin, labels.pin.title); put(pin, labels.pin.at, lens); } else pin.style.display = "none";
     },
     remove: () => layer.remove(),
   };

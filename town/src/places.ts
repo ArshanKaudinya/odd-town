@@ -1,0 +1,42 @@
+/** What stands about in town and can be used. Where somebody does it, and which way they look, is the same for everybody. */
+import { LOTS, SQUARE } from "./street.ts";
+
+export const PLACE_IDS = ["cash-machine", "letter-box", "lemonade", "ices", "pies", "flowers", "fountain", "bandstand", "ring", "trampoline", "dance-floor", "campfire", "pond", "telescope", "chess", "photo-board", "bench"] as const;
+export type PlaceId = (typeof PLACE_IDS)[number];
+export interface Place {
+  readonly id: PlaceId; /** As it stands in a sentence. */ readonly name: string; /** One dry line about it. */ readonly note: string;
+  /** The middle of the thing itself. */ readonly at: { readonly x: number; readonly z: number };
+  /** Where people use it. */ readonly spot: { readonly x: number; readonly z: number };
+  /** Which way they look: 0 is to the front, a quarter turn to the right. */ readonly faces: number;
+  /** How high they stand on it, and how far from `spot` that goes on. */ readonly up?: { readonly height: number; readonly reach: number };
+  /** The lawn round it reaches into the road: how far to either side, and to the front and the back. */ readonly lawn?: { readonly wide: number; readonly deep: number };
+  /** Drawn by whoever draws the houses and the square already, so it only needs to be pressed. */ readonly isBuilt?: boolean;
+}
+
+const lotX = (id: string, across: number) => { const { x, width } = LOTS.find((one) => one.id === id)!; return x + width * across; };
+/** To the houses, and the same from a little to the right, so that whatever it is can be seen past whoever uses it. */
+const [BACK, ASLANT] = [Math.PI, 0.65];
+export const PLACES: readonly Place[] = [
+  { id: "cash-machine", name: "the cash machine", note: "Gives out money. Nobody asks whose.", at: { x: lotX("bank", -0.32), z: -1.95 }, spot: { x: lotX("bank", -0.32) + 0.8, z: -0.95 }, faces: BACK + ASLANT },
+  { id: "letter-box", name: "the letter box", note: "Emptied daily. Delivered eventually.", at: { x: lotX("post", -0.42), z: -1.95 }, spot: { x: lotX("post", -0.42) + 0.75, z: -1 }, faces: BACK + ASLANT },
+  { id: "lemonade", name: "Dot's stand", note: "Sells whatever Dot found this morning.", at: { x: lotX("cottage", 0.5) + 0.95, z: -0.88 }, spot: { x: lotX("cottage", 0.5) + 0.95, z: 0.6 }, faces: BACK, isBuilt: true },
+  { id: "ices", name: "the ice cart", note: "Three flavours, one of them deliberate.", at: { x: -13.2, z: -10.6 }, spot: { x: -13.7, z: -8.9 }, faces: BACK, isBuilt: true },
+  { id: "pies", name: "the pie cart", note: "Nobody asks about the Tuesday one.", at: { x: -40.2, z: -4.6 }, spot: { x: -38.4, z: -4 }, faces: -Math.PI / 2, isBuilt: true },
+  { id: "flowers", name: "the flower stall", note: "Says sorry, so nobody has to.", at: { x: lotX("hardware", 0.5) + 0.75, z: -1.25 }, spot: { x: lotX("hardware", 0.5) + 1.75, z: 0.05 }, faces: BACK + ASLANT },
+  { id: "fountain", name: "the fountain", note: "The goose is brass, and knows it.", at: { x: SQUARE.x, z: -8.6 }, spot: { x: SQUARE.x, z: -5.4 }, faces: BACK, isBuilt: true },
+  { id: "bandstand", name: "the bandstand", note: "Good acoustics, entirely by accident.", at: { x: -37.2, z: -10.2 }, spot: { x: -36.9, z: -9.5 }, faces: 0.5, up: { height: 0.48, reach: 2.4 }, isBuilt: true },
+  { id: "ring", name: "the boxing ring", note: "For settling who had the last biscuit.", at: { x: 48, z: 5.6 }, spot: { x: 48, z: 5.6 }, faces: 0, up: { height: 0.5, reach: 2 }, lawn: { wide: 3.3, deep: 2.9 } },
+  { id: "trampoline", name: "the trampoline", note: "Coming down is included.", at: { x: 23, z: 5.9 }, spot: { x: 23, z: 5.9 }, faces: 0, up: { height: 0.62, reach: 1.1 }, lawn: { wide: 2.2, deep: 1.9 } },
+  { id: "dance-floor", name: "the dance floor", note: "Judges nobody. Remembers everything.", at: { x: 36.7, z: 4.6 }, spot: { x: 36.7, z: 4.6 }, faces: 0, up: { height: 0.06, reach: 2.2 }, lawn: { wide: 3.5, deep: 2 } },
+  { id: "campfire", name: "the campfire", note: "Smoke follows whoever is best dressed.", at: { x: 3.5, z: 6 }, spot: { x: 4.5, z: 4.95 }, faces: 0, lawn: { wide: 2.5, deep: 1.5 } },
+  { id: "pond", name: "the duck pond", note: "The fish are fine. The duck is in charge.", at: { x: 11, z: 7 }, spot: { x: 11, z: 4.9 }, faces: 0, lawn: { wide: 3.2, deep: 2 } },
+  { id: "telescope", name: "the telescope", note: "One coin. The moon is always in.", at: { x: 62, z: 6.3 }, spot: { x: 62.6, z: 5.55 }, faces: 0, lawn: { wide: 1.5, deep: 1.25 } },
+  { id: "chess", name: "the chess table", note: "White has been thinking since Thursday.", at: { x: 42, z: 5.7 }, spot: { x: 42, z: 4.9 }, faces: 0, lawn: { wide: 2.5, deep: 1.25 } },
+  { id: "photo-board", name: "the photo board", note: "Improves most people.", at: { x: 30.5, z: 6.1 }, spot: { x: 30.5, z: 5.65 }, faces: 0, lawn: { wide: 2.1, deep: 0.8 } },
+  { id: "bench", name: "the bench", note: "Seats two, or one who has had enough.", at: { x: lotX("bank", 0.5) + 0.2, z: 5.8 }, spot: { x: lotX("bank", 0.5) + 0.2, z: 5.85 }, faces: 0, up: { height: 0.45, reach: 0.7 }, lawn: { wide: 1.9, deep: 0.85 } },
+];
+export const placeCalled = (id: string | undefined): Place | undefined => PLACES.find((one) => one.id === id);
+/** How far to the front one can stand without getting in the way of a place. */
+export const clearOf = (x: number) => Math.min(...PLACES.map(({ at, lawn }) => (lawn && Math.abs(x - at.x) < lawn.wide ? at.z - lawn.deep : Infinity)));
+/** Whether nothing should grow there at the side of the road, because something stands on that lawn. */
+export const isLawnTaken = (x: number, room: number) => PLACES.some(({ at, lawn }) => lawn && Math.abs(x - at.x) < lawn.wide + room);

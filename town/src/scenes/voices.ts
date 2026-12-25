@@ -307,7 +307,7 @@ const TOWNS_VOICES = {
   },
 } satisfies Record<string, Voice>;
 
-type VoiceId = keyof typeof OWN_VOICES | keyof typeof TOWNS_VOICES;
+export type VoiceId = keyof typeof OWN_VOICES | keyof typeof TOWNS_VOICES;
 export const VOICES: Readonly<Record<VoiceId, Voice>> = { ...OWN_VOICES, ...TOWNS_VOICES };
 const isVoice = (id: string): id is VoiceId => Object.hasOwn(VOICES, id);
 

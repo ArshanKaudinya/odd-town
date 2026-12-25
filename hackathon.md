@@ -13,7 +13,7 @@
 - **Auth:** WorkOS AuthKit (development environment)
 - **AI models:** Kimi K2.5, Mistral Large 3, Gemma 4 and Qwen3 on Amazon Bedrock (scripts, shot plans, reviews and the live town), Deepgram Flux and AssemblyAI (voices), Deepgram nova-3 (word times)
 - **Started:** 2026-12-22T06:04:03Z
-- **Last updated:** 2026-12-25T12:20:00Z
+- **Last updated:** 2026-12-25T14:22:32Z
 
 ## Partner evidence
 
@@ -294,3 +294,24 @@ large to store, that two devices could come to disagree, and that a queue of str
 character busy for 42 minutes. All four are fixed and tested, along with smaller ones. The town now takes 400
 characters at most, because every device works out where everybody is. Building and trying all this cost about ten cents
 of model time; the live town may spend at most $1.35 a day, and all models together $75, ever (`convex/spending.ts`).
+
+Made characters able to do anything, after "dance" was refused with "That is not for the street". A movement is now
+data (`town/src/moves.ts`), so the writer can invent one, like a crab walk, beside the 70 that are built in. A scene can
+have people hold, give, throw, fight in a cloud of dust, and ride somebody or something (`town/src/script.ts`,
+`town/world/riding.ts`). There are 103 things to do that need no model (`town/src/deeds.ts`), found by plain words or
+buttons, and a page that shows them all (`app/live/things-to-do/`). A character can do or hold something for good, has
+pretend coins, can befriend, propose, marry and part, and the other person's player gets to answer. Seventeen places
+do something: the cash machine, the ring, the trampoline, the pond and more (`town/src/places.ts`).
+
+People in town answer when they are talked to, in their own voice, for about a fortieth of a cent
+(`convex/town/talk.ts`). The town's story moves on every hour, on the hour, with a vote and a task that everybody works on
+in between, and anybody can suggest what happens next (`convex/town/story.ts`, `convex/crons.ts`). The map shows far less.
+The camera moves houses, trees and passers-by out of its own way. Sound is on from the start, and the page opens on
+painted posters while the town loads (`components/town/Opening.tsx`).
+
+An agent attacked it again, and the fixes were tested the same way: 139,000 random actions in 160 towns without a crash,
+and without a difference between a town played live and one read from its copy. Whoever is pestered can still do as they
+please. The same checks turned up people who jumped across a street when they made way for a scene; they walk now. A
+production build loads about 1 MB, can be stepped into after 1.3 seconds, or 2.5 on a phone-sized page with a slowed
+network and processor, and held 60 frames a second on an M2 Max in both. Not tried on a real phone or in Safari. The
+model calls for all of this cost about forty cents.

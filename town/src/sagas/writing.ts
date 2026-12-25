@@ -4,6 +4,7 @@ import type { Action, Effect, Mood, Motion, Piece, ReadyMade, Shape, Sky, Thing 
 import type { HouseChange } from "../house.ts";
 import type { BodyShape, EyeStyle, FaceWear, GarmentKind, Hair, Hat, Part, PatternKind, Species } from "../look.ts";
 import type { Burst, Gait, Weather } from "../script.ts";
+import type { TaskPlan } from "../story.ts";
 import type { Feeling } from "../town.ts";
 import type { SagaChapter, SagaChoice } from "./saga.ts";
 
@@ -44,9 +45,11 @@ export const readyMade = (id: string, base: ReadyMade, color: Thing["color"] = "
 interface Written {
   readonly heading: string; readonly told: string; readonly whispers: readonly [string, string, string];
   readonly cast: readonly string[]; readonly newcomers?: readonly Newcomer[]; readonly things?: readonly Thing[];
-  readonly steps: readonly WrittenStep[];
+  readonly steps: readonly WrittenStep[]; readonly task?: TaskPlan;
   readonly feelings?: readonly Feeling[]; readonly keeps?: readonly string[]; readonly settles?: readonly string[];
 }
-export const chapter = ({ heading, ...draft }: Written, question: string, ...choices: readonly SagaChoice[]): SagaChapter => ({ heading, draft: { title: heading, ...draft }, question, choices });
+export const chapter = ({ heading, task, ...draft }: Written, question: string, ...choices: readonly SagaChoice[]): SagaChapter => ({ heading, draft: { title: heading, ...draft }, question, choices, ...(task && { task }) });
+/** The label says `{goal}` where the number goes. */
+export const task = (label: string, deeds: readonly string[], done: string): TaskPlan => ({ label, deeds, done });
 export const ending = (written: Written) => chapter(written, "");
 export const choice = (label: string, means: string, next: string): SagaChoice => ({ label, means, next });

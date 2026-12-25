@@ -1,7 +1,7 @@
 /** A small grey moth is eating the colours of the town, because nobody ever looks at a moth twice. Every ending gives back whatever was eaten on the way there. */
 import { feel, warm } from "../scenes/arc.ts";
 import type { Saga } from "./saga.ts";
-import { act, all, arrive, built, burst, change, chapter, choice, disc, ending, leave, move, paint, prop, readyMade, say, sky, solid, wear, weather, type Newcomer } from "./writing.ts";
+import { act, all, arrive, built, burst, change, chapter, choice, disc, ending, leave, move, paint, prop, readyMade, say, sky, solid, task, wear, weather, type Newcomer } from "./writing.ts";
 
 const MAUD: Newcomer = { id: "maud", species: "monster", height: 0.6, build: { girth: 0.5, head: 0.4, legs: -0.5, ears: 0.8 }, paint: { skin: "light-grey", belly: "white", top: "light-grey", legs: "grey" }, eyes: "big", garments: [{ kind: "wings", color: "light-grey" }] };
 
@@ -35,6 +35,7 @@ export const COLOURS_SAGA: Saga = {
   id: "colours", title: "Somebody is eating the colours", opening: "tie", chapters: {
     tie: chapter({
       heading: "Does anybody like my tie?", told: "a small grey moth ate the red off Kevin's tie and called it cherry",
+      task: task("{goal} pictures have to be taken while there is still some colour", ["photo", "catwalk", "flex"], "Every colour has been written down, in case she comes to that one."),
       whispers: ["Kevin is fading and has been for years", "the red has gone on holiday without us", "the moth is a very small tax collector"],
       cast: ["kevin", "dot"], newcomers: [MAUD], feelings: [feel("dot", "maud", -2), feel("kevin", "maud", -1)],
       steps: [
@@ -52,6 +53,7 @@ export const COLOURS_SAGA: Saga = {
 
     cake: chapter({
       heading: "Seven layers", told: "Odile baked a moth a cake of seven colours and it gave her the hiccups",
+      task: task("{goal} hiccups have to be frightened away", ["panic", "zombie", "tickle", "faint"], "The hiccups are gone. They were lilac, and one of them got away."),
       whispers: ["the blue layer was called Frederick and had plans", "she hiccuped a cloud and it was plaid", "Bertrand ate a slice and sees in pink"],
       cast: ["odile", "bertrand"], newcomers: [MAUD], things: [RAINBOW_CAKE, PETAL], feelings: [...warm("odile", "maud"), feel("bertrand", "maud", 1)],
       steps: [
@@ -65,6 +67,7 @@ export const COLOURS_SAGA: Saga = {
 
     net: chapter({
       heading: "A very tasty blue", told: "Officer Stoop chased a moth with a net and lost her uniform's blue",
+      task: task("{goal} leaps and bounds are needed at the other end of the net", ["backflip", "star-jump", "race", "cartwheel"], "She has been nearly caught several times, and seems to enjoy it."),
       whispers: ["the police are now see-through", "Officer Stoop has arrested the net", "the blue was navy and she had it with cream"],
       cast: ["stoop", "tobias"], newcomers: [MAUD], things: [NET], feelings: [feel("stoop", "maud", -2), feel("tobias", "stoop", 1)],
       steps: [
@@ -79,6 +82,7 @@ export const COLOURS_SAGA: Saga = {
 
     hide: chapter({
       heading: "We are all pavement", told: "the whole town pretended to be grey and the moth thought that nobody was home",
+      task: task("{goal} people have to look as dull as they can", ["yawn", "shrug", "rest", "chess"], "The street is so dull that a pigeon fell asleep over it."),
       whispers: ["the town was sold as gravel for an hour", "Ivo has always been a stone and it is a relief", "Gus was the pavement and enjoyed it"],
       cast: ["mayor", "ivo", "gus"], newcomers: [MAUD], things: [readyMade("grey-rock", "rock", "grey")], feelings: [feel("mayor", "maud", 1), feel("ivo", "maud", 1)],
       steps: [
@@ -92,6 +96,7 @@ export const COLOURS_SAGA: Saga = {
 
     cocoon: chapter({
       heading: "A very good stitch", told: "Kevin gave a sleeping moth the blue off his own shirt, because she looked cold",
+      task: task("{goal} quiet things have to be done so that she can sleep", ["yoga", "tiptoe", "rest", "sleep"], "She has not stirred, and she is a little less grey."),
       whispers: ["there is a second Kevin growing in there", "Agnes has asked the cocoon for the pattern", "it hums, and it is in tune with the fridge"],
       cast: ["agnes", "kevin"], newcomers: [MAUD], things: [COCOON], feelings: [feel("kevin", "maud", 3), feel("agnes", "maud", 1), feel("agnes", "kevin", 1)],
       steps: [
@@ -106,6 +111,7 @@ export const COLOURS_SAGA: Saga = {
 
     asked: chapter({
       heading: "Nobody looks twice", told: "the moth told Nell that people say oh, a butterfly, and then say oh",
+      task: task("{goal} people have to be looked at twice, so that she sees how it is done", ["catwalk", "bow", "photo", "flex"], "Everybody has been looked at twice, and most of them blushed."),
       whispers: ["the moth was once a famous curtain", "Lorna and the moth write to each other already", "Nell printed it in grey and nobody could read it"],
       cast: ["nell", "lorna"], newcomers: [MAUD], things: [readyMade("front-page", "board", "white", "JUST A MOTH")], feelings: [...warm("lorna", "maud"), feel("nell", "maud", 2)],
       steps: [
@@ -120,6 +126,7 @@ export const COLOURS_SAGA: Saga = {
 
     hatch: chapter({
       heading: "Everything at once", told: "the moth hatched as big as a house in every colour there is",
+      task: task("{goal} dances will show her what wings are for", ["twist", "spin", "chicken-dance", "disco"], "Maud has flown once round the clock and only took a little of it."),
       whispers: ["she is so bright that the bank had to shut its eyes", "she flapped once and it was Friday", "Gus counted nineteen colours and two were new"],
       cast: ["stoop", "gus"], newcomers: [MAUD], things: [COCOON], feelings: [feel("stoop", "maud", 1), feel("gus", "maud", 1)],
       steps: [
@@ -134,6 +141,7 @@ export const COLOURS_SAGA: Saga = {
 
     painted: chapter({
       heading: "One pot each", told: "everybody painted a bit of Maud and nobody could agree about her left wing",
+      task: task("{goal} hands have to hold still what everybody is painting", ["handshake", "high-five", "hug", "rest"], "Nobody agrees about the wing, but the paint is dry."),
       whispers: ["the mayor painted himself on her back", "her left wing is still in committee", "Agnes did the feet and will not discuss them"],
       cast: ["mayor", "gus", "agnes"], newcomers: [MAUD], things: [PAINT_POTS], feelings: [feel("maud", "mayor", 2), feel("maud", "gus", 1), feel("maud", "agnes", 1)],
       steps: [

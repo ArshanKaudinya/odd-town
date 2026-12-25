@@ -3,7 +3,7 @@ import { act, chatter, SEATED } from "../../render/src/acting.ts";
 import type { StagedThing } from "../../render/src/director.ts";
 import { createThings, type Things } from "../../render/src/design/thing.ts";
 import { bodyUnder, copiesOf, pileCount, pileSway } from "../../render/src/effect.ts";
-import { clamp, compose, lerp, noise, rotateY, rotateZ, scale, smooth, translate } from "../../render/src/geometry.ts";
+import { clamp, compose, lerp, noise, rotateY, rotateZ, scale, smooth, translate, type Vec3 } from "../../render/src/geometry.ts";
 import { move } from "../../render/src/motion.ts";
 import { castRole, headTop, headTransform, STANDING, type Pose, type Role } from "../../render/src/pose.ts";
 import { thingNamed, type Action, type CastMember, type Mood, type Shot, type Thing } from "../../render/src/story-spec.ts";
@@ -11,15 +11,25 @@ import { STORYBOOK_MANNER } from "../../render/src/styles/flat-storybook/manner.
 import { characterOf, type Look } from "../src/look.ts";
 import { asPlayed } from "../src/makeovers.ts";
 import { nameFrom, type Resident } from "../src/residents.ts";
-import { cuesOf, type Cue, type Gait } from "../src/script.ts";
+import { moveOf } from "../src/movements.ts";
+import type { AnyMove, Move } from "../src/moves.ts";
+import { placeCalled, PLACES } from "../src/places.ts";
+import { cuesOf, GETS_THERE, type Cue, type Gait } from "../src/script.ts";
 import type { Scene } from "../src/town.ts";
 import { block, fallsTo, standingAt, type Blocking, type Going, type Place, type Track } from "./blocking.ts";
+import { brawlingPose, lostIn } from "./brawling.ts";
+import { handOf, touching, weightAt, type Side } from "./contacts.ts";
 import { physiqueOf, type Held } from "./figure.ts";
 import { carriedBy, DROP_LANDS, tumbled, type Travelling } from "./gaits.ts";
+import { holding } from "./grips.ts";
+import { designOf, flownTo, handlingOf, isJuggling, isSoft, juggled, sharedOut, toolFor, type Handling, type InHand } from "./handling.ts";
 import { flowing, habitAt, laidOver, landed, lookingAt, nodded, pullingUp, startled, whirling, WINDS_UP, windingUp, type Glance, standingYaw } from "./layers.ts";
+import { moving, playingOf, weightOf, leadsBack, type Placed } from "./moving.ts";
+import { blowsIn, BRAWLS, contactOf, isDoneAt, performancesOf, shareAt, type Blow, type Performance } from "./performing.ts";
+import { lengthwise, onHead, onThing, ridesOf, seated, type Ride } from "./riding.ts";
 import { partOf, type Beat, type Part, type Sight, type Standing } from "./reactions.ts";
 
-export interface Performer { readonly role: Role; readonly pose: Pose; readonly mood: Mood; readonly look: Look; readonly things: Things; readonly held?: Held; /** What they are at, and since when. */ readonly doing: { readonly action: Action; readonly since: number; readonly speaking: boolean }; readonly going?: Going }
+export interface Performer { readonly role: Role; readonly pose: Pose; readonly mood: Mood; readonly look: Look; readonly things: Things; readonly held?: Held; /** What they are at, and since when. */ readonly doing: { readonly action: Action; readonly since: number; readonly speaking: boolean; /** What they do with their body meanwhile, and since when. */ readonly move?: { readonly id: string; readonly since: number } }; readonly going?: Going }
 interface Speaking { readonly who: string; readonly text: string; readonly since: number }
 
 const SHOT: Shot = { startWord: 0, place: "street", framing: "medium", cast: [], exhibits: [], hitWord: 0, sticker: "", crowd: false };
@@ -84,6 +94,11 @@ const glanceAt = ([x, y, z]: Point, here: Place, eyeLevel: number): Glance => {
   return { turn: Math.sign(angle) * Math.min(Math.abs(angle), (Math.PI - Math.abs(angle)) * 2.4), up: Math.atan2(y - eyeLevel, Math.max(0.8, away)) };
 };
 
+const RAMP = 0.35;
+const RAISED = PLACES.flatMap(({ spot, up }) => (up ? [{ ...spot, ...up }] : []));
+/** A stage or a trampoline is higher than the street, and people get on it with a short step. */
+export const groundAt = ({ x, z }: Place) => RAISED.reduce((high, one) => (Math.abs(one.x - x) > one.reach + RAMP ? high : Math.max(high, one.height * smooth((one.reach + RAMP - Math.hypot(one.x - x, one.z - z)) / RAMP))), 0);
+
 /** Puts somebody on the ground: turned to what they look at or to where they go, and carried there by their feet. */
 /** People turn to where they go with their face towards the picture, and always the same way round when they go straight to the back. */
 const byTheFront = (heading: number) => (heading < -2.5 ? heading + Math.PI * 2 : heading);
@@ -91,7 +106,7 @@ const placed = (pose: Pose, here: Place, { yaw, going, travelling }: { readonly 
   const total = going && going.share > 0 ? going.seconds / going.share : 1;
   const turned = going && !going.keepsFacing ? smooth(going.seconds / 0.2) * smooth((total - going.seconds) / 0.26) : 0;
   const facing = yaw + (going ? (byTheFront(going.heading) - yaw) * turned : 0);
-  const at = { ...pose, x: here.x + pose.x, z: here.z + pose.z, yaw: facing + pose.yaw };
+  const at = { ...pose, x: here.x + pose.x, y: groundAt(here) + pose.y, z: here.z + pose.z, yaw: facing + pose.yaw };
   if (!travelling) return at;
   const { pose: carried, face, weight, spin } = carriedBy(travelling);
   const under = flowing(at, { ...at, ...carried, y: at.y + (carried.y ?? 0), expression: { ...at.expression, ...(weight > 0.5 ? face : {}) } }, weight);
@@ -102,6 +117,7 @@ const placed = (pose: Pose, here: Place, { yaw, going, travelling }: { readonly 
 interface Staged {
   readonly cues: readonly Cue[]; readonly things: Things; readonly blocking: Blocking; readonly addressee: (cue: Cue) => string | undefined;
   readonly partOf: (who: string, standing: Standing) => Part; readonly heights: ReadonlyMap<string, number>;
+  readonly performancesOf: (who: string) => readonly Performance[]; readonly blows: readonly Blow[]; readonly handling: Handling;
 }
 const cuesFor = new WeakMap<Scene, readonly Cue[]>();
 export const cuesIn = (scene: Scene): readonly Cue[] => { let made = cuesFor.get(scene); if (!made) cuesFor.set(scene, (made = cuesOf(scene.script.steps))); return made; };
@@ -122,6 +138,10 @@ export const personIn = (scene: Scene, id: string, residents: readonly Resident[
   return found && asPlayed(scene.script, found, into).person;
 };
 
+/** Half the width of an ordinary body, and how far apart two people are for something nobody gave a distance for. */
+const [USUAL_ROOM, NEAR, BRAWLERS] = [0.42, 1.1, 0.9];
+/** Others keep off a stage that is no larger than this. */
+const SMALL_STAGE = 1.5;
 const FLIERS: ReadonlySet<Look["species"]> = new Set(["bird", "alien"]);
 const flies = ({ species, garments }: Look) => FLIERS.has(species) || garments.some(({ kind }) => kind === "wings" || kind === "jetpack");
 const HOPPERS: ReadonlySet<Look["species"]> = new Set(["rabbit", "frog"]);
@@ -129,10 +149,10 @@ const gaitOf = ({ species, id }: Look): Gait => (HOPPERS.has(species) ? "hop" : 
 const roomFor = (look: Look, things: Things) => Math.max(0.3, roleOf(look, things).build.shoulder * look.height);
 
 const staged = new WeakMap<Scene, { readonly key: string; readonly made: Staged }>();
-/** `starts` is where the residents of the scene are when it begins. */
-export const setOf = (scene: Scene, residents: readonly Resident[], starts: ReadonlyMap<string, Place>): Staged => {
-  const { script: { cast, newcomers, things: props, steps }, x } = scene;
-  const key = cast.map((id) => { const at = starts.get(id); return at ? `${id} ${at.x.toFixed(2)} ${at.z.toFixed(2)}` : ""; }).join();
+/** `starts` is where the residents of the scene are when it begins, and `owns` is what each of them always carries. */
+export const setOf = (scene: Scene, residents: readonly Resident[], starts: ReadonlyMap<string, Place>, owns: (who: string) => Thing | undefined): Staged => {
+  const { script: { cast, newcomers, things: props, steps }, x, z = 0 } = scene;
+  const key = cast.map((id) => { const at = starts.get(id); return at ? `${id} ${at.x.toFixed(2)} ${at.z.toFixed(2)} ${owns(id)?.id ?? ""}` : ""; }).join();
   const known = staged.get(scene);
   if (known?.key === key) return known.made;
   const [cues, things] = [cuesIn(scene), thingsIn(scene)];
@@ -145,8 +165,15 @@ export const setOf = (scene: Scene, residents: readonly Resident[], starts: Read
     return speakers[0] ?? people.find(({ id }) => id !== who)?.id;
   };
   const usedThings = props.filter(({ id }) => steps.some((step) => step.kind === "thing" && step.thing === id));
+  const place = placeCalled(scene.place);
+  const sizeIn = (id: string, into: number) => { const look = personIn(scene, id, residents, into)?.look; return look ? { height: look.height, wider: Math.max(0, roomFor(look, things) - USUAL_ROOM * look.height) } : { height: 1, wider: 0 }; };
   const blocking = block({
-    x, cues, addressee, props: usedThings.map(({ id }) => { const { width, height, depth } = things(id); return { id, width, height, depth }; }),
+    x, z, cues, mark: place && { ...place.spot, room: place.up && place.up.reach < SMALL_STAGE ? place.up.reach : 0.5 },
+    nearIn: ({ step, from }) => {
+      const near = step.kind === "perform" ? moveOf(step.move).near ?? NEAR : step.kind === "give" ? moveOf("offer").near! : BRAWLERS;
+      const [one, two] = ["who" in step ? step.who : "", "with" in step ? step.with ?? "" : "to" in step ? step.to : ""].map((id) => sizeIn(id, from)) as [ReturnType<typeof sizeIn>, ReturnType<typeof sizeIn>];
+      return (near * (one.height + two.height)) / 2 + one.wider + two.wider;
+    }, addressee, props: usedThings.map(({ id }) => { const { width, height, depth } = things(id); return { id, width, height, depth }; }),
     actors: people.map(({ id, look }) => ({ id, at: starts.get(id), radius: roomFor(look, things), seed: seedOf(id), flies: flies(look), gait: gaitOf(look) })),
     radiusAfter: (id, { step, from }) => { const look = personIn(scene, id, residents, from)?.look; return !look ? undefined : step.kind === "wear" ? roomFor(look, things) : step.kind === "change" && step.effect === "size" ? roomFor(look, things) * bodyUnder("size", step.level, roleOf(look, things).build).size : undefined; },
     copiesAfter: ({ step }) => (step.kind === "change" && step.effect === "copies" ? copiesOf(() => STANDING, step.level).length : 0),
@@ -154,17 +181,20 @@ export const setOf = (scene: Scene, residents: readonly Resident[], starts: Read
   const heights = new Map(people.map(({ id, look }) => [id, look.height]));
   const placeOf = (sight: Sight, into: number): Place => {
     if (sight.kind === "person") { const track = blocking.tracks.get(sight.id); if (track) return standingAt(track, into); }
-    if (sight.kind === "thing") return blocking.things.get(sight.id) ?? { x, z: 0 };
-    return { x, z: 5 };
+    if (sight.kind === "thing") return blocking.things.get(sight.id) ?? { x, z };
+    return { x, z: z + 5 };
   };
   const others = (who: string, into: number) => [...blocking.tracks].filter(([id, { comesAt, goesAt }]) => id !== who && comesAt <= into && into < goesAt).map(([, track]) => standingAt(track, into));
   const parts = new Map<string, Part>();
+  const performances = new Map(people.map(({ id }) => [id, performancesOf(id, cues)] as const));
   const made: Staged = {
     cues, things, blocking, addressee, heights,
+    performancesOf: (who) => performances.get(who) ?? [], blows: cues.flatMap(blowsIn),
+    handling: handlingOf(cues, (who) => { const own = owns(who); return own && designOf(own); }, (id) => (props.some((one) => one.id === id) ? things(id) : undefined)),
     partOf: (who, standing) => {
       let part = parts.get(who);
       if (!part) parts.set(who, (part = partOf(who, standing, {
-        cues, seedOf, addressee,
+        cues, seedOf, addressee, isKnown: isHere,
         sideOf: (one, sight, into) => { const track = blocking.tracks.get(one); return track && placeOf(sight, into).x < standingAt(track, into).x ? -1 : 1; },
         /** Actions tip over away from the side they are done to. */
         topples: (one, into) => { const track = blocking.tracks.get(one); return track ? (-fallsTo(standingAt(track, into), others(one, into)) as -1 | 1) : 1; },
@@ -178,11 +208,11 @@ export const setOf = (scene: Scene, residents: readonly Resident[], starts: Read
 
 /** Where houses are, for those who look at one. */
 export type HouseAt = (place: string) => Place | undefined;
-const pointFor = ({ x }: Scene, { blocking, things, heights }: Staged, sight: Sight, into: number, here: Place, houseAt: HouseAt): Point => {
+const pointFor = ({ x, z = 0 }: Scene, { blocking, things, heights }: Staged, sight: Sight, into: number, here: Place, houseAt: HouseAt): Point => {
   switch (sight.kind) {
     case "person": { const track = blocking.tracks.get(sight.id); if (!track) break; const { x: tx, z: tz, going } = standingAt(track, into); return [tx, 1.4 * (heights.get(sight.id) ?? 1) + (going?.leg.manner === "drop" ? Math.max(0, 9 * (1 - going.share / DROP_LANDS)) : 0), tz]; }
-    case "thing": { const at = blocking.things.get(sight.id); return at ? [at.x, things(sight.id).height * 0.6, at.z] : [x, 1, 0]; }
-    case "house": { const at = houseAt(sight.place); return at ? [at.x, 2.4, at.z] : [x, 2.4, -4]; }
+    case "thing": { const at = blocking.things.get(sight.id); return at ? [at.x, things(sight.id).height * 0.6, at.z] : [x, 1, z]; }
+    case "house": { const at = houseAt(sight.place); return at ? [at.x, 2.4, at.z] : [x, 2.4, z - 4]; }
     case "sky": return [here.x * 0.4 + x * 0.6, 9, here.z + 5];
     case "front": break;
   }
@@ -233,12 +263,76 @@ const levelAt = (cues: readonly Cue[], who: string, into: number) => {
 /** How long before the end of a scene somebody who came along with it is gone in a puff. */
 export const VANISHES = 0.45;
 
-export interface Played { readonly performers: readonly Performer[]; readonly things: readonly (StagedThing & { readonly id: string })[] }
+type Loose = StagedThing & { readonly id: string };
+export interface Played { readonly performers: readonly Performer[]; readonly things: readonly Loose[] }
+
+/** Turned towards whoever watches by this much, so that two who face each other are not just two noses. */
+const OPENS = 0.36;
+const between = (from: number, until: number, into: number, soft: number) => smooth((into - from) / soft) * (1 - smooth((into - until) / soft));
+/** Which way somebody faces for a movement, and how. */
+const facingFor = (scene: Scene, { blocking: { tracks, things }, heights }: Staged, who: string, { partner, playing: { move, from }, isAnswer }: Performance, here: Place, into: number, isHolding: boolean): Placed & { readonly firmly: number } => {
+  const floor = groundAt(here);
+  const track = partner === undefined ? undefined : tracks.get(partner);
+  const there = track ? standingAt(track, into) : partner === undefined ? undefined : things.get(partner);
+  if (!there) { const place = who === scene.script.cast[0] && partner === undefined ? placeCalled(scene.place) : undefined; return { floor, facing: place && Math.hypot(place.spot.x - here.x, place.spot.z - here.z) < 0.6 ? inHalves(place.faces) : 0, ...sharedOut(move.id, isHolding, false) }; }
+  const facing = Math.atan2(there.x - here.x, there.z - here.z);
+  const isToTheLeft = there.x < here.x;
+  const up = 1.5 * ((heights.get(partner!) ?? 1) - (heights.get(who) ?? 1)) / Math.max(0.8, Math.hypot(there.x - here.x, there.z - here.z));
+  if (move.id === "waltz") return { floor, facing, looksUp: up, swapsArms: isAnswer, firmly: 0 };
+  /** Seen in a mirror, both heads would be on the same side. */
+  if (move.id === "hug") return { floor, facing, looksUp: up, firmly: 0 };
+  return { floor, facing, looksUp: up, opensBy: -Math.sign(facing) * OPENS * smooth(Math.abs(facing) / 0.8) * smooth((into - from) / 0.2), ...sharedOut(move.id, isHolding, isToTheLeft) };
+};
+/** The same direction, as less than half a turn. */
+const inHalves = (yaw: number) => Math.atan2(Math.sin(yaw), Math.cos(yaw));
+
+interface Acted extends Performer { readonly twins: number; /** Theirs, and not only a tool for the movement. */ readonly carried?: InHand; /** Which hand they do it with. */ readonly hand: Side; readonly current?: Performance; readonly firmly: number }
+const [STUNS, CATCHES_UP] = [0.075, 0.2];
+/** Time stands still for both when a blow lands, and then they make up for it. */
+const stunned = (into: number, blows: readonly Blow[]) => { const last = blows.findLast(({ at, contact }) => contact.lands === "blow" && at <= into); return last ? last.at + Math.min(into - last.at, Math.max(0, into - last.at - STUNS) * (1 + STUNS / CATCHES_UP)) : into; };
+/** Somebody in the middle of whatever they were told to do with their body. */
+const throughMoves = (scene: Scene, set: Staged, who: string, resting: Pose, { build }: Role, here: Place, into: number, isHolding: boolean): { readonly pose: Pose; readonly hand: Side; readonly firmly: number; readonly current?: Performance } => {
+  const at = stunned(into, set.blows.filter(({ by, to }) => by === who || to === who));
+  const speaks = set.cues.find(({ step, from, until }) => step.kind === "say" && step.who === who && from <= into && into < until + 0.3);
+  let now = { pose: resting, hand: 1 as Side, firmly: 1, current: undefined as Performance | undefined };
+  let downUntil = -Infinity;
+  for (const one of set.performancesOf(who)) {
+    const { playing, stays } = one;
+    if (into <= playing.from || into > Math.max(playing.until, stays) + 0.3) continue;
+    const { firmly, ...placed } = facingFor(scene, set, who, one, here, into, isHolding);
+    const isLasting = !leadsBack(playing.move);
+    const weight = weightOf(playing, into, stays);
+    now = {
+      pose: moving(now.pose, build, playing, at, { ...placed, stays, isDown: downUntil > into, handsFree: isLasting && !isHolding && speaks && into > playing.until ? between(speaks.from, speaks.until, into, 0.25) : 0 }),
+      hand: placed.isMirrored || placed.swapsArms ? -1 : 1, firmly: lerp(now.firmly, firmly, weight), current: isDoneAt(one, into) ? now.current : one,
+    };
+    if (isLasting) downUntil = stays;
+  }
+  return now;
+};
+/** Whoever does something to somebody touches them. */
+const inTouch = (acted: readonly Acted[], into: number): readonly Acted[] => {
+  const now = [...acted];
+  acted.forEach(({ look: { id }, current }, i) => {
+    if (!current?.partner || (current.isAnswer)) return;
+    const contact = contactOf(current.playing.move.id);
+    const other = now.findIndex(({ look }) => look.id === current.partner);
+    if (!contact || other < 0 || i !== now.findIndex(({ look }) => look.id === id)) return;
+    const { playing } = current;
+    const weight = weightAt(contact, shareAt(playing, into), playing.each) * (contact.from <= 0 ? weightOf(playing, into) : 1);
+    const [a, b] = [now[i]!, now[other]!];
+    const [one, two] = touching({ build: a.role.build, pose: a.pose }, { build: b.role.build, pose: b.pose }, contact, [a.hand, b.current ? b.hand : (-a.hand as Side)], smooth(weight));
+    now[i] = { ...a, pose: one };
+    now[other] = { ...b, pose: two };
+  });
+  return now;
+};
 /** Everybody and everything in a scene. `into` is seconds since it began. */
 export const playing = (scene: Scene, residents: readonly Resident[], set: Staged, into: number, t: number, houseAt: HouseAt): Played => {
-  const { cues, things, blocking: { tracks, things: spots, copies } } = set;
+  const { cues, things, blocking: { tracks, things: spots, copies }, handling } = set;
   const stays = new Set(scene.settles.map(({ id }) => id));
-  const acted = [...tracks].flatMap(([id, track]): Played[] => {
+  const brawl = brawlAt(set, into);
+  const acted = [...tracks].flatMap(([id, track]): Acted[] => {
     const person = personIn(scene, id, residents, into);
     if (!person || into < track.comesAt || into >= track.goesAt) return [];
     const { look } = person;
@@ -254,27 +348,92 @@ export const playing = (scene: Scene, residents: readonly Resident[], set: Stage
     const travelling = going && { manner: going.leg.manner, gone: going.gone, far: going.far, speed: going.speed, share: going.share, seconds: going.seconds, t, size: look.height * under.size, seed: role.seed, flaps: look.species === "bird" || look.garments.some(({ kind }) => kind === "wings") };
     const stood = placed(settledFrom(shaken(resting, part, into), track, into), here, { yaw: standingYaw(body), going, travelling });
     const looks = now.beat.action === "sleep" || now.beat.action === "fall-over" || part.whirls.some((from) => Math.abs(into - from) < 0.6) || (going && !going.keepsFacing && going.leg.manner !== "walk") ? stood : lookingAt(stood, eyes, head);
-    const pose: Pose = { ...looks, y: looks.y + under.y, size: looks.size * under.size * leaves, headScale: under.headScale };
-    const performer: Performer = { role, pose, mood: now.beat.mood, look, things, going: here.going, doing: { action: now.beat.action, since: now.since, speaking: into < (now.beat.speaksUntil ?? -Infinity) } };
-    const twins = change?.effect === "copies" ? copiesOf(() => pose, change.level).map((copy, i): Performer => { const spot = copies.get(id)?.[i] ?? { x: 0, z: 0 }; return { ...performer, pose: { ...copy, x: pose.x + spot.x, z: pose.z + spot.z } }; }) : [];
-    const carried: (StagedThing & { readonly id: string })[] = [];
-    if (change?.effect === "pile") {
-      const design = things(change.pileOf);
-      const { build } = role;
-      const [size, top, count] = [Math.min((build.headWidth * 1.15) / design.width, 0.5 / design.height), headTransform(build, pose), pileCount("pile", change.level)];
-      for (let i = 0; i < Math.ceil(count); i++) carried.push({ id: `${id}-pile-${i}`, design, broken: 0, at: compose(top, translate(pileSway(t, i), build.headHeight * build.crown + 0.01 + i * design.height * size, 0), rotateZ(-pileSway(t, i) * 0.5), scale(size * clamp(count - i, 0.01))) });
-    }
-    return [{ performers: [performer, ...twins], things: carried }];
+    const inHand = handling.heldBy(id, into);
+    const { pose: moved, hand, firmly, current } = throughMoves(scene, set, id, looks, role, here, into, Boolean(inHand));
+    const inCloud = brawl && brawl.who.indexOf(id);
+    const wild = brawl && inCloud !== undefined && inCloud >= 0 ? brawlingPose(moved, brawl.middle, brawl.since, brawl.lasts, inCloud as 0 | 1) : moved;
+    const carried = current && isJuggling(current.playing.move.id) ? undefined : inHand;
+    const held = inHand ? carried : current && toolFor(current.playing.move.id, weightOf(current.playing, into));
+    const pose: Pose = { ...wild, y: wild.y + under.y, size: wild.size * under.size * leaves, headScale: under.headScale };
+    return [{ role, pose, mood: now.beat.mood, look, things, ...(held && { held }), going: here.going, doing: { action: now.beat.action, since: now.since, speaking: into < (now.beat.speaksUntil ?? -Infinity), ...(current && { move: { id: current.playing.move.id, since: into - current.playing.from } }) }, twins: change?.effect === "copies" ? change.level : 0, hand, firmly: wild === moved ? firmly : 0, carried, current }];
   });
-  const shown = [...spots].flatMap(([id, { x, z }]): (StagedThing & { readonly id: string })[] => {
+  const together = inTouch(acted, into).map((one): Acted => (one.carried ? { ...one, pose: holding(one.pose, one.carried.design, one.role.build, one.firmly * Math.min(1, one.carried.grown)) } : one));
+  const rides = ridesOf(cues, (id) => spots.has(id));
+  const mounts = new Map<string, Ride>(rides.filter(({ from, until }) => from <= into && into < until).map((ride) => [ride.who, ride]));
+  /** Those below somebody come first. Two who sit on each other stay on the ground. */
+  const inPlace = (one: Acted, above: readonly string[] = []): Acted => {
+    const ride = above.includes(one.look.id) ? undefined : mounts.get(one.look.id);
+    const [mount, driven] = [ride && together.find(({ look }) => look.id === ride.on), ride !== undefined && spots.has(ride.on)];
+    if (!ride || (!mount && !driven)) return one;
+    const { pose, going } = one;
+    const seat = mount ? onHead(mount.role, inPlace(mount, [...above, one.look.id]).pose) : onThing(things(ride.on), into < ride.sits ? { ...spots.get(ride.on)!, yaw: 0 } : pose, groundAt(pose));
+    return { ...one, pose: seated(pose, one.role, seat, into, ride, { speed: (mount?.going ?? going)?.speed ?? 0, t, keepsArms: Boolean(one.carried || one.current) }) };
+  };
+  const everybody = mounts.size ? together.map((one) => inPlace(one)) : together;
+  const performers = everybody.flatMap(({ twins, ...performer }): Performer[] => [performer, ...(twins ? copiesOf(() => performer.pose, twins).map((copy, i): Performer => { const spot = copies.get(performer.look.id)?.[i] ?? { x: 0, z: 0 }; return { ...performer, pose: { ...copy, x: performer.pose.x + spot.x, z: performer.pose.z + spot.z } }; }) : [])]);
+  const piles = together.flatMap(({ look: { id }, role: { build }, pose }): Loose[] => {
+    const change = levelAt(cues, id, into);
+    if (change?.effect !== "pile") return [];
+    const design = things(change.pileOf);
+    const [size, top, count] = [Math.min((build.headWidth * 1.15) / design.width, 0.5 / design.height), headTransform(build, pose), pileCount("pile", change.level)];
+    return Array.from({ length: Math.ceil(count) }, (_, i) => ({ id: `${id}-pile-${i}`, design, broken: 0, at: compose(top, translate(pileSway(t, i), build.headHeight * build.crown + 0.01 + i * design.height * size, 0), rotateZ(-pileSway(t, i) * 0.5), scale(size * clamp(count - i, 0.01))) }));
+  });
+  const inTheAir = together.flatMap((one): Loose[] => {
+    const { current, look: { id }, role: { build }, pose } = one;
+    if (!current || !isJuggling(current.playing.move.id)) return [];
+    const { playing: juggling } = current;
+    return juggled(handling.heldBy(id, into)?.design, (into - juggling.from) / juggling.each, [handOf({ build, pose }, -1), handOf({ build, pose }, 1)], weightOf(juggling, into)).map(({ design, at }, i) => ({ id: `${id}-juggled-${i}`, design, broken: 0, at }));
+  });
+  const thrown = handling.flights.flatMap((flight): Loose[] => {
+    if (into < flight.from) return [];
+    const { from, to, floor } = pathOf(scene, set, flight);
+    if (flight.to && !flight.isCaught && isSoft(flight.design) && into >= flight.until) return [];
+    if (!flight.to && scene.place && placeCalled(scene.place)!.id in WET && into >= flight.until) return [];
+    const at = flownTo(flight, from, to, into, floor);
+    return at ? [{ id: flight.key, design: flight.design, broken: 0, at }] : [];
+  });
+  const lost = brawl ? lostIn(brawl.middle, brawl.since, brawl.lasts, seedOf(scene.id)).map(({ thing, at }): Loose => ({ id: thing.id, design: designOf(thing), broken: 0, at })) : [];
+  const shown = [...spots].flatMap(([id, { x, z }]): Loose[] => {
     const now = cues.findLast(({ step, from }) => step.kind === "thing" && step.thing === id && from <= into);
-    if (now?.step.kind !== "thing") return [];
+    if (now?.step.kind !== "thing" || handling.isTaken(id, into)) return [];
     const design = things(id);
+    const ride = rides.findLast(({ on, sits }) => on === id && sits <= into);
+    const track = ride && tracks.get(ride.who);
+    if (ride && track) {
+      const driver = into < ride.until ? everybody.find(({ look }) => look.id === ride.who)?.pose : undefined;
+      const at = driver ?? standingAt(track, Math.min(into, ride.until));
+      return [{ id, design, broken: 0, at: compose(translate(at.x, groundAt(at), at.z), rotateY((driver?.yaw ?? 0) + lengthwise(design))) }];
+    }
     const moved = move(now.step.motion, { t, since: into - now.from, sinceHit: into - now.from - 0.35, perch: 0, perchDepth: 0, side: x > scene.x ? 1 : -1, height: design.height });
     if (moved.scale < 0.01 || moved.y > 40) return [];
-    return [{ id, design, broken: moved.broken, at: compose(translate(x + moved.x, moved.y, z + moved.z), rotateY(moved.yaw), rotateZ(moved.roll), scale(moved.scale)) }];
+    return [{ id, design, broken: moved.broken, at: compose(translate(x + moved.x, groundAt({ x, z }) + moved.y, z + moved.z), rotateY(moved.yaw), rotateZ(moved.roll), scale(moved.scale)) }];
   });
-  return { performers: acted.flatMap(({ performers }) => performers), things: [...shown, ...acted.flatMap(({ things: held }) => held)] };
+  return { performers, things: [...shown, ...piles, ...inTheAir, ...thrown, ...lost] };
+};
+/** Places that swallow what is thrown at them. */
+const WET = { fountain: true, pond: true } as const;
+export const isWet = (place: string | undefined) => place !== undefined && place in WET;
+/** From the hand of whoever throws to whoever or whatever it hits. */
+export const pathOf = (scene: Scene, { blocking: { tracks, things: spots }, heights, things }: Staged, { by, to, from, until, isCaught, thing }: Handling["flights"][number]): { readonly from: Vec3; readonly to: Vec3; readonly floor: number } => {
+  const here = standingAt(tracks.get(by)!, from);
+  const size = heights.get(by) ?? 1;
+  const [track, spot] = [to === undefined ? undefined : tracks.get(to), to === undefined ? undefined : spots.get(to)];
+  const there = track ? standingAt(track, until) : spot ?? (to === undefined && scene.place ? placeCalled(scene.place)!.at : { x: here.x, z: here.z + 3 });
+  const far = Math.hypot(there.x - here.x, there.z - here.z) || 1;
+  const [dx, dz] = [(there.x - here.x) / far, (there.z - here.z) / far];
+  const floor = groundAt(there);
+  const high = track ? (isCaught ? 1.12 : 1.55) * (heights.get(to!) ?? 1) : spot ? things(to!).height * 0.6 : (things(thing).height * 0.5);
+  const short = track ? 0.42 * (heights.get(to!) ?? 1) : 0;
+  return { from: [here.x + dx * 0.6 * size, groundAt(here) + 1.62 * size, here.z + dz * 0.6 * size], to: [there.x - dx * short, floor + high, there.z - dz * short], floor };
+};
+export interface Brawl { readonly key: number; readonly who: readonly string[]; readonly middle: Place; readonly since: number; readonly lasts: number }
+export const brawlAt = ({ cues, blocking: { tracks } }: Staged, into: number): Brawl | undefined => {
+  const key = cues.findIndex(({ step, from, until }) => step.kind === "brawl" && from + BRAWLS.from <= into && into < until - BRAWLS.until + 0.2);
+  const cue = cues[key];
+  if (cue?.step.kind !== "brawl") return undefined;
+  const who = [cue.step.who, cue.step.with];
+  const [a, b] = who.map((id) => { const track = tracks.get(id); return track && standingAt(track, cue.from + GETS_THERE); });
+  return a && b ? { key, who, middle: { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }, since: into - cue.from - BRAWLS.from, lasts: cue.until - cue.from - BRAWLS.from - BRAWLS.until + 0.2 } : undefined;
 };
 
 /** Something near that takes somebody's attention, as much as `weight` tells. */
@@ -300,15 +459,15 @@ export const chatting = (who: string, other: string, at: Point, t: number, weigh
   return { weight, at, doing: (ahead) => { const time = t + ahead + noise(pair) * 9; const turn = Math.floor(time / TURN_SECONDS); return { beat: beatAt(turn), since: time - turn * TURN_SECONDS, last: { beat: beatAt(turn - 1), since: time - (turn - 1) * TURN_SECONDS } }; } };
 };
 
-export interface About { readonly t: number; readonly action: Action; readonly mood: Mood; readonly since: number; readonly holds?: string; readonly says?: boolean; /** The last one goes before the others. */ readonly drawn?: readonly Drawn[]; readonly walking?: { readonly heading: number; readonly gone: number; readonly far: number; readonly speed: number; readonly share: number; readonly seconds: number } }
+export interface About { readonly t: number; readonly action: Action; readonly mood: Mood; readonly since: number; readonly holds?: string | Thing; /** Done over and over instead of `action`. */ readonly move?: AnyMove; /** Which way they look while they are at it. */ readonly faces?: number; readonly says?: boolean; /** The last one goes before the others. */ readonly drawn?: readonly Drawn[]; readonly walking?: { readonly heading: number; readonly gone: number; readonly far: number; readonly speed: number; readonly share: number; readonly seconds: number } }
 const RUNS_FROM = 2.2;
 /** Somebody who is simply about: on their way, busy with their own things, or watching what goes on near them. */
-export const passing = ({ look }: Pick<Resident, "look">, spot: Place, { t, action, mood, since, holds, says = false, drawn = [], walking }: About): { readonly performers: readonly [Performer] } => {
+export const passing = ({ look }: Pick<Resident, "look">, spot: Place, { t, action, mood, since, holds, move: over, faces, says = false, drawn = [], walking }: About): { readonly performers: readonly [Performer] } => {
   const role = roleOf(look, plainThings);
   const { seed } = role;
   const still: Beat = { from: 0, action: "stand", mood, side: 1 };
-  const own: Beat = walking ? still : { from: 0, action, mood, side: 1, speaksUntil: says ? Infinity : undefined };
-  let { pose, now } = performed(role, t, (ahead) => ({ beat: own, since: Math.max(0, since + ahead), last: { beat: still, since: LONG_AGO } }));
+  const usual: Beat = walking ? still : { from: 0, action, mood, side: 1, speaksUntil: says ? Infinity : undefined };
+  let { pose, now } = performed(role, t, (ahead) => ({ beat: usual, since: Math.max(0, since + ahead), last: { beat: still, since: LONG_AGO } }));
   let glance: Glance = { turn: 0.5 * Math.sin(seed), up: 0 };
   let attention = 0;
   for (const { weight, at, doing, shaken: shake } of drawn) {
@@ -323,8 +482,25 @@ export const passing = ({ look }: Pick<Resident, "look">, spot: Place, { t, acti
   const travelling: Travelling | undefined = walking && { manner: walking.speed > RUNS_FROM ? "run" : "walk", ...walking, t, size: look.height, seed, flaps: false };
   const stood = placed(pose, spot, { yaw: standingYaw(glance), going: walking && { ...walking, keepsFacing: false }, travelling });
   const seen = flowing(stood, lookingAt(stood, glance, glance), walking ? 0 : attention);
-  const isBusy = !walking && attention < 0.5;
-  return { performers: [{ role, pose: { ...seen, expression: walking ? stood.expression : seen.expression }, mood: now.beat.mood, look, things: plainThings, doing: { action: now.beat.action, since: now.since, speaking: says }, ...(holds && isBusy && { held: { design: plainThings(holds), side: 1 as const } }) }] };
+  const looks: Pose = { ...seen, expression: walking ? stood.expression : seen.expression };
+  const own = holds === undefined ? undefined : typeof holds === "string" ? plainThings(holds) : designOf(holds);
+  const again = over && !walking && attention < 1 ? overAndOver(moveOf(over), since, seed) : undefined;
+  const { firmly, ...how } = sharedOut(again?.playing.move.id ?? "", Boolean(own), false);
+  const busy = again ? weightOf(again.playing, again.into) * (1 - attention) : 0;
+  const at = again ? moving(looks, role.build, again.playing, again.into, { ...how, facing: faces === undefined ? 0.3 * Math.sin(seed) : inHalves(faces), floor: groundAt(spot) }) : looks;
+  const working = flowing(looks, at, 1 - attention);
+  const isJuggler = again && isJuggling(again.playing.move.id);
+  const held = isJuggler ? undefined : own ? { design: own, side: 1 as const } : again && toolFor(again.playing.move.id, busy);
+  const carried = own && !isJuggler ? holding(working, own, role.build, lerp(1, firmly, busy)) : working;
+  return { performers: [{ role, pose: carried, mood: now.beat.mood, look, things: plainThings, doing: { action: now.beat.action, since: now.since, speaking: says, ...(again && again.into < again.playing.until && { move: { id: again.playing.move.id, since: again.into } }) }, ...(held && { held }) }] };
+};
+const [AT_IT, PAUSES] = [4.5, [1.2, 3.2]] as const;
+/** Goes on for a while, rests, and begins again. Whoever ends up on the ground lies there for a moment. */
+const overAndOver = (known: Move, since: number, seed: number) => {
+  const lasts = Math.max(1, Math.round(AT_IT / known.seconds)) * known.seconds;
+  const every = (leadsBack(known) ? lasts : known.seconds + 1) + lerp(...PAUSES, noise(seed + 5));
+  const into = (since + noise(seed) * 0.6) % every;
+  return { playing: playingOf(known, 0, lasts), into };
 };
 /** Which way a cannon points, away from straight up. */
 export const CANNON_LEANS = 0.42;

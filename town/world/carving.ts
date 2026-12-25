@@ -105,7 +105,7 @@ interface Glazing { readonly shape?: "square" | "arched" | "round" | "triangle";
 interface Parts { readonly solids: { readonly isFine: boolean; readonly add: (to: Solids) => void }[]; readonly panes: THREE.BufferGeometry[]; readonly words: (() => THREE.Object3D)[]; readonly marks: THREE.Object3D[] }
 /** What takes several steps, so that a picture can be drawn in between. */
 export type Steps<Made> = Generator<undefined, Made>;
-const inOneGo = <Made>(steps: Steps<Made>): Made => { for (;;) { const step = steps.next(); if (step.done) return step.value; } };
+export const inOneGo = <Made>(steps: Steps<Made>): Made => { for (;;) { const step = steps.next(); if (step.done) return step.value; } };
 
 /** Everything is placed within the frame of the part it belongs to, and nothing is built before it is all known. */
 export class Carving {

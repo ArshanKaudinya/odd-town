@@ -1,0 +1,148 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { HOUR } from "../src/clock.ts";
+import { lengthOf, type Step } from "../src/script.ts";
+import { runTown, openTown, scenesAt, type Scene } from "../src/town.ts";
+import { behind, createCamera, createFollower, groundSeen, holding, onTheWay, tripBetween, type Aim, type View, type Watching } from "./camera.ts";
+import { meantBy } from "./controls.ts";
+import { createDirector } from "./directing.ts";
+import { onMap } from "./map.ts";
+import { placesIn, stage } from "./staging.ts";
+import { createSteering } from "./steering.ts";
+
+const VIEW: View = { width: 1440, height: 900, covered: { right: 0, bottom: 0, top: 0 }, streets: 4 };
+const AIM: Aim = { x: 30, y: 1.6, z: -2, yaw: 0.4, pitch: 0.5, distance: 26 };
+const FRAME = 1 / 60;
+const isClose = (a: number, b: number, by = 1e-6) => assert.ok(Math.abs(a - b) < by, `${a} is not ${b}`);
+const steered = () => {
+  const camera = createCamera();
+  camera.resize(1440, 900);
+  camera.keepWithin(4);
+  const told: Watching[] = [];
+  const steering = createSteering(camera, { still: false, onWatching: (watching) => told.push(watching) });
+  steering.goTo({ x: 30, z: -2 }, 26);
+  for (let i = 0; i < 240; i++) steering.glide(FRAME);
+  return { camera, steering, told };
+};
+/** The ground at a spot, as the camera shows it. */
+const under = ({ now, covered }: ReturnType<typeof createCamera>, spot: { x: number; y: number }) => groundSeen(spot, now(), { ...VIEW, covered: covered() });
+
+test("the middle of the picture shows what is looked at", () => {
+  const { x, z } = groundSeen({ x: 0.5, y: 0.5 }, { ...AIM, y: 0 }, VIEW);
+  isClose(x, AIM.x); isClose(z, AIM.z);
+});
+test("a piece of ground can be held anywhere in the picture", () => {
+  for (const spot of [{ x: 0.2, y: 0.8 }, { x: 0.9, y: 0.5 }, { x: 0.5, y: 0.35 }]) {
+    const { x, z } = groundSeen(spot, holding(AIM, { x: 12, z: -20 }, spot, VIEW), VIEW);
+    isClose(x, 12, 1e-3); isClose(z, -20, 1e-3);
+  }
+});
+test("the ground stays under a finger that drags it", () => {
+  const { camera, steering } = steered();
+  const ground = under(camera, { x: 0.5, y: 0.6 });
+  steering.hand.touch();
+  steering.hand.drag({ x: 0.5, y: 0.6 }, { x: 0.55, y: 0.62 });
+  steering.hand.drag({ x: 0.55, y: 0.62 }, { x: 0.4, y: 0.7 });
+  steering.glide(FRAME);
+  const { x, z } = under(camera, { x: 0.4, y: 0.7 });
+  isClose(x, ground.x, 1e-3); isClose(z, ground.z, 1e-3);
+});
+test("the ground stays between two fingers, however many of their movements come before the next picture", () => {
+  const { camera, steering } = steered();
+  const ground = under(camera, { x: 0.4, y: 0.6 });
+  for (let i = 0; i < 8; i++) steering.hand.pinch(0.95, 0.03, { x: 0.4 + i * 0.01, y: 0.6 }, { x: 0.41 + i * 0.01, y: 0.6 });
+  for (let i = 0; i < 90; i++) steering.glide(FRAME);
+  const { x, z } = under(camera, { x: 0.48, y: 0.6 });
+  isClose(x, ground.x, 0.02); isClose(z, ground.z, 0.02);
+});
+test("a throw goes on softly and comes to rest", async () => {
+  const { camera, steering } = steered();
+  steering.hand.touch();
+  for (let i = 0; i < 6; i++) { steering.hand.drag({ x: 0.5 + i * 0.01, y: 0.6 }, { x: 0.51 + i * 0.01, y: 0.6 }); await new Promise((done) => setTimeout(done, 8)); }
+  steering.hand.letGo();
+  const gone: number[] = [];
+  for (let i = 0; i < 240; i++) { const { x } = camera.now(); steering.glide(FRAME); gone.push(Math.abs(camera.now().x - x)); }
+  assert.ok(gone[0]! > 0);
+  gone.slice(1).forEach((by, i) => assert.ok(by <= gone[i]! + 1e-9, "it became faster by itself"));
+  assert.equal(gone.at(-1), 0);
+});
+test("a trip starts and ends exactly where it should", () => {
+  const to = { ...AIM, x: -20, z: -50, distance: 9, yaw: -0.3 };
+  const trip = tripBetween(AIM, to);
+  for (const [share, end] of [[0, AIM], [1, to]] as const) for (const key of ["x", "z", "yaw", "pitch", "distance"] as const) isClose(onTheWay(AIM, to, share, trip)[key], end[key]);
+});
+test("whoever walks away is seen from behind, and whoever comes closer from the front", () => {
+  assert.ok(Math.abs(behind(Math.PI / 2)!) > 0.5);
+  assert.equal(behind(0), undefined);
+  assert.ok(Math.abs(behind(Math.PI)!) < 0.7);
+});
+test("a view that a hand has chosen is left alone while they go on walking", () => {
+  const follower = createFollower();
+  follower.begin(0);
+  let yaw = 0;
+  const walk = (seconds: number, from: number) => { for (let i = 0; i * FRAME < seconds; i++) yaw = follower.next({ at: { x: from + i * FRAME * 1.4, z: 0 }, height: 1.6, isWalking: true, isFlying: false }, { frame: { up: 0.3, across: 0.5 }, yaw, seconds: FRAME, still: false }).yaw!; return from + seconds * 1.4; };
+  const at = walk(4, 0);
+  assert.ok(Math.abs(yaw) > 0.3, "it did not turn behind them");
+  follower.choose();
+  yaw = 1;
+  walk(8, at);
+  assert.equal(yaw, 1);
+});
+test("a hand takes over from the director, and going round somebody keeps following them", () => {
+  const { steering, told } = steered();
+  steering.watch({ kind: "action" });
+  steering.film({ aim: AIM, eagerness: 2 }, FRAME);
+  steering.hand.drag({ x: 0.5, y: 0.5 }, { x: 0.52, y: 0.5 });
+  assert.equal(steering.watching().kind, "free");
+  steering.watch({ kind: "person", who: "dot" });
+  steering.hand.turn(0.2, 0.1);
+  steering.zoom(0.8);
+  assert.deepEqual(steering.watching(), { kind: "person", who: "dot" });
+  assert.deepEqual(told.map(({ kind }) => kind), ["free", "action", "free", "person"]);
+});
+test("no view reaches past the town", () => {
+  const { camera, steering } = steered();
+  for (const [x, z] of [[-500, 0], [500, 0], [0, -500], [0, 500]] as const) for (const distance of [5, 40, 9999]) {
+    steering.goTo({ x, z }, distance);
+    for (let i = 0; i < 200; i++) steering.glide(FRAME);
+    const now = camera.now();
+    assert.ok(now.x > -50 && now.x < 105 && now.z > -65 && now.z < 25 && now.distance < 250, JSON.stringify(now));
+  }
+});
+test("two fingers either turn the view or pinch it, once that is clear", () => {
+  const first = { a: { x: 100, y: 100 }, b: { x: 200, y: 100 } };
+  assert.equal(meantBy(first, { a: { x: 103, y: 101 }, b: { x: 204, y: 101 } }), undefined);
+  assert.equal(meantBy(first, { a: { x: 130, y: 105 }, b: { x: 231, y: 104 } }), "turn");
+  assert.equal(meantBy(first, { a: { x: 85, y: 100 }, b: { x: 216, y: 100 } }), "pinch");
+  assert.equal(meantBy(first, { a: { x: 105, y: 70 }, b: { x: 195, y: 130 } }), "pinch");
+});
+test("the director always knows where to look", () => {
+  const director = createDirector(false);
+  let filmed = 0;
+  for (let time = 9 * HOUR; time < 21 * HOUR; time += 313) {
+    const town = runTown(openTown(), time, []);
+    const scenes = scenesAt(town, time);
+    const { people, things } = stage(town, time, placesIn(town, time, scenes), scenes, () => true);
+    for (const scene of scenes) {
+      const { aim } = director.film({ scene, middle: onMap(scene.x, scene.z), time, people, things, frame: { up: 0.3, across: 0.5 } });
+      assert.ok(Object.values(aim).every(Number.isFinite), `${scene.title}: ${JSON.stringify(aim)}`);
+      filmed++;
+    }
+  }
+  assert.ok(filmed > 20);
+});
+test("the camera comes closer for what two people do to each other", () => {
+  const [from, cast] = [15 * HOUR, ["kevin", "odile", "gus", "dot"]];
+  const filmed = (step: Step, into: number) => {
+    const steps = [step];
+    const scene: Scene = { id: "scene", from, until: from + lengthOf(steps), title: "A test", x: 30, form: "idea", script: { cast, things: [{ id: "cake", base: "cake", color: "natural", text: "", pieces: [] }], newcomers: [], steps }, told: "", whispers: [], because: [], feelings: [], keeps: [], settles: [], byViewer: true };
+    const visits = cast.map((who, i) => { const at = { x: 28.4 + i * 1.1, z: 0, inside: false }; return { who, leaves: from - 5, from: at, arrives: from - 1, at, until: scene.until }; });
+    const town = { ...openTown(), time: from, log: [scene], visits };
+    const time = from + into;
+    const { people, things } = stage(town, time, placesIn(town, time, [scene]), [scene], () => true);
+    return createDirector(false).film({ scene, middle: onMap(30), time, people, things, frame: { up: 0.3, across: 0.5 } }).aim.distance;
+  };
+  for (const step of [
+    { kind: "perform", who: "kevin", with: "odile", move: "punch", times: 1 }, { kind: "perform", who: "kevin", with: "odile", move: "kneel", times: 1 }, { kind: "give", who: "kevin", thing: "cake", to: "odile" },
+  ] as const satisfies readonly Step[]) { const [opening, during] = [filmed(step, 0), filmed(step, 2)]; assert.ok(during < opening, `${step.kind} is seen from ${during}, and everybody from ${opening}`); }
+});

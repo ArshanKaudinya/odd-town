@@ -348,3 +348,30 @@ test("three days with visitors doing as they please leave a history in which not
   assert.deepEqual(problemsIn([...history.values()]).slice(0, 8), []);
   console.log(`audited ${history.size} scenes, ${made} visits by strangers, ${people.length} residents of theirs`);
 });
+
+test("somebody called Constructor can win a fight, and is as real as anybody", () => {
+  const draft = readDraft({ title: "A robot moves in", told: "a robot moved in", cast: ["bea"], newcomers: [{ id: "constructor", species: "robot" }], settles: ["constructor"], steps: [{ kind: "arrive", who: "constructor" }, { kind: "act", who: "constructor", action: "wave", mood: "happy" }] }, ["bea"]);
+  const at = 13.2 * HOUR;
+  const events: TownEvent[] = [{ id: "in", at, kind: "arrival", resident: BEA }, ideaEvent({ ...draft, id: "idea", from: at + 20, x: 30, by: "bea" })];
+  for (let i = 0; i < 8; i++) events.push({ id: `f${i}`, at: at + 120 + i * 60, kind: "order", who: "bea", order: { do: "deed", deed: "fight", other: "constructor", always: false } });
+  const town = runTown(openTown(), at + 900, events);
+  assert.ok(town.newcomers.some(({ id }) => id === "constructor"));
+  assert.ok(town.log.some(({ deed }) => deed === "fight"));
+  assert.equal(JSON.stringify(runTown(readTown(JSON.stringify(runTown(openTown(), at + 300, events.filter((one) => one.at <= at + 300)))), at + 900, events.filter((one) => one.at > at + 300)).lives), JSON.stringify(town.lives));
+});
+test("somebody who changes their mind about the second thing still walks to the first one", () => {
+  const at = 13.2 * HOUR;
+  const order = (id: string, after: number, deed: string, other?: string): TownEvent => ({ id, at: at + after, kind: "order", who: "bea", order: { do: "deed", deed, always: false, ...(other && { other }) } });
+  const others = ["gus", "odile", "dot", "nell", "agnes", "tobias"];
+  for (const other of others) {
+    const events: TownEvent[] = [{ id: "in", at, kind: "arrival", resident: BEA }, order(`a-${other}`, 30, "fight", other), order(`b-${other}`, 31, "disco"), order(`c-${other}`, 32, "moonwalk")];
+    let town = runTown(openTown(), at + 30, events);
+    let before = whereabouts(town, BEA, at + 30);
+    for (let time = at + 30.1; time < at + 80; time += 0.1) {
+      town = runTown(town, time, events);
+      const now = whereabouts(town, BEA, time);
+      assert.ok(now.walking?.flying || before.walking?.flying || Math.hypot(now.spot.x - before.spot.x, now.spot.z - before.spot.z) < 3, `${other}: from ${before.spot.x} to ${now.spot.x} after ${time - at}`);
+      before = now;
+    }
+  }
+});

@@ -22,7 +22,7 @@ const nextConfig: NextConfig = {
   }],
   headers: async () => [
     { source: "/:path*", headers: SECURITY },
-    { source: "/:folder(examples|voices)/:file*", headers: SAMPLES },
+    { source: "/:folder(examples|voices|live)/:file*.:kind(avif|jpg|mp3|mp4)", headers: SAMPLES },
   ],
   // The build script runs TypeScript 7 before Next.js. Next still needs the
   // older TypeScript compiler API for configuration and editor tooling.

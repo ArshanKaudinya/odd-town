@@ -12,6 +12,7 @@ const materialForMany = (material: THREE.Material): THREE.Material => {
   known.set(material, made);
   return made;
 };
+const depthOfMany = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
 export interface Many { readonly root: THREE.Group; readonly place: (index: number, at: THREE.Matrix4) => void; /** Only the first so many are drawn. */ readonly keep: (count: number) => void; /** Best on a white model. The ink stays ink. */ readonly tint: (index: number, color: string) => void }
 const solidsIn = (model: THREE.Object3D): THREE.Mesh[] => model.children.flatMap((one) => (one instanceof THREE.Mesh ? [one] : solidsIn(one)));
 /** `model` is used up. Its fine parts are left out. */
@@ -21,7 +22,7 @@ export const manyOf = (model: THREE.Object3D, places: readonly THREE.Matrix4[]):
   const meshes = solidsIn(model).map(({ geometry, material, castShadow, receiveShadow, matrixWorld }) => {
     const many = new THREE.InstancedMesh(geometry.applyMatrix4(matrixWorld), materialForMany(material as THREE.Material), places.length);
     geometry.addEventListener("dispose", () => many.dispose());
-    Object.assign(many, { castShadow, receiveShadow });
+    Object.assign(many, { castShadow, receiveShadow, customDepthMaterial: depthOfMany });
     places.forEach((at, i) => many.setMatrixAt(i, at));
     /** Goes by the first places, so nothing should be moved far away from all of them. */
     many.computeBoundingSphere();

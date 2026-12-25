@@ -1,0 +1,3 @@
+.deed-picture { flex: none; display: block; width: 44px; height: 44px; padding: 4px; border: 2px solid #2b1628; border-radius: 13px; background: #fffdf8; fill: none; stroke: #2b1628; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; color: #2b1628; }
+.deed-picture.is-moves { background: #ffc873; } .deed-picture.is-people { background: #ff9b7a; } .deed-picture.is-places { background: #8fd3c8; } .deed-picture.is-hands { background: #b9a5e6; }
+.deed-picture .is-solid { fill: #fffdf8; } .deed-picture .is-them { stroke: #fffdf8; } .deed-picture circle { stroke: none; } .deed-picture .is-them circle { fill: #fffdf8; } .deed-picture .is-me circle { fill: #2b1628; }

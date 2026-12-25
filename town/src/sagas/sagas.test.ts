@@ -7,7 +7,7 @@ import { RESIDENTS } from "../residents.ts";
 import { asPlayed } from "../makeovers.ts";
 import { isSafe } from "../safety.ts";
 import { lengthOf } from "../script.ts";
-import { LONGEST_LABEL, MOST_CHOICES } from "../story.ts";
+import { HELPFUL, LONGEST_LABEL, MOST_CHOICES, taskFor } from "../story.ts";
 import { CHAPTERS_IN_A_SAGA, FINALE, SAGAS, type Saga, type SagaChapter } from "./index.ts";
 
 const LOCALS = RESIDENTS.map(({ id }) => id);
@@ -116,6 +116,19 @@ test("everything that is said or written can be shown to anybody, and fits", () 
     assert.ok(choices.length === 0 || (choices.length >= 2 && choices.length <= MOST_CHOICES), where);
     for (const { label, means } of choices) assert.ok(label.length <= LONGEST_LABEL && /^[A-Z].*\.$/.test(means), `${where}: ${label}`);
     assert.equal(new Set(choices.map(({ label }) => label)).size, choices.length, where);
+  }
+});
+
+test("everybody has something to do for the story until it goes on, and nothing once it is over", () => {
+  const labels = new Set<string>();
+  for (const { where, chapter: { task, choices } } of CHAPTERS) {
+    assert.equal(Boolean(task), choices.length > 0, where);
+    if (!task) continue;
+    assert.ok(task.label.startsWith("{goal} ") && task.label.length <= 80 && !labels.has(task.label), where);
+    labels.add(task.label);
+    assert.ok(task.deeds.length >= 2 && task.deeds.length <= 6 && new Set(task.deeds).size === task.deeds.length, where);
+    for (const deed of task.deeds) assert.ok(HELPFUL.some(({ id }) => id === deed), `${where}: ${deed}`);
+    assert.ok(/^[A-Z].*\.$/.test(task.done) && isSafe(task.done) && isSafe(taskFor(task, 3).label), where);
   }
 });
 

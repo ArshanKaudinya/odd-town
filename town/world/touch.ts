@@ -1,11 +1,12 @@
 /** Whatever can be pressed in the town. An invisible box round each thing makes it easy to hit. */
 import * as THREE from "three";
+import type { Place } from "../src/places.ts";
 import { discard } from "./solids.ts";
 
-export type TouchKind = "person" | "house" | "plot" | "tree" | "prop" | "sign";
+export type TouchKind = "person" | "house" | "plot" | "tree" | "prop" | "sign" | "place";
 export interface Touchable {
-  readonly kind: TouchKind; /** Who, which plot, whose house, or which of the signs. */ readonly id: string; /** The lot or plot a house stands on. */ readonly place?: string; readonly name: string; readonly note: string; readonly root: THREE.Object3D; readonly box: THREE.Mesh;
-  readonly restsAt: number; readonly size: number; /** From 0 to 1: raised while pointed at, and out of the way of the camera. */ lift: number; duck: number; /** Seconds since it was pressed or landed. */ since: number;
+  readonly kind: TouchKind; /** Who, which plot, whose house, which of the signs, or which place. */ readonly id: string; /** The lot or plot a house stands on. */ readonly place?: string; readonly name: string; readonly note: string; readonly root: THREE.Object3D; readonly box: THREE.Mesh;
+  readonly restsAt: number; readonly size: number; /** From 0 to 1: raised while pointed at, and out of the way of the camera. */ lift: number; duck: number; /** Seconds since it was pressed or landed. */ since: number; /** Pointed at, or chosen. */ isPicked: boolean;
 }
 const LONG_AGO = 99;
 export const FALLS_FOR = 0.9;
@@ -15,10 +16,11 @@ export const touchable = (kind: TouchKind, id: string, root: THREE.Object3D, [wi
   const box = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), unseen);
   box.position.y = height / 2;
   root.add(box);
-  const one: Touchable = { kind, id, place, name, note, root, box, restsAt: root.position.y, size, lift: 0, duck: 0, since: falls ? -FALLS_FOR : LONG_AGO };
+  const one: Touchable = { kind, id, place, name, note, root, box, restsAt: root.position.y, size, lift: 0, duck: 0, since: falls ? -FALLS_FOR : LONG_AGO, isPicked: false };
   box.userData.touchable = one;
   return one;
 };
+export const touchablePlace = ({ id, name, note }: Place, root: THREE.Object3D, size: readonly [number, number, number]) => touchable("place", id, root, size, { name: `${name[0]!.toUpperCase()}${name.slice(1)}`, note });
 export const touchedBy = (ray: THREE.Raycaster, all: readonly Touchable[]): Touchable | undefined => {
   const hits = ray.intersectObjects(all.filter(({ root }) => root.visible).map(({ box }) => box), false);
   /** People are small, so they win from whatever stands just in front of them. */
@@ -31,6 +33,7 @@ export const settle = (one: Touchable, { seconds, time, isPointedAt, isInTheWay,
   one.lift += (Number(isPointedAt && !still) - one.lift) * quickly;
   one.duck += (Number(isInTheWay) - one.duck) * softly;
   one.since += seconds;
+  one.isPicked = isPointedAt;
   const { kind, root, since, duck, lift } = one;
   const squash = since >= 0 && since < 1.4 && !still ? Math.exp(-since * 4) * Math.cos(since * 19) : 0;
   root.visible = duck < 0.97;

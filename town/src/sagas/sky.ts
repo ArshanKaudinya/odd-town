@@ -1,7 +1,7 @@
 /** The mayor sells the sky to pay for a statue, and the buyer folds it up and takes it away. */
 import { feel, warm } from "../scenes/arc.ts";
 import type { Saga } from "./saga.ts";
-import { act, all, arrive, become, built, burst, change, chapter, choice, disc, ending, leave, move, paint, prop, readyMade, say, sky, solid, wear, weather, type Newcomer } from "./writing.ts";
+import { act, all, arrive, become, built, burst, change, chapter, choice, disc, ending, leave, move, paint, prop, readyMade, say, sky, solid, task, wear, weather, type Newcomer } from "./writing.ts";
 
 const NOUGHT: Newcomer = { id: "mister-nought", species: "person", height: 1.5, build: { girth: -0.7, legs: 0.6 }, paint: { skin: "light-grey", hair: "dark-grey", top: "grey", legs: "dark-grey", hat: "dark-grey" }, eyes: "sleepy", hair: "short", hat: "bowler", face: "monocle", garments: [{ kind: "suit", color: "grey" }] };
 
@@ -41,6 +41,7 @@ export const SKY_SAGA: Saga = {
   id: "sky", title: "The mayor sells the sky", opening: "sold", chapters: {
     sold: chapter({
       heading: "One sky, some wear", told: "the mayor sold the sky to pay for a statue and it was folded up and taken away",
+      task: task("{goal} good cries have to do for rain while the sky is away", ["cry", "tantrum", "sulk"], "The flowers have been watered by hand, and mostly by eye."),
       whispers: ["the mayor sold the sky and threw in Thursday", "the buyer has already got three seas at home", "the ground goes on Monday"],
       cast: ["mayor", "gus", "nell"], newcomers: [NOUGHT], things: [FOLDED_SKY, readyMade("payment", "money-bag")], feelings: [feel("gus", "mayor", -2), feel("mayor", "mister-nought", 1)],
       steps: [
@@ -59,6 +60,7 @@ export const SKY_SAGA: Saga = {
 
     painted: chapter({
       heading: "Two coats of blue", told: "Gus painted a new sky and it dripped on everybody, starting with Odile",
+      task: task("{goal} jumps will reach the bits that Gus could not", ["star-jump", "bounce", "backflip", "handstand"], "There are no holes left in the new sky, only footprints."),
       whispers: ["the new sky is wallpaper", "Gus painted over the sun and is looking for it", "Odile's bread is blue on the inside too"],
       cast: ["gus", "odile", "agnes"], things: [BLUE_DRIP, readyMade("long-ladder", "ladder")], feelings: [feel("odile", "gus", -2), feel("agnes", "gus", 1)],
       steps: [
@@ -74,6 +76,7 @@ export const SKY_SAGA: Saga = {
 
     refund: chapter({
       heading: "Refunds are on floor nine", told: "the whole town queued to get the sky back and Kevin enjoyed the forms",
+      task: task("{goal} letters of complaint have to be sent to floor nine", ["post", "tantrum", "facepalm"], "Floor nine has run out of shelves and has started to listen."),
       whispers: ["the queue is longer than the street", "Kevin has been stamped and is now official", "floor nine is on the other side of the ground"],
       cast: ["kevin", "stoop"], newcomers: [NOUGHT], things: [COUNTER, FORM], feelings: [feel("kevin", "mister-nought", 1), feel("stoop", "mister-nought", -2)],
       steps: [
@@ -89,6 +92,7 @@ export const SKY_SAGA: Saga = {
 
     without: chapter({
       heading: "Life without a lid", told: "the town tried living without a sky and Tobias nearly left through the top",
+      task: task("{goal} people have to be held down before they float off", ["hug", "handshake", "arm-wrestle", "rest"], "Everybody is still here. Tobias has been tied to the post box."),
       whispers: ["Tobias has delivered a letter to a star", "Lorna's car is not a car", "the birds are walking and are not happy about it"],
       cast: ["tobias", "lorna", "bertrand"], feelings: [...warm("lorna", "tobias"), feel("bertrand", "lorna", 1)],
       steps: [
@@ -105,6 +109,7 @@ export const SKY_SAGA: Saga = {
 
     deal: chapter({
       heading: "Dot sits down", told: "Dot sold Mr Nought a lemonade for nine hundred coins and all the clouds",
+      task: task("{goal} straight faces have to be kept while Dot does business", ["think", "shrug", "yoga", "chess"], "Mr Nought suspects nothing, and has bought a second lemonade."),
       whispers: ["Dot owns the clouds and rents them by the hour", "Mr Nought has shrunk and lives in a cup", "Dot is really forty-six"],
       cast: ["dot", "mayor"], newcomers: [NOUGHT], things: [readyMade("small-table", "table"), readyMade("lemonade", "glass", "yellow"), readyMade("a-cloud", "cloud", "white")], feelings: [feel("mister-nought", "dot", -1), feel("mayor", "dot", 1)],
       steps: [
@@ -119,6 +124,7 @@ export const SKY_SAGA: Saga = {
 
     heist: chapter({
       heading: "A crime at last", told: "Ivo and Officer Stoop stole a suitcase and every sunset came out at once",
+      task: task("{goal} pairs of quiet feet have to cover for the thieves", ["tiptoe", "secret", "faint", "moonwalk"], "Nobody heard a thing, and everybody can prove where they were."),
       whispers: ["Officer Stoop has a mask at home and it is worn out", "the sunsets are loose and one is in the flats", "Ivo opened it with his good eye"],
       cast: ["ivo", "stoop"], newcomers: [NOUGHT], things: [SUITCASE], feelings: [...warm("ivo", "stoop"), feel("mister-nought", "stoop", -1)],
       steps: [
@@ -134,6 +140,7 @@ export const SKY_SAGA: Saga = {
 
     speech: chapter({
       heading: "Something large and empty", told: "Mr Nought swapped the sky for the mayor's speech because there was nothing in it",
+      task: task("{goal} rounds of applause will keep the mayor talking", ["clap", "cheer", "laugh", "bow"], "The mayor has found another forty pages, and Mr Nought is taking notes."),
       whispers: ["the speech is still going on somewhere", "the speech is so empty that it echoes", "Mr Nought lives in the pause on page nine"],
       cast: ["nell", "mayor"], newcomers: [NOUGHT], things: [SPEECH, FOLDED_SKY], feelings: [...warm("mayor", "mister-nought"), feel("nell", "mayor", 1)],
       steps: [
@@ -149,6 +156,7 @@ export const SKY_SAGA: Saga = {
 
     pieces: chapter({
       heading: "Eleven centimetres each", told: "Gus cut the sky up fairly and everybody had their own weather",
+      task: task("{goal} swaps have to be made until nobody has only drizzle", ["give", "handshake", "sorry", "high-five"], "Every piece of weather is with somebody who likes it."),
       whispers: ["Gus kept the good bit with the sun in it", "it only rains on people who deserve it now", "Dot has bought up all the Tuesdays"],
       cast: ["gus", "bertrand", "dot"], newcomers: [NOUGHT], things: [SCISSORS, FOLDED_SKY], feelings: [feel("bertrand", "gus", 1), feel("mister-nought", "gus", -1)],
       steps: [

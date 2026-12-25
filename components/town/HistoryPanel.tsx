@@ -3,14 +3,14 @@ import { useState } from "react";
 import { api } from "@/convex/_generated/api";
 import type { Card, LiveTown, LogEntry, Moment } from "@/town/live/engine";
 import { clockFace, dayOf } from "@/town/src/clock";
+import { shortName } from "@/town/src/residents";
 import { Chips } from "./Pickers";
-import { capital, shortName } from "./wording";
+import { ended } from "./wording";
 
 const PAGE = 25;
 const GHOSTS = 5;
 const EVERYBODY = "";
 const TAGS: Partial<Record<LogEntry["kind"], string>> = { idea: "Somebody’s idea", chapter: "The town’s story" };
-const ended = (text: string) => capital(/[.!?]$/.test(text) ? text : `${text}.`);
 
 /** Everything that ever happened. The last half hour is only known to the page itself, because the server writes the log in batches. */
 export const HistoryPanel = ({ town, today, own, onReplay }: { town: LiveTown; today: number; own?: Card; onReplay: (moment: Moment) => void }) => {

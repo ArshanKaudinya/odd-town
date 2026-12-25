@@ -1,8 +1,13 @@
-/** Chooses which scene to show and how to film it: closer to whoever speaks, wide when everybody does something, low for giants, and round a burst. */
+/** Chooses which scene to show and how to film it: closer to whoever speaks, wide when everybody does something, low for giants, round a burst, and right up to a punch as it lands. */
 import { clamp, noise } from "../../render/src/geometry.ts";
+import { moveOf } from "../src/movements.ts";
+import type { MoveName } from "../src/moves.ts";
+import { placeCalled } from "../src/places.ts";
+import { GETS_THERE } from "../src/script.ts";
 import type { Scene } from "../src/town.ts";
 import { cuesIn, topOf } from "./acting.ts";
 import { overTheShoulder, shotFor, type Aim, type Frame, type Subject } from "./camera.ts";
+import { onMap } from "./map.ts";
 import type { Shown, Somebody } from "./staging.ts";
 
 export interface Shot { readonly aim: Aim; /** How quickly the camera gets there. */ readonly eagerness: number }
@@ -17,7 +22,18 @@ const ADMIRES_FROM = 1.3;
 /** Nobody is filmed above this height, however high they fly. */
 const HIGHEST = 7;
 const GIANT = 1.9;
+/** The camera is there just before one of these lands. */
+const BLOWS: ReadonlySet<string> = new Set<MoveName>(["punch", "uppercut", "kick", "karate"]);
+const [BEFORE_IT_LANDS, SHOWS_IT_LAND] = [0.12, 0.7];
+/** These are watched ever closer. */
+const TENDER: ReadonlySet<string> = new Set<MoveName>(["kneel", "offer", "accept", "hug", "waltz", "blow-kiss", "swoon"]);
+/** Something in town that has a scene to itself is seen whole. */
+const PLACE = { half: 1.1, top: 1.8 } as const;
+/** From here on somebody shows the camera their back, and is seen from one side instead. */
+const [TURNED_AWAY, FROM_ONE_SIDE] = [2, 0.85];
 const COSY = 2.4;
+/** What two people do is over soon, so the camera has come this many seconds closer before it starts. */
+const ALREADY_CLOSE = 4;
 
 export const createDirector = (still: boolean) => {
   let showing: { readonly id: string; readonly since: number } | undefined;
@@ -50,18 +66,21 @@ export const createDirector = (still: boolean) => {
     const names = new Set([...scene.script.cast, ...scene.script.newcomers.map(({ id }) => id)]);
     const cast = people.filter(({ id, pose }) => names.has(id) && Math.abs(pose.x - middle.x) < 7.5 && Math.abs(pose.z - middle.z) < 8);
     const props = things.filter(({ scene: owner, at }) => owner === scene.id && Math.abs(at[3]! - middle.x) < 6 && at[7]! < 5);
+    const place = placeCalled(scene.place);
+    const site = place && { ...onMap(place.at.x, place.at.z), half: place.up?.reach ?? PLACE.half, top: PLACE.top + (place.up?.height ?? 0) };
     /** The box that all of them stand in. */
-    const around = (who: readonly Somebody[], what: readonly Shown[] = []): Subject => {
+    const around = (who: readonly Somebody[], what: readonly Shown[] = [], where: typeof site = undefined): Subject => {
       const boxes = [
         ...who.map((one) => ({ x: one.pose.x, z: one.pose.z, half: one.pose.size * 0.5, top: Math.min(HIGHEST, topOf(one)) })),
         ...what.map(({ design, at }) => ({ x: at[3]!, z: at[11]!, half: (design.width * at[0]!) / 2, top: at[7]! + design.height * at[5]! })),
+        ...(where ? [where] : []),
       ];
       if (!boxes.length) return { ...middle, width: 4, height: 2 };
       const [left, right] = [Math.min(...boxes.map(({ x, half }) => x - half)), Math.max(...boxes.map(({ x, half }) => x + half))];
       const [back, front] = [Math.min(...boxes.map(({ z }) => z)), Math.max(...boxes.map(({ z }) => z))];
       return { x: (left + right) / 2, z: (back + front) / 2, width: right - left, depth: front - back + 0.6, height: Math.max(1.5, ...boxes.map(({ top }) => top)) };
     };
-    const everybody = around(cast, props);
+    const everybody = around(cast, props, site);
     const wide = (eagerness = EASY, more: { readonly yaw?: number; readonly into?: number } = {}): Shot => ({ eagerness, aim: shotFor("wide", everybody, { frame, into: time % 60, still, ...more }) });
     const pulledBack = ({ aim, eagerness }: Shot, by: number, up = 0): Shot => ({ eagerness, aim: { ...aim, distance: aim.distance * by, y: aim.y + up } });
     const cues = cuesIn(scene);
@@ -76,9 +95,12 @@ export const createDirector = (still: boolean) => {
     const find = (id: string) => cast.find((somebody) => somebody.id === id);
     const near = (id: string, reach: number) => { const one = find(id); return one ? cast.filter(({ pose }) => Math.hypot(pose.x - one.pose.x, pose.z - one.pose.z) < reach) : cast; };
     /** Seen from the side they turn to. */
-    const facing = (id: string) => clamp((find(id)?.pose.yaw ?? 0) * 0.35, -0.4, 0.4);
+    const facing = (id: string) => { const yaw = find(id)?.pose.yaw ?? 0; const turned = Math.atan2(Math.sin(yaw), Math.cos(yaw)); return Math.abs(turned) > TURNED_AWAY ? FROM_ONE_SIDE * Math.sign(turned) : clamp(turned * 0.35, -0.4, 0.4); };
     const closeOn = (id: string, reach: number, eagerness = EASY): Shot => ({ eagerness, aim: shotFor("push-in", around(near(id, reach)), { frame, into: since * 1.6, yaw: facing(id) }) });
     const orbit = (subject: Subject, eagerness = BRISK): Shot => ({ eagerness, aim: shotFor("orbit", subject, { frame, into: since * way, yaw: -0.2 * way }) });
+    /** Two people, or somebody and a thing, and nobody else. */
+    const both = (id: string, other: string): Subject => around([find(id), find(other)].filter((one) => one !== undefined), props.filter(({ key }) => key === `${scene.id}-${other}`));
+    const closeOnBoth = (id: string, other: string, eagerness = EASY, hurry = 1): Shot => ({ eagerness, aim: shotFor("push-in", both(id, other), { frame, into: ALREADY_CLOSE + since * 1.4 * hurry, yaw: 0.18 * way }) });
     if (cast.some(({ pose }) => pose.size > GIANT) && step.kind !== "wear") return { eagerness: BRISK, aim: shotFor("low", everybody, { frame, yaw: 0.24 * way }) };
     switch (step.kind) {
       case "say": {
@@ -90,6 +112,20 @@ export const createDirector = (still: boolean) => {
       }
       case "act": return step.action === "fall-over" ? wide(BRISK) : closeOn(step.who, 1.9);
       case "all": return orbit(everybody);
+      case "perform": {
+        const name = typeof step.move === "string" ? step.move : step.move.id;
+        if (!step.with || !find(step.with)) return pulledBack(closeOn(step.who, 0.5, BRISK), 1.35);
+        if (TENDER.has(name)) return closeOnBoth(step.who, step.with, EASY, 1.6);
+        if (!BLOWS.has(name)) return closeOnBoth(step.who, step.with, BRISK);
+        const { seconds, answer } = moveOf(step.move);
+        const landed = ((since - GETS_THERE + BEFORE_IT_LANDS) % seconds) - seconds * (answer?.at ?? 0.5);
+        return since > GETS_THERE && landed > 0 && landed < SHOWS_IT_LAND ? { eagerness: CRASH, aim: shotFor("low", around(near(step.with, 0.5)), { frame, yaw: 0.35 * way }) } : closeOnBoth(step.who, step.with, BRISK);
+      }
+      case "hold": return closeOn(step.who, 0.8);
+      case "give": return closeOnBoth(step.who, step.to, BRISK);
+      case "throw": return pulledBack({ eagerness: BRISK, aim: shotFor("wide", both(step.who, step.to), { frame, yaw: 0.2 * way }) }, 1.1);
+      case "brawl": return orbit(both(step.who, step.with));
+      case "ride": return pulledBack({ eagerness: BRISK, aim: shotFor("wide", both(step.who, step.on), { frame, yaw: 0.2 * way }) }, 1.3);
       case "move": return step.to === "round" ? pulledBack({ eagerness: BRISK, aim: { ...wide().aim, pitch: 0.32 } }, 1.1) : wide(BRISK);
       case "arrive": case "leave": return wide(BRISK);
       case "wear": return since < ADMIRES_FROM ? pulledBack(closeOn(step.who, 0.5, since < CRASHES_FOR ? CRASH : EASY), 1.15) : closeOn(step.who, 2.6);

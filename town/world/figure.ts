@@ -1,4 +1,5 @@
 /** Somebody made of solids, dressed as their look says, with joints that take any pose. */
+import { Group } from "three";
 import { aliveDesign, type ThingDesign, type Things } from "../../render/src/design/thing.ts";
 import type { Physique, Pose } from "../../render/src/pose.ts";
 import type { Look, Species } from "../src/look.ts";
@@ -7,8 +8,10 @@ import { bodyFor, place } from "./body.ts";
 import { dress } from "./clothes.ts";
 import { drawFace, putOnFace } from "./faces.ts";
 import { drawHair, liftOf, topOfHair } from "./hair.ts";
+import { inOneGo } from "./carving.ts";
 import { coveringOf, putOnHat, topOfHat } from "./hats.ts";
 import { drawHead, drawTail, topOfEars } from "./heads.ts";
+import { gripOf } from "./grips.ts";
 import { discard, fromBlocks, layBlocks, type Nearness } from "./solids.ts";
 import { pinOn, riseOfTrinkets } from "./trinkets.ts";
 
@@ -34,13 +37,14 @@ export const physiqueOf = (look: Look): Physique => {
 };
 
 /** What is in somebody's hand. The design is the same object for as long as they hold it. */
-export interface Held { readonly design: ThingDesign; readonly side: -1 | 1 }
-const HELD_SIZE = 0.62;
+export interface Held { readonly design: ThingDesign; readonly side: -1 | 1; /** From 0 to 1 while it appears. */ readonly grown?: number }
+/** How far an arm is raised, in radians, when what it swings points straight up. */
+const SWINGS_FROM = 1.75;
 /** Up to how many metres away, for somebody of height 1, the coarse version would look different. In between, nobody changes to and fro. */
 const [NEAR_WITHIN, FAR_BEYOND] = [28, 31];
 
-/** One that is looked at from close up is made of finer solids. */
-export const createFigure = (look: Look, things: Things, { isCloseUp = false }: { readonly isCloseUp?: boolean } = {}) => {
+/** Made bit by bit, so that no picture has to wait for all of somebody. One that is looked at from close up is made of finer solids. */
+export const buildFigure = function* (look: Look, things: Things, { isCloseUp = false }: { readonly isCloseUp?: boolean } = {}) {
   const alive = look.species === "thing" ? aliveDesign(things(look.madeOf)) : undefined;
   const anatomy = anatomyOf(look, alive);
   const wearer = bodyFor(look, anatomy, isCloseUp);
@@ -48,29 +52,41 @@ export const createFigure = (look: Look, things: Things, { isCloseUp = false }: 
   const covering = coveringOf(look);
   if (alive) layBlocks(puppet.on(head), alive.blocks).forEach((sign) => head.add(sign));
   else drawHead(wearer, look.species as Exclude<Species, "thing">, covering);
+  yield;
   dress(wearer);
+  yield;
   if (!alive) { drawTail(wearer, look.species as Exclude<Species, "thing">); drawHair(wearer, covering); }
+  yield;
   drawFace(wearer);
   putOnFace(wearer);
   putOnHat(wearer, alive ? 0 : liftOf(look));
   const inHands = pinOn(wearer, seatOnHead(look, anatomy));
+  yield;
   const showAs = puppet.finish();
   let shown: Nearness = "near";
 
-  let holding: ThingDesign | undefined;
+  let holding: { readonly design: ThingDesign; readonly side: -1 | 1; readonly root: Group } | undefined;
   const hold = (held: Held | undefined) => {
-    if (holding === held?.design) return;
-    palms.forEach((palm) => palm.children.filter((one) => one.name === "held").forEach(discard));
-    holding = held?.design;
-    inHands.forEach((carried, i) => carried.forEach((one) => one.scale.setScalar(held && (held.side < 0 ? 0 : 1) === i ? 1e-4 : 1)));
-    if (!held) return;
-    const { blocks, width, height } = held.design;
-    const thing = fromBlocks(blocks);
-    const size = Math.min(1, HELD_SIZE / Math.max(width, height));
-    thing.name = "held";
-    thing.scale.setScalar(size);
-    thing.position.set(0, -height * size * 0.4, 0.06);
-    palms[held.side < 0 ? 0 : 1].add(thing);
+    if (holding?.design !== held?.design || holding?.side !== held?.side) {
+      if (holding) discard(holding.root);
+      holding = undefined;
+      inHands.forEach((carried, i) => carried.forEach((one) => one.scale.setScalar(held && (held.side < 0 ? 0 : 1) === i ? 1e-4 : 1)));
+      if (held) {
+        const { size, at: [x, y, z] } = gripOf(held.design);
+        const thing = fromBlocks(held.design.blocks);
+        thing.scale.setScalar(size);
+        thing.position.set(x * held.side, y, z);
+        const root = new Group().add(thing);
+        palms[held.side < 0 ? 0 : 1].add(root);
+        holding = { design: held.design, side: held.side, root };
+      }
+    }
+    if (!holding) return;
+    const { turn: [x, y, z], follows } = gripOf(holding.design);
+    const i = holding.side < 0 ? 0 : 1;
+    /** Hands that swing something hold it level when their arm hangs down. */
+    holding.root.rotation.set(x + follows * (upperArms[i].rotation.x + forearms[i].rotation.x + SWINGS_FROM), y * holding.side, z * holding.side);
+    holding.root.scale.setScalar(Math.max(1e-4, held?.grown ?? 1));
   };
   return {
     root: puppet.root,
@@ -89,4 +105,5 @@ export const createFigure = (look: Look, things: Things, { isCloseUp = false }: 
     },
   };
 };
+export const createFigure = (...of: Parameters<typeof buildFigure>) => inOneGo(buildFigure(...of));
 export type Figure = ReturnType<typeof createFigure>;

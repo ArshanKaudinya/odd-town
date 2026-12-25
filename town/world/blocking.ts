@@ -1,8 +1,9 @@
 /** Who goes where in a scene, and by which way. Planned once for the whole scene, so that any moment of it can be looked up. */
 import { clamp, lerp, noise } from "../../render/src/geometry.ts";
 import type { Motion } from "../../render/src/story-spec.ts";
-import { type Cue, type Gait } from "../src/script.ts";
+import { GETS_THERE, MOUNTS, OPENING, type Cue, type Gait } from "../src/script.ts";
 import { isTurned, onGround, stretchAt } from "../src/street.ts";
+import { getsOff } from "./riding.ts";
 
 export interface Place { readonly x: number; readonly z: number }
 /** "drop" comes down from the sky and "lift-off" goes back up. */
@@ -18,8 +19,10 @@ export interface Blocking { readonly tracks: ReadonlyMap<string, Track>; readonl
 export interface Actor { readonly id: string; /** Where they are when the scene begins. Whoever comes along with it is nowhere yet. */ readonly at?: Place; readonly radius: number; readonly seed: number; readonly flies: boolean; readonly gait: Gait }
 export interface Prop { readonly id: string; readonly width: number; readonly height: number; readonly depth: number }
 
-/** The part of the ground that a scene is played on, seen from the houses. */
+/** The part of the ground that a scene is played on, seen from its middle. Where the road ends, it is moved back. */
 const STAGE = { back: -1.9, front: 3.4, reach: 6.2 } as const;
+type Depth = readonly [back: number, front: number];
+const depthOf = (x: number, z: number): Depth => { const front = onGround(x, z + STAGE.front).z; return [onGround(x, front - STAGE.front + STAGE.back).z, front]; };
 const [WINGS, OFFSTAGE, SKY_HIGH] = [4.6, 6.8, 11];
 export const DROPS_FROM = SKY_HIGH;
 const POINTS = 40;
@@ -43,7 +46,7 @@ const speedAt = (k: number) => FASTEST * (k <= 0 || k >= 1 ? 0 : Math.min(1, k /
 
 interface Obstacle extends Place { readonly radius: number }
 /** Bends a way out of whoever stands in it, always to the side that `side` tells. */
-const bent = (way: readonly Place[], obstacles: readonly Obstacle[], side: (one: Obstacle, at: Place) => Place): Place[] => {
+const bent = (way: readonly Place[], obstacles: readonly Obstacle[], side: (one: Obstacle, at: Place) => Place, [back, front]: Depth): Place[] => {
   let points = [...way];
   for (let round = 0; round < 6; round++) {
     points = points.map((at, i) => {
@@ -62,18 +65,18 @@ const bent = (way: readonly Place[], obstacles: readonly Obstacle[], side: (one:
     });
     if (round < 5) for (let pass = 0; pass < 3; pass++) points = points.map((at, i) => (i && i < points.length - 1 ? between(at, between(points[i - 1]!, points[i + 1]!, 0.5), 0.6) : at));
   }
-  return points.map(({ x, z }) => ({ x, z: clamp(z, -2.3, 5.5) }));
+  return points.map(({ x, z }) => ({ x, z: clamp(z, back - 0.4, front + 2.1) }));
 };
 const lengthOf = (way: readonly Place[]) => way.slice(1).reduce((sum, at, i) => sum + apart(at, way[i]!), 0);
 const deepest = (way: readonly Place[], obstacles: readonly Obstacle[]) => Math.max(0, ...way.slice(1).flatMap((at) => obstacles.map((one) => one.radius - apart(at, one))));
-const wayTo = (from: Place, to: Place, obstacles: readonly Obstacle[]): readonly Place[] => {
+const wayBetween = (from: Place, to: Place, obstacles: readonly Obstacle[], depth: Depth): readonly Place[] => {
   const straight = Array.from({ length: POINTS + 1 }, (_, i) => between(from, to, i / POINTS));
   const far = apart(from, to);
   if (far < 0.05) return [from, to];
   const left: Place = { x: -(to.z - from.z) / far, z: (to.x - from.x) / far };
   const right: Place = { x: -left.x, z: -left.z };
   const nearest = (one: Obstacle) => ((one.x - from.x) * left.x + (one.z - from.z) * left.z > 0 ? right : left);
-  const costs = [nearest, () => left, () => right].map((side) => { const way = bent(straight, obstacles, side); return { way, cost: lengthOf(way) + deepest(way, obstacles) * 30 }; });
+  const costs = [nearest, () => left, () => right].map((side) => { const way = bent(straight, obstacles, side, depth); return { way, cost: lengthOf(way) + deepest(way, obstacles) * 30 }; });
   return costs.reduce((best, one) => (one.cost < best.cost - 1e-6 ? one : best)).way;
 };
 /** The same way in steps of equal length, with its corners rounded off. */
@@ -134,13 +137,26 @@ const freeSpot = (wanted: Place, radius: number, others: readonly Obstacle[], is
   return wanted;
 };
 
-export interface Stage { readonly x: number; readonly cues: readonly Cue[]; readonly actors: readonly Actor[]; readonly props: readonly Prop[]; /** How much room somebody takes up from a cue on. */ readonly radiusAfter: (id: string, cue: Cue) => number | undefined; readonly copiesAfter: (cue: Cue) => number; readonly addressee: (cue: Cue) => string | undefined }
+export interface Stage {
+  readonly x: number; readonly z: number;
+  /** Where the first of the actors goes before anything else, and how much room they need there. */ readonly mark?: Place & { readonly room: number };
+  /** How far apart two people are who do something together. */ readonly nearIn: (cue: Cue) => number;
+  readonly cues: readonly Cue[]; readonly actors: readonly Actor[]; readonly props: readonly Prop[]; /** How much room somebody takes up from a cue on. */ readonly radiusAfter: (id: string, cue: Cue) => number | undefined; readonly copiesAfter: (cue: Cue) => number; readonly addressee: (cue: Cue) => string | undefined;
+}
 const isBig = ({ width, height }: Prop) => width > 1.5 || height > 1.9;
 
-export const block = ({ x: middle, cues, actors, props, radiusAfter, copiesAfter, addressee }: Stage): Blocking => {
+/** Whom somebody goes up to in a step, to do something with them. */
+const metIn = ({ step }: Cue) => (step.kind === "perform" || step.kind === "brawl" ? step.with : step.kind === "give" ? step.to : undefined);
+/** Seen from the side, or a little less so when there is no room. Counted from where somebody comes from. */
+const SIDES = [0, 0.4, -0.4, Math.PI, Math.PI - 0.4, Math.PI + 0.4] as const;
+const [HURRIES, THROWS_FROM, CLOUD] = [1.6, 1.9, 1.25];
+
+export const block = ({ x: middle, z: depth, mark, nearIn, cues, actors, props, radiusAfter, copiesAfter, addressee }: Stage): Blocking => {
+  const [back, front] = depthOf(middle, depth);
+  const wayTo = (from: Place, to: Place, obstacles: readonly Obstacle[]) => wayBetween(from, to, obstacles, [back, front]);
   /** On a turned street, everything is seen in a mirror. */
   const right = isTurned(stretchAt(middle)) ? -1 : 1;
-  const isGround = ({ x, z }: Place) => { const on = onGround(x, z); return Math.abs(on.x - x) < 1e-6 && z >= STAGE.back && z <= STAGE.front && Math.abs(x - middle) <= STAGE.reach; };
+  const isGround = ({ x, z }: Place) => { const on = onGround(x, z); return Math.abs(on.x - x) < 1e-6 && z >= back && z <= front && Math.abs(x - middle) <= STAGE.reach; };
   const radius = new Map(actors.map((one) => [one.id, one.radius]));
   const at = new Map<string, Place>();
   const starts = new Map<string, Place>();
@@ -150,7 +166,9 @@ export const block = ({ x: middle, cues, actors, props, radiusAfter, copiesAfter
   const shown: Obstacle[] = [];
   const copies = new Map<string, readonly Place[]>();
   const actorOf = (id: string) => actors.find((one) => one.id === id)!;
-  const people = (...but: readonly string[]): Obstacle[] => [...at].filter(([id]) => !but.includes(id)).map(([id, place]) => ({ ...place, radius: radius.get(id)! }));
+  /** What everybody who is up on something sits on. */
+  const seats = new Map<string, string>();
+  const people = (...but: readonly string[]): Obstacle[] => [...at].filter(([id]) => !but.includes(id) && !seats.has(id)).map(([id, place]) => ({ ...place, radius: radius.get(id)! }));
   const solid = (...but: readonly string[]) => [...people(...but), ...shown];
   const busyUntil = (id: string) => legs.get(id)!.at(-1)?.until ?? -Infinity;
 
@@ -182,9 +200,32 @@ export const block = ({ x: middle, cues, actors, props, radiusAfter, copiesAfter
     }
   };
 
+  /** Goes up to somebody and stands before them, so that both are seen from the side. */
+  const meet = (who: string, whom: string, near: number, from: number) => {
+    /** Whoever the place is for stays there, and is come up to. */
+    const [id, other] = mark && who === actors[0]?.id ? [whom, who] : [who, whom];
+    const [here, there] = [at.get(id), at.get(other)];
+    if (!here || !there) return;
+    const comesFrom = here.x < there.x ? Math.PI : 0;
+    const others = solid(id, other);
+    const own = radius.get(id)!;
+    const spots = SIDES.map((angle) => ({ x: there.x + Math.cos(comesFrom + angle) * near, z: there.z + Math.sin(comesFrom + angle) * near }));
+    const costOf = (spot: Place) => apart(here, spot) + (isGround(spot) ? 0 : 20) + others.reduce((sum, one) => sum + Math.max(0, one.radius + own - apart(one, spot)) * 6, 0) + Math.abs(spot.z - there.z);
+    const to = spots.reduce((best, spot) => (costOf(spot) < costOf(best) - 1e-6 ? spot : best));
+    const way = wayTo(here, to, [...others.map((one) => ({ ...one, radius: one.radius + own * 0.6 })), { ...there, radius: near * 0.92 }]);
+    const far = lengthOf(way);
+    if (far > 0.08) go(id, way, from, from + GETS_THERE, far > HURRIES ? "run" : "walk", far < 0.6);
+    makeRoom(to, own, from, [id, other]);
+  };
+
   for (const { id, at: place } of actors) if (place) { at.set(id, place); starts.set(id, place); }
+  if (mark && actors[0] && at.has(actors[0].id)) {
+    const [{ id }, here] = [actors[0], at.get(actors[0].id)!];
+    go(id, [here, mark], 0, OPENING, "walk");
+    makeRoom(mark, mark.room, 0, [id]);
+  }
   for (const [i, prop] of props.entries()) {
-    const wanted = isBig(prop) ? { x: middle + i * 1.2, z: Math.max(-1.4, -2.9 + prop.depth / 2) } : { x: middle + [0, 1.9, -1.9, 3][i % 4]!, z: i ? -0.6 : 0.15 };
+    const wanted = isBig(prop) ? { x: middle + i * 1.2, z: depth + Math.max(-1.4, -2.9 + prop.depth / 2) } : { x: middle + [0, 1.9, -1.9, 3][i % 4]!, z: depth + (i ? -0.6 : 0.15) };
     const placed = [...things].map(([id, place]) => ({ ...place, radius: props.find((one) => one.id === id)!.width / 2 }));
     things.set(prop.id, isBig(prop) ? wanted : freeSpot(wanted, prop.width / 2, [...people(), ...placed], isGround));
   }
@@ -192,12 +233,12 @@ export const block = ({ x: middle, cues, actors, props, radiusAfter, copiesAfter
   for (const [i, { step: { kind, ...step } }] of cues.entries()) {
     if (kind !== "arrive" || !("who" in step) || cues.slice(0, i).some((cue) => "who" in cue.step && cue.step.who === step.who)) continue;
     const mark = at.get(step.who);
-    if (mark) starts.set(step.who, { x: onGround(middle + (Math.sign(mark.x - middle) || 1) * WINGS, 0).x, z: 0.4 + noise(actorOf(step.who).seed) });
+    if (mark) starts.set(step.who, { x: onGround(middle + (Math.sign(mark.x - middle) || 1) * WINGS, 0).x, z: Math.min(front, depth + 0.4 + noise(actorOf(step.who).seed)) });
   }
 
   const lap = (runners: readonly { readonly id: string; readonly gait: Gait }[], from: number, until: number) => {
     const still = solid(...runners.map(({ id }) => id));
-    const centre: Place = { x: still.length ? still.reduce((sum, one) => sum + one.x, 0) / still.length : middle, z: 0.35 };
+    const centre: Place = { x: still.length ? still.reduce((sum, one) => sum + one.x, 0) / still.length : middle, z: Math.min(front - 1.4, depth + 0.35) };
     const widest = Math.max(...runners.map(({ id }) => radius.get(id)!));
     const wide = clamp(Math.max(1.5, ...still.map((one) => Math.abs(one.x - centre.x) + one.radius + widest)), 1.5, 4.4);
     const deep = clamp(Math.max(1.4, ...still.map((one) => Math.abs(one.z - centre.z) + one.radius + widest)), 1.4, 2.5);
@@ -217,7 +258,7 @@ export const block = ({ x: middle, cues, actors, props, radiusAfter, copiesAfter
       const [on, off] = [angle + way * JOINS, angle + way * (laps * Math.PI * 2 - JOINS)];
       const circle = Array.from({ length: POINTS * 2 * laps + 1 }, (_, n) => { const now = lerp(on, off, n / (POINTS * 2 * laps)); return { x: centre.x + Math.cos(now) * wide, z: centre.z + Math.sin(now) * deep }; });
       const outward = (_: Obstacle, now: Place) => { const away = apart(now, centre) || 1; return { x: (now.x - centre.x) / away, z: (now.z - centre.z) / away }; };
-      const round = bent(circle, obstacles, outward);
+      const round = bent(circle, obstacles, outward, [back, front]);
       const later = i * 0.32;
       go(id, clearOf(rounded([...wayTo(start, round[0]!, obstacles), ...round, ...wayTo(round.at(-1)!, start, obstacles)]), obstacles), from + later, until - (inOrder.length - 1 - i) * 0.1, gait);
     });
@@ -228,11 +269,11 @@ export const block = ({ x: middle, cues, actors, props, radiusAfter, copiesAfter
     if (known) { go(id, wayTo(starts.get(id)!, known, solid(id).map((one) => ({ ...one, radius: one.radius + radius.get(id)! }))), from, until, gait === "walk" ? "run" : gait); return; }
     const nth = comesAt.size;
     const side = (nth % 2 ? -1 : 1) * (noise(seed) > 0.5 ? 1 : -1);
-    const mark = freeSpot({ x: middle + side * 2.1, z: 0.7 + noise(seed + 3) * 0.7 }, radius.get(id)!, solid(), isGround);
+    const mark = freeSpot({ x: middle + side * 2.1, z: depth + 0.7 + noise(seed + 3) * 0.7 }, radius.get(id)!, solid(), isGround);
     comesAt.set(id, from);
     if (flies) { starts.set(id, mark); go(id, [mark, mark], from, until, "drop"); return; }
-    const isFromFront = noise(seed + 5) > 0.72;
-    const start = isFromFront ? { x: mark.x + side * 1.5, z: 6 } : { x: onGround(mark.x + side * OFFSTAGE, 0).x, z: mark.z + 0.3 };
+    const [comesFrom, isFromFront] = [onGround(middle, front + 2.6).z, noise(seed + 5) > 0.72 && mark.z < front - 1];
+    const start = isFromFront ? { x: mark.x + side * 1.5, z: comesFrom } : { x: onGround(mark.x + side * OFFSTAGE, 0).x, z: mark.z + 0.3 };
     starts.set(id, start);
     at.set(id, start);
     go(id, wayTo(start, mark, solid(id).map((one) => ({ ...one, radius: one.radius + radius.get(id)! }))), from, until, gait);
@@ -244,7 +285,7 @@ export const block = ({ x: middle, cues, actors, props, radiusAfter, copiesAfter
     else {
       const side = Math.sign(here.x - middle) || 1;
       const out = onGround(here.x + side * (isLocal ? WINGS : OFFSTAGE), 0).x;
-      go(id, wayTo(here, { x: out, z: here.z * 0.5 + 0.4 }, solid(id).map((one) => ({ ...one, radius: one.radius + radius.get(id)! }))), from, until, gait === "walk" ? "run" : gait);
+      go(id, wayTo(here, { x: out, z: Math.min(front, (here.z + depth) * 0.5 + 0.4) }, solid(id).map((one) => ({ ...one, radius: one.radius + radius.get(id)! }))), from, until, gait === "walk" ? "run" : gait);
     }
     if (!isLocal) { goesAt.set(id, busyUntil(id)); at.delete(id); }
   };
@@ -258,9 +299,18 @@ export const block = ({ x: middle, cues, actors, props, radiusAfter, copiesAfter
     }
     return runners;
   };
+  /** Where one of the `WAYS` leads. */
+  const wayOut = (to: string, here: Place, gait: Gait, nth: number): Place => {
+    if (to !== "left" && to !== "right") return { x: to === "middle" ? middle : lerp(here.x, middle, 0.5), z: depth + (to === "front" ? 2.7 : to === "back" ? -1.7 : 0.9) };
+    const side = (to === "right" ? 1 : -1) * right;
+    const wanted = middle + side * REACHES[gait];
+    return { x: Math.abs(here.x - wanted) < 1.2 ? here.x + side * 1.6 : wanted, z: depth + 0.5 + noise(nth) * 0.8 };
+  };
   let chaseEnds = -Infinity;
   cues.forEach((cue, i) => {
     const { step: now, from } = cue;
+    const seat = "who" in now ? seats.get(now.who) : undefined;
+    if (seat && "who" in now && getsOff(now, now.who, things.has(seat))) { seats.delete(now.who); at.set(now.who, at.get(seat) ?? at.get(now.who)!); }
     if ("who" in now) { const wider = radiusAfter(now.who, cue); if (wider) { radius.set(now.who, wider); const here = at.get(now.who); if (here) makeRoom(here, wider, from + 0.1, [now.who]); } }
     switch (now.kind) {
       case "arrive": comeIn(actorOf(now.who), cue); break;
@@ -275,11 +325,35 @@ export const block = ({ x: middle, cues, actors, props, radiusAfter, copiesAfter
           break;
         }
         const target = at.get(now.to) ?? things.get(now.to);
-        const reach = REACHES[now.gait];
         const room = radius.get(now.who)!;
         if (target) goTo(now.who, stretched(target, { x: here.x, z: here.z + 0.6 }, room + (radius.get(now.to) ?? props.find(({ id }) => id === now.to)!.width / 2) + 0.12), cue, now.gait);
-        else if (now.to === "left" || now.to === "right") { const side = (now.to === "right" ? 1 : -1) * right; goTo(now.who, { x: Math.abs(here.x - middle - side * reach) < 1.2 ? here.x + side * 1.6 : middle + side * reach, z: 0.5 + noise(i) * 0.8 }, cue, now.gait); }
-        else goTo(now.who, { x: now.to === "middle" ? middle : lerp(here.x, middle, 0.5), z: now.to === "front" ? 2.7 : now.to === "back" ? -1.7 : 0.9 }, cue, now.gait);
+        else goTo(now.who, wayOut(now.to, here, now.gait, i), cue, now.gait);
+        break;
+      }
+      case "ride": {
+        const [here, place] = [at.get(now.who), things.get(now.on) ?? at.get(now.on)];
+        if (!here || !place) break;
+        const isThing = things.has(now.on);
+        if (isThing) { const taken = shown.findIndex(({ x, z }) => x === place.x && z === place.z); if (taken >= 0) shown.splice(taken, 1); radius.set(now.who, Math.max(radius.get(now.who)!, Math.min(1.5, props.find(({ id }) => id === now.on)!.width / 2))); }
+        go(now.who, wayTo(here, place, solid(now.who, now.on)), from, from + MOUNTS, "hop");
+        const driver = isThing ? now.who : now.on;
+        if (!isThing) seats.set(now.who, now.on);
+        const trip = { from: from + MOUNTS, until: cue.until };
+        const there = at.get(now.to);
+        if (now.to === "round") lap([{ id: driver, gait: now.gait }], trip.from, trip.until);
+        else if (there) goTo(driver, stretched(there, at.get(driver)!, radius.get(driver)! + radius.get(now.to)! + 0.12), trip, now.gait);
+        else goTo(driver, wayOut(now.to, at.get(driver)!, now.gait, i), trip, now.gait);
+        break;
+      }
+      case "perform": case "give": case "brawl": { const other = metIn(cue); if (!other) break;
+        meet(now.who, other, nearIn(cue), from);
+        const [one, two] = [at.get(now.who), at.get(other)];
+        if (now.kind === "brawl" && one && two) makeRoom(between(one, two, 0.5), CLOUD, from, [now.who, other]);
+        break;
+      }
+      case "throw": {
+        const [here, there] = [at.get(now.who), at.get(now.to) ?? things.get(now.to)];
+        if (here && there && apart(here, there) < THROWS_FROM) step(now.who, stretched(there, here, THROWS_FROM), from);
         break;
       }
       case "thing": {

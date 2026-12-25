@@ -6,7 +6,7 @@ import { env, internalMutation, internalQuery, type ActionCtx, type MutationCtx,
 import type { Account } from "./writer/ask";
 
 /** Dollars. Each has its own, so that a busy town never stops the reels. Together they are at most 2.50. */
-const A_DAY = { town: 0.9, story: 0.35, words: 0.1, reels: 1.15 };
+const A_DAY = { town: 0.7, story: 0.35, words: 0.3, reels: 1.15 };
 /** Dollars for everything together, for good. It is counted in a table of its own, so that nothing which resets a day resets it. */
 const EVER = 75;
 export type Purse = keyof typeof A_DAY;
