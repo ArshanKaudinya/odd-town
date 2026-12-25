@@ -189,6 +189,7 @@ test("whoever has one in their account and one in this browser says who stays, a
     const [stays, leaves] = staysOne === "account" ? [first, second] : [second, first];
     await expect(site.mutation(api.town.characters.keep, { visitor: bo, id: stays.id })).rejects.toThrow("Sign in");
     await expect(account.mutation(api.town.characters.keep, { visitor: bo, id: "r-nobody" })).rejects.toThrow("Only one");
+    later(1);
     await account.mutation(api.town.characters.keep, { visitor: bo, id: stays.id });
     expect(await mine(account, bo)).toMatchObject({ id: stays.id });
     expect(await account.query(api.town.characters.other, { visitor: bo })).toBeNull();
