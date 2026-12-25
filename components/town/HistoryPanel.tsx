@@ -12,7 +12,7 @@ const GHOSTS = 5;
 const EVERYBODY = "";
 const TAGS: Partial<Record<LogEntry["kind"], string>> = { idea: "Somebody’s idea", chapter: "The town’s story" };
 
-/** Everything that ever happened. The last half hour is only known to the page itself, because the server writes the log in batches. */
+/** Everything that ever happened. The last hour is only known to the page itself, because the server writes the log in batches. */
 export const HistoryPanel = ({ town, today, own, onReplay }: { town: LiveTown; today: number; own?: Card; onReplay: (moment: Moment) => void }) => {
   const [who, setWho] = useState(EVERYBODY);
   const everything = usePaginatedQuery(api.town.log.all, who ? "skip" : {}, { initialNumItems: PAGE });

@@ -1,5 +1,6 @@
 /** The record of everything that was done to the town. The town itself is worked out from it. */
 import { v, type Infer } from "convex/values";
+import { gunzipSync, gzipSync, strFromU8, strToU8 } from "fflate";
 import { townTime } from "../../town/src/clock.ts";
 import { eventsFrom } from "../../town/src/stored.ts";
 import { openTown, readTown, runTown, type TownState } from "../../town/src/town.ts";
@@ -13,7 +14,7 @@ export const NOTICE = 0.35;
 const LATEST = 6;
 const AT_ONCE = 400;
 export const READ_AT_ONCE = 1000;
-/** A copy is made every half hour, and also about once in this many events, so that nobody has to go through many more than that. */
+/** A copy is made every hour, and also about once in this many events, so that nobody has to go through many more than that. */
 const EVENTS_A_COPY = 1000;
 
 export const timeNow = () => townTime(Date.now());
@@ -50,8 +51,11 @@ export const after = query({
   },
 });
 
+export const pack = (text: string): ArrayBuffer => new Uint8Array(gzipSync(strToU8(text))).buffer;
+export const unpack = (packed: ArrayBuffer) => strFromU8(gunzipSync(new Uint8Array(packed)));
 /** All of a copy as text. */
-export const textOf = async (ctx: QueryCtx, { _id, state }: Doc<"townCopies">) => {
+export const textOf = async (ctx: QueryCtx, { _id, packed, state }: Doc<"townCopies">) => {
+  if (packed) return unpack(packed);
   const parts = await ctx.db.query("townCopyParts").withIndex("by_copy_and_nth", (q) => q.eq("copy", _id)).collect();
   return [state, ...parts.map(({ text }) => text)].join("");
 };

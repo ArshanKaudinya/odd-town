@@ -5,9 +5,8 @@ import { doneValidator, footingFields } from "./town/shapes";
 export default defineSchema({
   /** Everything that was done to the live town. `at` is in the town's own seconds. `who` is the character that did it, unless it is an older one. */
   townEvents: defineTable({ at: v.number(), done: doneValidator, who: v.optional(v.string()) }).index("by_at", ["at"]).index("by_who", ["who"]),
-  /** The town as it was at a moment, as text. */
-  townCopies: defineTable({ at: v.number(), state: v.string() }).index("by_at", ["at"]),
-  /** What of a copy does not fit into its own document, in order. */
+  /** The town as it was at a moment, as compressed text. Copies from before that have their text in `state` and `townCopyParts`. */
+  townCopies: defineTable({ at: v.number(), packed: v.optional(v.bytes()), state: v.optional(v.string()) }).index("by_at", ["at"]),
   townCopyParts: defineTable({ copy: v.id("townCopies"), nth: v.number(), text: v.string() }).index("by_copy_and_nth", ["copy", "nth"]),
   /** Whose character is whose. `plainName` tells names apart however they are typed; those from before names were typed freely have none. */
   townResidents: defineTable({ owner: v.string(), /** The one it was made or taken along in. Rows from before that was kept do not say, until their owner comes by. */ browser: v.optional(v.string()), resident: v.string(), name: v.string(), plainName: v.optional(v.string()), home: v.string(), stretch: v.number() })

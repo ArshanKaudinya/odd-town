@@ -5,23 +5,38 @@ import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import { internalMutation, query, type MutationCtx } from "../_generated/server";
 import { removeEntry } from "./log";
-import { latestCopy, textOf, timeNow, townAt } from "./record";
+import { latestCopy, pack, textOf, timeNow, townAt } from "./record";
 import { UNPLAYABLE, type Done } from "./shapes";
 
 /** What was done in the last moments may still be on its way in. */
 const SETTLED_AFTER = 20;
-const LONGEST_STEP = 3600;
+const LONGEST_STEP = 7200;
 /** The town lets go of notes and scenes when there are many, so they are written down after every few seconds of it. */
-const [WRITTEN_EVERY, MOST_ROUNDS] = [20, 180];
-const KEPT = 4;
+const [WRITTEN_EVERY, MOST_ROUNDS] = [20, 360];
+/** Seconds. Older copies are of no use to anybody. */
+const KEPT_FOR = 4 * 3600;
+const DROPPED_AT_ONCE = 4;
 /** A function can read a few of these, and a town of four hundred who have done everything takes less. */
 const MOST_BYTES = 4_000_000;
-/** A document of the database holds a mebibyte, and a letter takes at most three bytes. */
-const LETTERS_A_PART = 330_000;
-const partsOf = (text: string) => Array.from({ length: Math.ceil(text.length / LETTERS_A_PART) }, (_, nth) => text.slice(nth * LETTERS_A_PART, (nth + 1) * LETTERS_A_PART));
+/** A document of the database holds a mebibyte. */
+const MOST_PACKED = 1_000_000;
+const packedTown = (town: TownState, mostBytes = MOST_BYTES): ArrayBuffer => {
+  const packed = pack(asText(town, mostBytes));
+  return packed.byteLength <= MOST_PACKED ? packed : packedTown(town, mostBytes * 0.7);
+};
 const dropParts = async (ctx: MutationCtx, copy: Id<"townCopies">) => { for (const { _id } of await ctx.db.query("townCopyParts").withIndex("by_copy_and_nth", (q) => q.eq("copy", copy)).collect()) await ctx.db.delete("townCopyParts", _id); };
-const addParts = async (ctx: MutationCtx, copy: Id<"townCopies">, parts: readonly string[]) => { for (const [nth, text] of parts.entries()) await ctx.db.insert("townCopyParts", { copy, nth, text }); };
 
+/** For the site, which unpacks it. */
+export const newest = query({
+  args: {}, returns: v.union(v.null(), v.object({ at: v.number(), packed: v.bytes(), /** How often something had been taken down by then. */ takenDown: v.number() })),
+  handler: async (ctx) => {
+    const copy = await ctx.db.query("townCopies").withIndex("by_at").order("desc").first();
+    if (!copy) return null;
+    const pulse = await ctx.db.query("townPulse").first();
+    return { at: copy.at, packed: copy.packed ?? pack(await textOf(ctx, copy)), takenDown: pulse?.takenDown ?? 0 };
+  },
+});
+/** For a site from before copies were packed. */
 export const latest = query({
   args: {}, returns: v.union(v.null(), v.object({ at: v.number(), state: v.string(), /** How often something had been taken down by then. */ takenDown: v.number() })),
   handler: async (ctx) => {
@@ -54,10 +69,9 @@ export const save = internalMutation({
       const logId = await ctx.db.insert("townLog", entry);
       for (const who of new Set(entry.who)) await ctx.db.insert("townLogPeople", { who, at: entry.at, logId });
     }
-    const [state = "", ...parts] = partsOf(asText(town, MOST_BYTES));
-    await addParts(ctx, await ctx.db.insert("townCopies", { at, state }), parts);
-    const old = await ctx.db.query("townCopies").withIndex("by_at").order("desc").take(KEPT + 4);
-    for (const { _id } of old.slice(KEPT)) { await dropParts(ctx, _id); await ctx.db.delete("townCopies", _id); }
+    await ctx.db.insert("townCopies", { at, packed: packedTown(town) });
+    /** Only those that go are read, because each of them is large. */
+    for (const { _id } of await ctx.db.query("townCopies").withIndex("by_at", (q) => q.lt("at", at - KEPT_FOR)).take(DROPPED_AT_ONCE)) { await dropParts(ctx, _id); await ctx.db.delete("townCopies", _id); }
     if (at < until) await ctx.scheduler.runAfter(0, internal.town.copies.save, {});
     return null;
   },
@@ -84,13 +98,11 @@ export const takeDown = internalMutation({
     const story = await ctx.db.query("townStory").first();
     if (story?.voting && done.kind === "chapter" && done.chapter.closes === story.voting.until) await ctx.db.patch("townStory", story._id, { voting: undefined });
     const told = new Set<string>([eventId]);
-    for (const copy of await ctx.db.query("townCopies").take(KEPT + 1)) {
+    for await (const copy of ctx.db.query("townCopies")) {
       const town = readTown(await textOf(ctx, copy));
       for (const scene of ledTo(town, eventId)) told.add(scene);
-      const [state = "", ...parts] = partsOf(asText(without(town, eventId), MOST_BYTES));
       await dropParts(ctx, copy._id);
-      await ctx.db.patch("townCopies", copy._id, { state });
-      await addParts(ctx, copy._id, parts);
+      await ctx.db.patch("townCopies", copy._id, { packed: packedTown(without(town, eventId)), state: undefined });
     }
     for (const scene of told) {
       const entry = await ctx.db.query("townLog").withIndex("by_scene", (q) => q.eq("scene", scene)).unique();

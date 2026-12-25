@@ -201,3 +201,11 @@ test("what the camera is about to back into is out of the way before it gets the
   assert.equal(camera.isBlockedBy({ x: lens.x, z: lens.z + 9 }, house), false);
   assert.equal(camera.isBlockedBy({ x: lens.x + 9, z: lens.z + 5 }, house), false);
 });
+test("the house that somebody stands in front of is out of the way when they are seen from behind it", () => {
+  const seenFrom = (yaw: number) => { const camera = createCamera(); camera.aim({ x: 0, y: 1, z: 0, yaw, pitch: 0.3, distance: 13 }); camera.move(0, 1); return camera; };
+  const house = { radius: 3, height: 9, deep: 2.2 };
+  assert.equal(seenFrom(Math.PI + 0.3).isBlockedBy({ x: 0.9, z: -2.9 }, house), true);
+  assert.equal(seenFrom(0).isBlockedBy({ x: 0.9, z: -2.9 }, house), false, "seen from the front");
+  assert.equal(seenFrom(Math.PI / 2).isBlockedBy({ x: 0.9, z: -2.9 }, house), false, "seen along the street");
+  assert.equal(seenFrom(Math.PI).isBlockedBy({ x: 0, z: 0.4 }, { radius: 0.6, height: 2.4 }), false, "they are using it");
+});

@@ -104,7 +104,7 @@ const SHADOW = { near: 14, far: 78 } as const;
 /** Metres from the middle of a creature to its side. */
 const FILLS_PICTURE = 1.2;
 /** The highest there are, a tower for example. */
-const HIDES = { house: { radius: 3, height: 9 }, tree: { radius: 1.1, height: 4 }, prop: { radius: 0.4, height: 2.6 }, sign: { radius: 2.5, height: 5.6, deep: 0.3 } } as const;
+const HIDES = { house: { radius: 3, height: 9, deep: 2.2 }, tree: { radius: 1.1, height: 4 }, prop: { radius: 0.4, height: 2.6 }, sign: { radius: 2.5, height: 5.6, deep: 0.3 } } as const;
 const CALM = 2.2;
 /** Bubbles stay clear of the heads this near to whoever speaks, as a share of how far away the camera is. */
 const BUBBLE_REACH = 0.1;
@@ -214,7 +214,8 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
 
   /** Whom a body belongs to: a story can bring copies of somebody. */
   const idOf = ({ id }: Touchable) => id.split("#")[0]!;
-  const isPicked = (one: Touchable) => one === pointedAt || (picked?.kind === one.kind && picked.id === one.id);
+  const isChosen = (one: Touchable) => picked?.kind === one.kind && picked.id === one.id;
+  const isPicked = (one: Touchable) => one === pointedAt || isChosen(one);
   const ray = new THREE.Raycaster();
   const touchAt = ({ x, y }: Spot) => { ray.setFromCamera(new THREE.Vector2(x * 2 - 1, 1 - y * 2), camera.lens); return touchedBy(ray, isMap() ? touchables.filter(({ kind }) => kind === "plot") : touchables); };
   /** The ground at a place in the picture, on the map. */
@@ -513,7 +514,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
         const room = roomOf(one);
         if (room.radius > FILLS_PICTURE) settle(one, { seconds, time: t, isPointedAt: isPicked(one), isInTheWay: kind !== "map" && camera.isBlockedBy(one.root.position, room), still });
       } else if (one.kind !== "person") {
-        const isInTheWay = kind !== "map" && one.kind !== "plot" && !inUse.has(one.id as PlaceId) && !isPicked(one) && camera.isBlockedBy(one.root.position, one.kind === "place" ? roomOf(one) : HIDES[one.kind]);
+        const isInTheWay = kind !== "map" && one.kind !== "plot" && !inUse.has(one.id as PlaceId) && !isChosen(one) && camera.isBlockedBy(one.root.position, one.kind === "place" ? roomOf(one) : HIDES[one.kind]);
         settle(one, { seconds, time: t, isPointedAt: isPicked(one), isInTheWay, still });
       }
       isPrepared ||= prepare();

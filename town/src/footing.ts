@@ -51,5 +51,7 @@ export const LEVELS = [3.4, 9, 16] as const;
 export const HEARD_WITHIN = 45;
 /** Seconds. After that, whoever has not been heard of stands still, and later is gone. */
 export const [TRUSTED_FOR, GONE_AFTER] = [4, 90];
+/** So many who are walked near each other tell and ask only every so many seconds. Otherwise every turn of anybody would be a call to everybody. */
+export const CROWD = { from: 8, heardEvery: 1 } as const;
 /** Where they must be by now. */
 export const expectedAt = ({ x, z, vx, vz }: Pick<Footing, "x" | "z" | "vx" | "vz">, seconds: number): { readonly x: number; readonly z: number } => { const gone = Math.min(TRUSTED_FOR, Math.max(0, seconds)); return { x: x + vx * gone, z: z + vz * gone }; };

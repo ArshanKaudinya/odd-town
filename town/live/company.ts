@@ -1,5 +1,5 @@
 /** Everybody who is walked about by hand just now: one's own character, which does as it is told at once, and the others, who are seen where they must be by what was last heard of them. */
-import { expectedAt, gestureCalled, GONE_AFTER, HEARD_WITHIN, type Footing, type Gesture, type KnownFooting } from "../src/footing.ts";
+import { CROWD, expectedAt, type Footing, type Gesture, gestureCalled, GONE_AFTER, HEARD_WITHIN, type KnownFooting } from "../src/footing.ts";
 import { lifeOf } from "../src/lives.ts";
 import { powersOf, type Powers } from "../src/shop.ts";
 import { plotOf } from "../src/street.ts";
@@ -18,15 +18,15 @@ interface Seen extends Shows { readonly terrain: Terrain }
 const [OFF_BY, OFF_BY_AFAR, TURNED_BY] = [0.35, 1.6, 0.7];
 /** Metres between two people who stand about, and metres a second at which one makes room. */
 const [ELBOW_ROOM, MAKES_ROOM_AT] = [0.72, 1.6];
-/** Seconds between two things the others are told. In a crowd everybody hears of everybody, so it grows with the square of how many they are, up to a most. */
-const [LEAST_GAP, CROWDED, MOST_GAP] = [0.2, 0.02, 4];
+/** Seconds between two things the others are told. Everybody hears of everybody, so it grows with the square of how many they are, until they are a crowd. */
+const [LEAST_GAP, CROWDED] = [0.2, 0.02];
 /** The same with nobody near who could see it, and once the town has to be sparing. */
 const [UNSEEN_GAP, SPARING_GAP] = [8, 10];
 /** Seconds: whoever walks straight on, stands about, or walks where nobody is watching still has to be heard of now and then. */
 const [WALKS_ON, STANDS_ABOUT] = [3, 35];
 const HAS_STOPPED = 0.6;
 /** So quickly the difference between where somebody was seen and where they are goes away. Further apart than this they are simply there. */
-const [CATCHES_UP, ELSEWHERE] = [0.22, 9];
+const [CATCHES_UP, ELSEWHERE] = [0.22, 14];
 /** Metres a second, and how much faster than they go somebody is brought to where they are. */
 const [MOVES_FROM, HURRIES_AT, HURRIES] = [0.4, 10.5, 1.3];
 /** Metres a second at which somebody over the roofs who wants to come down drifts to open ground. */
@@ -158,7 +158,7 @@ export const createCompany = ({ page, tell, keep, onLetOff }: Means) => {
     const near = [...others.values()].filter((one) => Math.abs(one.at.x - footing.x) < HEARD_WITHIN).length;
     const mayBeOff = near ? OFF_BY : OFF_BY_AFAR;
     const hasOnlookers = watchers > others.size + 1;
-    const gap = isSparing ? SPARING_GAP : near ? Math.min(MOST_GAP, Math.max(LEAST_GAP, CROWDED * (near + 1) ** 2)) : hasOnlookers ? LEAST_GAP : UNSEEN_GAP;
+    const gap = isSparing ? SPARING_GAP : near ? (near + 1 < CROWD.from ? Math.max(LEAST_GAP, CROWDED * (near + 1) ** 2) : CROWD.heardEvery) : hasOnlookers ? LEAST_GAP : UNSEEN_GAP;
     const isNews = before?.up !== footing.up || (before?.gesture?.nth !== footing.gesture?.nth && footing.gesture !== undefined);
     const isWorthTelling = isWatched
       ? isNews || off > mayBeOff || wasMoving !== isMoving || (!isMoving && Math.abs(turnedTo(before!.heading, heading)) > TURNED_BY) || since > (isMoving ? WALKS_ON : STANDS_ABOUT)

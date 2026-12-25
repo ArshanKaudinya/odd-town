@@ -1,10 +1,13 @@
 "use client";
 import { useConvex, useMutation } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { api } from "@/convex/_generated/api";
 import type { LiveTown, PartOfDay, Pressed, Snapshot, Watching } from "@/town/live/engine";
 import type { Means } from "@/town/live/company";
 import { createHearsay } from "@/town/live/hearsay";
+import { CROWD } from "@/town/src/footing";
+import { tabStorage } from "./storage";
 import { useQueryOr } from "./use-query-or";
 import { useVisitor } from "./visitor";
 
@@ -16,19 +19,22 @@ const LOOK_EVERY = 500;
 const BEAT_EVERY = 60_000;
 /** News of everybody, wherever they are. What goes on in the picture is heard at once. */
 const ASK_AFTER_ALL_EVERY = 15_000;
-/** Metres the picture moves on before the page listens to another part of town. */
-const LISTENS_ON_AFTER = 12;
+/** Metres. Pages listen to one of a few parts of town, so that those who are near each other share one answer, and change only once the picture is so far from the middle of theirs. */
+const [PARTS_EVERY, LISTENS_ON_AFTER] = [24, 16];
 /** Events can be written a little out of order. */
 const OVERLAP = 60;
 /** Tells this page from another one that walks the same character. */
 const PAGE = Math.random().toString(36).slice(2);
 const RELOADED = "town-reloaded";
+/** Makes the site look for a copy from after something was taken down, instead of handing out the one it kept. */
+const TAKEN_DOWN = "town-taken-down";
 const RELOAD_AT_MOST_EVERY = 120_000;
 /** What a town that has just been opened shows. */
 const AT_FIRST: Watching = { kind: "action" };
 
 const NOBODYS: Means = { page: PAGE, tell: async () => {}, keep: () => {} };
 
+type Close = FunctionReturnType<typeof api.town.walkers.near>;
 type OnPress = (pressed: Pressed | undefined) => void;
 const onHiding = (tell: () => void) => { document.addEventListener("visibilitychange", tell); return () => document.removeEventListener("visibilitychange", tell); };
 const useIsHidden = () => useSyncExternalStore(onHiding, () => document.hidden, () => false);
@@ -37,14 +43,15 @@ export const useLiveTown = (own: string | undefined) => {
   const stage = useRef<HTMLDivElement>(null);
   const convex = useConvex();
   const visitor = useVisitor();
-  const latest = useQueryOr(api.town.record.latest, {}, undefined);
   const pulse = useQueryOr(api.town.viewers.pulse, {}, undefined);
   const isSparing = pulse?.isSparing ?? false;
   const isHidden = useIsHidden();
+  const latest = useQueryOr(api.town.record.latest, isHidden ? "skip" : {}, undefined);
   /** The middle of what this page listens to. */
   const [across, setAcross] = useState<number>();
   const listensTo = across === undefined || isHidden || isSparing ? undefined : across;
-  const close = useQueryOr(api.town.walkers.near, listensTo === undefined ? "skip" : { x: listensTo }, undefined);
+  const [isCrowded, setCrowded] = useState(false);
+  const close = useQueryOr(api.town.walkers.near, listensTo === undefined || isCrowded ? "skip" : { x: listensTo }, undefined);
   const hearsay = useRef(createHearsay());
   /** What this page has asked or been told since it last reported. */
   const calls = useRef(0);
@@ -87,7 +94,7 @@ export const useLiveTown = (own: string | undefined) => {
     let left = false;
     const step = <Done,>(done: Done) => { if (!left) setStepsDone((steps) => steps + 1); return done; };
     const open = async () => {
-      const [engine, copy] = await Promise.all([import("@/town/live/engine").then(step), fetch("/town/copy").then((answer) => { if (!answer.ok) throw new Error(`no copy of the town: ${answer.status}`); return answer.json() as Promise<{ at: number; state: string; takenDown: number } | null>; }).then(step), document.fonts.load(SIGN_FONT).then(step)]);
+      const [engine, copy] = await Promise.all([import("@/town/live/engine").then(step), fetch(`/town/copy?${tabStorage.read(TAKEN_DOWN) ?? ""}`).then((answer) => { if (!answer.ok) throw new Error(`no copy of the town: ${answer.status}`); return answer.json() as Promise<{ at: number; state: string; takenDown: number } | null>; }).then(step), document.fonts.load(SIGN_FONT).then(step)]);
       if (left || !stage.current) return;
       opened = engine.openLive({ host: stage.current, copy: copy?.state, onPress: (pressed) => onPressRef.current(pressed), walks: { page: PAGE, tell: (footing) => walksRef.current.tell(footing), keep: (road) => walksRef.current.keep(road) }, onWatching: setWatching, onPartOfDay: setPart });
       step(opened);
@@ -107,12 +114,18 @@ export const useLiveTown = (own: string | undefined) => {
   useEffect(() => { town?.setOwn(own); }, [town, own]);
   useEffect(() => { calls.current++; }, [latest]);
   useEffect(() => { calls.current++; }, [pulse]);
-  useEffect(() => {
-    if (!town || listensTo === undefined || !close) return;
+  const hear = useCallback((into: LiveTown, rows: Close, x: number) => {
     calls.current++;
-    hearsay.current.near(close, listensTo, town.now());
-    town.meet(hearsay.current.rows());
-  }, [town, close, listensTo]);
+    hearsay.current.near(rows, x, into.now());
+    into.meet(hearsay.current.rows());
+  }, []);
+  useEffect(() => { if (town && listensTo !== undefined && close) hear(town, close, listensTo); }, [town, close, listensTo, hear]);
+  useEffect(() => {
+    if (!town || listensTo === undefined || !isCrowded) return;
+    let left = false;
+    const timer = setInterval(() => { convex.query(api.town.walkers.near, { x: listensTo }).then((rows) => { if (!left) hear(town, rows, listensTo); }).catch(() => {}); }, CROWD.heardEvery * 1000);
+    return () => { left = true; clearInterval(timer); };
+  }, [town, listensTo, isCrowded, convex, hear]);
   useEffect(() => {
     if (!town || isHidden) return;
     const [known, ask] = [hearsay.current, () => { calls.current++; convex.query(api.town.walkers.all, {}).then((rows) => { known.all(rows); town.meet(known.rows()); }).catch(() => {}); }];
@@ -135,8 +148,9 @@ export const useLiveTown = (own: string | undefined) => {
     if (!town) return;
     const look = () => {
       setLooks(town.snapshot());
-      const middle = Math.round(town.lookingAcross());
-      setAcross((before) => (before === undefined || Math.abs(before - middle) > LISTENS_ON_AFTER ? middle : before));
+      setCrowded((before) => hearsay.current.howMany() >= CROWD.from - (before ? 1 : 0));
+      const middle = town.lookingAcross();
+      setAcross((before) => (before === undefined || Math.abs(before - middle) > LISTENS_ON_AFTER ? Math.round(middle / PARTS_EVERY) * PARTS_EVERY : before));
     };
     look();
     const timer = setInterval(look, LOOK_EVERY);
@@ -154,6 +168,8 @@ export const useLiveTown = (own: string | undefined) => {
   }, [town, visitor, reportWatching]);
 
   const isOld = Boolean(release && pulse && (pulse.release !== release || (takenDown !== undefined && pulse.takenDown !== takenDown)));
+  const takenDownNow = pulse?.takenDown;
+  useEffect(() => { if (takenDownNow) tabStorage.write(TAKEN_DOWN, String(takenDownNow)); }, [takenDownNow]);
   useEffect(() => {
     if (!isOld) return;
     /** The new page can take a minute to follow the new server. */

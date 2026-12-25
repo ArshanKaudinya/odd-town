@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { expectedAt, GONE_AFTER, type Footing, type KnownFooting } from "../src/footing.ts";
+import { CROWD, expectedAt, GONE_AFTER, type Footing, type KnownFooting } from "../src/footing.ts";
 import { HOUR } from "../src/clock.ts";
 import type { TownEvent } from "../src/events.ts";
 import { openTown, runTown, type TownState } from "../src/town.ts";
@@ -25,14 +25,13 @@ const row = (who: string, { at, footing }: { at: number; footing: Footing }): Kn
 const settle = () => new Promise((done) => setImmediate(done));
 
 /** Ann walks in curves for ten seconds and stands about for some more, and Ben, who stands that many metres off, sees it. */
-const watched = async (metresOff: number, { watchers = 2, stands = 2, isSparing = false, many = 2 } = {}) => {
+const watched = async (metresOff: number, { watchers = 2, stands = 2, isSparing = false, many = 2, late = 0.12 } = {}) => {
   clock = AT_NOON;
   const [ann, ben] = [player("ann"), player("ben")];
   ann.company.setWatchers(watchers);
   ann.company.setSparing(isSparing);
   let [furthest, fastest] = [0, 0];
   let before: { x: number; z: number } | undefined;
-  const LATE = 0.12;
   for (let i = 0; i < 60 * (10 + stands); i++) {
     clock += DT;
     const into = i * DT;
@@ -41,7 +40,7 @@ const watched = async (metresOff: number, { watchers = 2, stands = 2, isSparing 
     if (from && i % 600 === 1) ann.company.learn(Array.from({ length: many - 1 }, (_, one) => ({ who: one ? `ben-${one}` : "ben", page: "ben", at: clock, x: from.x + -metresOff, z: from.z, vx: 0, vz: 0, heading: 0, left: 0 })));
     ann.company.next({ town, time: clock, seconds: DT, wish });
     await settle();
-    const heard = ann.said.findLast(({ at }) => at < clock - LATE);
+    const heard = ann.said.findLast(({ at }) => at < clock - late);
     if (heard) ben.company.learn([row("ann", heard)]);
     const seen = ben.company.next({ town, time: clock, seconds: DT }).strollers.get("ann");
     if (!seen || into < 1) { before = seen; continue; }
@@ -78,9 +77,15 @@ test("a town that has to be sparing hears of people every ten seconds at most", 
   assert.ok(endsOff < 0.4, "they stopped somewhere else");
 });
 test("the more there are in one place, the less each of them tells", async () => {
-  const toldAmong = async (many: number) => (await watched(5, { many })).told * many * (many + 1);
-  const [five, twenty] = [await toldAmong(5), await toldAmong(20)];
-  assert.ok(twenty < five * 8, `${five} calls among five, ${twenty} among twenty`);
+  /** What everybody tells and is told. A crowd asks instead. */
+  const callsAmong = async (many: number) => { const { told } = await watched(5, { many }); return many < CROWD.from ? told * many * (many + 1) : (told + 12 / CROWD.heardEvery) * many; };
+  const [seven, ten, twenty] = [await callsAmong(7), await callsAmong(10), await callsAmong(20)];
+  assert.ok(ten < seven * 1.2 && twenty < seven * 2.4, `${seven} calls among seven, ${ten} among ten, ${twenty} among twenty`);
+});
+test("in a crowd, somebody who is heard of a second late is still seen to walk and not to jump", async () => {
+  const { fastest, endsOff } = await watched(5, { many: 20, late: CROWD.heardEvery, stands: 5 });
+  assert.ok(fastest < 14, `${fastest.toFixed(1)} m a second`);
+  assert.ok(endsOff < 0.4, "they stopped somewhere else");
 });
 test("whoever stands about is hardly heard of, and whoever is not heard of at all is gone", async () => {
   clock = AT_NOON;

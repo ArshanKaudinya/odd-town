@@ -22,6 +22,8 @@ export const createHearsay = () => {
     },
     /** Nothing is heard at once any more. */
     lookAway: () => { close = new Set(); },
+    /** Who are close by, as far as is known. */
+    howMany: () => close.size,
     rows: (): readonly KnownFooting[] => [...known.values()],
   };
 };

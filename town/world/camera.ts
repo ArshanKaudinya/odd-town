@@ -13,6 +13,17 @@ export interface Covered { readonly right: number; readonly bottom: number; read
 /** What can be seen past what lies over the picture: how far up and across from the middle, for each metre away. */
 export interface Frame { readonly up: number; readonly across: number }
 interface Place { readonly x: number; readonly z: number }
+/** Whether the way from one place to another goes through something so many metres wide and deep on each side of its middle. It does not count for whoever is inside. */
+const goesThrough = (from: Place, to: Place, { x, z }: Place, wide: number, deep: number) => {
+  if (Math.abs(from.x - x) < wide && Math.abs(from.z - z) < deep) return false;
+  let [enters, leaves] = [0, 1];
+  for (const [start, step, middle, half] of [[from.x, to.x - from.x, x, wide], [from.z, to.z - from.z, z, deep]] as const) {
+    if (Math.abs(step) < 1e-6) { if (Math.abs(start - middle) > half) return false; continue; }
+    const ends = [(middle - half - start) / step, (middle + half - start) / step] as const;
+    [enters, leaves] = [Math.max(enters, Math.min(...ends)), Math.min(leaves, Math.max(...ends))];
+  }
+  return enters < leaves;
+};
 /** What a picture is taken with, whatever it is of. `streets` is how far back the town goes. */
 export interface View { readonly width: number; readonly height: number; readonly covered: Covered; readonly streets: number }
 
@@ -313,7 +324,9 @@ export const createCamera = () => {
       const out = Math.hypot(dx, dz);
       if (out < 0.1) return false;
       const along = ((x - now.x) * dx + (z - now.z) * dz) / out;
-      if (along < deep + 1 || along > out + radius + BACKS_INTO) return false;
+      if (along > out + radius + BACKS_INTO) return false;
+      /** What is right beside them would often sink for nothing. */
+      if (along < deep + 1) return goesThrough(now, eye, { x, z }, radius, deep) && height > (eye.y * along) / out;
       const aside = Math.abs((x - now.x) * dz - (z - now.z) * dx) / out;
       /** From the lens. */
       const away = Math.max(0, out - along);
