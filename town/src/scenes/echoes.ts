@@ -4,7 +4,7 @@ import { HOUR, MINUTE } from "../clock.ts";
 import type { Resident } from "../residents.ts";
 import type { Step } from "../script.ts";
 import type { Scene } from "../town.ts";
-import type { Form } from "./form.ts";
+import { timesMentioned, type Form } from "./form.ts";
 
 const say = (who: Resident, mood: Mood, text: string, action?: "whisper" | "think" | "shrug" | "nod" | "point" | "look-down"): Step => ({ kind: "say", who: who.id, mood, text, ...(action && { action }) });
 const capital = (text: string) => text[0]!.toUpperCase() + text.slice(1);
@@ -52,7 +52,7 @@ const leftBehind: Form = {
   write: ({ town, free, chance, time }) => {
     const relic = town.relics.findLast(({ since }) => time - since > 6 * MINUTE);
     const about = relic && town.log.find(({ id }) => id === relic.scene);
-    if (!relic || !about || town.log.filter(({ form, because }) => form === "left-behind" && because.includes(about.id)).length > 1) return undefined;
+    if (!relic || !about || timesMentioned(town, "left-behind", about.id) > 1) return undefined;
     const [one, other] = chance.shuffled(free);
     if (!one || !other) return undefined;
     return {
@@ -70,7 +70,7 @@ const agoInWords = (seconds: number) => (seconds < HOUR ? "just now" : seconds <
 const remembering: Form = {
   id: "remembering", rests: 9 * MINUTE, weight: 5,
   write: ({ town, free, chance, time }) => {
-    const mentions = (scene: Scene) => town.log.filter(({ form, because }) => form === "remembering" && because.includes(scene.id)).length;
+    const mentions = (scene: Scene) => timesMentioned(town, "remembering", scene.id);
     const about = town.log.findLast((scene) => scene.byViewer && time - scene.until > 5 * MINUTE && mentions(scene) < 3 && scene.script.cast.some((who) => free.some(({ id }) => id === who)));
     if (!about) return undefined;
     const witness = free.find(({ id }) => about.script.cast.includes(id))!;

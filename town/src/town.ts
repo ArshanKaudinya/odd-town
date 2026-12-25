@@ -5,13 +5,13 @@
  */
 import type { Character, Thing } from "../../render/src/story-spec.ts";
 import { chanceFor } from "./chance.ts";
-import { DAY, dayOf, HOUR } from "./clock.ts";
+import { DAY, dayOf, HOUR, MINUTE } from "./clock.ts";
 import { alongTheWay, isAsleep, routineOf, walkingSeconds, type Pastime, type Stay } from "./day.ts";
 import type { Happening } from "./happening.ts";
 import { nameFrom, RESIDENTS, type Resident } from "./residents.ts";
 import { lengthOf, type Script } from "./script.ts";
 import { writeScene, type Sketch } from "./scenes/index.ts";
-import { doorOf, LENGTH, type Spot } from "./street.ts";
+import { LENGTH, type Spot } from "./street.ts";
 
 /** Something that took place, with everything needed to show it again. */
 export interface Scene {
@@ -38,7 +38,9 @@ interface Visit { readonly who: string; readonly leaves: number; readonly from: 
 export interface TownState {
   /** Everything up to here is settled. */ readonly time: number;
   /** When the next scene of the town's own may start. */ readonly nextAt: number;
-  readonly log: readonly Scene[];
+  /** The last hours in full, and from before that whatever is still talked about. */ readonly log: readonly Scene[];
+  /** How many scenes of each form have been played, ever. */ readonly played: Readonly<Record<string, number>>;
+  /** How often a scene has been brought up since, by the form that did it: "remembering>s123". */ readonly mentions: Readonly<Record<string, number>>;
   readonly visits: readonly Visit[];
   /** How warmly `a` feels about `b`, under "a>b", from -5 to 5. */ readonly feelings: Readonly<Record<string, number>>;
   readonly rumours: readonly Rumour[];
@@ -48,7 +50,7 @@ export interface TownState {
 
 /** The street kept itself to itself until somebody could watch. */
 const FIRST_SCENE = 13 * HOUR;
-const NOTHING_YET: TownState = { time: 0, nextAt: FIRST_SCENE, log: [], visits: [], feelings: {}, rumours: [], relics: [], newcomers: [] };
+const NOTHING_YET: TownState = { time: 0, nextAt: FIRST_SCENE, log: [], played: {}, mentions: {}, visits: [], feelings: {}, rumours: [], relics: [], newcomers: [] };
 /** The town decides what comes next this long before it does, so that people can walk there. */
 const AHEAD = 40;
 const HURRY = 5;
@@ -58,6 +60,8 @@ const RELICS_KEPT = 5;
 const RELIC_LASTS = 2 * DAY;
 export const NEWCOMERS_KEPT = 5;
 const RUMOURS_KEPT = 8;
+const LOG_KEPT = 12 * HOUR;
+const IDEAS_KEPT = 40;
 
 export interface Whereabouts { readonly spot: Spot; readonly pastime: Pastime; /** Seconds they have been at it. */ readonly since: number; readonly walking?: { readonly to: Spot; readonly hurried: boolean } }
 
@@ -133,6 +137,18 @@ const asResident = (look: Character, time: number): Resident => {
   return { id: look.id, name: nameFrom(look.id), look, job: "newcomer", home, work: home, want: "to stay", known: "Nobody is sure where they came from.", wakes: 7, sleeps: 24 };
 };
 
+/** Lets go of what nobody will refer to again, so that a town that has run for weeks is as quick as a new one. */
+const trimmed = (state: TownState): TownState => {
+  const { log, rumours, relics, time } = state;
+  if (!log[0] || time - log[0].until < LOG_KEPT) return state;
+  const needed = new Set([...rumours.map(({ scene }) => scene), ...relics.map(({ scene }) => scene), ...new Map(log.map(({ form, id }) => [form, id])).values(), ...log.filter(({ byViewer }) => byViewer).slice(-IDEAS_KEPT).map(({ id }) => id)]);
+  const kept = log.filter(({ id, until }) => time - until < LOG_KEPT || needed.has(id));
+  if (kept.length === log.length) return state;
+  const ids = new Set(kept.map(({ id }) => id));
+  return { ...state, log: kept, mentions: Object.fromEntries(Object.entries(state.mentions).filter(([key]) => ids.has(key.split(">")[1]!))) };
+};
+const countedUp = (counts: Readonly<Record<string, number>>, key: string) => ({ ...counts, [key]: (counts[key] ?? 0) + 1 });
+
 /** The state once a scene has run its course. */
 const lived = (state: TownState, scene: Scene): TownState => {
   const kept = scene.keeps.map((thing, i): Relic => ({ thing, x: scene.x + i * 1.4, since: scene.until, scene: scene.id }));
@@ -142,6 +158,8 @@ const lived = (state: TownState, scene: Scene): TownState => {
   const seen: Visit[] = settling.map(({ id }) => { const at = { x: scene.x + 2.2, z: 0, inside: false }; return { who: id, leaves: scene.until - 1, from: at, arrives: scene.until - 1, at, until: scene.until }; });
   return {
     ...state, visits: [...state.visits, ...seen],
+    played: countedUp(state.played, scene.form),
+    mentions: scene.because.reduce((all, about) => countedUp(all, `${scene.form}>${about}`), state.mentions),
     feelings: shifted(state.feelings, scene.feelings),
     relics: [...state.relics.filter(({ since }) => scene.until - since < RELIC_LASTS), ...kept].slice(-RELICS_KEPT),
     rumours: [...heard, ...fresh].slice(-RUMOURS_KEPT),
@@ -174,7 +192,7 @@ const middleOf = (state: TownState, cast: readonly string[], time: number) => {
 export const runTown = (state: TownState, until: number, ideas: readonly Happening[]): TownState => {
   let town = state;
   /** Scenes that are planned but have not ended yet. What they change waits until they have. */
-  const finish = (time: number) => { for (const scene of town.log.filter((one) => one.until > town.time && one.until <= time)) town = lived(town, scene); town = { ...town, time }; };
+  const finish = (time: number) => { for (const scene of town.log.filter((one) => one.until > town.time && one.until <= time)) town = lived(town, scene); town = trimmed({ ...town, time }); };
   for (;;) {
     const idea = ideas.find(({ from }) => from - HURRY > town.time && from - HURRY <= until);
     const decidesAt = Math.max(town.time, town.nextAt - AHEAD);
@@ -201,6 +219,13 @@ export const runTown = (state: TownState, until: number, ideas: readonly Happeni
   return town;
 };
 export const openTown = (): TownState => NOTHING_YET;
-export const homeOf = (resident: Resident) => doorOf(resident.home);
+/** An earlier moment, told from the log of a later state. What stood about and who had moved in is as it was, and the people of a scene are in their places. */
+export const lookBack = (later: TownState, time: number): TownState => {
+  const log = later.log.filter(({ from }) => from <= time);
+  const scene = log.findLast(({ until }) => time <= until + MINUTE);
+  const arrived = (id: string) => log.some(({ settles, until }) => until <= time && settles.some((one) => one.id === id)) || !later.log.some(({ settles }) => settles.some((one) => one.id === id));
+  const then: TownState = { ...later, time, log, visits: [], relics: later.relics.filter(({ since }) => since <= time), newcomers: later.newcomers.filter(({ id }) => arrived(id)) };
+  return scene ? { ...then, visits: withVisits({ ...then, time: scene.from - HOUR }, scene, false) } : then;
+};
 /** What is on the street at a moment: a scene, or nothing in particular. */
 export const sceneAt = ({ log }: Pick<TownState, "log">, time: number) => log.findLast(({ from, until }) => from <= time && time < until);

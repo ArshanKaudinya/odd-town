@@ -1,14 +1,18 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { chronicleOf } from "./chronicle.ts";
 import { DAY, HOUR } from "./clock.ts";
 import { inLine, readDraft, UnplayableError, type Happening } from "./happening.ts";
 import { createHistory } from "./history.ts";
 import { ideasFrom } from "./ideas.ts";
 import { RESIDENTS } from "./residents.ts";
 import { isSafe } from "./safety.ts";
+import { ARCS } from "./scenes/index.ts";
+import { play } from "./scenes/play.ts";
+import { lengthOf } from "./script.ts";
 import { scoreOf } from "./score.ts";
-import { everybodyIn, openTown, runTown, sceneAt, whereabouts } from "./town.ts";
+import { everybodyIn, openTown, runTown, sceneAt, whereabouts, type TownState } from "./town.ts";
 import { plainReading } from "./wish.ts";
 
 const PIANO = JSON.parse(readFileSync(new URL("../build/idea.sample.json", import.meta.url), "utf8"));
@@ -56,7 +60,7 @@ test("nobody jumps", () => {
 });
 
 test("nobody is in two scenes at once, and every callback points to something that happened before it", () => {
-  const { log } = runTown(openTown(), 3 * DAY, [piano("a", 14.3 * HOUR)]);
+  const log = chronicleOf(3 * DAY, [piano("a", 14.3 * HOUR)]);
   log.forEach((scene, i) => {
     for (const earlier of scene.because) assert.ok(log.slice(0, i).some(({ id }) => id === earlier));
     for (const other of log.slice(i + 1)) if (other.from < scene.until) assert.ok(!other.script.cast.some((who) => scene.script.cast.includes(who)), `${scene.id} and ${other.id}`);
@@ -96,4 +100,35 @@ test("without a model, an idea still happens or is owned up to", () => {
   const town = openTown(), time = 15 * HOUR, ids = RESIDENTS.map(({ id }) => id);
   for (const wish of ["a giant chicken arrives", "it rains gold on the bank", "everyone dances", "ODILE eats a cake with a ghost"]) assert.ok(readDraft(plainReading(wish, town, time), ids).script.steps.length > 3, wish);
   assert.equal(plainReading("qwerty zxcv", town, time), undefined);
+});
+test("every story can be played: its people exist, its things are brought in, and its lines fit a bubble", () => {
+  const ids = RESIDENTS.map(({ id }) => id);
+  assert.equal(new Set(ARCS.map(({ id }) => id)).size, ARCS.length);
+  for (const { id, instalments } of ARCS) for (const { title, cast, told, whispers = [], things = [], keeps = [], play: written } of instalments) {
+    const where = `${id}: ${title}`;
+    const steps = play(written);
+    const known = (who: string) => assert.ok(cast.includes(who), `${where} has ${who}, who is not in the cast`);
+    assert.ok(cast.length >= 1 && cast.length <= 4 && cast.every((who) => ids.includes(who)), where);
+    assert.ok(title.length <= 32 && told.length <= 110 && !told.endsWith("."), where);
+    assert.ok([title, told, ...whispers].every(isSafe), where);
+    for (const step of steps) {
+      if ("who" in step) known(step.who);
+      if (step.kind === "say") assert.ok(isSafe(step.text) && step.text.split(/\s+/).length <= 16, `${where}: ${step.text}`);
+      if (step.kind === "thing") assert.ok(things.some((one) => one.id === step.thing), `${where} uses ${step.thing}`);
+    }
+    assert.ok(keeps.every((name) => things.some((one) => one.id === name)), where);
+    assert.ok(lengthOf(steps) < 60, `${where} is too long`);
+  }
+});
+test("a town that starts again from a saved copy goes on as it would have, and its past can still be shown", () => {
+  const ideas = [piano("a", 14 * HOUR), piano("b", 15.5 * HOUR)];
+  const saved: TownState = JSON.parse(JSON.stringify(runTown(openTown(), 15 * HOUR, ideas)));
+  assert.deepEqual(runTown(saved, 18 * HOUR, ideas), JSON.parse(JSON.stringify(runTown(openTown(), 18 * HOUR, ideas))));
+  const history = createHistory(saved);
+  history.know(ideas);
+  const then = history.at(14 * HOUR + 5);
+  assert.equal(sceneAt(then, 14 * HOUR + 5)?.id, "a");
+  const kevin = everybodyIn(then).find(({ id }) => id === "kevin")!;
+  assert.ok(!whereabouts(then, kevin, 14 * HOUR + 5).spot.inside);
+  assert.ok(sceneAt(history.at(15.5 * HOUR + 5), 15.5 * HOUR + 5));
 });

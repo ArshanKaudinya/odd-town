@@ -1,19 +1,11 @@
-/** Stories that go on: each instalment happens once, and the next one knows about it. */
-import type { Thing } from "../../../render/src/story-spec.ts";
-import type { Feeling } from "../town.ts";
-import { thing, type Form } from "./form.ts";
-import { play } from "./play.ts";
-
-interface Instalment { readonly title: string; readonly cast: readonly string[]; readonly told: string; readonly whispers?: readonly string[]; readonly things?: readonly Thing[]; readonly keeps?: readonly string[]; readonly feelings?: readonly Feeling[]; readonly play: string }
-interface Arc { readonly id: string; readonly rests: number; readonly instalments: readonly Instalment[] }
-const feel = (who: string, about: string, by: number): Feeling => ({ who, about, by });
-const cross = (a: string, b: string): Feeling[] => [feel(a, b, -1), feel(b, a, -1)];
-const warm = (a: string, b: string): Feeling[] => [feel(a, b, 1), feel(b, a, 1)];
+/** The stories the street opened with. */
+import type { Thing } from "../../../../render/src/story-spec.ts";
+import { cross, feel, MINUTES, warm, type Arc } from "../arc.ts";
+import { thing } from "../form.ts";
 
 const LOAF: Thing = { id: "loaf", base: "custom", color: "natural", text: "", pieces: [{ shape: "ball", color: "tan", width: 0.9, height: 0.5, depth: 0.5, x: 0, y: 0, z: 0, facing: "up", tilt: 0, text: "" }] };
 
-const MINUTES = 60;
-const ARCS: readonly Arc[] = [
+export const FIRST_STREET: readonly Arc[] = [
   {
     id: "pavement", rests: 14 * MINUTES, instalments: [
       {
@@ -414,15 +406,3 @@ const ARCS: readonly Arc[] = [
     ],
   },
 ];
-
-/** The next instalment is played as soon as the people in it have time. */
-export const arcs: readonly Form[] = ARCS.map(({ id, rests, instalments }) => ({
-  id, rests, weight: 5,
-  write: ({ town, free }) => {
-    const before = town.log.filter(({ form }) => form === id);
-    const next = instalments[before.length];
-    if (!next || !next.cast.every((who) => free.some((one) => one.id === who))) return undefined;
-    const { title, cast, told, whispers = [], things = [], keeps = [], feelings = [] } = next;
-    return { title, told, whispers, feelings, settles: [], because: before.slice(-1).map((scene) => scene.id), keeps: things.filter((one) => keeps.includes(one.id)), script: { cast, things, newcomers: [], steps: play(next.play) } };
-  },
-}));

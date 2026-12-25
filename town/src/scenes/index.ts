@@ -1,9 +1,11 @@
-import { arcs } from "./arcs.ts";
+import { formOf, type Arc } from "./arc.ts";
+import { FIRST_STREET } from "./arcs/first-street.ts";
 import { echoes } from "./echoes.ts";
 import type { Form, Occasion, Sketch } from "./form.ts";
 
 export type { Occasion, Sketch } from "./form.ts";
-const FORMS: readonly Form[] = [...echoes, ...arcs];
+export const ARCS: readonly Arc[] = [...FIRST_STREET];
+const FORMS: readonly Form[] = [...echoes, ...ARCS.map(formOf)];
 
 /** Picks what happens next among everything that could, by weight. Nothing is used again before it has rested. */
 export const writeScene = (occasion: Occasion): Sketch | undefined => {

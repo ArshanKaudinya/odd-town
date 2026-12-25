@@ -9,4 +9,6 @@ export interface Occasion { readonly town: TownState; /** Who is up and has noth
 export interface Form { readonly id: string; /** Seconds before it may be used again. */ readonly rests: number; readonly weight: number; readonly write: (occasion: Occasion) => Omit<Sketch, "form"> | undefined }
 
 export const thing = (id: string, base: Thing["base"], color: Thing["color"] = "natural", text = ""): Thing => ({ id, base, color, text, pieces: [] });
-export const timesPlayed = ({ log }: TownState, form: string) => log.filter((scene) => scene.form === form).length;
+/** Counts one that is still going on, too. */
+export const timesPlayed = ({ played, log, time }: TownState, form: string) => (played[form] ?? 0) + log.filter((scene) => scene.form === form && scene.until > time).length;
+export const timesMentioned = ({ mentions, log, time }: TownState, form: string, about: string) => (mentions[`${form}>${about}`] ?? 0) + log.filter((scene) => scene.form === form && scene.until > time && scene.because.includes(about)).length;
