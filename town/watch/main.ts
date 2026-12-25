@@ -1,6 +1,5 @@
 /** The watch page: the street as it is now, a place to send an idea, and everything that has happened so far. */
 import { clockFace, dayOf, townTime } from "../src/clock.ts";
-import { ideaEvent } from "../src/events.ts";
 import { readDraft } from "../src/happening.ts";
 import { createHistory } from "../src/history.ts";
 import { ideasFrom, type StoredIdea } from "../src/ideas.ts";
@@ -37,7 +36,7 @@ const shownTime = () => pausedAt ?? (elsewhere ? elsewhere.from + (performance.n
 let stored: readonly StoredIdea[] = [];
 let ideasByOthers = 0;
 const mine = new Set<string>();
-const learn = (all: readonly StoredIdea[]) => { stored = all; history.know(ideasFrom(all).map(ideaEvent)); };
+const learn = (all: readonly StoredIdea[]) => { stored = all; history.know(ideasFrom(all)); };
 
 const goLive = () => { elsewhere = pausedAt = undefined; sound.forget(); part("past").hidden = true; part("pause").textContent = "Pause"; };
 const watchAgain = ({ from, until, title }: Scene) => {

@@ -67,6 +67,9 @@ const RELIC_LASTS = 2 * DAY;
 export const NEWCOMERS_KEPT = 5;
 const RUMOURS_KEPT = 8;
 const LOG_KEPT = 12 * HOUR;
+/** A busy town fills its log faster than time does. The whole of it is kept elsewhere. */
+const SCENES_KEPT = 240;
+const NOTES_KEPT = 400;
 const IDEAS_KEPT = 40;
 
 export interface Whereabouts { readonly spot: Spot; readonly pastime: Pastime; /** Seconds they have been at it. */ readonly since: number; readonly walking?: { readonly to: Spot; readonly hurried: boolean }; readonly says?: string }
@@ -146,10 +149,10 @@ const asResident = (look: Character, time: number): Resident => {
 /** Lets go of what nobody will refer to again, so that a town that has run for weeks is as quick as a new one. */
 const trimmed = (state: TownState): TownState => {
   const { log, rumours, relics, time } = state;
-  const notes = state.notes[0] && time - state.notes[0].at > LOG_KEPT ? state.notes.filter(({ at }) => time - at < LOG_KEPT) : state.notes;
-  if (!log[0] || time - log[0].until < LOG_KEPT) return notes === state.notes ? state : { ...state, notes };
+  const notes = state.notes.length > NOTES_KEPT || (state.notes[0] && time - state.notes[0].at > LOG_KEPT) ? state.notes.slice(-NOTES_KEPT).filter(({ at }) => time - at < LOG_KEPT) : state.notes;
+  if (!log[0] || (log.length <= SCENES_KEPT && time - log[0].until < LOG_KEPT)) return notes === state.notes ? state : { ...state, notes };
   const needed = new Set([...rumours.map(({ scene }) => scene), ...relics.map(({ scene }) => scene), ...new Map(log.map(({ form, id }) => [form, id])).values(), ...log.filter(({ byViewer }) => byViewer).slice(-IDEAS_KEPT).map(({ id }) => id)]);
-  const kept = log.filter(({ id, until }) => time - until < LOG_KEPT || needed.has(id));
+  const kept = log.filter(({ id, until }, i) => (i >= log.length - SCENES_KEPT && time - until < LOG_KEPT) || needed.has(id));
   if (kept.length === log.length) return { ...state, notes };
   const ids = new Set(kept.map(({ id }) => id));
   return { ...state, notes, log: kept, mentions: Object.fromEntries(Object.entries(state.mentions).filter(([key]) => ids.has(key.split(">")[1]!))) };
@@ -306,6 +309,17 @@ export const runTown = (state: TownState, until: number, events: readonly TownEv
   return town;
 };
 export const openTown = (): TownState => NOTHING_YET;
+/** Everything a scene led to: itself, and whatever referred to it. */
+export const ledTo = ({ log }: Pick<TownState, "log">, scene: string) => log.filter(({ id, because }) => id === scene || because.includes(scene)).map(({ id }) => id);
+/** The town as if a scene had never been, for what should not have reached the street. */
+export const without = (state: TownState, scene: string): TownState => {
+  const gone = new Set([scene, ...ledTo(state, scene)]);
+  const settled = new Set(state.log.filter(({ id }) => id === scene).flatMap(({ settles }) => settles.map(({ id }) => id)));
+  return {
+    ...state, log: state.log.filter(({ id, script }) => !gone.has(id) && !script.cast.some((who) => settled.has(who))), relics: state.relics.filter((relic) => relic.scene !== scene), rumours: state.rumours.filter((rumour) => rumour.scene !== scene),
+    newcomers: state.newcomers.filter(({ id }) => !settled.has(id)), visits: state.visits.filter(({ who }) => !settled.has(who)),
+  };
+};
 /** An earlier moment, told from the log of a later state. What stood about and who had moved in is as it was, and the people of a scene are in their places. */
 export const lookBack = (later: TownState, time: number): TownState => {
   const log = later.log.filter(({ from }) => from <= time);

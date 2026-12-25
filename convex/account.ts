@@ -4,6 +4,7 @@ import { internal } from "./_generated/api";
 import { internalMutation, mutation } from "./_generated/server";
 import { signedInOwner } from "./owners";
 import { removeReel } from "./studio";
+import { removeResident } from "./town/residents";
 
 /** A reel in the making can hold a few hundred small rows and files. */
 const REELS_AT_ONCE = 5;
@@ -28,6 +29,11 @@ export const removeBatch = internalMutation({
     const messages = await ctx.db.query("messages").withIndex("by_owner", (q) => q.eq("owner", owner).lte("_creationTime", before)).take(MESSAGES_AT_ONCE);
     for (const { _id } of messages) await ctx.db.delete("messages", _id);
     if (reels.length === REELS_AT_ONCE || messages.length === MESSAGES_AT_ONCE) return void (await ctx.scheduler.runAfter(0, internal.account.removeBatch, { owner, before }));
+    for (const resident of await ctx.db.query("townResidents").withIndex("by_owner", (q) => q.eq("owner", owner)).take(REELS_AT_ONCE)) await removeResident(ctx, resident);
+    const [visits, wishes] = [await ctx.db.query("townVisits").withIndex("by_owner_and_day", (q) => q.eq("owner", owner)).take(MESSAGES_AT_ONCE), await ctx.db.query("townWishes").withIndex("by_owner", (q) => q.eq("owner", owner)).take(MESSAGES_AT_ONCE)];
+    for (const { _id } of visits) await ctx.db.delete("townVisits", _id);
+    for (const { _id } of wishes) await ctx.db.delete("townWishes", _id);
+    if (visits.length === MESSAGES_AT_ONCE || wishes.length === MESSAGES_AT_ONCE) return void (await ctx.scheduler.runAfter(0, internal.account.removeBatch, { owner, before }));
     const settings = await ctx.db.query("settings").withIndex("by_owner", (q) => q.eq("owner", owner).lte("_creationTime", before)).unique();
     if (settings) await ctx.db.delete("settings", settings._id);
   },

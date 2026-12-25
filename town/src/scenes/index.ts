@@ -1,3 +1,4 @@
+import { chanceFor } from "../chance.ts";
 import { formOf, type Arc } from "./arc.ts";
 import { FEUDS } from "./arcs/feuds.ts";
 import { FIRST_STREET } from "./arcs/first-street.ts";
@@ -5,11 +6,12 @@ import { ODDITIES } from "./arcs/oddities.ts";
 import { SCHEMES } from "./arcs/schemes.ts";
 import { SECRETS } from "./arcs/secrets.ts";
 import { echoes } from "./echoes.ts";
+import { everyday } from "./everyday.ts";
 import type { Form, Occasion, Sketch } from "./form.ts";
 
 export type { Occasion, Sketch } from "./form.ts";
 export const ARCS: readonly Arc[] = [...FIRST_STREET, ...FEUDS, ...SCHEMES, ...SECRETS, ...ODDITIES];
-const FORMS: readonly Form[] = [...echoes, ...ARCS.map(formOf)];
+const FORMS: readonly Form[] = [...echoes, ...everyday, ...ARCS.map(formOf)];
 
 /** Picks what happens next among everything that could, by weight. Nothing is used again before it has rested. */
 /** `now` is for when somebody asked for it. */
@@ -23,3 +25,6 @@ export const writeScene = (occasion: Occasion, now = false): Sketch | undefined 
   }
   return undefined;
 };
+
+/** Changes whenever the stories do. A page that is older than the town starts itself again. */
+export const RELEASE = chanceFor(JSON.stringify(ARCS), FORMS.map(({ id }) => id).join()).roll().toString(36).slice(2, 10);

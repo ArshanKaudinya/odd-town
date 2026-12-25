@@ -460,7 +460,7 @@ export const ODDITIES: readonly Arc[] = [
           odile angry: Who else is baking down there?`,
       },
       {
-        title: "Lost property", cast: ["stoop", "nell"], told: "Officer Stoop asked the hole for her sandwich and it sent up a pile of wrong ones", things: [HOLE, sandwich("cheese")],
+        title: "Wrong sandwich", cast: ["stoop", "nell"], told: "Officer Stoop asked the hole for her sandwich and it sent up a pile of wrong ones", things: [HOLE, sandwich("cheese")],
         whispers: ["the hole confessed", "the hole confessed to cheese"],
         play: `
           + hole pop-in

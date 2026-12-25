@@ -1,5 +1,6 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
+import { doneValidator, wishStageValidator } from "./town/shapes";
 import { chargesValidator, factValidator, narratorValidator, notesValidator, optionsValidator, recordingValidator, reviewValidator, stageValidator, storyValidator, styleValidator, writingStepValidator } from "./validators";
 
 export default defineSchema({
@@ -63,6 +64,19 @@ export default defineSchema({
 
   /** What an account wants each new reel to start with. */
   settings: defineTable({ owner: v.string(), style: styleValidator, narrator: narratorValidator }).index("by_owner", ["owner"]),
+
+  /** Everything that was done to the live town. `at` is in the town's own seconds. */
+  townEvents: defineTable({ at: v.number(), done: doneValidator }).index("by_at", ["at"]),
+  /** The town as it was at a moment, as text. */
+  townCopies: defineTable({ at: v.number(), state: v.string(), release: v.string() }).index("by_at", ["at"]),
+  townResidents: defineTable({ owner: v.string(), resident: v.string(), name: v.string(), home: v.string(), stretch: v.number() })
+    .index("by_owner", ["owner"]).index("by_resident", ["resident"]).index("by_home", ["home"]).index("by_name", ["name"]).index("by_stretch", ["stretch"]),
+  /** `text` is forgotten as soon as the idea is written or turned down. */
+  townWishes: defineTable({ owner: v.string(), text: v.optional(v.string()), x: v.number(), stage: wishStageValidator, eventId: v.optional(v.id("townEvents")), startsAt: v.optional(v.number()), plain: v.optional(v.boolean()) }).index("by_owner", ["owner"]),
+  townLog: defineTable({ at: v.number(), who: v.array(v.string()), title: v.optional(v.string()), told: v.string(), kind: v.union(v.literal("scene"), v.literal("idea"), v.literal("note")), scene: v.optional(v.string()) }).index("by_at", ["at"]).index("by_scene", ["scene"]),
+  townLogPeople: defineTable({ who: v.string(), at: v.number(), logId: v.id("townLog") }).index("by_who_and_at", ["who", "at"]).index("by_logId", ["logId"]),
+  townVisits: defineTable({ owner: v.string(), day: v.number(), seconds: v.number(), seenAt: v.number() }).index("by_owner_and_day", ["owner", "day"]).index("by_seenAt", ["seenAt"]).index("by_day", ["day"]),
+  townPulse: defineTable({ watching: v.number() }),
 
   /** Sent from the contact page. */
   messages: defineTable({ owner: v.string(), email: v.string(), text: v.string() }).index("by_owner", ["owner"]),

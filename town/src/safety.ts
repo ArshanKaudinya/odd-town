@@ -25,6 +25,8 @@ const plain = (text: string) => text.normalize("NFKD").replace(/[\u0300-\u036f\u
 const readAsLetters = (text: string) => text.replace(/[013457@$!|](?=\w|[@$])|(?<=\w)[013457@$!|]/g, (sign) => LOOKALIKES[sign] ?? sign);
 const single = (word: string) => word.replace(/(.)\1+/g, "$1");
 const isBad = (word: string) => !HARMLESS.has(word) && [word, single(word)].some((form) => STEMS.some((stem) => form.startsWith(stem)) || WORDS.has(form) || WORDS.has(form.replace(/s$/, "")) || ANYWHERE.some((stem) => form.includes(stem)));
+/** A run of single letters often takes the next word along, so these count wherever they stand in it. */
+const SPELLED = [...STEMS, ...WORDS].filter((word) => word.length > 3);
 /** Letters or chunks set apart to get past a filter, as in "b o m b" or "f.u.c.k". */
 const spelledOut = (text: string) => [...text.matchAll(/(?:\b[a-z]{1,2}[^a-z0-9]{1,3}){2,}[a-z]{1,3}\b/g)].map(([run]) => run.replace(/[^a-z]/g, ""));
 
@@ -36,7 +38,7 @@ export const isSafe = (text: string): boolean => {
   if (ADDRESSES.test(read) || MASKED.test(read) || /\p{Extended_Pictographic}/u.test(text)) return false;
   if (/[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u.test(text)) return false;
   const letters = readAsLetters(read);
-  return ![...letters.split(/[^a-z]+/), ...spelledOut(letters)].some((word) => word && isBad(word));
+  return !letters.split(/[^a-z]+/).some((word) => word && isBad(word)) && !spelledOut(letters).some((run) => isBad(run) || SPELLED.some((word) => run.includes(word)));
 };
 /** Whether one of the worst words stands anywhere in a run of letters, for words that were cut in pieces. */
 export const hidesAWord = (run: string) => { const letters = plain(run); return ["fuck", "cunt", "nigger", "nigga", "faggot", "hitler"].some((word) => letters.includes(word)); };

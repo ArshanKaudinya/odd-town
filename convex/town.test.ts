@@ -1,0 +1,128 @@
+/// <reference types="vite/client" />
+import rateLimiter from "@convex-dev/rate-limiter/test";
+import { convexTest } from "convex-test";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { realTime, townTime } from "../town/src/clock.ts";
+import { eventsFrom } from "../town/src/stored.ts";
+import { everybodyIn, openTown, runTown } from "../town/src/town.ts";
+import { api, internal } from "./_generated/api";
+import schema from "./schema";
+import type { Making } from "./town/shapes";
+
+const [ada, bo] = ["11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"];
+const NOON = 14 * 3600;
+const setUp = () => {
+  const site = convexTest(schema, import.meta.glob("./**/*.ts"));
+  rateLimiter.register(site);
+  return site;
+};
+const PIP: Making = { name: "Pip", species: "frog", skin: "green", top: "red", legs: "navy", hair: "none", hairColor: "black", hat: "crown", face: "none", outfit: "plain", accent: "yellow", height: 9, job: "beekeeper", want: "a rival", voice: "optimist", rhythm: "ordinary", wall: "yellow", roof: "brown", sign: "BEES" };
+
+beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(realTime(NOON)); vi.stubEnv("GEMINI_API_KEY", "none"); vi.stubGlobal("fetch", () => Promise.reject(new Error("no network"))); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+const later = (seconds: number) => vi.setSystemTime(Date.now() + seconds * 1000);
+
+test("somebody makes a resident, and every page can work out where they are", async () => {
+  const site = setUp();
+  const { id, home } = await site.mutation(api.town.residents.moveIn, { visitor: ada, making: PIP });
+  expect(home).toBe("plot-1-0");
+  expect(await site.query(api.town.residents.mine, { visitor: ada })).toEqual([{ id, name: "Pip", home }]);
+  const town = runTown(openTown(), NOON + 60, eventsFrom(await site.query(api.town.record.latest, {})));
+  const pip = everybodyIn(town).find((one) => one.id === id);
+  expect(pip).toMatchObject({ name: "Pip", job: "beekeeper", look: { hat: "crown", height: 1.2 } });
+});
+
+test("names, signs, plots and numbers are checked", async () => {
+  const site = setUp();
+  const moveIn = (change: Partial<Making>, home?: string, visitor = ada) => site.mutation(api.town.residents.moveIn, { visitor, making: { ...PIP, ...change }, home });
+  await expect(moveIn({ name: "Hitler" })).rejects.toThrow("different name");
+  await expect(moveIn({ name: "x1" })).rejects.toThrow("letters");
+  await expect(moveIn({ name: "Gus" })).rejects.toThrow("Main Street");
+  await expect(moveIn({ sign: "CALL 555" })).rejects.toThrow("capital letters");
+  await expect(moveIn({}, "plot-9-1")).rejects.toThrow("build there");
+  await moveIn({}, "plot-1-5");
+  await expect(moveIn({}, undefined, bo)).rejects.toThrow("that name already");
+  await expect(moveIn({ name: "Bo" }, "plot-1-5", bo)).rejects.toThrow("just took");
+  await moveIn({ name: "Two" }); await moveIn({ name: "Three" });
+  await expect(moveIn({ name: "Four" })).rejects.toThrow("move out first");
+});
+
+test("only the owner decides what a resident does, and only out of what there is to choose from", async () => {
+  const site = setUp();
+  const { id } = await site.mutation(api.town.residents.moveIn, { visitor: ada, making: PIP });
+  await expect(site.mutation(api.town.residents.tell, { visitor: bo, id, order: { do: "rest" } })).rejects.toThrow("somebody else");
+  await expect(site.mutation(api.town.residents.moveOut, { visitor: bo, id })).rejects.toThrow("somebody else");
+  await expect(site.mutation(api.town.residents.tell, { visitor: ada, id, order: { do: "say", text: "Buy my stuff", mood: "happy" } })).rejects.toThrow("one of the lines");
+  await expect(site.mutation(api.town.residents.tell, { visitor: ada, id: "gus", order: { do: "rest" } })).rejects.toThrow("somebody else");
+  await site.mutation(api.town.residents.tell, { visitor: ada, id, order: { do: "say", text: "I live here now.", mood: "happy" } });
+  await site.mutation(api.town.residents.moveOut, { visitor: ada, id });
+  expect(await site.query(api.town.residents.mine, { visitor: ada })).toEqual([]);
+  const town = runTown(openTown(), NOON + 60, eventsFrom(await site.query(api.town.record.latest, {})));
+  expect(everybodyIn(town).some((one) => one.id === id)).toBe(false);
+});
+
+test("an idea still happens when no model can be reached, and its words are forgotten", async () => {
+  const site = setUp();
+  await site.mutation(api.town.wishes.send, { visitor: ada, text: "a dragon brings a piano", x: 30 });
+  await site.finishAllScheduledFunctions(vi.runAllTimers);
+  const wish = await site.query(api.town.wishes.mine, { visitor: ada });
+  expect(wish).toMatchObject({ stage: "ready", plain: true });
+  expect(await site.query(api.town.wishes.mine, { visitor: bo })).toBeNull();
+  expect((await site.run((ctx) => ctx.db.query("townWishes").collect()))[0]!.text).toBeUndefined();
+  const town = runTown(openTown(), wish!.startsAt! + 60, eventsFrom(await site.query(api.town.record.latest, {})));
+  expect(town.log.find(({ id }) => id === wish!.eventId)?.title).toBe("The dragon");
+});
+
+test("an unsafe idea never gets in, and one the town cannot read says so", async () => {
+  const site = setUp();
+  await expect(site.mutation(api.town.wishes.send, { visitor: ada, text: "b o m b the bakery", x: 30 })).rejects.toThrow("not for the street");
+  await site.mutation(api.town.wishes.send, { visitor: ada, text: "qwerty zxcv", x: 30 });
+  await site.finishAllScheduledFunctions(vi.runAllTimers);
+  expect(await site.query(api.town.wishes.mine, { visitor: ada })).toMatchObject({ stage: "failed" });
+});
+
+test("a copy gives the same town as the whole record, and the log is written once", async () => {
+  const site = setUp();
+  const { id } = await site.mutation(api.town.residents.moveIn, { visitor: ada, making: PIP });
+  later(1200);
+  await site.mutation(internal.town.copies.save, {});
+  await site.finishAllScheduledFunctions(vi.runAllTimers);
+  await site.mutation(api.town.residents.tell, { visitor: ada, id, order: { do: "meet", other: "gus" } });
+  later(1200);
+  const now = townTime(Date.now());
+  const copy = (await site.query(api.town.copies.latest, {}))!;
+  const { events } = await site.query(api.town.record.after, { at: copy.at });
+  expect(events).toHaveLength(1);
+  const whole = runTown(openTown(), now, eventsFrom((await site.query(api.town.record.after, { at: 0 })).events));
+  expect(runTown(JSON.parse(copy.state), now, eventsFrom(events, [id])).log).toEqual(whole.log);
+  await site.mutation(internal.town.copies.save, {});
+  await site.finishAllScheduledFunctions(vi.runAllTimers);
+  const { page } = await site.query(api.town.log.all, { paginationOpts: { numItems: 500, cursor: null } });
+  expect(new Set(page.flatMap(({ scene }) => scene ?? [])).size).toBe(page.filter(({ scene }) => scene).length);
+  const own = await site.query(api.town.log.of, { who: id, paginationOpts: { numItems: 50, cursor: null } });
+  expect(own.page.map(({ told }) => told)).toContain("Pip moved to Kettle Lane");
+});
+
+test("what is taken down leaves the record, the copies and the log", async () => {
+  const site = setUp();
+  await site.mutation(api.town.wishes.send, { visitor: ada, text: "a dragon brings a piano", x: 30 });
+  await site.finishAllScheduledFunctions(vi.runAllTimers);
+  const { eventId } = (await site.query(api.town.wishes.mine, { visitor: ada }))!;
+  later(1200);
+  await site.mutation(internal.town.copies.save, {});
+  await site.finishAllScheduledFunctions(vi.runAllTimers);
+  const everything = () => site.run(async (ctx) => JSON.stringify([await ctx.db.query("townCopies").collect(), await ctx.db.query("townLog").collect(), (await ctx.db.query("townEvents").collect()).map(({ done }) => done)]));
+  expect(await everything()).toContain("The dragon");
+  await site.mutation(internal.town.copies.takeDown, { eventId: eventId! });
+  expect(await everything()).not.toContain("The dragon");
+});
+
+test("minutes count only while somebody is there", async () => {
+  const site = setUp();
+  const beat = () => site.mutation(api.town.viewers.watching, { visitor: ada });
+  await beat(); later(60); await beat(); later(3600); await beat(); later(60); await beat();
+  await site.mutation(internal.town.viewers.count, {});
+  expect(await site.query(api.town.viewers.pulse, {})).toEqual({ watching: 1 });
+  const [visit] = await site.query(internal.town.viewers.visitsOn, { day: 0 });
+  expect(visit!.seconds).toBeCloseTo(120);
+});

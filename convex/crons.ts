@@ -3,4 +3,6 @@ import { internal } from "./_generated/api";
 
 const crons = cronJobs();
 crons.interval("look after reels", { minutes: 5 }, internal.upkeep.lookAround);
+crons.interval("copy the live town", { minutes: 20 }, internal.town.copies.save);
+crons.interval("count who is watching the town", { minutes: 1 }, internal.town.viewers.count);
 export default crons;
