@@ -14,6 +14,8 @@ export { RELEASE };
 const FRAME = 1000 / 30;
 const [CLOSEST, WIDEST] = [7, 42];
 const LISTED = 6;
+/** In a picture narrower than this, words are drawn larger. */
+const FULL_SIZE_WORDS = 620;
 /** Feelings this far from nothing are worth telling. */
 const STRONG = 2;
 
@@ -86,7 +88,7 @@ export const openLive = ({ canvas, copy, onPick }: Opening) => {
     if (past && shown() > past.until) goLive();
     const time = shown();
     const town = history.at(time);
-    drawn = draw(town, time, view);
+    drawn = draw(town, time, view, Math.min(1.6, Math.max(1, FULL_SIZE_WORDS / (canvas.clientWidth || FULL_SIZE_WORDS))));
     sound.follow(drawn.scene, time);
     const speech = drawn.scene && speakingAt(drawn.scene, time - drawn.scene.from);
     said = speech ? `${cardOf(town, speech.who).name}: ${speech.text}` : (drawn.caption ?? "");

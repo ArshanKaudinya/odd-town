@@ -203,7 +203,10 @@ const played = (state: TownState, idea: Extract<TownEvent, { kind: "idea" }>["id
   const x = idea.x ?? middleOf(state, idea.script.cast, state.time);
   const stretch = stretchAt(x);
   const town = interrupted(state, state.time, (scene) => stretchAt(scene.x) === stretch || scene.script.cast.some((who) => idea.script.cast.includes(who)));
-  const scene = sceneFrom({ ...idea, form: "idea", because: [] }, idea.id, idea.from, x, true);
+  /** What other people asked for is played to its end first, where it needs the same place or the same people. */
+  const inTheWay = town.log.filter((scene) => scene.byViewer && scene.until > state.time && (stretchAt(scene.x) === stretch || scene.script.cast.some((who) => idea.script.cast.includes(who))));
+  const from = Math.max(idea.from, ...inTheWay.map(({ until }) => until + 2));
+  const scene = sceneFrom({ ...idea, form: "idea", because: [] }, idea.id, from, x, true);
   return { ...committed(town, scene, true), nextAt: { ...town.nextAt, [stretch]: scene.until + 12 } };
 };
 

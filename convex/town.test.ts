@@ -35,16 +35,15 @@ test("somebody makes a resident, and every page can work out where they are", as
 test("names, signs, plots and numbers are checked", async () => {
   const site = setUp();
   const moveIn = (change: Partial<Making>, home?: string, visitor = ada) => site.mutation(api.town.residents.moveIn, { visitor, making: { ...PIP, ...change }, home });
-  await expect(moveIn({ name: "Hitler" })).rejects.toThrow("different name");
-  await expect(moveIn({ name: "x1" })).rejects.toThrow("letters");
-  await expect(moveIn({ name: "Gus" })).rejects.toThrow("Main Street");
-  await expect(moveIn({ sign: "CALL 555" })).rejects.toThrow("capital letters");
+  await expect(moveIn({ name: "Hitler" })).rejects.toThrow("from the list");
+  await expect(moveIn({ name: "Pip Pip Teacup" })).rejects.toThrow("from the list");
+  await expect(moveIn({ sign: "CALL 555" })).rejects.toThrow("from the list");
   await expect(moveIn({}, "plot-9-1")).rejects.toThrow("build there");
   await moveIn({}, "plot-1-5");
   await expect(moveIn({}, undefined, bo)).rejects.toThrow("that name already");
   await expect(moveIn({ name: "Bo" }, "plot-1-5", bo)).rejects.toThrow("just took");
-  await moveIn({ name: "Two" }); await moveIn({ name: "Three" });
-  await expect(moveIn({ name: "Four" })).rejects.toThrow("move out first");
+  await moveIn({ name: "Ada" }); await moveIn({ name: "Olive Teacup" });
+  await expect(moveIn({ name: "Milo" })).rejects.toThrow("move out first");
 });
 
 test("only the owner decides what a resident does, and only out of what there is to choose from", async () => {
@@ -83,6 +82,49 @@ test("an idea on a street with one person on it is played by them", async () => 
   expect(wish).toMatchObject({ stage: "ready" });
   const town = runTown(openTown(), wish!.startsAt! + 1, eventsFrom(await site.query(api.town.record.latest, {})));
   expect(town.log.find((scene) => scene.id === wish!.eventId)?.script.cast).toContain(id);
+});
+
+/** Stands in for the model: first it writes, then it judges. */
+const modelAnswers = (scene: object, fine: boolean) => {
+  const answers: object[] = [{ draft: JSON.stringify(scene) }, { fine }];
+  const asked: string[] = [];
+  vi.stubGlobal("fetch", async (_: unknown, { body }: { body: string }) => { asked.push(body); return Response.json({ candidates: [{ content: { role: "model", parts: [{ text: JSON.stringify(answers.shift()) }] }, finishReason: "STOP" }], usageMetadata: { promptTokenCount: 1, candidatesTokenCount: 1, totalTokenCount: 2 } }); });
+  return asked;
+};
+const SCENE = { title: "Soup day", told: "a cloud of soup came by", whispers: ["it was only stew"], cast: ["gus", "nell"], newcomers: [{ id: "the-chef", species: "bear" }], things: [], steps: [{ kind: "arrive", who: "the-chef" }, { kind: "say", who: "gus", text: "That is a lot of soup.", mood: "shocked" }] };
+const sendAndSettle = async (site: ReturnType<typeof setUp>) => {
+  await site.mutation(api.town.wishes.send, { visitor: ada, text: "it rains soup and a dragon comes", x: 30 });
+  await site.finishAllScheduledFunctions(vi.runAllTimers);
+  const wish = (await site.query(api.town.wishes.mine, { visitor: ada }))!;
+  return { wish, drafts: (await site.query(api.town.record.latest, {})).flatMap(({ done }) => (done.kind === "idea" ? [done.draft] : [])) };
+};
+
+test("a model writes the idea, and a second look at what would be played lets it through", async () => {
+  const site = setUp();
+  const asked = modelAnswers(SCENE, true);
+  const { wish, drafts } = await sendAndSettle(site);
+  expect(wish).toMatchObject({ stage: "ready", plain: false });
+  expect(drafts[0]).toContain("Soup day");
+  expect(asked).toHaveLength(2);
+  expect(asked[1]).toContain("That is a lot of soup.");
+});
+
+test("what the second look turns down never reaches the town", async () => {
+  const site = setUp();
+  modelAnswers(SCENE, false);
+  const { wish, drafts } = await sendAndSettle(site);
+  expect(wish.stage).toBe("refused");
+  expect(drafts).toEqual([]);
+});
+
+test("nobody new can pose as somebody's resident", async () => {
+  const site = setUp();
+  await site.mutation(api.town.residents.moveIn, { visitor: bo, making: { ...PIP, name: "Pip Teacup" } });
+  later(20);
+  modelAnswers({ ...SCENE, newcomers: [{ id: "pip-teacup", species: "bear" }], steps: [{ kind: "arrive", who: "pip-teacup" }, ...SCENE.steps.slice(1)] }, true);
+  const { wish, drafts } = await sendAndSettle(site);
+  expect(wish.plain).toBe(true);
+  expect(drafts.join()).not.toContain("pip-teacup");
 });
 
 test("an unsafe idea never gets in, and one the town cannot read says so", async () => {

@@ -13,9 +13,9 @@ import { isBrowser } from "../owners";
 export const WRITTEN_A_DAY = 12;
 const each = (rate: number, period: number, capacity = rate): RateLimitConfig => ({ kind: "token bucket", rate, period, capacity });
 const RULES = {
-  wish: { person: each(20, HOUR, 4), network: each(60, HOUR, 12), everyone: each(12, MINUTE, 24), refusal: "That’s a lot of ideas in a row. Give the town a minute." },
-  order: { person: each(20, MINUTE, 10), network: each(80, MINUTE, 40), everyone: each(900, MINUTE), refusal: "Your resident needs to catch their breath." },
-  moveIn: { person: each(3, DAY), network: each(12, DAY), everyone: each(500, DAY), refusal: "That’s enough new residents for today." },
+  wish: { person: each(20, HOUR, 4), network: each(200, HOUR, 40), everyone: each(12, MINUTE, 24), refusal: "That’s a lot of ideas in a row. Give the town a minute." },
+  order: { person: each(20, MINUTE, 10), network: each(300, MINUTE, 100), everyone: each(900, MINUTE), refusal: "Your resident needs to catch their breath." },
+  moveIn: { person: each(3, DAY), network: each(100, DAY), everyone: each(500, DAY), refusal: "That’s enough new residents for today." },
 } satisfies Record<string, { person: RateLimitConfig; network: RateLimitConfig; everyone: RateLimitConfig; refusal: string }>;
 
 const limiter = new RateLimiter(components.rateLimiter);

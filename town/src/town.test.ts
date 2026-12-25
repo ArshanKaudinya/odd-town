@@ -3,7 +3,12 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { chronicleOf } from "./chronicle.ts";
 import { DAY, HOUR, MINUTE } from "./clock.ts";
-import { ideaEvent, inTurn, type TownEvent } from "./events.ts";
+import { chanceFor } from "./chance.ts";
+import { problemsIn } from "./audit.ts";
+import { ACTIONS } from "../../render/src/story-spec.ts";
+import { SAYINGS } from "./making.ts";
+import { plotX } from "./street.ts";
+import { ideaEvent, inTurn, type Order, type TownEvent } from "./events.ts";
 import { inLine, readDraft, UnplayableError, type Happening } from "./happening.ts";
 import { createHistory } from "./history.ts";
 import { ideasFrom } from "./ideas.ts";
@@ -13,7 +18,7 @@ import { ARCS } from "./scenes/index.ts";
 import { play } from "./scenes/play.ts";
 import { lengthOf } from "./script.ts";
 import { scoreOf } from "./score.ts";
-import { everybodyIn, openTown, runTown, scenesAt, whereabouts, type TownState } from "./town.ts";
+import { everybodyIn, openTown, runTown, scenesAt, whereabouts, type Scene, type TownState } from "./town.ts";
 import { plainReading } from "./wish.ts";
 
 const PIANO = JSON.parse(readFileSync(new URL("../build/idea.sample.json", import.meta.url), "utf8"));
@@ -169,4 +174,41 @@ test("a full town stays quick", () => {
   const took = performance.now() - began;
   assert.ok(took < 6000, `two hours took ${Math.round(took)} ms`);
   console.log(`400 residents, two hours: ${Math.round(took)} ms, ${town.log.length} scenes`);
+});
+
+test("three days with visitors doing as they please leave a history in which nothing is impossible", () => {
+  const chance = chanceFor("visitors");
+  const WISHES = ["a dragon brings a piano", "everybody dances in the rain", "a giant robot", "two tiny sharks and a cake", "gus floats away", "a ghost with a lamp", "it is night and there is a rocket"];
+  const history = new Map<string, Scene>();
+  const people: string[] = [];
+  let town = openTown();
+  let made = 0;
+  let ideas: Happening[] = [];
+  for (let time = 13 * HOUR; time < 3 * DAY; time += chance.roll() < 0.4 ? chance.between(1, 15) : chance.between(60, 1500)) {
+    const events: TownEvent[] = [];
+    const id = `e${made++}`;
+    const roll = chance.roll();
+    if (people.length < 30 && (roll < 0.15 || people.length < 2)) {
+      const home = `plot-${1 + Math.floor(people.length / 12)}-${people.length % 12}`;
+      const who = `p${people.length}`;
+      people.push(who);
+      events.push({ id, at: time, kind: "arrival", resident: { ...BEA, id: who, name: `Bea ${who}`, look: { ...BEA.look, id: who }, home, work: home, wakes: chance.pick([5, 7, 11]), sleeps: chance.pick([21, 23, 27]) } });
+    } else if (roll < 0.35) {
+      town = runTown(town, time - 0.01, []);
+      const x = chance.pick([20, 40, plotX({ stretch: 1, number: 4 })]);
+      const draft = plainReading(chance.pick(WISHES), town, time, x);
+      if (draft) { const lined = inLine([...ideas.slice(-20), { ...readDraft(draft, everybodyIn(town).map((one) => one.id)), id, from: time + 5, x }]); ideas = lined; const idea = lined.find((one) => one.id === id)!; if (idea.from < time + 60) events.push(ideaEvent(idea)); }
+    } else if (people.length) {
+      const who = chance.pick(people);
+      const order = chance.pick<Order>([{ do: "go", x: chance.between(0, 190) }, { do: "act", action: chance.pick(ACTIONS), mood: "happy" }, { do: "say", ...chance.pick(SAYINGS) }, { do: "meet", other: chance.pick(["gus", "odile", ...people]) }, { do: "rest" }]);
+      events.push({ id, at: time, kind: "order", who, order });
+      if (chance.roll() < 0.5) events.push({ id: `${id}b`, at: time + 1, kind: "order", who, order: { do: "meet", other: chance.pick(["gus", "nell", ...people]) } });
+    }
+    town = runTown(town, Math.max(time, ...events.map(({ at }) => at)) + 1, events);
+    time = town.time;
+    for (const scene of town.log) if (scene.until <= town.time) history.set(scene.id, scene);
+  }
+  assert.ok(history.size > 2000, `only ${history.size} scenes`);
+  assert.deepEqual(problemsIn([...history.values()]).slice(0, 8), []);
+  console.log(`audited ${history.size} scenes, ${made} visits by strangers, ${people.length} residents of theirs`);
 });

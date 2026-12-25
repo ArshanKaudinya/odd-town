@@ -9,9 +9,9 @@
   "scripts": {
     "dev": "convex dev --start 'next dev --turbopack'",
     "machines": "node scripts/publish-machines.ts",
-    "typecheck": "tsc --noEmit && npm run typecheck --prefix render",
+    "typecheck": "tsc --noEmit && npm run typecheck --prefix render && render/node_modules/.bin/tsc --noEmit -p town",
     "lint": "eslint .",
-    "test": "node --test render/src/*.test.ts && vitest run",
+    "test": "node --test render/src/*.test.ts town/src/*.test.ts && vitest run",
     "town": "node town/build/live.ts",
     "build": "npm run town && tsc --noEmit && next build",
     "start": "next start"

@@ -100,7 +100,7 @@ export const plainReading = (wish: string, town: TownState, time: number, x: num
   return {
     title: species ? `The ${visitor!.word}` : base ? `The ${what}` : "All of a sudden",
     told: species ? `a ${visitor!.word} turned up and ${lead.name} was the first to meet it` : base ? `a ${what} turned up in front of ${lead.name}` : `something came over ${lead.name}`,
-    whispers: species ? [`the ${visitor!.word} is a relative of ${lead.name}`, `the ${visitor!.word} owns the street now`] : base ? [`the ${what} belongs to ${other.name}`, `the ${what} moves at night`] : [`it runs in ${lead.name}'s family`],
+    whispers: species ? [`the ${visitor!.word} is somebody's cousin`, `the ${visitor!.word} owns the street now`] : base ? [`the ${what} belongs to ${other.name}`, `the ${what} moves at night`] : [`it runs in ${lead.name}'s family`],
     newcomers: guest ? [{ id: guest, species, skin: color ?? COATS[visitor!.word] ?? COATS[species!] ?? (species === "person" ? "skin-tan" : "green"), top: "purple", legs: "navy", hat: words.some((word) => /^(king|queen)s?$/.test(word)) ? "crown" : words.some((word) => /^wizards?$/.test(word)) ? "wizard" : words.some((word) => /^pirates?$/.test(word)) ? "pirate" : "none", height: 1.2 }] : [],
     things: base ? [{ id: base, base, color: color ?? "natural" }] : [], cast: cast.map(({ id }) => id),
     steps: [

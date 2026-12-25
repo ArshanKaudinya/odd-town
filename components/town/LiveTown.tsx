@@ -56,7 +56,7 @@ export const LiveTown = () => {
         <div className="tl-columns">
           <div>
             {picked && <ResidentCard town={town} id={picked} onFollow={follow} onPick={setPicked} onReplay={replay} onClose={() => setPicked(undefined)} />}
-            <SendIdea x={looks.view.x} time={looks.time} place={looks.streets[looks.view.stretch]?.name ?? "Main Street"} onVisit={visit} />
+            <SendIdea town={town} x={looks.view.x} time={looks.time} place={looks.streets[looks.view.stretch]?.name ?? "Main Street"} onVisit={visit} />
             {mine?.map((resident) => <Orders key={resident.id} resident={resident} town={town} x={looks.view.x} onFollow={follow} />)}
             {mine && mine.length < 3 && <MakeResident plot={plot} place={looks.streets.find(({ free }) => plot && free.includes(plot))?.name} onMade={(id) => { setPlot(undefined); follow(id); }} />}
             <TownLog town={town} mine={mine ?? []} onReplay={replay} />

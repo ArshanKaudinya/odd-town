@@ -1,7 +1,6 @@
 /** What people can choose from when they make a resident or have it do something. Closed lists, because a word filter alone cannot keep a public street safe. */
 import type { Mood } from "../../render/src/story-spec.ts";
 import { RESIDENTS } from "./residents.ts";
-import { isSafe } from "./safety.ts";
 
 export const JOBS = ["beekeeper", "umbrella salesman", "piano tuner", "ghost hunter", "plumber", "moon expert", "hat maker", "snail racer", "retired spy", "cheese judge", "librarian", "inventor", "goalkeeper", "cloud painter", "sandwich artist", "clock mender", "opera singer", "weather guesser", "button collector", "gardener", "magician", "professional napper", "lighthouse keeper", "dentist", "map maker", "pigeon trainer", "astronaut on holiday", "soup critic", "bus driver", "dragon dentist"] as const;
 export const WANTS = ["to win at something, anything", "a quiet afternoon", "to be famous by Friday", "to find the other sock", "a dog that likes them back", "to know what is behind the last door", "one more biscuit", "to be thanked", "to invent something useful", "to see the sea", "a bigger house", "to be the tallest", "an apology", "to remember why they came here", "to throw a party people come to", "to dance without being watched", "a rival", "to be taken seriously", "to fly, a little", "the recipe"] as const;
@@ -23,15 +22,26 @@ export const SAYINGS: readonly Saying[] = [
   ...sayings("proud", "I meant to do that.", "I am very good at this.", "You are welcome.", "Mine is bigger.", "I was here first."),
 ];
 
-const PLAIN_NAME = /^\p{Lu}\p{Ll}{1,11}( \p{Lu}\p{Ll}{1,11})?$/u;
+const listed = (words: string) => words.trim().split(/\s+/);
+/** Names and signs are the only words that go straight from a person to the street, so they are picked and not typed. */
+export const FIRST_NAMES = listed(`
+  Abel Ada Alma Amos Anya Archie Asha Basil Bea Benno Bess Biscuit Blossom Bo Bramble Bruno Button Cato Cedric Clem Clover Coco Cosmo Custard Daisy Dara Dilys Dolly Duke Ebba Edie Elio Elsie Enzo Etta Ezra
+  Farid Fern Fitz Flo Freya Fudge Ginger Greta Hattie Hazel Hector Hugo Ida Ines Ira Iris Isko Jasper Jem Jojo Juno Kofi Kiki Lars Leif Lena Lottie Lulu Mabel Maple Marlo Maya Milo Mimi Minnow Moss Muffin
+  Nico Nils Nora Noodle Olive Omar Opal Orla Oscar Otis Otto Pablo Pearl Pebble Percy Petra Pickle Pip Poppy Priya Quill Radish Ravi Remy Rhubarb Rita Rolo Rosa Ruby Rufus Sage Saffron Sami Sid Sol Sprout Stella Sven
+  Tansy Tavi Teddy Thea Tilly Toto Truffle Tully Turnip Uma Umber Vera Vito Waffle Walter Wanda Willa Winnie Wren Yara Yuki Yusuf Zelda Zeno Ziggy Zola`);
+export const LAST_NAMES = listed(`
+  Acorn Appleby Barnacle Bellweather Birdwhistle Bramblewood Breadcrumb Bumble Buttercup Candlewick Cartwheel Cloudberry Cobblestone Crumpet Dandelion Dewdrop Doorbell Featherstone Fernsby Fiddlesticks Figgins Flannel Fogg
+  Gingersnap Goodweather Gooseberry Hatstand Haystack Hedgerow Honeycomb Humdinger Jellybean Kettle Ladle Lampshade Lanternby Lollop Marigold Marmalade Marzipan Meadows Merryweather Mittens Mumbles Nutmeg Oddfellow Oatcake
+  Paperclip Parsnip Pepperpot Periwinkle Picklewick Pinwheel Plumtree Pocket Porridge Puddle Pumpernickel Quackers Quimby Rainwater Riddle Rumpus Sandcastle Saucepan Scribbles Shoelace Skylark Snowdrop Sparrow Spindle Sprocket
+  Stopwatch Swallowtail Tambourine Teacup Thimble Thistledown Tiddlywink Toadstool Toffee Trombone Tumbleweed Twiddle Umbrella Velvet Waddle Wellington Whistle Wigglesworth Windmill Wobbleton Woolly Yesterday Zigzag`);
+export const SIGNS = listed("HATS PIANOS SOUP SOCKS MAPS KEYS CLOCKS BEES BUNS CHEESE PICKLES KITES LAMPS SPOONS BOOKS PAINT SHOES TEA JAM PIES TOYS WOOL ROPES BELLS DRUMS PLANTS PUZZLES BUTTONS UMBRELLAS SNAILS ROBOTS MAGIC MOON LOST FOUND QUIET ODDS ENDS HOME MUSEUM LIBRARY DENTIST GARAGE STUDIO THEATRE NOODLES WAFFLES ADVICE REPAIRS SECRETS");
 const TAKEN = new Set(RESIDENTS.flatMap(({ name }) => [name, ...name.split(" ")]).map((name) => name.toLowerCase()));
-/** What is wrong with a name, in words for whoever typed it, or nothing. */
+/** What is wrong with a name, in words for whoever picked it, or nothing. */
 export const nameProblem = (name: string): string | undefined => {
-  if (!PLAIN_NAME.test(name)) return "A name is one or two words of up to 12 letters, each starting with a capital.";
-  if (!isSafe(name) || !isSafe(name.replace(" ", ""))) return "Pick a different name.";
-  if (TAKEN.has(name.toLowerCase())) return "Somebody on Main Street has that name already.";
-  return undefined;
+  const [first = "", last, ...more] = name.split(" ");
+  if (more.length || !FIRST_NAMES.includes(first) || (last !== undefined && !LAST_NAMES.includes(last))) return "Pick a name from the list.";
+  return TAKEN.has(name.toLowerCase()) ? "Somebody on Main Street has that name already." : undefined;
 };
-export const signProblem = (sign: string): string | undefined => (/^[A-Z]{1,9}( [A-Z]{1,9})?$/.test(sign) && sign.length <= 10 && isSafe(sign) && isSafe(sign.replace(" ", "")) ? undefined : "A sign is up to 10 capital letters.");
+export const signProblem = (sign: string): string | undefined => (SIGNS.includes(sign) ? undefined : "Pick a sign from the list.");
 
 export const LONGEST_WISH = 200;

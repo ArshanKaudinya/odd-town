@@ -55,15 +55,15 @@ const drawBubble = (pen: CanvasRenderingContext2D, name: string, text: string, [
 };
 
 /** What is going on, for whoever has just started watching. A viewer's idea says so. */
-const drawCaption = (pen: CanvasRenderingContext2D, text: string, byViewer: boolean) => {
-  const size = HEIGHT * 0.037;
+const drawCaption = (pen: CanvasRenderingContext2D, text: string, byViewer: boolean, reading: number) => {
+  const size = HEIGHT * 0.037 * reading;
   pen.save();
   pen.font = `${size}px "${PAPER_FONT}"`;
   const said = byViewer ? `A viewer’s idea: ${text}` : text;
   const width = pen.measureText(said).width + size * 1.5;
   pen.fillStyle = byViewer ? "#e2543f" : INK;
-  pen.beginPath(); pen.roundRect(HEIGHT * 0.04, HEIGHT * 0.9, width, size * 1.7, size * 0.5); pen.fill();
-  pen.fillStyle = CREAM; pen.fillText(said, HEIGHT * 0.04 + size * 0.75, HEIGHT * 0.9 + size * 1.2);
+  pen.beginPath(); pen.roundRect(HEIGHT * 0.04, HEIGHT * 0.95 - size * 1.7, width, size * 1.7, size * 0.5); pen.fill();
+  pen.fillStyle = CREAM; pen.fillText(said, HEIGHT * 0.04 + size * 0.75, HEIGHT * 0.95 - size * 0.5);
   pen.restore();
 };
 
@@ -79,7 +79,8 @@ const CLOSE_BY = 14;
 export const createStage = (canvas: Parameters<typeof createPagePainter>[0]) => {
   const paint = createPagePainter(canvas);
   const pen = canvas.getContext("2d") as unknown as CanvasRenderingContext2D;
-  return (town: TownState, time: number, view?: View): Drawn => {
+  /** `reading` makes words larger than usual, for a picture shown small. */
+  return (town: TownState, time: number, view?: View, reading = 1): Drawn => {
     /** Movement needs fine time, and the town's clock has grown too large for that. */
     const t = time % 3600;
     const residents = everybodyIn(town);
@@ -121,12 +122,12 @@ export const createStage = (canvas: Parameters<typeof createPagePainter>[0]) => 
     const bubble = (id: string, text: string, since: number) => {
       const speaker = performers.find(({ role }) => role.character.id === id);
       const head = speaker && projectPoint(camera, topOf(speaker));
-      if (head && head[0] > 0 && head[0] < WIDTH) drawBubble(pen, nameOf(id), text, head, since, Math.min(1, Math.max(0.62, 13 / wide)));
+      if (head && head[0] > 0 && head[0] < WIDTH) drawBubble(pen, nameOf(id), text, head, since, Math.max(reading > 1 ? 1 : 0.62, Math.min(1, 13 / wide)) * reading);
     };
     for (const scene of cast.keys()) { const speech = speakingAt(scene, time - scene.from); if (speech) bubble(speech.who, speech.text, speech.since); }
     for (const { resident, says, since } of around) if (says) bubble(resident.id, says, since);
     const caption = main?.title ?? (watched && `${watched.resident.name} ${watched.spot.inside ? "is indoors" : watched.walking ? "is off somewhere" : watched.pastime.told}`) ?? (view ? stretchName(stretchAt(middle)) : undefined);
-    if (caption) drawCaption(pen, caption, main?.form === "idea");
+    if (caption) drawCaption(pen, caption, main?.form === "idea", reading);
     const seen = performers.flatMap((performer): Seen[] => {
       const { pose, role } = performer;
       const [head, foot] = [projectPoint(camera, topOf(performer)), projectPoint(camera, [pose.x, pose.y, pose.z])];

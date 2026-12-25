@@ -3,12 +3,13 @@ import { useState, type FormEvent } from "react";
 import { api } from "@/convex/_generated/api";
 import { useAttempt } from "@/lib/attempt";
 import { useVisitor } from "@/lib/visitor";
+import type { LiveTown } from "@/town/live/engine";
 import { LONGEST_WISH } from "@/town/src/making";
 import { Alert } from "../Alert";
 
 const FINISHED_AFTER = 60;
 
-export const SendIdea = ({ x, time, place, onVisit }: { x: number; time: number; place: string; onVisit: (x: number) => void }) => {
+export const SendIdea = ({ town, x, time, place, onVisit }: { town: LiveTown; x: number; time: number; place: string; onVisit: (x: number) => void }) => {
   const visitor = useVisitor();
   const send = useMutation(api.town.wishes.send);
   const wish = useQuery(api.town.wishes.mine, visitor ? { visitor } : "skip");
@@ -21,7 +22,9 @@ export const SendIdea = ({ x, time, place, onVisit }: { x: number; time: number;
     if (await attempt(async () => setSent(await send({ visitor, text, x })))) setText("");
   };
   const mine = wish && wish.id === sent ? wish : undefined;
-  const wait = mine?.startsAt === undefined ? 0 : Math.ceil(mine.startsAt - time);
+  /** Something else may have to finish first, which only the town itself knows. */
+  const startsAt = (mine?.eventId && town.sceneOf(mine.eventId)?.from) ?? mine?.startsAt;
+  const wait = startsAt === undefined ? 0 : Math.ceil(startsAt - time);
   return (
     <section>
       <h2>Make something happen</h2>

@@ -13,7 +13,7 @@
 - **Auth:** WorkOS AuthKit (development environment)
 - **AI models:** Gemini (scripts, shot plans and shot reviews), Deepgram Flux and AssemblyAI (voices), Deepgram nova-3 (word times)
 - **Started:** 2026-12-22T06:04:03Z
-- **Last updated:** 2026-12-23T20:52:55Z
+- **Last updated:** 2026-12-25T08:15:00Z
 
 ## Partner evidence
 
@@ -237,3 +237,18 @@ three times on its way between the render machines and Cloudflare R2, about 58 M
 machines now fetch and store files themselves, through links that last a few minutes, and the backend only
 hands those out (`convex/moving.ts`, `render/src/storage.ts`). The logs of the next reel on the development
 backend showed 2.9 MB, most of it the voice.
+
+### 2026-12-25
+Started a live town on a branch, not released yet. One cartoon town runs day and night and is
+the same for everybody. Every device works the town out for itself from a short list of what
+people did, so no pictures are sent (`town/src/town.ts`, `town/src/events.ts`). Anybody can move
+their own resident in, tell them what to do, and type an idea that then happens on the street
+(`convex/town/`, `components/town/`, `app/live/`). The town has 39 running stories in 211 parts
+and twelve kinds of everyday scenes (`town/src/scenes/`).
+
+Checked with three simulated days and 445 visits by made-up strangers: 3,771 scenes, nobody in two
+places at once and every callback true (`town/src/audit.ts`). A crowd of 60 against a local
+Convex backend found one fault, somebody cast in two ideas at once, now fixed. A sealed test of
+unsafe ideas showed that a word filter stops fewer than half, so names, signs and orders are
+picked from lists, and an idea is judged a second time by a model before it is shown. No real
+viewer has used it, and the writing and judging model has only been tried with a stand-in.
