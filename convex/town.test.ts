@@ -409,7 +409,7 @@ const chaptersIn = async (site: Caller) => (await eventsIn(site)).flatMap(({ don
 const begunByAModel = (site: Site, at: number, closes: number, heading = "A plinth for nobody") => site.run(async (ctx) => {
   const choices = [{ label: "Add a hat", means: "The monument gets a hat" }, { label: "Dig deeper", means: "Everybody digs" }];
   await ctx.db.insert("townEvents", { at, done: { kind: "chapter", chapter: { saga: "story-1", sagaTitle: "The Unfinishable Monument", number: 1, of: 5, heading, draft: JSON.stringify(SCENE), question: "What now?", choices, closes, thanks: ["r-1"] } } });
-  await ctx.db.insert("townStory", { nextAt: closes, writingSince: at, voting: { from: at + 60, until: closes, choices: choices.length } });
+  await ctx.db.insert("townStory", { voting: { from: at + 60, until: closes, choices: choices.length } });
 });
 
 const storyOf = async (site: Caller) => (await townIn(site)).story!;
@@ -447,15 +447,6 @@ test("a story that a model began comes to an end by hand at the next hour, and t
   expect(SAGAS.map(({ id }) => id)).toContain(chapters[2]!.saga);
   expect((await townIn(site)).sagas.at(-1)).toMatchObject({ title: "The Unfinishable Monument" });
   expect(asked).toEqual([]);
-});
-
-test("a chapter that a model had ready before the release is not played any more", async () => {
-  const site = setUp();
-  vi.setSystemTime(realTime(NOON + 3600 - 60));
-  await site.run((ctx) => ctx.db.insert("townStory", { preparing: { startsAt: NOON + 3600, written: { saga: "story-2", title: "Late", number: 1, of: 5, heading: "Late", draft: JSON.stringify(SCENE), question: "", choices: [] } } }));
-  await site.mutation(internal.town.story.play, { startsAt: NOON + 3600 });
-  expect((await chaptersIn(site)).map(({ heading }) => heading)).not.toContain("Late");
-  expect(await chaptersIn(site)).toHaveLength(1);
 });
 
 test("a chapter starts in time, and only once however often it is prepared", async () => {
@@ -590,17 +581,6 @@ test("a task takes more when more people with a character are about", async () =
   expect((await chaptersIn(site))[0]!.task!.goal).toBe(8);
 });
 
-test("what people typed when they could send in ideas is deleted, however much there is", async () => {
-  const site = setUp();
-  await site.run(async (ctx) => {
-    for (let i = 0; i < 501; i++) await ctx.db.insert("townWishes", { owner: `browser:${ada}`, text: "a dragon brings a piano", x: 30, by: "r-1", stage: "failed" });
-    await ctx.db.insert("townSuggestions", { by: "r-1", text: "A whale rings the bell" });
-  });
-  await site.mutation(internal.town.leftovers.clear, {});
-  await settled(site);
-  expect(await site.run(async (ctx) => [await ctx.db.query("townWishes").first(), await ctx.db.query("townSuggestions").first()])).toEqual([null, null]);
-});
-
 test("nothing that is sent can stop the town", async () => {
   const site = setUp();
   await create(site);
@@ -644,7 +624,6 @@ test("deleting an account takes its character along, and then everything it said
   await putUpSign(account, "SOUP");
   const owner = "account:https://api.workos.com/user_management/client_test|user_ada";
   await oldIdea(site, SCENE, id);
-  await site.run(async (ctx) => { await ctx.db.insert("townWishes", { owner, x: 30, by: id, stage: "ready" }); await ctx.db.insert("townSuggestions", { by: id, text: "More soup" }); });
   await create(site, { visitor: bo, name: "Milo" });
   await watch(account);
   later(1);
@@ -654,7 +633,7 @@ test("deleting an account takes its character along, and then everything it said
   later(2000);
   await site.mutation(internal.town.copies.save, {});
   await site.mutation(internal.town.characters.forget, { who: id, left: townTime(Date.now()) - 1000 });
-  const left = await site.run(async (ctx) => JSON.stringify([await ctx.db.query("townResidents").collect(), await ctx.db.query("townEvents").collect(), await ctx.db.query("townLogPeople").collect(), await ctx.db.query("townWishes").collect(), await ctx.db.query("townSuggestions").collect(), await ctx.db.query("townVisits").collect()]));
+  const left = await site.run(async (ctx) => JSON.stringify([await ctx.db.query("townResidents").collect(), await ctx.db.query("townEvents").collect(), await ctx.db.query("townLogPeople").collect(), await ctx.db.query("townVisits").collect()]));
   expect(left).not.toMatch(new RegExp(`${id}|Pip|user_ada`));
   expect(left).toContain("Milo");
 });

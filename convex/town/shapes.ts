@@ -84,11 +84,6 @@ const residentValidator = v.object({
 });
 const choiceValidator = v.object({ label: v.string(), means: v.string() });
 const taskPlanFields = { label: v.string(), deeds: v.array(v.string()), done: v.string() };
-/** A chapter that a model had ready for the square. Only `schema.ts` needs it, for a row from before the release. */
-export const writtenChapterValidator = v.object({
-  saga: v.string(), title: v.string(), number: v.number(), of: v.number(), heading: v.string(), draft: v.string(), question: v.string(), choices: v.array(choiceValidator),
-  task: v.optional(v.object(taskPlanFields)), thanks: v.optional(v.array(v.string())),
-});
 /** The id of a chapter is that of its event. */
 const chapterValidator = v.object({
   saga: v.string(), sagaTitle: v.string(), number: v.number(), of: v.number(), heading: v.string(), draft: v.string(),
@@ -104,7 +99,5 @@ export const doneValidator = v.union(
   v.object({ kind: v.literal("chapter"), chapter: chapterValidator }),
 );
 export type Done = Infer<typeof doneValidator>;
-/** Only `schema.ts` needs it, until the table is gone. */
-export const wishStageValidator = oneOf(["writing", "ready", "refused", "failed"] as const);
 /** What is left of a draft that was taken down. No device can read it, so none plays it. */
 export const UNPLAYABLE = "";

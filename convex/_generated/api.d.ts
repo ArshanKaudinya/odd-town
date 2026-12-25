@@ -38,7 +38,6 @@ import type * as town_chapters from "../town/chapters.js";
 import type * as town_characters from "../town/characters.js";
 import type * as town_copies from "../town/copies.js";
 import type * as town_judge from "../town/judge.js";
-import type * as town_leftovers from "../town/leftovers.js";
 import type * as town_limits from "../town/limits.js";
 import type * as town_log from "../town/log.js";
 import type * as town_looks from "../town/looks.js";
@@ -105,7 +104,6 @@ declare const fullApi: ApiFromModules<{
   "town/characters": typeof town_characters;
   "town/copies": typeof town_copies;
   "town/judge": typeof town_judge;
-  "town/leftovers": typeof town_leftovers;
   "town/limits": typeof town_limits;
   "town/log": typeof town_log;
   "town/looks": typeof town_looks;

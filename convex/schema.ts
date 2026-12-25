@@ -1,6 +1,6 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
-import { doneValidator, wishStageValidator, writtenChapterValidator } from "./town/shapes";
+import { doneValidator } from "./town/shapes";
 import { chargesValidator, factValidator, narratorValidator, notesValidator, optionsValidator, recordingValidator, reviewValidator, stageValidator, storyValidator, styleValidator, writingStepValidator } from "./validators";
 
 export default defineSchema({
@@ -79,12 +79,8 @@ export default defineSchema({
   /** One row: when people can choose, and when the chapter that is being prepared begins. All in the town's own seconds. */
   townStory: defineTable({
     voting: v.optional(v.object({ from: v.number(), until: v.number(), choices: v.number() })),
-    preparing: v.optional(v.object({ startsAt: v.number(), /** From when models wrote chapters. Nothing reads it. */ written: v.optional(writtenChapterValidator) })),
-    /** From before chapters began on the hour. Nothing reads them. */ nextAt: v.optional(v.number()), writingSince: v.optional(v.number()),
+    preparing: v.optional(v.object({ startsAt: v.number() })),
   }),
-  /** What people would have liked to happen next in the story, and ideas they sent in. Nothing writes these two any more, `town/leftovers.ts` can empty them, and they go after that. */
-  townSuggestions: defineTable({ by: v.string(), text: v.string() }).index("by_by", ["by"]),
-  townWishes: defineTable({ owner: v.string(), text: v.optional(v.string()), x: v.number(), by: v.optional(v.string()), stage: wishStageValidator, eventId: v.optional(v.id("townEvents")), startsAt: v.optional(v.number()), plain: v.optional(v.boolean()) }).index("by_owner", ["owner"]),
   townLog: defineTable({ at: v.number(), who: v.array(v.string()), title: v.optional(v.string()), told: v.string(), kind: v.union(v.literal("scene"), v.literal("idea"), v.literal("chapter"), v.literal("note")), scene: v.optional(v.string()) }).index("by_at", ["at"]).index("by_scene", ["scene"]),
   townLogPeople: defineTable({ who: v.string(), at: v.number(), logId: v.id("townLog") }).index("by_who_and_at", ["who", "at"]).index("by_logId", ["logId"]),
   townVisits: defineTable({ owner: v.string(), day: v.number(), seconds: v.number(), seenAt: v.number() }).index("by_owner_and_day", ["owner", "day"]).index("by_seenAt", ["seenAt"]).index("by_day", ["day"]),

@@ -220,8 +220,6 @@ const FORGOTTEN_AFTER_MS = 40 * 60_000;
 const FORGOTTEN_AT_ONCE = 100;
 export const removeCharacter = async (ctx: MutationCtx, { _id, resident }: Doc<"townResidents">) => {
   await ctx.db.delete("townResidents", _id);
-  const suggestion = await ctx.db.query("townSuggestions").withIndex("by_by", (q) => q.eq("by", resident)).unique();
-  if (suggestion) await ctx.db.delete("townSuggestions", suggestion._id);
   const { at } = await recordDone(ctx, { kind: "departure", who: resident });
   await ctx.scheduler.runAfter(FORGOTTEN_AFTER_MS, internal.town.characters.forget, { who: resident, left: at });
 };
