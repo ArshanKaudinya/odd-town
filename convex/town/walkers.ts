@@ -1,8 +1,9 @@
 /** Where everybody is who is walked about by hand just now. It is only of use for as long as they are here, so none of it goes on the record. */
 import { ConvexError, v } from "convex/values";
-import { FASTEST, gestureCalled, GONE_AFTER } from "../../town/src/footing.ts";
+import { FASTEST, gestureCalled, GONE_AFTER, HEARD_WITHIN } from "../../town/src/footing.ts";
 import { stageFor } from "../../town/world/map.ts";
 import type { Stood } from "../../town/src/events.ts";
+import type { Doc } from "../_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "../_generated/server";
 import { ownCharacter } from "./own";
 import { timeNow } from "./record";
@@ -44,9 +45,14 @@ export const leave = mutation({
     return null;
   },
 });
-export const all = query({
-  args: {}, returns: v.array(v.object({ who: v.string(), ...footingFields, at: v.number(), page: v.string() })),
-  handler: async (ctx) => (await ctx.db.query("townWalkers").withIndex("by_at").order("desc").take(MOST_SEEN)).map(({ resident, x, z, vx, vz, heading, left, gesture, at, page }) => ({ who: resident, x, z, vx, vz, heading, left, ...(gesture && { gesture }), at, page })),
+const seen = v.array(v.object({ who: v.string(), ...footingFields, at: v.number(), page: v.string() }));
+const seenAs = ({ resident, x, z, vx, vz, heading, left, gesture, at, page }: Doc<"townWalkers">) => ({ who: resident, x, z, vx, vz, heading, left, ...(gesture && { gesture }), at, page });
+/** For asking now and then. Subscribed to, it is a call for every page whenever anybody turns. */
+export const all = query({ args: {}, returns: seen, handler: async (ctx) => (await ctx.db.query("townWalkers").withIndex("by_at").order("desc").take(MOST_SEEN)).map(seenAs) });
+/** For subscribing to: whatever happens elsewhere in town is no news here. */
+export const near = query({
+  args: { x: v.number() }, returns: seen,
+  handler: async (ctx, { x }) => (await ctx.db.query("townWalkers").withIndex("by_x", (q) => q.gte("x", x - HEARD_WITHIN).lte("x", x + HEARD_WITHIN)).take(MOST_SEEN)).map(seenAs),
 });
 
 /** For the record: where somebody else was when something was done with them. */

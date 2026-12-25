@@ -55,10 +55,12 @@ test("the ground stays between two fingers, however many of their movements come
   const { x, z } = under(camera, { x: 0.48, y: 0.6 });
   isClose(x, ground.x, 0.02); isClose(z, ground.z, 0.02);
 });
-test("a throw goes on softly and comes to rest", async () => {
+test("a throw goes on softly and comes to rest", (t) => {
+  let clock = 0;
+  t.mock.method(performance, "now", () => clock);
   const { camera, steering } = steered();
   steering.hand.touch();
-  for (let i = 0; i < 6; i++) { steering.hand.drag({ x: 0.5 + i * 0.01, y: 0.6 }, { x: 0.51 + i * 0.01, y: 0.6 }); await new Promise((done) => setTimeout(done, 8)); }
+  for (let i = 0; i < 6; i++) { steering.hand.drag({ x: 0.5 + i * 0.01, y: 0.6 }, { x: 0.51 + i * 0.01, y: 0.6 }); clock += 8; }
   steering.hand.letGo();
   const gone: number[] = [];
   for (let i = 0; i < 240; i++) { const { x } = camera.now(); steering.glide(FRAME); gone.push(Math.abs(camera.now().x - x)); }

@@ -110,7 +110,7 @@ export const LiveTown = () => {
   const visitor = useVisitor();
   const { isAuthenticated } = useConvexAuth();
   const mine = useQuery(api.town.characters.mine, visitor ? { visitor } : "skip");
-  const { stage, town, looks, failed, progress, watching, part, viewers, isOld, onPressRef } = useLiveTown(mine?.id);
+  const { stage, town, looks, failed, progress, watching, part, viewers, isSparing, isOld, onPressRef } = useLiveTown(mine?.id);
   const sound = useSound(town);
   const character = useOwnCharacter(visitor, looks?.time ?? 0);
   useEffect(() => { if (hasPass()) askForPass().catch((error) => console.error("could not renew the town pass:", error)); }, []);
@@ -288,7 +288,7 @@ export const LiveTown = () => {
             <Link href="/">{PRODUCT.name}</Link>
             {looks && <span className="lv-when"><span>Day {looks.day}, </span>{looks.clock}</span>}
             {isIn && <button type="button" className="lv-ico" aria-label="The town: news, map, gossip and history" aria-expanded={panel?.kind === "town"} onClick={() => (panel?.kind === "town" ? close() : openTown("now"))}><MapIcon /></button>}
-            {isIn && town && looks && <Company town={town} here={looks.here} viewers={viewers} canWalk={own !== undefined} onGo={join} />}
+            {isIn && town && looks && <Company town={town} here={looks.here} viewers={viewers} isSparing={isSparing} canWalk={own !== undefined} onGo={join} />}
             {isIn && <GuideSearch onDeed={own && ((id, other) => void deeds.doDeed(id, { other }))} onPlace={goTo} onOpen={openPart} found={new Set(looks?.ownLife && foundBy(looks.ownLife).map(({ id }) => id))} people={neighbours} now={looks ?? undefined} />}
           </div>
           {story && !isWelcome && <StoryCard story={story} vote={vote} isOpen={panel?.kind === "story"} onOpen={() => toggle({ kind: "story" })} onGo={goToSquare} onDeed={own && deeds.doDeed} />}

@@ -8,9 +8,9 @@ import { WalkIcon } from "./icons";
 const INVITED_FOR = 2500;
 const FAR_AWAY = 12;
 
-interface Props { readonly town: LiveTown; readonly here: readonly Present[]; /** With pages that only watch. */ readonly viewers: number; /** Without a character of one's own, one can only look. */ readonly onGo: (id: string) => void; readonly canWalk: boolean }
+interface Props { readonly town: LiveTown; readonly here: readonly Present[]; /** With pages that only watch. */ readonly viewers: number; /** They are heard of only now and then. */ readonly isSparing: boolean; /** Without a character of one's own, one can only look. */ readonly onGo: (id: string) => void; readonly canWalk: boolean }
 /** Everybody whose person is in town just now, and the way to them. */
-export const Company = ({ town, here, viewers, onGo, canWalk }: Props) => {
+export const Company = ({ town, here, viewers, isSparing, onGo, canWalk }: Props) => {
   const [isOpen, setOpen] = useState(false);
   const [invited, setInvited] = useState<"copied" | "failed">();
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -31,6 +31,7 @@ export const Company = ({ town, here, viewers, onGo, canWalk }: Props) => {
         {here.length > 0 && <ul>{here.map(({ id, name, told, away }) => (
           <li key={id}><Face town={town} id={id} /><span><b>{shortName(name)}</b><small>{away > FAR_AWAY && Number.isFinite(away) ? `${Math.round(away)} m away` : told}</small></span><button type="button" className="lv-btn" onClick={() => { setOpen(false); onGo(id); }}>{canWalk ? <><WalkIcon />Join</> : "Watch"}</button></li>
         ))}</ul>}
+        {isSparing && here.length > 0 && <p>It has been a busy month, so you see each other a little late.</p>}
         {onlookers > 0 && <p>{onlookers} more {onlookers === 1 ? "is" : "are"} just watching.</p>}
         <button type="button" className="lv-btn is-pop" onClick={() => void invite()}>{invited === "copied" ? "Link copied" : invited === "failed" ? "Copy it from the address bar" : "Copy a link for a friend"}</button>
       </div>}

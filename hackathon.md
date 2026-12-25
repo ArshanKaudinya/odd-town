@@ -13,7 +13,7 @@
 - **Auth:** WorkOS AuthKit (development environment)
 - **AI models:** Kimi K2.5, Mistral Large 3, Gemma 4 and Qwen3 on Amazon Bedrock (scripts, shot plans, reviews and the live town), Deepgram Flux and AssemblyAI (voices), Deepgram nova-3 (word times)
 - **Started:** 2026-12-22T06:04:03Z
-- **Last updated:** 2026-12-25T16:41:00Z
+- **Last updated:** 2026-12-25T16:56:23Z
 
 ## Partner evidence
 
@@ -353,3 +353,10 @@ A flying whale could fill the whole picture. Big creatures now get out of the wa
 scripts as two people in separate browsers, one person in two tabs, on a phone-sized page and just watching. A production build
 held 60 frames a second on an M2 Max among four others with the processor slowed down four times. Not tried on a real phone, in Safari,
 or with more than five people at once.
+
+Limited how much the shared walking asks of Convex, where every update a page gets is a call. A page now subscribes only to the
+part of town in its picture, asks for everybody else every 15 seconds, and stops while it is hidden (`town/live/hearsay.ts`,
+`convex/town/walkers.ts`). Whoever nobody is near tells where they are far less often. In a simulation of 20 people who never
+stand still for long, that is 308,000 calls an hour instead of 734,000; two people close together cost the same as before and
+look the same. Pages also count their calls and report them, and once the month reaches 600,000 the town updates others only
+every 10 to 15 seconds until the next month (`convex/town/viewers.ts`).

@@ -1,5 +1,5 @@
 /** Everybody who is walked about by hand just now: one's own character, which does as it is told at once, and the others, who are seen where they must be by what was last heard of them. */
-import { expectedAt, gestureCalled, GONE_AFTER, type Footing, type KnownFooting } from "../src/footing.ts";
+import { expectedAt, gestureCalled, GONE_AFTER, HEARD_WITHIN, type Footing, type KnownFooting } from "../src/footing.ts";
 import { plotOf } from "../src/street.ts";
 import { everybodyIn, scenesAt, whereabouts, type Scene, type TownState } from "../src/town.ts";
 import { pairOfSteps } from "../world/acting.ts";
@@ -11,11 +11,13 @@ import { createWalker, turnedTo, type Walker } from "./walker.ts";
 
 interface Seen extends Shows { readonly terrain: Terrain }
 /** Metres one may be off from where the others expect somebody before they are told, close to somebody else who is walked and further from all of them, and radians. */
-const [OFF_BY, OFF_BY_AFAR, AFAR, TURNED_BY] = [0.35, 1.6, 45, 0.7];
+const [OFF_BY, OFF_BY_AFAR, TURNED_BY] = [0.35, 1.6, 0.7];
 /** Metres between two people who stand about, and metres a second at which one makes room. */
 const [ELBOW_ROOM, MAKES_ROOM_AT] = [0.72, 1.6];
-/** Seconds between two things the others are told, for each of them, and in any case. */
-const [EACH, LEAST_GAP] = [0.08, 0.2];
+/** Seconds between two things the others are told. In a crowd everybody hears of everybody, so it grows with the square of how many they are, up to a most. */
+const [LEAST_GAP, CROWDED, MOST_GAP] = [0.2, 0.02, 4];
+/** The same with nobody near who could see it, and once the town has to be sparing. */
+const [UNSEEN_GAP, SPARING_GAP] = [8, 10];
 /** Seconds: whoever walks straight on, stands about, or walks where nobody is watching still has to be heard of now and then. */
 const [WALKS_ON, STANDS_ABOUT] = [3, 35];
 const HAS_STOPPED = 0.6;
@@ -66,6 +68,7 @@ export const createCompany = ({ page, tell, keep }: Means) => {
   /** Whom they have walked up to, until they go on. */
   let met: string | undefined;
   let watchers = 0;
+  let isSparing = false;
   let terrain: { readonly streets: number; readonly is: Terrain } | undefined;
   let last: Seen | undefined;
   /** Whether somebody was there when a scene began. */
@@ -128,12 +131,15 @@ export const createCompany = ({ page, tell, keep }: Means) => {
     const isWatched = watchers > 1 || others.size > 0;
     const wasMoving = before && Math.hypot(before.vx, before.vz) > 0.05;
     const off = before ? apart(expectedAt(before, since), footing) : Infinity;
-    const mayBeOff = [...others.values()].some((one) => apart(one.at, footing) < AFAR) ? OFF_BY : OFF_BY_AFAR;
+    const near = [...others.values()].filter((one) => Math.abs(one.at.x - footing.x) < HEARD_WITHIN).length;
+    const mayBeOff = near ? OFF_BY : OFF_BY_AFAR;
+    const hasOnlookers = watchers > others.size + 1;
+    const gap = isSparing ? SPARING_GAP : near ? Math.min(MOST_GAP, Math.max(LEAST_GAP, CROWDED * (near + 1) ** 2)) : hasOnlookers ? LEAST_GAP : UNSEEN_GAP;
     const isNews = before?.gesture?.nth !== footing.gesture?.nth && footing.gesture !== undefined;
     const isWorthTelling = isWatched
       ? isNews || off > mayBeOff || wasMoving !== isMoving || (!isMoving && Math.abs(turnedTo(before!.heading, heading)) > TURNED_BY) || since > (isMoving ? WALKS_ON : STANDS_ABOUT)
       : since > STANDS_ABOUT || isNews || (!isMoving && time - ownShown.stoodAt > HAS_STOPPED && off > OFF_BY);
-    if (!isWorthTelling || since < Math.max(LEAST_GAP, others.size * EACH)) return;
+    if (!isWorthTelling || since < gap) return;
     told = { footing, at: time };
     isTelling = true;
     void tell(footing).catch(() => {}).finally(() => { isTelling = false; });
@@ -178,6 +184,8 @@ export const createCompany = ({ page, tell, keep }: Means) => {
   return {
     setOwn: (id: string | undefined) => { if (id === own) return; [own, walker, ownRow, told] = [id, undefined, undefined, undefined]; if (id) others.delete(id); end(false); },
     setWatchers: (count: number) => { watchers = count; },
+    /** The town has to get by with hardly any news. */
+    setSparing: (sparing: boolean) => { isSparing = sparing; },
     learn: (rows: readonly KnownFooting[]) => {
       const known = new Set(rows.map(({ who }) => who));
       for (const id of others.keys()) if (!known.has(id)) others.delete(id);

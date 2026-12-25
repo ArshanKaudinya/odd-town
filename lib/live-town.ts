@@ -1,9 +1,10 @@
 "use client";
 import { useConvex, useMutation } from "convex/react";
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { api } from "@/convex/_generated/api";
 import type { LiveTown, PartOfDay, Pressed, Snapshot, Watching } from "@/town/live/engine";
 import type { Means } from "@/town/live/company";
+import { createHearsay } from "@/town/live/hearsay";
 import { useQueryOr } from "./use-query-or";
 import { useVisitor } from "./visitor";
 
@@ -13,6 +14,10 @@ const SIGN_FONT = '40px "Lilita One"';
 const STEPS_TO_OPEN = 5;
 const LOOK_EVERY = 500;
 const BEAT_EVERY = 60_000;
+/** News of everybody, wherever they are. What goes on in the picture is heard at once. */
+const ASK_AFTER_ALL_EVERY = 15_000;
+/** Metres the picture moves on before the page listens to another part of town. */
+const LISTENS_ON_AFTER = 12;
 /** Events can be written a little out of order. */
 const OVERLAP = 60;
 /** Tells this page from another one that walks the same character. */
@@ -25,6 +30,8 @@ const AT_FIRST: Watching = { kind: "action" };
 const NOBODYS: Means = { page: PAGE, tell: async () => {}, keep: () => {} };
 
 type OnPress = (pressed: Pressed | undefined) => void;
+const onHiding = (tell: () => void) => { document.addEventListener("visibilitychange", tell); return () => document.removeEventListener("visibilitychange", tell); };
+const useIsHidden = () => useSyncExternalStore(onHiding, () => document.hidden, () => false);
 /** The town in the element `stage`, kept up to date with the server. `looks` is what is going on, twice a second. `own` is the visitor's character. */
 export const useLiveTown = (own: string | undefined) => {
   const stage = useRef<HTMLDivElement>(null);
@@ -32,7 +39,15 @@ export const useLiveTown = (own: string | undefined) => {
   const visitor = useVisitor();
   const latest = useQueryOr(api.town.record.latest, {}, undefined);
   const pulse = useQueryOr(api.town.viewers.pulse, {}, undefined);
-  const walkers = useQueryOr(api.town.walkers.all, {}, undefined);
+  const isSparing = pulse?.isSparing ?? false;
+  const isHidden = useIsHidden();
+  /** The middle of what this page listens to. */
+  const [across, setAcross] = useState<number>();
+  const listensTo = across === undefined || isHidden || isSparing ? undefined : across;
+  const close = useQueryOr(api.town.walkers.near, listensTo === undefined ? "skip" : { x: listensTo }, undefined);
+  const hearsay = useRef(createHearsay());
+  /** What this page has asked or been told since it last reported. */
+  const calls = useRef(0);
   const reportWatching = useMutation(api.town.viewers.watching);
   const [town, setTown] = useState<LiveTown | null>(null);
   const [release, setRelease] = useState<string>();
@@ -52,7 +67,7 @@ export const useLiveTown = (own: string | undefined) => {
   useEffect(() => {
     if (!visitor || !own) return;
     /** A hint for the town, which nobody has to hear of if it fails. */
-    walksRef.current = { page: PAGE, tell: (footing) => walk({ visitor, page: PAGE, ...footing }), keep: (road) => { tell({ visitor, order: { do: "go", ...road }, from: road }).catch(() => {}); } };
+    walksRef.current = { page: PAGE, tell: (footing) => { calls.current++; return walk({ visitor, page: PAGE, ...footing }); }, keep: (road) => { tell({ visitor, order: { do: "go", ...road }, from: road }).catch(() => {}); } };
     const go = () => { leave({ visitor, page: PAGE }).catch(() => {}); };
     window.addEventListener("pagehide", go);
     return () => { window.removeEventListener("pagehide", go); walksRef.current = NOBODYS; };
@@ -90,7 +105,22 @@ export const useLiveTown = (own: string | undefined) => {
   }, [catchUp]);
 
   useEffect(() => { town?.setOwn(own); }, [town, own]);
-  useEffect(() => { if (town && walkers) town.meet(walkers); }, [town, walkers]);
+  useEffect(() => { calls.current++; }, [latest]);
+  useEffect(() => { calls.current++; }, [pulse]);
+  useEffect(() => {
+    if (!town || listensTo === undefined || !close) return;
+    calls.current++;
+    hearsay.current.near(close, listensTo, town.now());
+    town.meet(hearsay.current.rows());
+  }, [town, close, listensTo]);
+  useEffect(() => {
+    if (!town || isHidden) return;
+    const [known, ask] = [hearsay.current, () => { calls.current++; convex.query(api.town.walkers.all, {}).then((rows) => { known.all(rows); town.meet(known.rows()); }).catch(() => {}); }];
+    ask();
+    const timer = setInterval(ask, ASK_AFTER_ALL_EVERY);
+    return () => { clearInterval(timer); known.lookAway(); };
+  }, [town, isHidden, convex]);
+  useEffect(() => { if (isSparing) hearsay.current.lookAway(); town?.setSparing(isSparing); }, [town, isSparing]);
   const viewers = pulse?.watching ?? 0;
   useEffect(() => { town?.setWatchers(viewers); }, [town, viewers]);
   useEffect(() => {
@@ -103,7 +133,11 @@ export const useLiveTown = (own: string | undefined) => {
 
   useEffect(() => {
     if (!town) return;
-    const look = () => setLooks(town.snapshot());
+    const look = () => {
+      setLooks(town.snapshot());
+      const middle = Math.round(town.lookingAcross());
+      setAcross((before) => (before === undefined || Math.abs(before - middle) > LISTENS_ON_AFTER ? middle : before));
+    };
     look();
     const timer = setInterval(look, LOOK_EVERY);
     return () => clearInterval(timer);
@@ -111,11 +145,12 @@ export const useLiveTown = (own: string | undefined) => {
 
   useEffect(() => {
     if (!town || !visitor) return;
-    const beat = () => { if (!document.hidden) reportWatching({ visitor }).then(({ now }) => town.setClock(now)).catch(() => {}); };
-    beat();
-    const timer = setInterval(beat, BEAT_EVERY);
-    document.addEventListener("visibilitychange", beat);
-    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", beat); };
+    const report = () => { const counted = calls.current + 1; calls.current = 0; reportWatching({ visitor, calls: counted }).then(({ now }) => town.setClock(now)).catch(() => {}); };
+    report();
+    const timer = setInterval(() => { if (!document.hidden) report(); }, BEAT_EVERY);
+    /** Also when it is closed, or what it has asked for since would never be counted. */
+    document.addEventListener("visibilitychange", report);
+    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", report); };
   }, [town, visitor, reportWatching]);
 
   const isOld = Boolean(release && pulse && (pulse.release !== release || (takenDown !== undefined && pulse.takenDown !== takenDown)));
@@ -127,7 +162,7 @@ export const useLiveTown = (own: string | undefined) => {
     return () => clearTimeout(timer);
   }, [isOld]);
 
-  return { stage, town, looks, failed, progress: stepsDone / STEPS_TO_OPEN, watching, part, viewers, isOld, onPressRef };
+  return { stage, town, looks, failed, progress: stepsDone / STEPS_TO_OPEN, watching, part, viewers, isSparing, isOld, onPressRef };
 };
 /** Answers what people press in the picture. Apart from the town itself, because the answer depends on what is going on in it. */
 export const useOnPress = (onPressRef: RefObject<OnPress>, onPress: OnPress) => { useEffect(() => { onPressRef.current = onPress; }, [onPressRef, onPress]); };

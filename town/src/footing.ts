@@ -36,6 +36,8 @@ export interface Footing {
 export interface KnownFooting extends Footing { readonly who: string; readonly at: number; /** Which page walks them. */ readonly page: string }
 
 export const FASTEST = 6;
+/** Metres along the town, to either side of the middle of the picture, in which everything is heard at once. */
+export const HEARD_WITHIN = 45;
 /** Seconds. After that, whoever has not been heard of stands still, and later is gone. */
 export const [TRUSTED_FOR, GONE_AFTER] = [4, 90];
 /** Where they must be by now. */

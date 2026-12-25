@@ -204,7 +204,7 @@ export const openLive = ({ host, copy, own: ownAtFirst, onPress, walks, onWatchi
     setCovered: (covered: boolean) => { isCovered = covered; },
     setOwn: (id: string | undefined) => { own = id; company.setOwn(id); },
     /** Where everybody is walked who is walked by hand, and how many are watching. */
-    meet: (rows: readonly KnownFooting[]) => company.learn(rows), setWatchers: company.setWatchers,
+    meet: (rows: readonly KnownFooting[]) => company.learn(rows), setWatchers: company.setWatchers, setSparing: company.setSparing,
     /** One's own character sets off at once, to somewhere on the map or to somebody's door. */
     walkTo: (to: Point) => { goLive(); void company.approach({ to: () => to, near: AT }, now()); },
     walkToDoor: (home: string) => { goLive(); const door = onMap(doorOf(home).x, DOORSTEP); void company.approach({ to: () => door, near: AT }, now()); },
@@ -228,6 +228,8 @@ export const openLive = ({ host, copy, own: ownAtFirst, onPress, walks, onWatchi
     visitPassing: (id: string) => { const spot = CRITTERS.find((one) => one.id === id)?.at(now()); if (spot) { goLive(); world.lookAtSpot(spot); } },
     /** The spot on the road in the middle of the picture. */
     lookingAt: () => drawn?.x ?? LENGTH / 2,
+    /** The same on the map, from left to right. */
+    lookingAcross: () => onMap(drawn?.x ?? LENGTH / 2).x,
     /** Shows something again, wherever it was. */
     replay: ({ id, from, until, title }: Moment) => { goLive(); past = { scene: id, from: from - 1, since: performance.now(), until: Math.min(until, now()), title }; world.watch({ kind: "action" }); },
     /** Something that can still be shown again. Older ones are only in the written log. */

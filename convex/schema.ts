@@ -85,8 +85,10 @@ export default defineSchema({
   townLogPeople: defineTable({ who: v.string(), at: v.number(), logId: v.id("townLog") }).index("by_who_and_at", ["who", "at"]).index("by_logId", ["logId"]),
   townVisits: defineTable({ owner: v.string(), day: v.number(), seconds: v.number(), seenAt: v.number() }).index("by_owner_and_day", ["owner", "day"]).index("by_seenAt", ["seenAt"]).index("by_day", ["day"]),
   /** Everybody who is walked about by hand just now, and which page does it. Rows go once a page has not been heard of for a while. */
-  townWalkers: defineTable({ resident: v.string(), ...footingFields, at: v.number(), page: v.string() }).index("by_resident", ["resident"]).index("by_at", ["at"]),
-  townPulse: defineTable({ watching: v.number(), takenDown: v.optional(v.number()) }),
+  townWalkers: defineTable({ resident: v.string(), ...footingFields, at: v.number(), page: v.string() }).index("by_resident", ["resident"]).index("by_at", ["at"]).index("by_x", ["x"]),
+  townPulse: defineTable({ watching: v.number(), takenDown: v.optional(v.number()), isSparing: v.optional(v.boolean()) }),
+  /** How often pages have asked or been told something, by their own count. `month` is like 2026-12. */
+  townCalls: defineTable({ month: v.string(), calls: v.number() }).index("by_month", ["month"]),
 
   /** Dollars the models have cost since the beginning. See `spending.ts`. */
   spent: defineTable({ purse: v.string(), dollars: v.number() }).index("by_purse", ["purse"]),

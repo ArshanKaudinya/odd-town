@@ -13,8 +13,9 @@ import { FINALE, SAGAS } from "../town/src/sagas/index.ts";
 import { api, internal } from "./_generated/api";
 import schema from "./schema";
 import { accountFor, type Purse } from "./spending";
-import { GONE_AFTER } from "../town/src/footing.ts";
+import { GONE_AFTER, HEARD_WITHIN } from "../town/src/footing.ts";
 import { READ_AT_ONCE } from "./town/record";
+import { CALLS_A_MONTH, MOST_CALLS } from "./town/viewers";
 import type { Making } from "./town/shapes";
 import { modelSaid } from "./writer/model.fixture";
 
@@ -259,6 +260,27 @@ test("everybody sees where a character is walked, but not whose it is, until its
   later(GONE_AFTER + 1);
   await site.mutation(internal.town.viewers.count, {});
   expect(await walkersIn(site)).toEqual([]);
+});
+test("a page that listens to one part of town hears of nobody elsewhere", async () => {
+  const site = setUp();
+  const [a, b] = [await create(site), await create(site, { visitor: bo, name: "Milo" })];
+  await walk(site, { x: 20 });
+  await walk(site, { x: 20 + 2 * HEARD_WITHIN }, bo);
+  const near = async (x: number) => (await site.query(api.town.walkers.near, { x })).map(({ who }) => who);
+  expect(await near(15)).toEqual([a.id]);
+  expect(await near(25 + 2 * HEARD_WITHIN)).toEqual([b.id]);
+  expect((await walkersIn(site)).length).toBe(2);
+});
+test("once pages have used up the calls of a month they are told to be sparing, until the next one", async () => {
+  const site = setUp();
+  const isSparing = async () => { await site.mutation(internal.town.viewers.count, {}); return (await site.query(api.town.viewers.pulse, {})).isSparing; };
+  const report = (calls: number) => site.mutation(api.town.viewers.watching, { visitor: ada, calls });
+  await report(CALLS_A_MONTH);
+  expect(await isSparing()).toBe(false);
+  for (let i = 1; i < CALLS_A_MONTH / MOST_CALLS; i++) await report(MOST_CALLS);
+  expect(await isSparing()).toBe(true);
+  later(32 * 24 * 3600);
+  expect(await isSparing()).toBe(false);
 });
 test("nobody walks somebody else, faster than anybody can, or into nowhere", async () => {
   const site = setUp();

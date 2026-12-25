@@ -24,19 +24,21 @@ const player = (own: string): Player => {
 const row = (who: string, { at, footing }: { at: number; footing: Footing }): KnownFooting => ({ who, page: who, at, ...footing });
 const settle = () => new Promise((done) => setImmediate(done));
 
-/** Ann walks in curves for ten seconds and stops, and Ben, who stands that many metres off, sees it. */
-const watched = async (metresOff: number) => {
+/** Ann walks in curves for ten seconds and stands about for some more, and Ben, who stands that many metres off, sees it. */
+const watched = async (metresOff: number, { watchers = 2, stands = 2, isSparing = false, many = 2 } = {}) => {
   clock = AT_NOON;
   const [ann, ben] = [player("ann"), player("ben")];
+  ann.company.setWatchers(watchers);
+  ann.company.setSparing(isSparing);
   let [furthest, fastest] = [0, 0];
   let before: { x: number; z: number } | undefined;
   const LATE = 0.12;
-  for (let i = 0; i < 60 * 12; i++) {
+  for (let i = 0; i < 60 * (10 + stands); i++) {
     clock += DT;
     const into = i * DT;
     const wish = into < 10 ? { x: Math.sin(into * 0.9), z: Math.cos(into * 0.9), runs: into > 5 } : undefined;
     const from = ann.company.ownSpot();
-    if (from && i % 600 === 1) ann.company.learn([{ who: "ben", page: "ben", at: clock, x: from.x + metresOff, z: from.z, vx: 0, vz: 0, heading: 0, left: 0 }]);
+    if (from && i % 600 === 1) ann.company.learn(Array.from({ length: many - 1 }, (_, one) => ({ who: one ? `ben-${one}` : "ben", page: "ben", at: clock, x: from.x + metresOff, z: from.z, vx: 0, vz: 0, heading: 0, left: 0 })));
     ann.company.next({ town, time: clock, seconds: DT, wish });
     await settle();
     const heard = ann.said.findLast(({ at }) => at < clock - LATE);
@@ -58,12 +60,27 @@ test("somebody close by is seen to walk where they walk, softly and close behind
   assert.ok(told < 12 * 5, `told ${told} times`);
   assert.ok(endsOff < 0.4, "they stopped somewhere else");
 });
-test("somebody far away is heard of less often, still walks softly, and stops in the right place", async () => {
-  const [near, far] = [await watched(5), await watched(90)];
+test("whoever is only seen by onlookers is heard of less often, and still walks softly", async () => {
+  const [near, far] = [await watched(5), await watched(90, { watchers: 3 })];
   assert.ok(far.told < near.told * 0.7, `told ${far.told} times, and ${near.told} close by`);
   assert.ok(far.furthest < 3.5, `${far.furthest.toFixed(2)} m off`);
   assert.ok(far.fastest < 9, `${far.fastest.toFixed(1)} m/s`);
   assert.ok(far.endsOff < 0.4, "they stopped somewhere else");
+});
+test("with nobody near to see it hardly anything is told, but in the end where they are", async () => {
+  const { told, endsOff } = await watched(90, { stands: 10 });
+  assert.ok(told <= 4, `told ${told} times`);
+  assert.ok(endsOff < 0.4, "they stopped somewhere else");
+});
+test("a town that has to be sparing hears of people every ten seconds at most", async () => {
+  const { told, endsOff } = await watched(5, { stands: 12, isSparing: true });
+  assert.ok(told <= 4, `told ${told} times`);
+  assert.ok(endsOff < 0.4, "they stopped somewhere else");
+});
+test("the more there are in one place, the less each of them tells", async () => {
+  const toldAmong = async (many: number) => (await watched(5, { many })).told * many * (many + 1);
+  const [five, twenty] = [await toldAmong(5), await toldAmong(20)];
+  assert.ok(twenty < five * 8, `${five} calls among five, ${twenty} among twenty`);
 });
 test("whoever stands about is hardly heard of, and whoever is not heard of at all is gone", async () => {
   clock = AT_NOON;
