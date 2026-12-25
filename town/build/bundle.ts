@@ -6,9 +6,9 @@ const engine = createRequire(new URL("../../render/package.json", import.meta.ur
 const { build } = engine("esbuild") as typeof import("../../render/node_modules/esbuild/lib/main.js");
 
 /** One script with the drawing engine in it, for a browser or for this machine, and with the town's own picture size. */
-export const bundled = async (entry: string, place: "browser" | "node") => {
+export const bundled = async (entry: string, place: "browser" | "node", format: "iife" | "esm" = place === "browser" ? "iife" : "esm") => {
   const { outputFiles } = await build({
-    entryPoints: [here(`../${entry}`)], bundle: true, minify: place === "browser", format: place === "browser" ? "iife" : "esm", platform: place === "browser" ? "browser" : "node", target: "es2022", write: false,
+    entryPoints: [here(`../${entry}`)], bundle: true, minify: place === "browser", format, platform: place === "browser" ? "browser" : "node", target: "es2022", write: false,
     plugins: [{
       name: "town", setup: ({ onResolve }) => {
         onResolve({ filter: /timing\.ts$/ }, () => ({ path: here("../stage/picture.ts") }));

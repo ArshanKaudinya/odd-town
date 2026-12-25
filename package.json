@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit && npm run typecheck --prefix render",
     "lint": "eslint .",
     "test": "node --test render/src/*.test.ts && vitest run",
-    "build": "tsc --noEmit && next build",
+    "town": "node town/build/live.ts",
+    "build": "npm run town && tsc --noEmit && next build",
     "start": "next start"
   },
   "dependencies": {

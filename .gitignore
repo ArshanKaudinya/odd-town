@@ -9,3 +9,4 @@ node_modules
 next-env.d.ts
 .DS_Store
 render/out
+public/town

@@ -16,7 +16,7 @@ export interface Happening {
 export type Draft = Omit<Happening, "id" | "from">;
 
 export const MOST = { cast: 4, newcomers: 2, things: 3, steps: 16, words: 14, seconds: 55, title: 32, told: 110, whispers: 3 } as const;
-const PAUSE_BETWEEN = 4;
+export const PAUSE_BETWEEN = 4;
 
 /** Ideas for the same stretch of road never overlap. One that would start too soon waits for those before it. */
 export const inLine = (ideas: readonly Happening[]): Happening[] => [...ideas].sort((a, b) => a.from - b.from || (a.id < b.id ? -1 : 1)).reduce<Happening[]>((line, idea) => {
