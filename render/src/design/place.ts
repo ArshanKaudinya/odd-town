@@ -7,7 +7,7 @@ import { boat, cactus, cloud, house, pine, tower, tree } from "./ready-made.ts";
 import type { ThingDesign, Things } from "./thing.ts";
 
 export interface SkyDesign { readonly top: string; readonly low: string; /** Multiplies the finished picture. */ readonly tint?: string }
-export interface GroundDesign { readonly color: string; readonly detail: string; readonly pattern: "slabs" | "checks" | "planks" | "tufts" | "grit" | "ripples" | "plain" }
+export interface GroundDesign { readonly color: string; readonly detail: string; readonly pattern: "slabs" | "checks" | "planks" | "tufts" | "grit" | "ripples" | "plain"; /** Metres after which the pattern starts again, for ground that goes on past one scene. */ readonly repeats?: number }
 /** Solids that drift or sway as time passes. */
 export interface Living { readonly blocks: readonly Block[]; readonly at: (t: number) => Vec3 }
 /** Something that stands or hangs in a place: its middle, and its size. */

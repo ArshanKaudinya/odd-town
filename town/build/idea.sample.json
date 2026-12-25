@@ -1,0 +1,6 @@
+{"title":"The piano lesson","told":"a dragon crash-landed a piano outside the bakery and gave Kevin a lesson","whispers":["Kevin has married a piano"],
+"newcomers":[{"id":"maestro-ember","species":"dinosaur","skin":"red","top":"purple","legs":"dark-red","hat":"top-hat","outfit":"cape","accent":"gold","height":1.3}],
+"things":[{"id":"piano","base":"custom","pieces":[{"shape":"box","color":"black","width":1.6,"height":1.1,"depth":0.7,"x":0,"y":0,"z":0},{"shape":"box","color":"white","width":1.4,"height":0.12,"depth":0.35,"x":0,"y":0.7,"z":0.5}]}],
+"cast":["kevin","odile"],
+"steps":[{"kind":"act","who":"kevin","action":"look-up","mood":"worried"},{"kind":"thing","thing":"piano","motion":"drop-in"},{"kind":"all","action":"panic","mood":"shocked"},{"kind":"arrive","who":"maestro-ember"},{"kind":"say","who":"maestro-ember","mood":"proud","text":"Good. It is in tune with the pavement."},{"kind":"say","who":"odile","mood":"angry","text":"You are standing on my rye."},{"kind":"change","who":"kevin","effect":"float","level":2},{"kind":"say","who":"kevin","mood":"delighted","text":"I am playing with my feet!"},{"kind":"all","action":"dance","mood":"delighted"}],
+"keeps":["piano"],"settles":["maestro-ember"]}
