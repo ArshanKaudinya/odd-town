@@ -1,5 +1,5 @@
 /** Turns a viewer's words into something the street can play: a question for a model, or a plain reading when no model answers. */
-import { COLOR_NAMES } from "../../render/src/colors.ts";
+import { COLOR_NAMES, type Color } from "../../render/src/colors.ts";
 import { ACTIONS, EFFECTS, HATS, MOODS, MOTIONS, OUTFITS, READY_MADE, SKIES, SPECIES, type Action, type ReadyMade, type Sky, type Species } from "../../render/src/story-spec.ts";
 import { chanceFor } from "./chance.ts";
 import { clockFace } from "./clock.ts";
@@ -67,6 +67,7 @@ const SPECIES_WORDS: Partial<Record<string, Species>> = { dragon: "dinosaur", li
 const THING_WORDS: Partial<Record<string, ReadyMade>> = { spaceship: "rocket", egg: "egg", money: "money-bag", gold: "money-bag", present: "gift", cheese: "cake", pie: "cake", flower: "flowers", light: "lamp", telly: "tv", bike: "bicycle", ship: "ship", stone: "rock", boulder: "rock", mic: "microphone", bath: "bathtub", castle: "tower", fire: "campfire", couch: "sofa" };
 const SKY_WORDS: Partial<Record<string, Sky>> = { rain: "storm", rains: "storm", raining: "storm", storm: "storm", thunder: "storm", night: "night", dark: "night", space: "space", stars: "space", moon: "space", underwater: "underwater", sea: "underwater", ocean: "underwater", flood: "underwater", sunset: "sunset" };
 const ACTION_WORDS: Partial<Record<string, Action>> = { party: "dance", sing: "dance", scared: "panic", afraid: "panic", happy: "cheer", sleep: "sleep", asleep: "sleep", fight: "refuse", argue: "refuse", applaud: "clap", fall: "fall-over", falls: "fall-over", faint: "fall-over", swims: "swim" };
+const COATS: Partial<Record<Species, Color>> = { shark: "light-blue", bird: "yellow", rabbit: "white", mouse: "grey", cat: "orange", dog: "tan", monkey: "brown", cow: "white", bear: "brown", robot: "grey", pig: "pink" };
 const stemmed = (word: string) => [word, word.replace(/s$/, ""), word.replace(/es$/, ""), word.replace(/(ing|ed)$/, ""), word.replace(/(ing|ed)$/, "e")];
 const found = <T extends string>(words: readonly string[], known: readonly T[], others: Partial<Record<string, T>>): T | undefined => {
   for (const word of words) for (const form of stemmed(word)) { if (known.includes(form as T)) return form as T; if (others[form]) return others[form]; }
@@ -95,7 +96,7 @@ export const plainReading = (wish: string, town: TownState, time: number): unkno
     title: species ? `The ${species}` : base ? `The ${base.replaceAll("-", " ")}` : "All of a sudden",
     told: species ? `a ${species} turned up and ${lead.name} was the first to meet it` : base ? `a ${base.replaceAll("-", " ")} turned up in front of ${lead.name}` : `something came over ${lead.name}`,
     whispers: species ? [`the ${species} is a relative of ${lead.name}`, `the ${species} owns the street now`] : base ? [`the ${base.replaceAll("-", " ")} belongs to ${other.name}`, `the ${base.replaceAll("-", " ")} moves at night`] : [`it runs in ${lead.name}'s family`],
-    newcomers: guest ? [{ id: guest, species, skin: color ?? "green", top: "purple", legs: "navy", hat: words.includes("king") ? "crown" : "none", height: 1.2 }] : [],
+    newcomers: guest ? [{ id: guest, species, skin: color ?? COATS[species!] ?? "green", top: "purple", legs: "navy", hat: words.includes("king") ? "crown" : "none", height: 1.2 }] : [],
     things: base ? [{ id: base, base, color: color ?? "natural" }] : [], cast: cast.map(({ id }) => id),
     steps: [
       ...(sky ? [{ kind: "sky", sky }, { kind: "all", action: "look-up", mood: "shocked" }] : []),

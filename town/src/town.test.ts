@@ -4,8 +4,12 @@ import { test } from "node:test";
 import { DAY, HOUR } from "./clock.ts";
 import { inLine, readDraft, UnplayableError, type Happening } from "./happening.ts";
 import { createHistory } from "./history.ts";
+import { ideasFrom } from "./ideas.ts";
+import { RESIDENTS } from "./residents.ts";
 import { isSafe } from "./safety.ts";
+import { scoreOf } from "./score.ts";
 import { everybodyIn, openTown, runTown, sceneAt, whereabouts } from "./town.ts";
+import { plainReading } from "./wish.ts";
 
 const PIANO = JSON.parse(readFileSync(new URL("../build/idea.sample.json", import.meta.url), "utf8"));
 const piano = (id: string, from: number): Happening => ({ ...readDraft(PIANO, ["kevin", "odile"]), id, from });
@@ -76,4 +80,20 @@ test("what is not for the street never gets a say", () => {
   for (const text of ["a bomb goes off", "b o m b", "b0mb the bakery", "call me on 9876543210", "visit cheap.com", "SEX", "ｂｏｍｂ", "бомба"]) assert.equal(isSafe(text), false, text);
   for (const text of ["a dragon opens a bakery", "it rains soup", "The Mayor’s hat gets modified", "Kevin finds a metal duck", "everybody’s nose grows 3 metres"]) assert.equal(isSafe(text), true, text);
   assert.throws(() => readDraft({ ...PIANO, steps: [...PIANO.steps, { kind: "say", who: "kevin", text: "This is shit." }] }, ["kevin", "odile"]), UnplayableError);
+});
+
+test("stored ideas are checked again, and rubbish in the store does no harm", () => {
+  const good = JSON.parse(readFileSync(new URL("../build/idea.sample.json", import.meta.url), "utf8"));
+  const from = 15 * HOUR;
+  const ideas = ideasFrom([{ id: "a", from, answer: good }, { id: "b", from: "soon", answer: good }, { id: "c", from, answer: "<script>" }, { id: "d", from: Number.NaN, answer: null }, { id: "e", from, answer: { ...good, title: "buy at www.example.com" } }]);
+  assert.deepEqual(ideas.map(({ id }) => id), ["a"]);
+});
+test("the score counts people, visits and who came back", () => {
+  const score = scoreOf([{ who: "a", day: 0, seconds: 120 }, { who: "a", day: 1, seconds: 240 }, { who: "b", day: 0, seconds: 0 }, { who: "c", day: 2, seconds: 120 }], 3, 3);
+  assert.deepEqual(score, { viewers: 3, minutesAVisit: 2, backNextDay: 0.5, ideasPer100: 100 });
+});
+test("without a model, an idea still happens or is owned up to", () => {
+  const town = openTown(), time = 15 * HOUR, ids = RESIDENTS.map(({ id }) => id);
+  for (const wish of ["a giant chicken arrives", "it rains gold on the bank", "everyone dances", "ODILE eats a cake with a ghost"]) assert.ok(readDraft(plainReading(wish, town, time), ids).script.steps.length > 3, wish);
+  assert.equal(plainReading("qwerty zxcv", town, time), undefined);
 });

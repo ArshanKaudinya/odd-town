@@ -31,7 +31,10 @@ const PASTIMES: Record<string, readonly Pastime[]> = {
 
 const NEWCOMER: readonly Pastime[] = [doing("look-up", "happy", "is getting to know the street"), doing("wave", "delighted", "is greeting everybody twice"), doing("think", "calm", "is deciding which door is theirs")];
 
-const onPavement = (chance: Chance, near: number): Spot => ({ x: Math.min(LENGTH - 1, Math.max(1, near + chance.between(-7, 7))), z: chance.between(-1.9, -0.7), inside: false });
+const STAND = workspotOf("stand");
+/** Nobody lingers in front of Dot's stand, where they would hide her. */
+const besideStand = (x: number) => (Math.abs(x - STAND.x) < 1.7 ? STAND.x + (x < STAND.x ? -1.7 : 1.7) : x);
+const onPavement = (chance: Chance, near: number): Spot => ({ x: besideStand(Math.min(LENGTH - 1, Math.max(1, near + chance.between(-7, 7)))), z: chance.between(-1.9, -0.7), inside: false });
 const hours = (hour: number) => hour * HOUR;
 
 /** From one midnight to the next. Whoever goes to bed late is still up when the day begins. */

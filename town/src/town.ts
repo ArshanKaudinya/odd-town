@@ -47,7 +47,7 @@ export interface TownState {
 }
 
 /** The street kept itself to itself until somebody could watch. */
-const FIRST_SCENE = 14 * HOUR;
+const FIRST_SCENE = 13 * HOUR;
 const NOTHING_YET: TownState = { time: 0, nextAt: FIRST_SCENE, log: [], visits: [], feelings: {}, rumours: [], relics: [], newcomers: [] };
 /** The town decides what comes next this long before it does, so that people can walk there. */
 const AHEAD = 40;
@@ -56,7 +56,7 @@ const PAUSE = [14, 34] as const;
 const NIGHT_PAUSE = [60, 240] as const;
 const RELICS_KEPT = 5;
 const RELIC_LASTS = 2 * DAY;
-const NEWCOMERS_KEPT = 5;
+export const NEWCOMERS_KEPT = 5;
 const RUMOURS_KEPT = 8;
 
 export interface Whereabouts { readonly spot: Spot; readonly pastime: Pastime; /** Seconds they have been at it. */ readonly since: number; readonly walking?: { readonly to: Spot; readonly hurried: boolean } }
