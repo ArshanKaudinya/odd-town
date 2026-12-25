@@ -150,6 +150,8 @@ const metIn = ({ step }: Cue) => (step.kind === "perform" || step.kind === "braw
 /** Seen from the side, or a little less so when there is no room. Counted from where somebody comes from. */
 const SIDES = [0, 0.4, -0.4, Math.PI, Math.PI - 0.4, Math.PI + 0.4] as const;
 const [HURRIES, THROWS_FROM, CLOUD] = [1.6, 1.9, 1.25];
+/** So near, nobody looks away from the other one to get to them. */
+const STEPS_UP = 1.2;
 
 export const block = ({ x: middle, z: depth, mark, nearIn, cues, actors, props, radiusAfter, copiesAfter, addressee }: Stage): Blocking => {
   const [back, front] = depthOf(middle, depth);
@@ -209,12 +211,14 @@ export const block = ({ x: middle, z: depth, mark, nearIn, cues, actors, props, 
     const comesFrom = here.x < there.x ? Math.PI : 0;
     const others = solid(id, other);
     const own = radius.get(id)!;
-    const spots = SIDES.map((angle) => ({ x: there.x + Math.cos(comesFrom + angle) * near, z: there.z + Math.sin(comesFrom + angle) * near }));
+    /** Or from where they are, if that is close by. */
+    const isFrom = Math.atan2(here.z - there.z, here.x - there.x) - comesFrom;
+    const spots = [isFrom, ...SIDES].map((angle) => ({ x: there.x + Math.cos(comesFrom + angle) * near, z: there.z + Math.sin(comesFrom + angle) * near }));
     const costOf = (spot: Place) => apart(here, spot) + (isGround(spot) ? 0 : 20) + others.reduce((sum, one) => sum + Math.max(0, one.radius + own - apart(one, spot)) * 6, 0) + Math.abs(spot.z - there.z);
     const to = spots.reduce((best, spot) => (costOf(spot) < costOf(best) - 1e-6 ? spot : best));
     const way = wayTo(here, to, [...others.map((one) => ({ ...one, radius: one.radius + own * 0.6 })), { ...there, radius: near * 0.92 }]);
     const far = lengthOf(way);
-    if (far > 0.08) go(id, way, from, from + GETS_THERE, far > HURRIES ? "run" : "walk", far < 0.6);
+    if (far > 0.08) go(id, way, from, from + GETS_THERE, far > HURRIES ? "run" : "walk", far < STEPS_UP);
     makeRoom(to, own, from, [id, other]);
   };
 

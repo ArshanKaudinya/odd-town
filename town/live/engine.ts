@@ -35,6 +35,8 @@ export type { Activity, Covered, PartOfDay, Pressed, Ring, Watching };
 const LEAST_GAP = 9;
 /** Metres: out from the houses in front of a door, before a sign, and off the spot where something is played. */
 const [DOORSTEP, BEFORE_SIGN, ROOM_ENOUGH] = [-1.6, 2.6, 0.6];
+/** As a scene begins, so that nobody turns once more for it. */
+const TO_THE_FRONT = 0;
 const [LISTED, PAIRS, WHISPERS, MOST_EARS] = [6, 5, 4, 3];
 /** Seconds. */
 const [LOOKED_AHEAD, LOOK_AHEAD_EVERY] = [600, 10];
@@ -166,11 +168,11 @@ export const openLive = ({ host, copy, own: ownAtFirst, onPress, walks, onWatchi
   const reach = async (target: Target): Promise<Point | undefined> => {
     goLive();
     if (!(await company.approach(target, now()))) return undefined;
-    const stood = company.ownSpot()!;
+    const stood = company.stopsAt()!;
     const road = stageFor(stood);
     const stage = onMap(road.x, road.z);
-    const isThere = Math.hypot(stood.x - stage.x, stood.z - stage.z) < ROOM_ENOUGH || (await company.approach({ to: () => stage, near: AT }, now()));
-    return isThere ? stageFor(company.ownSpot()!) : undefined;
+    const isThere = Math.hypot(stood.x - stage.x, stood.z - stage.z) < ROOM_ENOUGH || (await company.approach({ ...target, to: () => stage, near: AT }, now()));
+    return isThere ? stageFor(company.stopsAt()!) : undefined;
   };
 
   let drawnAt = 0;
@@ -211,9 +213,9 @@ export const openLive = ({ host, copy, own: ownAtFirst, onPress, walks, onWatchi
     walkTo: (to: Point) => { goLive(); void company.approach({ to: () => to, near: AT }, now()); },
     walkToDoor: (whose: string) => { goLive(); const { home } = everybodyIn(present()).find(({ id }) => id === whose)!; const door = onMap(doorOf(home).x, DOORSTEP); void company.approach({ to: () => door, near: AT }, now()); },
     /** Wherever they are, to somebody, to a place or to a sign, so that it can be done there. */
-    getReady: () => reach({ to: () => company.ownSpot(), near: 1 }),
+    getReady: () => reach({ to: () => company.ownSpot(), near: 1, faces: TO_THE_FRONT }),
     getToSomebody: (id: string) => reach({ to: () => company.spotOf(id), near: BESIDE, who: id }),
-    getToPlace: (id: PlaceId) => { const { spot } = placeCalled(id)!; return reach({ to: () => spot, near: AT }); },
+    getToPlace: (id: PlaceId) => { const { spot, faces } = placeCalled(id)!; return reach({ to: () => spot, near: AT, faces }); },
     getToSign: (choice: number) => { const post = SIGNPOSTS[choice]!; return reach({ to: () => ({ x: post.x, z: post.z + BEFORE_SIGN }), near: BESIDE }); },
     stop: company.stop,
     /** Seen at once by everybody who is there. */

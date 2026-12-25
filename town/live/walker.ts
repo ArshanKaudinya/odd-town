@@ -27,23 +27,28 @@ export const turnedTo = (from: number, to: number) => Math.atan2(Math.sin(to - f
 export const createWalker = (start: Point, facing = 0) => {
   let [x, z, heading, speed, vx, vz] = [start.x, start.z, facing, 0, 0, 0];
   let way: readonly Point[] = [];
+  /** The way they turn to while they stand. */
+  let turnsTo: number | undefined;
   let [nearest, stuckFor] = [Infinity, 0];
   const halt = () => { way = []; };
   return {
     now: () => ({ x, z, heading, vx, vz }),
     isUnderWay: () => way.length > 0,
+    /** Where they come to a stop if they are told nothing else. */
+    stopsAt: (): Point => { const on = speed ** 2 / (2 * SLOWS_DOWN); return { x: x + Math.sin(heading) * on, z: z + Math.cos(heading) * on }; },
     goal: () => way.at(-1),
     /** Along these corners, to the last of them. */
-    follow: (next: readonly Point[]) => { way = next; [nearest, stuckFor] = [Infinity, 0]; },
+    follow: (next: readonly Point[]) => { way = next; turnsTo = undefined; [nearest, stuckFor] = [Infinity, 0]; },
     halt,
-    face: (to: Point) => { if (Math.hypot(to.x - x, to.z - z) > 0.1) heading = Math.atan2(to.x - x, to.z - z); },
+    /** Turns on the spot, a little with every step. */
+    turn: (to: number) => { turnsTo = to; },
     /** Carried there by something else. */
-    put: (at: Point, faces: number) => { [x, z, heading, speed, vx, vz] = [at.x, at.z, faces, 0, 0, 0]; },
+    put: (at: Point, faces: number) => { turnsTo = undefined; [x, z, heading, speed, vx, vz] = [at.x, at.z, faces, 0, 0, 0]; },
     /** Steps aside without turning. */
     shift: (dx: number, dz: number, terrain: Pick<Terrain, "settle">) => { ({ x, z } = terrain.settle({ x: x + dx, z: z + dz })); },
     /** Goes on for so many seconds, and answers how many metres that was. */
     step: (wish: Wish | undefined, seconds: number, terrain: Pick<Terrain, "settle">, { strolls, runs }: Paces = ON_FOOT): number => {
-      if (wish) halt();
+      if (wish) { halt(); turnsTo = undefined; }
       const next = way[0];
       const ahead = next && Math.hypot(next.x - x, next.z - z);
       if (next && ahead !== undefined) {
@@ -57,8 +62,8 @@ export const createWalker = (start: Point, facing = 0) => {
       const long = Math.hypot(dx, dz);
       const isGoing = long > 0.02;
       const top = to ? Math.min(left > RUNS_FROM || speed > strolls + 0.4 ? runs : strolls, Math.sqrt(2 * SLOWS_DOWN * 0.45 * left)) : (wish?.runs ? runs : strolls) * Math.min(1, long);
-      const turn = isGoing ? turnedTo(heading, Math.atan2(dx, dz)) : 0;
-      if (isGoing) heading += clamp(turn * (1 - Math.exp(-TURNS * seconds)), -TURNS_AT_MOST * seconds, TURNS_AT_MOST * seconds);
+      const turn = isGoing ? turnedTo(heading, Math.atan2(dx, dz)) : turnsTo === undefined ? 0 : turnedTo(heading, turnsTo);
+      if (turn) heading += clamp(turn * (1 - Math.exp(-TURNS * seconds)), -TURNS_AT_MOST * seconds, TURNS_AT_MOST * seconds);
       const off = Math.abs(turn);
       const wanted = isGoing ? top * (off < SLOWS_FROM ? 1 : Math.max(SLOWEST, 1 - (off - SLOWS_FROM) / 1.2)) : 0;
       speed += clamp(wanted - speed, -SLOWS_DOWN * seconds, GETS_GOING * seconds);

@@ -45,3 +45,10 @@ test("a key takes over from a walk to somewhere", () => {
   walk(walker, 0.1, () => ({ x: -1, z: 0 }));
   assert.equal(walker.isUnderWay(), false);
 });
+test("they stop where they are expected to", () => {
+  const walker = createWalker({ x: 20, z: 3 }, Math.PI / 2);
+  walk(walker, 1.5, () => ({ x: 1, z: 0 }));
+  const { x } = walker.stopsAt();
+  walk(walker, 1);
+  assert.ok(Math.abs(walker.now().x - x) < 0.08, `${Math.abs(walker.now().x - x).toFixed(2)} m off`);
+});

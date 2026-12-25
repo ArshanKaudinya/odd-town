@@ -389,3 +389,12 @@ a new picture (`app/opengraph-image.jpg`).
 Checked with a clean install: 701 page and server tests and 195 town tests pass. A production build held 60 frames a second on an
 M2 Max with the processor slowed down six times. Played by scripts as two people and at phone size, and sent a message through the
 contact page. Deleting an account is covered by tests only, because sign-in does not run locally.
+
+Characters no longer spin before they do something. Somebody asked for a hug used to turn to the front, run to the other side of
+the person they already stood beside, and turn back, about 390 degrees in all. Two who stand together now stay where they are
+and face each other from the start (`town/src/town.ts`, `town/world/blocking.ts`, `town/world/acting.ts`). Somebody alone turns to
+the front once, by the shorter way, while the page is still telling the server (`town/live/walker.ts`, `town/world/gliding.ts`). An
+action also begins where somebody comes to a stop, and no longer half a metre before it.
+
+A new test turns a character in eight directions and measures how far it goes round (`town/live/setting-off.test.ts`). The 701 page
+and server tests and 198 town tests pass. Seen in recordings of a bow and in the logged directions of hugs in the running town.

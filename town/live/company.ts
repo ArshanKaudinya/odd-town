@@ -48,7 +48,7 @@ const LEANS = 0.045;
 interface Shown { /** Above the ground. */ height: number; heading: number; speed: number; steps: number; stoodAt: number; leans: number }
 interface Other extends Shown { row: KnownFooting; at: Point; /** From where they must be to where they are seen. */ behind: Point; /** Something was just heard of them. */ isNews: boolean; gestureAt: number }
 /** `who` is somebody they go to. */
-export interface Target { readonly to: () => Point | undefined; readonly near: number; readonly who?: string }
+export interface Target { readonly to: () => Point | undefined; readonly near: number; readonly who?: string; /** Which way they turn once they are there. */ readonly faces?: number }
 interface Errand extends Target { readonly over: (isThere: boolean) => void; at?: Point; lookedAt: number }
 const still = (heading: number, time: number): Shown => ({ height: 0, heading, speed: 0, steps: 0, stoodAt: time, leans: 0 });
 const apart = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -180,7 +180,7 @@ export const createCompany = ({ page, tell, keep, onLetOff }: Means) => {
       if (away < Math.max(1, errand.near)) { isLanding = true; walker.halt(); } else if (!walker.isUnderWay()) walker.follow([to]);
       return;
     }
-    if (away < errand.near) { walker.halt(); if (errand.who) walker.face(to); met = errand.who; return end(true); }
+    if (away < errand.near) { walker.halt(); if (errand.who && away > 0.1) walker.turn(Math.atan2(to.x - at.x, to.z - at.z)); else if (errand.faces !== undefined) walker.turn(errand.faces); met = errand.who; return end(true); }
     const isLost = !errand.at || (time - errand.lookedAt > LOOKS_AGAIN && apart(errand.at, to) > HAS_MOVED);
     if (isLost) { errand.at = to; errand.lookedAt = time; walker.follow(ground.wayTo(at, to)); } else if (!walker.isUnderWay()) end(away < CLOSE_ENOUGH);
   };
@@ -336,6 +336,7 @@ export const createCompany = ({ page, tell, keep, onLetOff }: Means) => {
     gesture: (id: string, time: number) => { play(time); if (gestureCalled(id)?.leaps) practice = { ...practice, jumps: practice.jumps + 1 }; gesture = { id, nth: ++nth + Math.floor(time) * 100, at: time }; },
     /** Where one's own character is on the map, whatever they are doing. */
     ownSpot: (): Point | undefined => walker?.now(),
+    stopsAt: (): Point | undefined => walker?.stopsAt(),
     isBusy: () => isBusy,
     /** Where somebody can be walked to. */
     spotOf: (id: string): Point | undefined => {

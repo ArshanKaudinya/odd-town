@@ -13,7 +13,7 @@ import { nameFrom, type Resident } from "../src/residents.ts";
 import { moveOf } from "../src/movements.ts";
 import type { AnyMove, Move } from "../src/moves.ts";
 import { placeCalled, PLACES } from "../src/places.ts";
-import { cuesOf, GETS_THERE, type Cue, type Gait } from "../src/script.ts";
+import { cuesOf, GETS_THERE, OPENING, type Cue, type Gait } from "../src/script.ts";
 import type { Scene } from "../src/town.ts";
 import { block, fallsTo, standingAt, type Blocking, type Going, type Place, type Track } from "./blocking.ts";
 import { brawlingPose, lostIn } from "./brawling.ts";
@@ -322,6 +322,14 @@ const inTouch = (acted: readonly Acted[], into: number): readonly Acted[] => {
   });
   return now;
 };
+/** Whoever begins with something for two faces the other one until they are in the middle of it. */
+const towardsFirst = ({ blocking: { tracks }, performancesOf }: Staged, who: string, here: Place, into: number): number | undefined => {
+  const [first] = performancesOf(who);
+  const other = first?.partner === undefined ? undefined : tracks.get(first.partner);
+  if (!other || first!.playing.from > OPENING + GETS_THERE + 0.01 || into > (first!.playing.from + first!.playing.until) / 2) return undefined;
+  const there = standingAt(other, into);
+  return Math.atan2(there.x - here.x, there.z - here.z);
+};
 /** Everybody and everything in a scene. `into` is seconds since it began. */
 export const playing = (scene: Scene, residents: readonly Resident[], set: Staged, into: number, t: number, houseAt: HouseAt): Played => {
   const { cues, things, blocking: { tracks, things: spots, copies }, handling } = set;
@@ -341,7 +349,7 @@ export const playing = (scene: Scene, residents: readonly Resident[], set: Stage
     const { eyes, head, body } = glancesAt(scene, set, part, into, here, look.height, houseAt);
     const going = here.going && { ...here.going, keepsFacing: here.going.leg.keepsFacing };
     const travelling = going && { manner: going.leg.manner, gone: going.gone, far: going.far, speed: going.speed, share: going.share, seconds: going.seconds, t, size: look.height * under.size, seed: role.seed, flaps: look.species === "bird" || look.garments.some(({ kind }) => kind === "wings") };
-    const stood = placed(settledFrom(shaken(resting, part, into), track, into), here, { yaw: standingYaw(body), going, travelling });
+    const stood = placed(settledFrom(shaken(resting, part, into), track, into), here, { yaw: towardsFirst(set, id, here, into) ?? standingYaw(body), going, travelling });
     const looks = now.beat.action === "sleep" || now.beat.action === "fall-over" || part.whirls.some((from) => Math.abs(into - from) < 0.6) || (going && !going.keepsFacing && going.leg.manner !== "walk") ? stood : lookingAt(stood, eyes, head);
     const inHand = handling.heldBy(id, into);
     const { pose: moved, hand, firmly, current } = throughMoves(scene, set, id, looks, role, here, into, Boolean(inHand));

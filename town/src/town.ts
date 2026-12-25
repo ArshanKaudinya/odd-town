@@ -412,6 +412,8 @@ const LEFT_ALONE_FOR = 20;
 const atSign = (choice: number, who: string): Spot => { const [post, chance] = [SIGNPOSTS[choice]!, chanceFor("sign", choice, who)]; return onGround(post.x + chance.between(-3, 3), post.z + chance.between(1.2, 4.4)); };
 /** One person alone needs little room, and two a bit more. */
 const [ALONE, TOGETHER] = [1.5, 2.6];
+/** Metres between two who need not go anywhere to do something with each other. */
+const SIDE_BY_SIDE = 2.2;
 /** So long, they stay about where a deed left them. */
 const LINGERS_FOR = 45;
 const WAITING: Pastime = { action: "look-up", mood: "calm", told: "is waiting for their turn" };
@@ -426,13 +428,13 @@ const isPestered = (town: TownState, by: string, them: string, most: number, isM
 const isTalk = ({ form }: Scene) => form === "talk";
 const outOfDoors = (spot: Spot): Spot => (spot.inside ? onGround(spot.x, -1.4) : spot);
 /** What a scene of one or two people begins with, whoever wrote it. */
-interface Staging { readonly id: string; /** Whose person asked for it. */ readonly by: Resident; readonly cast: readonly Resident[]; readonly ground: Spot; readonly room: number; readonly place?: PlaceId; readonly deed?: string; /** When whoever asked for it can set out. */ readonly start: number; /** When it begins. */ readonly from: number }
+interface Staging { readonly id: string; /** Whose person asked for it. */ readonly by: Resident; readonly cast: readonly Resident[]; readonly ground: Spot; /** Where each of them is, if they stay there. */ readonly marks?: readonly Spot[]; readonly room: number; readonly place?: PlaceId; readonly deed?: string; /** When whoever asked for it can set out. */ readonly start: number; /** When it begins. */ readonly from: number }
 type Written = Omit<Enacted, "play"> & { readonly form: string; readonly steps: readonly Step[] };
-const stagedFor = (town: TownState, { id, by, cast, ground, room, place, deed, start, from }: Staging, { steps, things = [], title, told, whispers = [], feelings = [], leaves, form, found }: Written): TownState => {
+const stagedFor = (town: TownState, { id, by, cast, ground, marks, room, place, deed, start, from }: Staging, { steps, things = [], title, told, whispers = [], feelings = [], leaves, form, found }: Written): TownState => {
   const sketch: Sketch = { title, form, told, whispers, feelings, because: [], keeps: [], settles: [], script: { cast: cast.map((one) => one.id), newcomers: [], things, steps } };
   const scene: Scene = { ...sceneFrom(sketch, id, from, ground.x, true), z: ground.z, room, by: by.id, ...(leaves && { leaves }), ...(place && { place }), ...(deed && { deed }), ...(found && { found }) };
   const clear = interrupted(town, town.time, (one) => one.until > from && (sharesPeople(one, sketch.script) || (cast.length > 1 && isClose(one, scene))));
-  const spots = standingsAround(scene, cast.length, 0.8);
+  const spots = marks ?? standingsAround(scene, cast.length, 0.8);
   const coming = cast.flatMap((one, i): Visit[] => {
     const at = spots[i]!;
     if (one.id !== by.id) {
@@ -472,14 +474,17 @@ const together = (before: TownState, id: string, resident: Resident, other: Resi
   const { spot } = whereabouts(free, resident, start);
   const known = placeCalled(place);
   const there = isFeast ? onGround(SQUARE.x, 0) : known ? onGround(known.spot.x, known.spot.z) : outOfDoors(whereabouts(free, other, meets).spot);
-  const ground = known || isFeast ? there : { ...there, x: within(stretchAt(there.x), there.x, 2) };
+  /** Two who already stand together do it right there. */
+  const areTogether = !known && !isFeast && !spot.inside && Math.hypot(there.x - spot.x, there.z - spot.z) < SIDE_BY_SIDE;
+  const middle = areTogether ? { ...there, x: (there.x + spot.x) / 2, z: (there.z + spot.z) / 2 } : there;
+  const ground = known || isFeast ? there : { ...middle, x: within(stretchAt(middle.x), middle.x, 2) };
   const room = isFeast ? ROOM : TOGETHER;
   const town = givingWay(free, start, (scene) => isClose(scene, { ...ground, room }));
   const arrives = start + onTheWayFor(spot, ground) + 0.4;
   const inTheWay = booked(town).filter((scene) => isClose(scene, { ...ground, room }) && !scene.script.cast.includes(resident.id));
   const from = Math.max(arrives, meets, ...inTheWay.map(({ until }) => until + 0.5)) + (isFeast ? GATHERING : 0);
   if (from - town.time > PATIENCE + (isFeast ? GATHERING : 0)) return undefined;
-  const next = stagedFor(town, { id, by: resident, cast: [resident, other], ground, room, place, deed, start, from }, write());
+  const next = stagedFor(town, { id, by: resident, cast: [resident, other], ground, ...(areTogether && { marks: [spot, there] }), room, place, deed, start, from }, write());
   const scene = next.log.at(-1)!;
   return isFeast ? gathered(next, scene) : next;
 };

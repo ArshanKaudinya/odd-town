@@ -4,7 +4,7 @@ import { STANDING } from "../drawing/pose.ts";
 import { createGliding } from "./gliding.ts";
 
 const FRAME = 1 / 60;
-const at = (x: number, z = 0) => [{ key: "gus#0", id: "gus", pose: { ...STANDING, x, z } }];
+const at = (x: number, z = 0) => [{ key: "gus#0", id: "gus", led: "town" as const, pose: { ...STANDING, x, z } }];
 const drawn = (xs: readonly number[], flying: readonly string[] = []) => { const glide = createGliding(); return xs.map((x) => glide(at(x), FRAME, new Set(flying))[0]!.pose.x); };
 
 test("whoever is suddenly somewhere else is seen to go there", () => {

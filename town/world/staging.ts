@@ -18,10 +18,11 @@ import type { Held } from "./figure.ts";
 import { flourishesIn, givenOff } from "./flourishes.ts";
 import { designOf } from "./handling.ts";
 import { flowing } from "./layers.ts";
+import type { Led } from "./gliding.ts";
 import { onMap, onRoadAt } from "./map.ts";
 import { ridesOf } from "./riding.ts";
 
-export interface Somebody { /** One for every body, because a story can bring copies of somebody. */ readonly key: string; readonly id: string; readonly role: Role; readonly look: Look; /** What living things and trinkets are made from. */ readonly things: Things; readonly pose: Pose; readonly held?: Held; /** By hand, and not by the town. */ readonly isWalked?: boolean }
+export interface Somebody { /** One for every body, because a story can bring copies of somebody. */ readonly key: string; readonly id: string; readonly role: Role; readonly look: Look; /** What living things and trinkets are made from. */ readonly things: Things; readonly pose: Pose; readonly held?: Held; readonly led: Led }
 /** Somebody who is walked about by hand, in metres on the map. */
 export interface Stroller extends Stride { readonly x: number; readonly z: number; /** Of the ground under them. */ readonly y: number; /** How far above it they are. */ readonly up: number; /** Seconds since they last stood still, or since they began what they do. */ readonly since: number; readonly gesture?: Gesture }
 export interface Spoken { readonly who: string; readonly name: string; readonly text: string }
@@ -251,10 +252,10 @@ export const stage = (town: TownState, time: number, places: readonly Whoabouts[
     const last = ended.map(({ share, since, performers }) => ({ share, since, acted: performers.find(({ look }) => look.id === one.resident.id) })).find(({ acted }) => acted);
     return { one, performer: last ? { ...performer, pose: flowing(last.acted!.pose, performer.pose, last.share) } : performer, changedBack: last && !isAlike(last.acted!.look, performer.look) ? last.since : undefined };
   });
-  /** Nobody snaps into the first pose of a scene. */
+  /** Nobody snaps into the first pose of a scene. Which way they face is seen to by `createGliding`. */
   const takingUp = ({ into, played: { performers } }: (typeof played)[number]) => performers.map((performer) => {
     const place = into < TURNS_TO ? places.find(({ resident, scene }) => scene && resident.id === performer.look.id) : undefined;
-    return place ? { ...performer, pose: flowing(passerOf({ ...place, at: performer.pose, drawn: [] }).pose, performer.pose, smooth(into / TURNS_TO)) } : performer;
+    return place ? { ...performer, pose: { ...flowing(passerOf({ ...place, at: performer.pose, drawn: [] }).pose, performer.pose, smooth(into / TURNS_TO)), yaw: performer.pose.yaw } } : performer;
   });
   const flights = about.flatMap(({ resident, walking, ...one }) => {
     if (!walking?.flying) return [];
@@ -275,22 +276,22 @@ export const stage = (town: TownState, time: number, places: readonly Whoabouts[
   });
 
   const bodies = new Map<string, number>();
-  const somebody = ({ role, look, things, held }: Performer, pose: Pose, flip: 1 | -1): Somebody => {
+  const somebody = ({ role, look, things, held }: Performer, pose: Pose, flip: 1 | -1, led: Led): Somebody => {
     const nth = bodies.get(look.id) ?? 0;
     bodies.set(look.id, nth + 1);
-    return { key: `${look.id}#${nth}`, id: look.id, role, look, things, pose, ...(held && { held: { design: held.design, side: (held.side * flip) as -1 | 1, grown: held.grown } }) };
+    return { key: `${look.id}#${nth}`, id: look.id, role, look, things, pose, led, ...(held && { held: { design: held.design, side: (held.side * flip) as -1 | 1, grown: held.grown } }) };
   };
-  const grounded = (performer: Performer) => somebody(performer, onStreet(performer.pose), onMap(performer.pose.x).turned ? -1 : 1);
+  const grounded = (performer: Performer, led: Led) => somebody(performer, onStreet(performer.pose), onMap(performer.pose.x).turned ? -1 : 1, led);
   const strolling = places.flatMap(({ resident, pastime: { holds }, scene }): Somebody[] => {
     const one = strollers.get(resident.id);
     if (!one || scene) return [];
     const [performer] = passing(resident, one, { t, since: one.since, action: one.gesture?.action ?? "stand", mood: one.gesture?.mood ?? "happy", move: one.gesture?.move, says: Boolean(one.gesture?.says), holds: one.gesture?.toy ? wareCalled(one.gesture.toy).toy : holds, stride: one }).performers;
     const leapt = one.gesture?.leaps ? one.since / one.gesture.seconds : 0;
-    return [{ ...somebody(performer, { ...performer.pose, y: performer.pose.y + one.y + one.up + 4 * leapt * (1 - leapt) * (one.gesture?.leaps ?? 0) }, 1), isWalked: true }];
+    return [somebody(performer, { ...performer.pose, y: performer.pose.y + one.y + one.up + 4 * leapt * (1 - leapt) * (one.gesture?.leaps ?? 0) }, 1, "hand")];
   });
   const passersBy = new Set(passers.map(({ performer }) => performer.look.id));
   const people = stepAside([
-    ...played.flatMap((one) => takingUp(one).map(grounded)), ...passers.map(({ performer }) => grounded(performer)), ...flights.map(({ performer }) => somebody(performer, performer.pose, 1)), ...strolling,
+    ...played.flatMap((one) => takingUp(one).map((performer) => grounded(performer, "scene"))), ...passers.map(({ performer }) => grounded(performer, "town")), ...flights.map(({ performer }) => somebody(performer, performer.pose, 1, "town")), ...strolling,
   ], ({ id }) => (passersBy.has(id) ? 1 - Math.max(0, ...around.filter(({ set }) => set.blocking.tracks.has(id)).map(({ holds }) => holds)) : undefined));
 
   const relics = town.relics.filter(({ x }) => isInSight({ x })).flatMap(({ thing, x, scene }, i): Shown[] => {
