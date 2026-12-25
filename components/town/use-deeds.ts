@@ -2,28 +2,31 @@ import { useState } from "react";
 import { deedWith } from "@/lib/town-words";
 import type { LiveTown } from "@/town/live/engine";
 import { chatCalled } from "@/town/src/chats";
-import { deedCalled, type Deed } from "@/town/src/deeds";
-import { placeCalled } from "@/town/src/places";
+import { deedCalled } from "@/town/src/deeds";
 import { shortName } from "@/town/src/residents";
 import type { OwnCharacter } from "./use-own-character";
 
 /** Has one's own character do a deed. Answers whether the town took it. */
 export type Doing = (deed: string, how?: { readonly other?: string; readonly always?: boolean }) => Promise<boolean>;
-/** What the town has taken, as it was asked for. They may have to walk there first. */
-export interface Asked { readonly deed?: Deed; readonly label: string; readonly at: number; /** What they were at when asked, which may have to end first. */ readonly during?: string }
+/** What is about to happen, as it was asked for. They walk there first. */
+export interface Asked { readonly label: string; readonly at: number; /** They are there, and the town knows. */ readonly isTold: boolean; /** What they were at when asked, which may have to end first. */ readonly during?: string }
 
 interface Means { readonly town: LiveTown | null; readonly own?: { readonly id: string }; /** Whoever is meant when nobody is named. */ readonly nearest?: string; readonly character: OwnCharacter; readonly onDone: () => void }
 /** Everything the page can have one's own character do. */
 export const useDeeds = ({ town, own, nearest, character, onDone }: Means) => {
   const [asked, setAsked] = useState<Asked>();
-  const ask = async (order: Parameters<OwnCharacter["tell"]>[0], label: string, deed?: Deed) => {
+  const ask = async (order: Parameters<OwnCharacter["tell"]>[0], label: string, getThere: (town: LiveTown) => ReturnType<LiveTown["getReady"]>) => {
     if (!town || !own || character.busy) return false;
-    const during = town.portrait(own.id)?.told;
-    town.heard(deed?.place && placeCalled(deed.place)?.spot);
+    const mine = { label, at: town.now(), isTold: false };
+    const drop = () => { setAsked((now) => (now?.at === mine.at ? undefined : now)); return false; };
     onDone();
-    setAsked({ deed, label, at: town.now(), during });
-    const isTaken = await character.tell(order);
-    if (!isTaken) { setAsked(undefined); town.unheard(); }
+    setAsked(mine);
+    const from = await getThere(town);
+    if (!from) return drop();
+    town.heard();
+    setAsked({ ...mine, at: town.now(), isTold: true, during: town.portrait(own.id)?.told });
+    const isTaken = await character.tell(order, from);
+    if (!isTaken) setAsked(undefined);
     return isTaken;
   };
   const doDeed: Doing = async (id, { other: named, always } = {}) => {
@@ -31,12 +34,13 @@ export const useDeeds = ({ town, own, nearest, character, onDone }: Means) => {
     if (!town || !own || !deed) return false;
     const other = deed.needs === "somebody" ? (named ?? nearest) : undefined;
     const them = other && town.portrait(other)?.name;
-    return ask({ do: "deed", deed: id, ...(other && { other }), ...(always && { always }) }, them ? deedWith(deed, shortName(them), town.portrait(own.id)?.life.holds) : deed.label, deed);
+    return ask({ do: "deed", deed: id, ...(other && { other }), ...(always && { always }) }, them ? deedWith(deed, shortName(them), town.portrait(own.id)?.life.holds) : deed.label, (here) => (deed.place ? here.getToPlace(deed.place) : other ? here.getToSomebody(other) : here.getReady()));
   };
   return {
     asked, doDeed,
-    answer: async (other: string, yes: boolean) => ask({ do: "answer", other, yes }, yes ? "Say yes" : "Say no"),
-    say: async (other: string, chat: string) => ask({ do: "chat", other, chat }, chatCalled(chat)?.label ?? "Talk"),
+    answer: async (other: string, yes: boolean) => ask({ do: "answer", other, yes }, yes ? "Say yes" : "Say no", (here) => here.getToSomebody(other)),
+    vote: async (choice: number) => ask({ do: "vote", choice }, "Go and stand at the sign", (here) => here.getToSign(choice)),
+    say: async (other: string, chat: string) => ask({ do: "chat", other, chat }, chatCalled(chat)?.label ?? "Talk", (here) => here.getToSomebody(other)),
   };
 };
 export type Deeds = ReturnType<typeof useDeeds>;

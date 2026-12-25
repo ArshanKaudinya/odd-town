@@ -6,7 +6,7 @@ import { GATHERING } from "../../town/src/town.ts";
 import { internal } from "../_generated/api";
 import { internalMutation, type MutationCtx, type QueryCtx } from "../_generated/server";
 import { nextChapter } from "./chapters";
-import { characterOf } from "./characters";
+import { characterOf } from "./own";
 import { NOTICE, recordDone, timeNow, townAt, withDone } from "./record";
 
 /** The story waits while nobody looks at the town. */

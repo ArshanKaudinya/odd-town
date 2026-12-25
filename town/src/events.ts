@@ -26,11 +26,14 @@ export type Order =
   | { readonly do: "vote"; readonly choice: number }
   | { readonly do: "rest" };
 
+/** Along the road, and how far from the houses. */
+export interface Stood { readonly who: string; readonly x: number; readonly z: number; /** When they last walked off by hand. Whatever began before that goes on without them. */ readonly left: number }
+
 export type TownEvent = { readonly id: string; readonly at: number } & (
   | { readonly kind: "idea"; readonly idea: Happening }
   | { readonly kind: "arrival"; readonly resident: Resident }
   | { readonly kind: "departure"; readonly who: string }
-  | { readonly kind: "order"; readonly who: string; readonly order: Order }
+  | { readonly kind: "order"; readonly who: string; readonly order: Order; /** Where people were who are walked about by hand, which the town can not work out. */ readonly stood?: readonly Stood[] }
   | { readonly kind: "chapter"; readonly chapter: Chapter }
 );
 

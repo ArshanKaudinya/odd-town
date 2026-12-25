@@ -6,6 +6,7 @@ import { internalMutation, internalQuery, mutation, query } from "../_generated/
 import { currentOwner } from "../owners";
 import { allow } from "./limits";
 import { timeNow } from "./record";
+import { forgetGone } from "./walkers";
 
 /** Pages report this often. */
 const EVERY = 60;
@@ -39,6 +40,7 @@ export const count = internalMutation({
   handler: async (ctx) => {
     const watching = (await ctx.db.query("townVisits").withIndex("by_seenAt", (q) => q.gt("seenAt", timeNow() - STILL_HERE)).take(COUNTED)).length;
     for (const { _id } of await ctx.db.query("townVisits").withIndex("by_day", (q) => q.lt("day", Math.floor(timeNow() / DAY) - DAYS_KEPT)).take(FORGOTTEN_AT_ONCE)) await ctx.db.delete("townVisits", _id);
+    await forgetGone(ctx);
     const pulse = await ctx.db.query("townPulse").first();
     if (!pulse) await ctx.db.insert("townPulse", { watching });
     else if (pulse.watching !== watching) await ctx.db.patch("townPulse", pulse._id, { watching });

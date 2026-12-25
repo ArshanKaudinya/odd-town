@@ -31,6 +31,8 @@ const [HILLS, HILLS_RISE, HIGHEST_HILL] = [8, 0.6, 24];
 const [WOODS, WOODS_RISE, HIGHEST_TREE] = [13, 0.5, 6];
 /** So many metres to each side of what is looked at should be seen, too. */
 const AROUND_IT = 4;
+/** To the end of the pier. */
+const SEAWARD = 37;
 const FULL_TURN = Math.PI * 2;
 const START: Aim = { x: LENGTH / 2, y: 2.2, z: -1, yaw: 0.24, pitch: 0.2, distance: 34 };
 
@@ -132,17 +134,7 @@ export const onTheWay = (from: Aim, to: Aim, share: number, { lift }: Trip): Aim
   };
 };
 
-/** How far to one side of somebody's back it walks. */
-const BESIDE = 0.55;
-/** Further round than this it would stand among the houses. */
-const [SIDEWAYS, TOO_FAR_ROUND] = [1.25, 1.9];
-/** The yaw from behind somebody who walks that way, on the side away from the houses. Whoever comes towards the camera is seen well as it is. */
-export const behind = (heading: number): number | undefined => {
-  const [left, right] = [heading + Math.PI - BESIDE, heading + Math.PI + BESIDE].map((yaw) => Math.atan2(SIN(yaw), COS(yaw))) as [number, number];
-  const yaw = Math.abs(left) < Math.abs(right) ? left : right;
-  return Math.abs(yaw) > TOO_FAR_ROUND ? undefined : clamp(yaw, -SIDEWAYS, SIDEWAYS);
-};
-export interface Followed { readonly at: Place & { readonly y?: number }; readonly height: number; readonly isWalking: boolean; readonly isFlying: boolean }
+export interface Followed { readonly at: Place & { readonly y?: number }; readonly height: number; readonly isWalking: boolean; readonly isFlying: boolean; /** For whoever is walked by hand: how much the keys go round, from -1 to 1, clockwise. The view only turns along with that, so that straight on stays straight on. */ readonly curves?: number; /** Whoever they are with. The view goes to one side of the two, so that nobody hides the other. */ readonly beside?: Place }
 const [FOLLOWS_FROM, FOLLOWS_YAW] = [0.32, 0.5];
 const [NEAREST, ROOM_TO_WALK, ROOM_TO_FLY] = [0.55, 1.25, 1.8];
 /** Seconds. Whoever walks is seen this much behind the middle, with the way ahead in front of them. */
@@ -150,38 +142,49 @@ const LOOKS_AHEAD = 0.12;
 /** Metres a second. Whoever goes faster has been put somewhere else. */
 const FASTEST_WALK = 12;
 /** Seconds: a few steps do not count as a walk, and a hand that has just let go may come back. */
-const [SETS_OFF, SETTLES, HANDS_OFF] = [1.2, 1, 4];
-/** Radians a second, and how fast it gets there. */
-const [TURNS_AT_MOST, TURNS] = [0.6, 0.9];
-/** Stays with one person. It eases round behind them when they set off, and leaves the view alone once a hand has chosen one, until their next walk. */
+const [SETS_OFF, SETTLES, HANDS_OFF] = [0.7, 1, 2.5];
+/** Radians a second, behind somebody and along with the keys. */
+const [COMES_ROUND, CURVES] = [0.75, 1.25];
+/** Radians off the side of two people from which both are seen well. */
+const SIDEWAYS_ENOUGH = 0.45;
+/** Seconds until a turn is as quick as it gets. */
+const TURNS_SOFTLY = 0.35;
+/** Stays with one person. It eases round behind them while they walk, unless a hand has just chosen another view or they come towards it. */
 export const createFollower = () => {
-  let [share, walksFor, standsFor, untouchedFor] = [1, 0, 0, Infinity];
-  let isChosen = false;
+  let [share, walksFor, standsFor, untouchedFor, turning] = [1, 0, 0, Infinity, 0];
   let room: number | undefined;
   let before: Place | undefined;
   let going: Place = { x: 0, z: 0 };
   return {
     /** The view it starts with, seen from where the camera is now. */
     begin: (yaw: number): Pick<Aim, "yaw" | "pitch"> => {
-      [share, walksFor, standsFor, untouchedFor, isChosen, room, before, going] = [1, 0, 0, Infinity, false, undefined, undefined, { x: 0, z: 0 }];
+      [share, walksFor, standsFor, untouchedFor, turning, room, before, going] = [1, 0, 0, Infinity, 0, undefined, undefined, { x: 0, z: 0 }];
       return { yaw: clamp(Math.atan2(SIN(yaw), COS(yaw)), -FOLLOWS_YAW, FOLLOWS_YAW), pitch: FOLLOWS_FROM };
     },
     /** A hand turns the view. */
-    choose: () => { isChosen = true; untouchedFor = 0; },
+    choose: () => { untouchedFor = 0; },
     zoom: (by: number, furthest: number) => { if (room) share = clamp(share * by, Math.max(NEAREST, CLOSEST / room), furthest / room); },
-    next: ({ at: { x, y = 0, z }, height, isWalking, isFlying }: Followed, { frame, yaw, seconds, still, eagerness }: { readonly frame: Frame; readonly yaw: number; readonly seconds: number; readonly still: boolean; /** Of the camera that is given this view. It arrives late by one over this. */ readonly eagerness: number }): Partial<Aim> => {
+    next: ({ at: { x, y = 0, z }, height, isWalking, isFlying, curves, beside }: Followed, { frame, yaw, seconds, still, eagerness, isClear = () => true }: { readonly frame: Frame; readonly yaw: number; readonly seconds: number; readonly still: boolean; /** Of the camera that is given this view. It arrives late by one over this. */ readonly eagerness: number; readonly isClear?: (place: Place) => boolean }): Partial<Aim> => {
       const aim = framed({ x, z, width: 3.4, height }, { frame, yaw: 0, pitch: 0.15, closer: 1.65 * (isFlying ? ROOM_TO_FLY : isWalking ? ROOM_TO_WALK : 1) });
       room = room === undefined ? aim.distance : room * (aim.distance / room) ** (1 - Math.exp(-seconds * 2));
       const k = 1 - Math.exp(-seconds * 4);
       if (before && seconds > 0 && Math.hypot(x - before.x, z - before.z) < FASTEST_WALK * seconds) going = { x: lerp(going.x, (x - before.x) / seconds, k), z: lerp(going.z, (z - before.z) / seconds, k) };
       before = { x, z };
       [walksFor, standsFor, untouchedFor] = [isWalking ? walksFor + seconds : standsFor > SETTLES ? 0 : walksFor, isWalking ? 0 : standsFor + seconds, untouchedFor + seconds];
-      if (isWalking && walksFor < SETS_OFF && untouchedFor > HANDS_OFF) isChosen = false;
-      const to = isWalking && walksFor > SETS_OFF && !isChosen && !still ? behind(Math.atan2(going.x, going.z)) : undefined;
-      const wish = to === undefined ? 0 : (nearestTurn(to, yaw) - yaw) * TURNS;
-      const eased = smooth(clamp(walksFor - SETS_OFF));
+      const distance = room * share;
+      const seenFrom = (turn: number): Place => ({ x: x + SIN(turn) * distance, z: z + COS(turn) * distance });
+      const toTheSide = () => {
+        const line = Math.atan2(beside!.x - x, beside!.z - z);
+        const sides = [line + Math.PI / 2, line - Math.PI / 2].filter((turn) => isClear(seenFrom(turn))).map((turn) => Math.atan2(SIN(turn - yaw), COS(turn - yaw)));
+        const nearest = sides.sort((a, b) => Math.abs(a) - Math.abs(b))[0] ?? 0;
+        return Math.abs(nearest) < SIDEWAYS_ENOUGH ? 0 : clamp(nearest * 1.6, -CURVES, CURVES);
+      };
+      const wish = still || untouchedFor < HANDS_OFF ? 0 : beside && !isWalking && curves === undefined ? toTheSide() : curves !== undefined ? -curves * CURVES : isWalking && walksFor > SETS_OFF ? SIN(Math.atan2(going.x, going.z) + Math.PI - yaw) * COMES_ROUND : 0;
+      turning = lerp(turning, wish, 1 - Math.exp(-seconds / TURNS_SOFTLY));
+      const next = yaw + turning * seconds;
+      if (!isClear(seenFrom(next)) && isClear(seenFrom(yaw))) turning = 0;
       const lead = 1 / eagerness + LOOKS_AHEAD;
-      return { x: x + going.x * lead, y: aim.y + y, z: z + going.z * lead, distance: room * share, yaw: yaw + clamp(wish, -TURNS_AT_MOST, TURNS_AT_MOST) * eased * seconds };
+      return { x: x + going.x * lead, y: aim.y + y, z: z + going.z * lead, distance, yaw: yaw + turning * seconds };
     },
   };
 };
@@ -235,7 +238,7 @@ export const createCamera = () => {
     const middle = view.streets > MOST_STREETS_ON_MAP ? aim.z : all.z;
     return {
       ...aim, distance, y: clamp(aim.y, 0, 30), pitch: clamp(aim.pitch, LOWEST, HIGHEST),
-      x: clamp(aim.x, lerp(all.x, SQUARE.left - 4, room), lerp(all.x, LENGTH + 34, room)), z: clamp(aim.z, lerp(middle, streetZ(view.streets - 1) - HILLS, room), lerp(middle, 20, room)),
+      x: clamp(aim.x, lerp(all.x, SQUARE.left - 4, room), lerp(all.x, LENGTH + 34, room)), z: clamp(aim.z, lerp(middle, streetZ(view.streets - 1) - HILLS, room), lerp(middle, SEAWARD, room)),
     };
   };
   const everywhere = (change: (aim: Aim) => Aim) => { [wanted, settled, now] = [change(wanted), change(settled), change(now)]; if (journey) journey = { ...journey, from: change(journey.from) }; };

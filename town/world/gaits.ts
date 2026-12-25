@@ -14,7 +14,7 @@ export interface Carried {
   /** Turned head over heels about a point this high above the feet. */ readonly spin?: { readonly angle: number; readonly height: number };
 }
 /** Metres from one step of a foot to its next. */
-const CYCLES = { walk: 1.25, run: 2.3, sneak: 1.15 } as const;
+export const CYCLES = { walk: 1.25, run: 2.3, sneak: 1.15 } as const;
 /** Metres from one landing to the next, for dust and for sounds. */
 export const STRIDES: Partial<Record<Manner, number>> = { run: CYCLES.run / 2, hop: 0.95 };
 const TUCKED = 0.55;

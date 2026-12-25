@@ -1,6 +1,6 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
-import { doneValidator } from "./town/shapes";
+import { doneValidator, footingFields } from "./town/shapes";
 import { chargesValidator, factValidator, narratorValidator, notesValidator, optionsValidator, recordingValidator, reviewValidator, stageValidator, storyValidator, styleValidator, writingStepValidator } from "./validators";
 
 export default defineSchema({
@@ -84,6 +84,8 @@ export default defineSchema({
   townLog: defineTable({ at: v.number(), who: v.array(v.string()), title: v.optional(v.string()), told: v.string(), kind: v.union(v.literal("scene"), v.literal("idea"), v.literal("chapter"), v.literal("note")), scene: v.optional(v.string()) }).index("by_at", ["at"]).index("by_scene", ["scene"]),
   townLogPeople: defineTable({ who: v.string(), at: v.number(), logId: v.id("townLog") }).index("by_who_and_at", ["who", "at"]).index("by_logId", ["logId"]),
   townVisits: defineTable({ owner: v.string(), day: v.number(), seconds: v.number(), seenAt: v.number() }).index("by_owner_and_day", ["owner", "day"]).index("by_seenAt", ["seenAt"]).index("by_day", ["day"]),
+  /** Everybody who is walked about by hand just now, and which page does it. Rows go once a page has not been heard of for a while. */
+  townWalkers: defineTable({ resident: v.string(), ...footingFields, at: v.number(), page: v.string() }).index("by_resident", ["resident"]).index("by_at", ["at"]),
   townPulse: defineTable({ watching: v.number(), takenDown: v.optional(v.number()) }),
 
   /** Dollars the models have cost since the beginning. See `spending.ts`. */

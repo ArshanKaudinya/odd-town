@@ -44,7 +44,7 @@ export const TOWN: readonly Written[] = [
   },
   {
     id: "one-town", question: "Does everybody see the same town?", presses: [read("person-or-town"), read("play-with-a-friend")],
-    answer: "Yes. There is one town, and a pie thrown in it is seen landing everywhere. Only where the camera stands is up to you.",
+    answer: "Yes. There is one town, and everybody in it sees the others walk, wave and throw pies as it happens. Only where the camera stands is up to you.",
     asks: ["do others see me", "can other people see what i do", "is it the same for everybody", "same town", "different servers", "is this live", "is it live or a video", "does everyone see this", "is it a recording", "shared world", "can my friend see me"],
   },
   {

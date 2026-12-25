@@ -20,7 +20,7 @@ import { block, fallsTo, standingAt, type Blocking, type Going, type Place, type
 import { brawlingPose, lostIn } from "./brawling.ts";
 import { handOf, touching, weightAt, type Side } from "./contacts.ts";
 import { physiqueOf, type Held } from "./figure.ts";
-import { carriedBy, DROP_LANDS, tumbled, type Travelling } from "./gaits.ts";
+import { carriedBy, CYCLES, DROP_LANDS, tumbled, type Travelling } from "./gaits.ts";
 import { holding } from "./grips.ts";
 import { designOf, flownTo, handlingOf, isJuggling, isSoft, juggled, sharedOut, toolFor, type Handling, type InHand } from "./handling.ts";
 import { flowing, habitAt, laidOver, landed, lookingAt, nodded, pullingUp, startled, whirling, WINDS_UP, windingUp, type Glance, standingYaw } from "./layers.ts";
@@ -459,10 +459,26 @@ export const chatting = (who: string, other: string, at: Point, t: number, weigh
   return { weight, at, doing: (ahead) => { const time = t + ahead + noise(pair) * 9; const turn = Math.floor(time / TURN_SECONDS); return { beat: beatAt(turn), since: time - turn * TURN_SECONDS, last: { beat: beatAt(turn - 1), since: time - (turn - 1) * TURN_SECONDS } }; } };
 };
 
-export interface About { readonly t: number; readonly action: Action; readonly mood: Mood; readonly since: number; readonly holds?: string | Thing; /** Done over and over instead of `action`. */ readonly move?: AnyMove; /** Which way they look while they are at it. */ readonly faces?: number; readonly says?: boolean; /** The last one goes before the others. */ readonly drawn?: readonly Drawn[]; readonly walking?: { readonly heading: number; readonly gone: number; readonly far: number; readonly speed: number; readonly share: number; readonly seconds: number } }
+export interface About { readonly t: number; readonly action: Action; readonly mood: Mood; readonly since: number; readonly holds?: string | Thing; /** Done over and over instead of `action`. */ readonly move?: AnyMove; /** Which way they look while they are at it. */ readonly faces?: number; readonly says?: boolean; /** The last one goes before the others. */ readonly drawn?: readonly Drawn[]; readonly walking?: { readonly heading: number; readonly gone: number; readonly far: number; readonly speed: number; readonly share: number; readonly seconds: number }; /** Walked about by hand, so nobody knows where to. */ readonly stride?: Stride }
+export interface Stride { readonly heading: number; /** Metres a second. */ readonly speed: number; /** Pairs of steps so far, long ones or short ones. */ readonly steps: number; /** Into a curve, in radians. */ readonly leans: number }
+/** Metres a second from which steps turn into running, and at which they have. */
+const [HURRIES, RUNS] = [1.7, 2.9];
+const runningAt = (speed: number) => smooth((speed - HURRIES) / (RUNS - HURRIES));
+/** Metres that one pair of steps covers. */
+export const pairOfSteps = (speed: number, size: number) => lerp(CYCLES.walk, CYCLES.run, runningAt(speed)) * size;
+/** Carried by their feet, by as much as they are under way. */
+const striding = (pose: Pose, { speed, steps, leans }: Stride, size: number): Pose => {
+  const under = smooth(speed / 1.1);
+  if (!under) return pose;
+  const at = (manner: "walk" | "run"): Pose => {
+    const { pose: carried, face } = carriedBy({ manner, gone: steps * CYCLES[manner] * size, far: 1, speed, share: 0.5, seconds: 1, t: 0, size, seed: 0, flaps: false });
+    return { ...pose, ...carried, roll: (carried.roll ?? 0) + leans, y: pose.y + (carried.y ?? 0), expression: { ...pose.expression, ...face } };
+  };
+  return flowing(pose, flowing(at("walk"), at("run"), runningAt(speed)), under);
+};
 const RUNS_FROM = 2.2;
 /** Somebody who is simply about: on their way, busy with their own things, or watching what goes on near them. */
-export const passing = ({ look }: Pick<Resident, "look">, spot: Place, { t, action, mood, since, holds, move: over, faces, says = false, drawn = [], walking }: About): { readonly performers: readonly [Performer] } => {
+export const passing = ({ look }: Pick<Resident, "look">, spot: Place, { t, action, mood, since, holds, move: over, faces, says = false, drawn = [], walking, stride }: About): { readonly performers: readonly [Performer] } => {
   const role = roleOf(look, plainThings);
   const { seed } = role;
   const still: Beat = { from: 0, action: "stand", mood, side: 1 };
@@ -480,15 +496,16 @@ export const passing = ({ look }: Pick<Resident, "look">, spot: Place, { t, acti
     attention = lerp(attention, 1, k);
   }
   const travelling: Travelling | undefined = walking && { manner: walking.speed > RUNS_FROM ? "run" : "walk", ...walking, t, size: look.height, seed, flaps: false };
-  const stood = placed(pose, spot, { yaw: standingYaw(glance), going: walking && { ...walking, keepsFacing: false }, travelling });
+  const stood = placed(pose, spot, { yaw: stride?.heading ?? standingYaw(glance), going: walking && { ...walking, keepsFacing: false }, travelling });
   const seen = flowing(stood, lookingAt(stood, glance, glance), walking ? 0 : attention);
   const looks: Pose = { ...seen, expression: walking ? stood.expression : seen.expression };
   const own = holds === undefined ? undefined : typeof holds === "string" ? plainThings(holds) : designOf(holds);
   const again = over && !walking && attention < 1 ? overAndOver(moveOf(over), since, seed) : undefined;
   const { firmly, ...how } = sharedOut(again?.playing.move.id ?? "", Boolean(own), false);
   const busy = again ? weightOf(again.playing, again.into) * (1 - attention) : 0;
-  const at = again ? moving(looks, role.build, again.playing, again.into, { ...how, facing: faces === undefined ? 0.3 * Math.sin(seed) : inHalves(faces), floor: groundAt(spot) }) : looks;
-  const working = flowing(looks, at, 1 - attention);
+  const at = again ? moving(looks, role.build, again.playing, again.into, { ...how, facing: stride?.heading ?? (faces === undefined ? 0.3 * Math.sin(seed) : inHalves(faces)), floor: groundAt(spot) }) : looks;
+  const worked = flowing(looks, at, 1 - attention);
+  const working = stride ? striding(worked, stride, look.height) : worked;
   const isJuggler = again && isJuggling(again.playing.move.id);
   const held = isJuggler ? undefined : own ? { design: own, side: 1 as const } : again && toolFor(again.playing.move.id, busy);
   const carried = own && !isJuggler ? holding(working, own, role.build, lerp(1, firmly, busy)) : working;

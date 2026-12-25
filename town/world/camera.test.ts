@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { HOUR } from "../src/clock.ts";
 import { lengthOf, type Step } from "../src/script.ts";
 import { runTown, openTown, scenesAt, type Scene } from "../src/town.ts";
-import { behind, createCamera, createFollower, groundSeen, holding, onTheWay, tripBetween, type Aim, type View, type Watching } from "./camera.ts";
+import { createCamera, createFollower, groundSeen, holding, onTheWay, tripBetween, type Aim, type View, type Watching } from "./camera.ts";
 import { meantBy } from "./controls.ts";
 import { createDirector } from "./directing.ts";
 import { onMap } from "./map.ts";
@@ -71,22 +71,53 @@ test("a trip starts and ends exactly where it should", () => {
   const trip = tripBetween(AIM, to);
   for (const [share, end] of [[0, AIM], [1, to]] as const) for (const key of ["x", "z", "yaw", "pitch", "distance"] as const) isClose(onTheWay(AIM, to, share, trip)[key], end[key]);
 });
-test("whoever walks away is seen from behind, and whoever comes closer from the front", () => {
-  assert.ok(Math.abs(behind(Math.PI / 2)!) > 0.5);
-  assert.equal(behind(0), undefined);
-  assert.ok(Math.abs(behind(Math.PI)!) < 0.7);
-});
-test("a view that a hand has chosen is left alone while they go on walking", () => {
+/** Everything about a view of somebody that changes while they walk. */
+const following = () => {
   const follower = createFollower();
   follower.begin(0);
-  let yaw = 0;
-  const walk = (seconds: number, from: number) => { for (let i = 0; i * FRAME < seconds; i++) yaw = follower.next({ at: { x: from + i * FRAME * 1.4, z: 0 }, height: 1.6, isWalking: true, isFlying: false }, { frame: { up: 0.3, across: 0.5 }, yaw, seconds: FRAME, still: false, eagerness: 4 }).yaw!; return from + seconds * 1.4; };
-  const at = walk(4, 0);
-  assert.ok(Math.abs(yaw) > 0.3, "it did not turn behind them");
-  follower.choose();
-  yaw = 1;
-  walk(8, at);
-  assert.equal(yaw, 1);
+  let [yaw, x, z] = [0, 0, 0];
+  return {
+    follower, yaw: () => yaw,
+    walk: (seconds: number, way: { readonly x: number; readonly z: number }, more: { readonly curves?: number; readonly isClear?: () => boolean } = {}) => Array.from({ length: Math.round(seconds / FRAME) }, () => {
+      [x, z] = [x + way.x * FRAME, z + way.z * FRAME];
+      yaw = follower.next({ at: { x, z }, height: 1.6, isWalking: true, isFlying: false, curves: more.curves }, { frame: { up: 0.3, across: 0.5 }, yaw, seconds: FRAME, still: false, eagerness: 4, isClear: more.isClear }).yaw!;
+      return yaw;
+    }),
+  };
+};
+test("the view comes round softly behind whoever walks by themselves", () => {
+  const seen = following();
+  const turns = seen.walk(8, { x: 1.4, z: 0 });
+  assert.ok(Math.abs(seen.yaw() + Math.PI / 2) < 0.2, `${seen.yaw()}`);
+  turns.slice(2).forEach((one, i) => assert.ok(Math.abs(one - 2 * turns[i + 1]! + turns[i]!) < 1e-3, "a jerk"));
+});
+test("straight on stays straight on, and only going round turns the view of whoever is on the keys", () => {
+  const seen = following();
+  seen.walk(4, { x: 3, z: 0 }, { curves: 0 });
+  assert.equal(seen.yaw(), 0);
+  seen.walk(1, { x: 2, z: -2 }, { curves: 0.7 });
+  assert.ok(seen.yaw() < -0.4 && seen.yaw() > -1.2, `${seen.yaw()}`);
+});
+test("the view does not turn into a house", () => {
+  const seen = following();
+  let isAtStart = true;
+  seen.walk(4, { x: 1.4, z: 0 }, { isClear: () => { isAtStart = !isAtStart; return isAtStart; } });
+  assert.ok(Math.abs(seen.yaw()) < 0.05, `${seen.yaw()}`);
+});
+test("with somebody else, the view goes to where neither hides the other, and not into a house", () => {
+  const follower = createFollower();
+  follower.begin(0);
+  const watch = (from: number, beside: { x: number; z: number }, isClear: (at: { z: number }) => boolean) => { let yaw = from; for (let i = 0; i < 300; i++) yaw = follower.next({ at: { x: 0, z: 0 }, height: 1.6, isWalking: false, isFlying: false, beside }, { frame: { up: 0.3, across: 0.5 }, yaw, seconds: FRAME, still: false, eagerness: 4, isClear }).yaw!; return yaw; };
+  assert.ok(Math.abs(Math.sin(watch(1.3, { x: 1.3, z: 0 }, () => true))) < 0.5);
+  assert.ok(Math.cos(watch(2.2, { x: 1.3, z: 0 }, ({ z }) => z > -2)) > 0.8, "behind the houses");
+});
+test("a view that a hand has chosen is left alone for a while", () => {
+  const seen = following();
+  seen.walk(4, { x: 1.4, z: 0 });
+  seen.follower.choose();
+  const chosen = seen.yaw();
+  seen.walk(2, { x: 1.4, z: 0 });
+  assert.ok(Math.abs(seen.yaw() - chosen) < 0.3);
 });
 test("a hand takes over from the director, and going round somebody keeps following them", () => {
   const { steering, told } = steered();
@@ -106,7 +137,7 @@ test("no view reaches past the town", () => {
     steering.goTo({ x, z }, distance);
     for (let i = 0; i < 200; i++) steering.glide(FRAME);
     const now = camera.now();
-    assert.ok(now.x > -50 && now.x < 105 && now.z > -65 && now.z < 25 && now.distance < 250, JSON.stringify(now));
+    assert.ok(now.x > -50 && now.x < 105 && now.z > -65 && now.z < 38 && now.distance < 250, JSON.stringify(now));
   }
 });
 test("two fingers either turn the view or pinch it, once that is clear", () => {

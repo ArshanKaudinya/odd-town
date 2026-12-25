@@ -5,19 +5,19 @@ import { shortName } from "@/town/src/residents";
 import { DeedPicture } from "./deed-pictures";
 import { Face } from "./Face";
 import { CoinIcon, DeedsIcon, FindsIcon, OthersIcon, TalkIcon } from "./icons";
+import { isTyping } from "./typing";
 import type { Asked, Doing } from "./use-deeds";
 import { doingLine, shortCard } from "./wording";
 
 /** Seconds. Whatever has not begun by then was dropped for something else. */
 const LONGEST_WAY = 45;
-const TYPING = "input, textarea, select, dialog, [inert]";
 
 const OfferPicture = ({ one }: { one: Offer }) => (one.kind === "deed" ? <DeedPicture deed={one.deed} /> : <TalkIcon />);
 
 /** What the character is on its way to do, until it has begun. */
 const useUnderWay = (asked: Asked | undefined, time: number, now: { readonly isBusy: boolean; readonly told?: string }) => {
   const [begun, setBegun] = useState<number>();
-  if (asked && begun !== asked.at && (time - asked.at > LONGEST_WAY || (now.isBusy && now.told !== asked.during))) setBegun(asked.at);
+  if (asked?.isTold && begun !== asked.at && (time - asked.at > LONGEST_WAY || (now.isBusy && now.told !== asked.during))) setBegun(asked.at);
   return asked && begun !== asked.at ? asked : undefined;
 };
 
@@ -44,7 +44,7 @@ export const Dock = ({ town, looks, own: { id, name }, asked, busy, problem, fou
     void onDeed(one.deed.id, { other: one.other }).then((isTaken) => { if (isTaken) setTurn(turn + 1); });
   };
   const pressed = useEffectEvent((event: KeyboardEvent) => {
-    if (event.metaKey || event.ctrlKey || event.altKey || event.repeat || (event.target instanceof Element && event.target.closest(TYPING)) || !/^[1-5]$/.test(event.key)) return;
+    if (event.metaKey || event.ctrlKey || event.altKey || event.repeat || isTyping(event) || !/^[1-5]$/.test(event.key)) return;
     choose(shown?.all[Number(event.key) - 1]);
   });
   useEffect(() => { document.addEventListener("keydown", pressed); return () => document.removeEventListener("keydown", pressed); }, []);

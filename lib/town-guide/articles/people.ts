@@ -8,7 +8,7 @@ export const PEOPLE: readonly Written[] = [
   },
   {
     id: "person-or-town", question: "Is that a real person?", presses: [read("about-somebody"), read("who-lives-here")],
-    answer: "Look them up and it says so: either they are one of the first twelve, or they belong to somebody. Those who belong to somebody are played by a person, though that person may well be asleep. Their character carries on in the meantime.",
+    answer: "A white name with a green dot over somebody means that their person is here right now and walks them. Without the dot they carry on by themselves, because their person may well be asleep. The first twelve never had one.",
     asks: ["are they real", "is this a real person", "is kevin real", "are there other players", "who is playing", "is it a bot", "are the people bots", "multiplayer", "is it online with other people", "is somebody controlling them", "am i alone here", "other players", "how many people are playing", "real people"],
   },
   {
@@ -87,8 +87,18 @@ export const PEOPLE: readonly Written[] = [
     asks: ["things to do with a friend", "do something together", "with somebody", "things for two", "games for two", "play together", "two player", "what can i do with other people", "what can i do with my wife", "do something with kevin", "date ideas", "activities for two"],
   },
   {
-    id: "play-with-a-friend", question: "Can I play with a friend?", presses: [read("choose-plot"), open("map"), read("make-friends")],
-    answer: "Yes. There is only one town, so whoever opens the page is in it already. Each of you makes a character, and then you find each other by name and street on the map. If you both still have to move in, pick plots side by side.",
+    id: "who-is-here", question: "Who is here right now?", presses: [read("play-with-a-friend"), read("person-or-town")],
+    answer: "Press the green dot at the top. The list shows everybody whose person is in town at this moment, and how far away they are. “Join” runs you over to them. In the picture they have a white name with a green dot.",
+    asks: ["who is online", "online players", "how many people are here", "list of players", "green dot", "what does the green dot mean", "find other players", "where are the other players", "is anybody here", "who else is here", "players online", "go to another player"],
+  },
+  {
+    id: "say-in-passing", question: "How do I say hello quickly?", presses: [read("how-to-talk"), read("all-keys")],
+    answer: "With the buttons above the bar, or with the key H. There are also “Follow me”, “Thank you”, “Shall we dance” and more. Everybody nearby sees it at once, and you can go on walking.",
+    asks: ["wave to somebody", "emote", "emotes", "quick chat", "wave hello", "say hello", "say follow me", "say thank you", "gesture", "how do i sit down", "how do i laugh", "quick messages", "say goodbye", "bubble buttons"],
+  },
+  {
+    id: "play-with-a-friend", question: "Can I play with a friend?", presses: [read("who-is-here"), read("say-in-passing"), read("choose-plot")],
+    answer: "Yes. There is only one town, so whoever opens the page is in it already. Press the green dot at the top, send your friend the link, and once they have made a character they stand in that list. Press “Join” beside their name, and yours runs over to them. You see each other walk, wave and dance as it happens.",
     asks: ["invite a friend", "play with my brother", "play with my sister", "find my friend", "how do i find my friend", "is my friend here", "my friend is playing too", "join my friend", "share a link", "same server", "send an invite", "play with my family", "private room", "can we play together", "meet my friend in the town"],
   },
   {

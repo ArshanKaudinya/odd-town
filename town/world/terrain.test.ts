@@ -1,0 +1,46 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { PLACES } from "../src/places.ts";
+import { LENGTH } from "../src/street.ts";
+import { onMap, stageFor, streetZ } from "./map.ts";
+import { createTerrain, type Point } from "./terrain.ts";
+
+const terrain = createTerrain(4);
+const nearestStage = (at: Point) => { const road = stageFor(at); return onMap(road.x, road.z); };
+const far = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
+const lengthOf = (from: Point, way: readonly Point[]) => way.reduce((sum, one, i) => sum + far(i ? way[i - 1]! : from, one), 0);
+
+test("somebody can stand wherever a place is used", () => {
+  for (const { id, spot } of PLACES) assert.ok(terrain.isOpen(spot), id);
+});
+test("every place can be walked to from everywhere else, in a way that never leaves open ground", () => {
+  const from = { x: LENGTH / 2, z: streetZ(2) + 2 };
+  for (const { id, spot } of PLACES) {
+    const way = terrain.wayTo(from, spot);
+    assert.ok(far(way.at(-1)!, spot) < 0.1, `${id} ends elsewhere`);
+    [from, ...way.slice(0, -1)].forEach((one, i) => { for (let k = 0; k <= 1; k += 0.1) { const at = { x: one.x + (way[i]!.x - one.x) * k, z: one.z + (way[i]!.z - one.z) * k }; assert.ok(far(terrain.settle(at), at) < 0.12, `${id} goes through something at ${at.x.toFixed(1)}, ${at.z.toFixed(1)}`); } });
+  }
+});
+test("nobody walks through houses, into the water or into the woods", () => {
+  for (const at of [{ x: 20, z: -6 }, { x: 20, z: 60 }, { x: -70, z: 0 }, { x: LENGTH + 40, z: -20 }, { x: 11, z: 7 }, { x: 20, z: streetZ(3) - 20 }]) assert.ok(!terrain.isOpen(at), `${at.x}, ${at.z}`);
+});
+test("whoever is moved out of the way stands on open ground", () => {
+  for (let x = -60; x < LENGTH + 30; x += 3.1) for (let z = -80; z < 50; z += 2.7) { const at = terrain.settle({ x, z }); assert.ok(far(terrain.settle(at), at) < 0.25, `${x}, ${z}`); }
+});
+test("the pier can be walked to its end, and the ground never jumps on the way", () => {
+  const from = { x: 40, z: 4 };
+  const way = terrain.wayTo(from, { x: 49, z: 35 });
+  assert.ok(way.at(-1)!.z > 28);
+  let [at, height] = [from as Point, terrain.heightAt(from)];
+  for (const to of way) { const steps = Math.ceil(far(at, to) / 0.2); for (let i = 1; i <= steps; i++) { const now = terrain.heightAt({ x: at.x + ((to.x - at.x) * i) / steps, z: at.z + ((to.z - at.z) * i) / steps }); assert.ok(Math.abs(now - height) < 0.2, `a step of ${(now - height).toFixed(2)} m`); height = now; } at = to; }
+});
+test("a way is found quickly, and is not much longer than it has to be", () => {
+  const [from, to] = [{ x: 30, z: 2 }, { x: 30, z: streetZ(1) + 2 }];
+  assert.ok(lengthOf(from, terrain.wayTo(from, to)) < 2 * (LENGTH / 2) + 30);
+  const quickest = Math.min(...[1, 2, 3, 4].map(() => { const at = performance.now(); createTerrain(6).wayTo({ x: -38, z: 0 }, { x: 60, z: streetZ(5) }); return performance.now() - at; }));
+  assert.ok(quickest < 250, `${quickest.toFixed(0)} ms`);
+});
+test("a scene can be played near wherever somebody walks", () => {
+  for (const at of [{ x: 20, z: 2 }, { x: 20, z: streetZ(1) + 2 }, { x: 20, z: streetZ(2) + 2 }, { x: -25, z: 0 }]) assert.ok(far(nearestStage(at), at) < 0.01, `${at.x}, ${at.z}: ${JSON.stringify(stageFor(at))}`);
+  assert.ok(terrain.isOpen(nearestStage({ x: 20, z: 17 })));
+});

@@ -28,6 +28,6 @@ export const writeScene = (occasion: Occasion, now = false): Sketch | undefined 
 };
 
 /** Raise this whenever the town would run differently from the same events, such as after a change to `town.ts` or `day.ts`. */
-const RULES = 5;
+const RULES = 6;
 /** Changes with the rules and the stories. A page that is older than the town starts itself again. */
 export const RELEASE = chanceFor(RULES, JSON.stringify(ARCS), FORMS.map(({ id }) => id).join()).roll().toString(36).slice(2, 10);

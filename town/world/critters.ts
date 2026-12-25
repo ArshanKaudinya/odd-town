@@ -548,6 +548,8 @@ export const createCritters = ({ isSmall = false }: { readonly isSmall?: boolean
   const [root, street, shop] = [new THREE.Group(), new THREE.Group(), createWorkshop()];
   const all = CRITTERS.map((critter): Passing => {
     const [stand, body] = [new THREE.Object3D(), new THREE.Object3D()];
+    /** Whoever has not turned up yet has no spot, and would be drawn in the middle of the town. */
+    stand.visible = false;
     stand.add(body);
     const model = MAKES[critter.id]!(shop, body);
     const [w, h, d] = model.size.map((metres) => metres * (isSmall ? EASIER_ON_SMALL : 1)) as [number, number, number];

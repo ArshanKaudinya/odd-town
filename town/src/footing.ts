@@ -1,0 +1,42 @@
+/** How somebody who is walked about by hand is told to everybody else: where they were at a moment, and which way they were going. In metres on the map. */
+import type { Action, Mood } from "../../render/src/story-spec.ts";
+import type { MoveName } from "./moves.ts";
+
+export interface Gesture { readonly label: string; readonly seconds: number; readonly mood: Mood; readonly action?: Action; readonly move?: MoveName; readonly says?: string; /** Metres off the ground, and without stopping. */ readonly leaps?: number }
+/** What anybody can do or say in passing. It is seen at once, and leaves nothing on the record. */
+export const GESTURES = {
+  hello: { label: "Hello", seconds: 3, mood: "delighted", action: "wave", says: "Hello!" },
+  "over-here": { label: "Over here", seconds: 3.4, mood: "delighted", action: "wave", says: "Over here!" },
+  "follow-me": { label: "Follow me", seconds: 3.4, mood: "happy", action: "present", says: "Follow me!" },
+  "wait-for-me": { label: "Wait for me", seconds: 3.4, mood: "worried", action: "wave", says: "Wait for me!" },
+  yes: { label: "Yes", seconds: 2.6, mood: "happy", action: "nod", says: "Yes!" },
+  no: { label: "No", seconds: 2.6, mood: "calm", action: "refuse", says: "No." },
+  "nice-hat": { label: "Nice outfit", seconds: 3.4, mood: "delighted", action: "clap", says: "Nice outfit!" },
+  "want-to-dance": { label: "Shall we dance", seconds: 3.4, mood: "sly", move: "bow", says: "Shall we dance?" },
+  "thank-you": { label: "Thank you", seconds: 3, mood: "happy", move: "curtsy", says: "Thank you!" },
+  sorry: { label: "Sorry", seconds: 3, mood: "sad", action: "look-down", says: "Sorry!" },
+  bye: { label: "Bye", seconds: 3, mood: "happy", action: "wave", says: "Bye for now!" },
+  dance: { label: "Dance", seconds: 8, mood: "delighted", move: "disco-point" },
+  jump: { label: "Jump", seconds: 0.62, mood: "delighted", action: "cheer", leaps: 0.85 },
+  laugh: { label: "Laugh", seconds: 4, mood: "delighted", action: "laugh" },
+  cheer: { label: "Cheer", seconds: 4, mood: "delighted", action: "cheer" },
+  backflip: { label: "Backflip", seconds: 2.4, mood: "proud", move: "backflip" },
+  sit: { label: "Sit down", seconds: 600, mood: "calm", action: "sit" },
+} as const satisfies Readonly<Record<string, Gesture>>;
+export type GestureId = keyof typeof GESTURES;
+export const GESTURE_IDS = Object.keys(GESTURES) as readonly GestureId[];
+export const gestureCalled = (id: string): Gesture | undefined => (Object.hasOwn(GESTURES, id) ? GESTURES[id as GestureId] : undefined);
+
+export interface Footing {
+  readonly x: number; readonly z: number; /** Metres a second. */ readonly vx: number; readonly vz: number; /** 0 looks to the front, a quarter turn to the right. */ readonly heading: number;
+  /** When they were last set off by hand, so that everybody knows whether they walked out of something. */ readonly left: number;
+  /** `nth` tells one from the same again. */ readonly gesture?: { readonly id: string; readonly nth: number };
+}
+/** `at` is when the town heard of it, in its own seconds. */
+export interface KnownFooting extends Footing { readonly who: string; readonly at: number; /** Which page walks them. */ readonly page: string }
+
+export const FASTEST = 6;
+/** Seconds. After that, whoever has not been heard of stands still, and later is gone. */
+export const [TRUSTED_FOR, GONE_AFTER] = [4, 90];
+/** Where they must be by now. */
+export const expectedAt = ({ x, z, vx, vz }: Pick<Footing, "x" | "z" | "vx" | "vz">, seconds: number): { readonly x: number; readonly z: number } => { const gone = Math.min(TRUSTED_FOR, Math.max(0, seconds)); return { x: x + vx * gone, z: z + vz * gone }; };

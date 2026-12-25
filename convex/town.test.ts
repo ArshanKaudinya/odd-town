@@ -13,6 +13,7 @@ import { FINALE, SAGAS } from "../town/src/sagas/index.ts";
 import { api, internal } from "./_generated/api";
 import schema from "./schema";
 import { accountFor, type Purse } from "./spending";
+import { GONE_AFTER } from "../town/src/footing.ts";
 import { READ_AT_ONCE } from "./town/record";
 import type { Making } from "./town/shapes";
 import { modelSaid } from "./writer/model.fixture";
@@ -237,6 +238,48 @@ test("one network cannot make characters without end by changing its token", asy
 /** An idea that somebody typed when that was possible. It stays in the record for good. */
 const oldIdea = (site: Site, scene: object, by = "r-1") => site.run((ctx) => ctx.db.insert("townEvents", { at: townTime(Date.now()), who: by, done: { kind: "idea", draft: JSON.stringify(scene), x: 30, by } }));
 const SCENE = { title: "Soup day", told: "a cloud of soup came by", whispers: ["it was only stew"], cast: ["gus", "nell"], newcomers: [{ id: "the-chef", species: "bear" }], things: [], steps: [{ kind: "arrive", who: "the-chef" }, { kind: "say", who: "gus", text: "That is a lot of soup.", mood: "shocked" }] };
+const STANDING = { x: 30, z: 2, vx: 0, vz: 0, heading: 0, left: 0 };
+const walk = (site: Caller, change: Partial<typeof STANDING> & { gesture?: { id: string; nth: number } } = {}, visitor = ada, page = "one") => site.mutation(api.town.walkers.walk, { visitor, page, ...STANDING, ...change });
+const walkersIn = (site: Caller) => site.query(api.town.walkers.all, {});
+test("everybody sees where a character is walked, but not whose it is, until its page is closed or not heard of any more", async () => {
+  const site = setUp();
+  const { id } = await create(site);
+  await walk(site, { vx: 3, gesture: { id: "hello", nth: 1 } });
+  const [row] = await walkersIn(site);
+  expect(row).toMatchObject({ who: id, x: 30, vx: 3, page: "one", gesture: { id: "hello", nth: 1 } });
+  expect(JSON.stringify(row)).not.toContain(ada);
+  later(1);
+  await walk(site, { x: 33 }, ada, "two");
+  expect(await walkersIn(site)).toHaveLength(1);
+  await site.mutation(api.town.walkers.leave, { visitor: ada, page: "one" });
+  expect(await walkersIn(site)).toHaveLength(1);
+  await site.mutation(api.town.walkers.leave, { visitor: ada, page: "two" });
+  expect(await walkersIn(site)).toEqual([]);
+  await walk(site);
+  later(GONE_AFTER + 1);
+  await site.mutation(internal.town.viewers.count, {});
+  expect(await walkersIn(site)).toEqual([]);
+});
+test("nobody walks somebody else, faster than anybody can, or into nowhere", async () => {
+  const site = setUp();
+  await expect(walk(site)).rejects.toThrow("Make your character first.");
+  await create(site);
+  for (const wrong of [{ vx: 40 }, { x: NaN }, { z: Infinity }, { x: 1e6 }, { gesture: { id: "toString", nth: 1 } }]) await expect(walk(site, wrong)).rejects.toThrow("Nobody can walk like that.");
+  await expect(walk(site, {}, bo)).rejects.toThrow("Make your character first.");
+  expect(await walkersIn(site)).toEqual([]);
+});
+test("what two people do together happens where both of them really are", async () => {
+  const site = setUp();
+  const [a, b] = [await create(site), await create(site, { visitor: bo, name: "Milo" })];
+  later(5);
+  await walk(site, { x: 41, z: 3 }, bo);
+  await site.mutation(api.town.characters.tell, { visitor: ada, order: { do: "deed", deed: "hug", other: b.id }, from: { x: 40, z: 3 } });
+  const scene = (await townIn(site, 4)).log.find(({ by }) => by === a.id)!;
+  expect(scene.script.cast).toEqual([a.id, b.id]);
+  expect(Math.abs(scene.x - 41)).toBeLessThan(3);
+  expect(scene.from - townTime(Date.now())).toBeLessThan(4);
+  await expect(site.mutation(api.town.characters.tell, { visitor: ada, order: { do: "rest" }, from: { x: 9e5, z: 0 } })).rejects.toThrow("Nobody can go there.");
+});
 test("a deed starts at once, and one that nobody knows or with somebody who cannot exist is refused", async () => {
   const site = setUp();
   const { id } = await create(site);

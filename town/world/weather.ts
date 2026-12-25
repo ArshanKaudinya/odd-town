@@ -27,6 +27,8 @@ const FLAKES: Record<Exclude<Weather, "clear" | "things">, Flakes> = {
   fog: { count: 90, figure: "puff", colors: ["#f2eee8", "#e6e6ea"], size: [7, 15], falls: 0, drifts: 0.6, sways: 1.6, high: 3.4, clear: 0.36 },
 };
 const HIGH = 17;
+/** Metres from the camera: closer than the first nothing covers the view, and from the second on flakes are as large as they are. */
+const OUT_OF_SIGHT = [2, 9] as const;
 const FIGURES: Record<Figure, string> = {
   disc: "inside = step(length(at), 1.);",
   streak: "inside = step(abs(at.x), .5 + at.y * .4) * step(abs(at.y), 1.); clearness *= smoothstep(1., -.2, at.y);",
@@ -56,7 +58,7 @@ void main() {
   at.y = mod(luck.z * ${n(high)} - t * ${n(falls)}, ${n(high)});
   vec2 blown = luck.xy * box + vec2(t * ${n(drifts)}, 0.) + vec2(sin(t * 1.1 + luck.z * 40.), cos(t * .8 + luck.x * 40.)) * ${n(sways)};
   at.xz = around + mod(blown - around, box) - box * .5;
-  ${figure === "puff" ? "at.y = luck.z * 2.6 + .3;" : ""}
+  ${figure === "puff" ? "at.y = luck.z * 2.6 + .3;" : figure === "streak" ? "" : `size *= smoothstep(${n(OUT_OF_SIGHT[0])}, ${n(OUT_OF_SIGHT[1])}, distance(at, cameraPosition));`}
   ${tumbles ? "vec4 seen = viewMatrix * vec4(at + over(luck.xyz - .5, t * (1.6 + luck.z * 2.6) + luck.x * 9.) * position * size, 1.);"
     : figure === "streak" ? `vec4 seen = viewMatrix * vec4(at, 1.); vec3 down = normalize(mat3(viewMatrix) * vec3(${n(-drifts / falls)}, 1., 0.)); seen.xyz += down * position.y * size + vec3(position.x * .022 * step(.001, size), 0., 0.);`
       : "vec4 seen = viewMatrix * vec4(at, 1.); seen.xy += position.xy * size * vec2(1., " + (figure === "puff" ? ".42" : "1.") + ");"}

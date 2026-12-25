@@ -1,0 +1,80 @@
+/** One's own character on foot. It gets going and slows down, and turns through a curve, whatever the keys do. */
+import { clamp } from "../../render/src/geometry.ts";
+import { FASTEST } from "../src/footing.ts";
+import type { Point, Terrain } from "../world/terrain.ts";
+import type { Wish } from "../world/world.ts";
+
+/** Metres a second. */
+const STROLLS = 3.3;
+/** Metres a second, each second. */
+const [GETS_GOING, SLOWS_DOWN] = [13, 17];
+/** Radians a second, and how eagerly the last bit is turned. */
+const [TURNS_AT_MOST, TURNS] = [8.5, 11];
+/** Whoever turns right round is nearly standing in between. */
+const [SLOWS_FROM, SLOWEST] = [1.1, 0.22];
+/** Nobody gets through anything between two pictures. */
+const STRIDE = 0.12;
+/** A corner on the way is passed this closely. */
+const [ROUNDS_CORNERS, ARRIVED] = [0.45, 0.06];
+/** Seconds without getting any nearer. */
+const GIVES_UP_AFTER = 0.8;
+/** Further than this they run. */
+const RUNS_FROM = 14;
+
+export const turnedTo = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
+
+export const createWalker = (start: Point, facing = 0) => {
+  let [x, z, heading, speed, vx, vz] = [start.x, start.z, facing, 0, 0, 0];
+  let way: readonly Point[] = [];
+  let [nearest, stuckFor] = [Infinity, 0];
+  const halt = () => { way = []; };
+  return {
+    now: () => ({ x, z, heading, vx, vz }),
+    isUnderWay: () => way.length > 0,
+    goal: () => way.at(-1),
+    /** Along these corners, to the last of them. */
+    follow: (next: readonly Point[]) => { way = next; [nearest, stuckFor] = [Infinity, 0]; },
+    halt,
+    face: (to: Point) => { if (Math.hypot(to.x - x, to.z - z) > 0.1) heading = Math.atan2(to.x - x, to.z - z); },
+    /** Carried there by something else. */
+    put: (at: Point, faces: number) => { [x, z, heading, speed, vx, vz] = [at.x, at.z, faces, 0, 0, 0]; },
+    /** Steps aside without turning. */
+    shift: (dx: number, dz: number, terrain: Pick<Terrain, "settle">) => { ({ x, z } = terrain.settle({ x: x + dx, z: z + dz })); },
+    /** Goes on for so many seconds, and answers how many metres that was. */
+    step: (wish: Wish | undefined, seconds: number, terrain: Pick<Terrain, "settle">): number => {
+      if (wish) halt();
+      const next = way[0];
+      const ahead = next && Math.hypot(next.x - x, next.z - z);
+      if (next && ahead !== undefined) {
+        stuckFor = ahead < nearest - 0.02 ? 0 : stuckFor + seconds;
+        nearest = Math.min(nearest, ahead);
+        if (ahead < (way.length > 1 ? ROUNDS_CORNERS : ARRIVED) || stuckFor > GIVES_UP_AFTER) { way = stuckFor > GIVES_UP_AFTER ? [] : way.slice(1); [nearest, stuckFor] = [Infinity, 0]; }
+      }
+      const to = way[0];
+      const left = to ? way.reduce((sum, one, i) => sum + Math.hypot(one.x - (i ? way[i - 1]!.x : x), one.z - (i ? way[i - 1]!.z : z)), 0) : 0;
+      const [dx, dz] = to ? [to.x - x, to.z - z] : [wish?.x ?? 0, wish?.z ?? 0];
+      const long = Math.hypot(dx, dz);
+      const isGoing = long > 0.02;
+      const top = to ? Math.min(left > RUNS_FROM || speed > STROLLS + 0.4 ? FASTEST * 0.95 : STROLLS, Math.sqrt(2 * SLOWS_DOWN * 0.45 * left)) : (wish?.runs ? FASTEST * 0.95 : STROLLS) * Math.min(1, long);
+      const turn = isGoing ? turnedTo(heading, Math.atan2(dx, dz)) : 0;
+      if (isGoing) heading += clamp(turn * (1 - Math.exp(-TURNS * seconds)), -TURNS_AT_MOST * seconds, TURNS_AT_MOST * seconds);
+      const off = Math.abs(turn);
+      const wanted = isGoing ? top * (off < SLOWS_FROM ? 1 : Math.max(SLOWEST, 1 - (off - SLOWS_FROM) / 1.2)) : 0;
+      speed += clamp(wanted - speed, -SLOWS_DOWN * seconds, GETS_GOING * seconds);
+      const far = speed * seconds;
+      const before = { x, z };
+      for (let gone = 0; gone < far; gone += STRIDE) {
+        const by = Math.min(STRIDE, far - gone);
+        ({ x, z } = terrain.settle({ x: x + Math.sin(heading) * by, z: z + Math.cos(heading) * by }));
+      }
+      const moved = Math.hypot(x - before.x, z - before.z);
+      /** Being let out of something they stood in is no walk. */
+      const real = moved > far ? far / moved : 1;
+      if (seconds > 0) [vx, vz] = [((x - before.x) / seconds) * real, ((z - before.z) / seconds) * real];
+      /** Whoever runs into a wall is as fast as they get along it. */
+      if (far > 0) speed = Math.min(speed, moved / seconds + GETS_GOING * seconds);
+      return moved;
+    },
+  };
+};
+export type Walker = ReturnType<typeof createWalker>;

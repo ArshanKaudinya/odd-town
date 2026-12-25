@@ -1,12 +1,13 @@
 /** Reads what is stored about the town. Every device does this for itself and trusts none of it. */
 import { ACTIONS, MOODS } from "../../render/src/story-spec.ts";
 import { deedCalled } from "./deeds.ts";
-import { HURRY, ideaEvent, inTurn, type Order, type TownEvent } from "./events.ts";
+import { HURRY, ideaEvent, inTurn, type Order, type Stood, type TownEvent } from "./events.ts";
 import { readWritten, type Happening } from "./happening.ts";
 import { readHouseChange } from "./house.ts";
 import { readLookChange } from "./look.ts";
 import { list, number, oneOf, record, shortened } from "./reading.ts";
 import { readResident, RESIDENTS } from "./residents.ts";
+import { onGround } from "./street.ts";
 import { headingFrom, LONGEST_LABEL, MOST_CHOICES, type Chapter, type Task } from "./story.ts";
 
 /** A chapter as it is stored: like an idea, its draft is kept as text, by `writtenDown`. The id is that of its event. */
@@ -18,7 +19,7 @@ export interface StoredEvent {
     | { readonly kind: "idea"; readonly draft: string; readonly x: number; readonly by?: string }
     | { readonly kind: "arrival"; readonly resident: { readonly id: string } }
     | { readonly kind: "departure"; readonly who: string }
-    | { readonly kind: "order"; readonly who: string; readonly order: { readonly do: string } }
+    | { readonly kind: "order"; readonly who: string; readonly order: { readonly do: string }; readonly stood?: readonly Stood[] }
     | { readonly kind: "chapter"; readonly chapter: StoredChapter };
 }
 
@@ -44,6 +45,7 @@ const orderFrom = (value: unknown): Order | undefined => {
     default: return undefined;
   }
 };
+const stoodFrom = (value: unknown): Stood[] => list(value).map(record).flatMap(({ who, x, z, left }) => { const at = onGround(number(x, 0), number(z, ON_THE_PAVEMENT)); return typeof who === "string" ? [{ who, x: at.x, z: at.z, left: number(left, 0) }] : []; });
 const taskFrom = (value: unknown): Task | undefined => {
   const { label, deeds, goal, done } = record(value);
   const known = list(deeds).map(String).filter(deedCalled);
@@ -68,7 +70,7 @@ export const eventsFrom = (stored: readonly StoredEvent[], already: readonly str
       case "idea": return ideaFrom(event, done, residents).map(ideaEvent);
       case "arrival": return [{ id, at, kind: "arrival", resident: readResident(done.resident) }];
       case "departure": return [{ id, at, kind: "departure", who: done.who }];
-      case "order": { const order = orderFrom(done.order); return order ? [{ id, at, kind: "order", who: done.who, order }] : []; }
+      case "order": { const order = orderFrom(done.order); return order ? [{ id, at, kind: "order", who: done.who, order, ...(done.stood && { stood: stoodFrom(done.stood) }) }] : []; }
       case "chapter": return chapterFrom(id, done.chapter, residents).map((chapter) => ({ id, at, kind: "chapter", chapter }));
     }
   }));

@@ -52,6 +52,15 @@ export type SentOrder = Infer<typeof orderValidator>;
 /** The only order with words of their own in it, which somebody has judged. */
 const signOrder = v.object({ do: v.literal("build"), change: v.object({ sign: v.string() }) });
 
+/** Where somebody was who is walked by hand, along the road. */
+export const spotValidator = v.object({ x: v.number(), z: v.number() });
+const stoodValidator = v.object({ who: v.string(), ...spotValidator.fields, left: v.number() });
+/** What is told about somebody on foot, as in `town/src/footing.ts`. */
+export const footingFields = {
+  x: v.number(), z: v.number(), vx: v.number(), vz: v.number(), heading: v.number(), left: v.number(),
+  gesture: v.optional(v.object({ id: v.string(), nth: v.number() })),
+};
+
 const mood = oneOf(MOODS);
 const reelColor = oneOf(COLOR_NAMES);
 /** Rows from earlier releases: people looked like characters of a reel, houses had two named colours, and people typed ideas and lines of their own. Nothing writes them any more, but they stay as they are, and `town/src/stored.ts` reads them. */
@@ -95,7 +104,7 @@ export const doneValidator = v.union(
   LEGACY.idea, LEGACY.ideaOfNobody,
   v.object({ kind: v.literal("arrival"), resident: v.union(residentValidator, LEGACY.resident) }),
   v.object({ kind: v.literal("departure"), who: v.string() }),
-  v.object({ kind: v.literal("order"), who: v.string(), order: v.union(orderValidator, signOrder, LEGACY.order) }),
+  v.object({ kind: v.literal("order"), who: v.string(), order: v.union(orderValidator, signOrder, LEGACY.order), stood: v.optional(v.array(stoodValidator)) }),
   v.object({ kind: v.literal("chapter"), chapter: chapterValidator }),
 );
 export type Done = Infer<typeof doneValidator>;

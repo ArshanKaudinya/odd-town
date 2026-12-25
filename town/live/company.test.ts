@@ -1,0 +1,133 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { expectedAt, GONE_AFTER, type Footing, type KnownFooting } from "../src/footing.ts";
+import { HOUR } from "../src/clock.ts";
+import type { TownEvent } from "../src/events.ts";
+import { openTown, runTown, type TownState } from "../src/town.ts";
+import { RESIDENTS } from "../src/residents.ts";
+import { onMap } from "../world/map.ts";
+import { AT, BESIDE, createCompany } from "./company.ts";
+
+const DT = 1 / 60;
+const AT_NOON = 12 * HOUR;
+const somebody = (id: string, name: string, home: string) => ({ ...RESIDENTS[1]!, id, name, home, work: home, wakes: 0, sleeps: 24, look: { ...RESIDENTS[1]!.look, id } });
+const town = runTown(openTown(), AT_NOON, [["ann", "Ann", "plot-1-0"], ["ben", "Ben", "plot-1-1"]].map(([id, name, home], i): TownEvent => ({ id: `in-${id}`, at: AT_NOON - 700 + i, kind: "arrival", resident: somebody(id!, name!, home!) })));
+interface Player { readonly company: ReturnType<typeof createCompany>; readonly said: { at: number; footing: Footing }[] }
+let clock = AT_NOON;
+const player = (own: string): Player => {
+  const said: { at: number; footing: Footing }[] = [];
+  const company = createCompany({ page: own, tell: async (footing) => { said.push({ at: clock, footing }); }, keep: () => {} });
+  company.setOwn(own);
+  company.setWatchers(2);
+  return { company, said };
+};
+const row = (who: string, { at, footing }: { at: number; footing: Footing }): KnownFooting => ({ who, page: who, at, ...footing });
+const settle = () => new Promise((done) => setImmediate(done));
+
+/** Ann walks in curves for ten seconds and stops, and Ben, who stands that many metres off, sees it. */
+const watched = async (metresOff: number) => {
+  clock = AT_NOON;
+  const [ann, ben] = [player("ann"), player("ben")];
+  let [furthest, fastest] = [0, 0];
+  let before: { x: number; z: number } | undefined;
+  const LATE = 0.12;
+  for (let i = 0; i < 60 * 12; i++) {
+    clock += DT;
+    const into = i * DT;
+    const wish = into < 10 ? { x: Math.sin(into * 0.9), z: Math.cos(into * 0.9), runs: into > 5 } : undefined;
+    const from = ann.company.ownSpot();
+    if (from && i % 600 === 1) ann.company.learn([{ who: "ben", page: "ben", at: clock, x: from.x + metresOff, z: from.z, vx: 0, vz: 0, heading: 0, left: 0 }]);
+    ann.company.next({ town, time: clock, seconds: DT, wish });
+    await settle();
+    const heard = ann.said.findLast(({ at }) => at < clock - LATE);
+    if (heard) ben.company.learn([row("ann", heard)]);
+    const seen = ben.company.next({ town, time: clock, seconds: DT }).strollers.get("ann");
+    if (!seen || into < 1) { before = seen; continue; }
+    const real = ann.company.ownSpot()!;
+    furthest = Math.max(furthest, Math.hypot(seen.x - real.x, seen.z - real.z));
+    if (before) fastest = Math.max(fastest, Math.hypot(seen.x - before.x, seen.z - before.z) / DT);
+    before = seen;
+  }
+  const real = ann.company.ownSpot()!;
+  return { furthest, fastest, told: ann.said.length, endsOff: Math.hypot(before!.x - real.x, before!.z - real.z) };
+};
+test("somebody close by is seen to walk where they walk, softly and close behind", async () => {
+  const { furthest, fastest, told, endsOff } = await watched(5);
+  assert.ok(furthest < 1.6, `${furthest.toFixed(2)} m off`);
+  assert.ok(fastest < 9, `${fastest.toFixed(1)} m/s`);
+  assert.ok(told < 12 * 5, `told ${told} times`);
+  assert.ok(endsOff < 0.4, "they stopped somewhere else");
+});
+test("somebody far away is heard of less often, still walks softly, and stops in the right place", async () => {
+  const [near, far] = [await watched(5), await watched(90)];
+  assert.ok(far.told < near.told * 0.7, `told ${far.told} times, and ${near.told} close by`);
+  assert.ok(far.furthest < 3.5, `${far.furthest.toFixed(2)} m off`);
+  assert.ok(far.fastest < 9, `${far.fastest.toFixed(1)} m/s`);
+  assert.ok(far.endsOff < 0.4, "they stopped somewhere else");
+});
+test("whoever stands about is hardly heard of, and whoever is not heard of at all is gone", async () => {
+  clock = AT_NOON;
+  const [ann, ben] = [player("ann"), player("ben")];
+  for (let i = 0; i < 60 * 60; i++) { clock += DT; ann.company.next({ town, time: clock, seconds: DT }); if (i % 60 === 0) await settle(); }
+  assert.ok(ann.said.length <= 3, `${ann.said.length}`);
+  ben.company.learn([row("ann", ann.said.at(-1)!)]);
+  assert.deepEqual(ben.company.others(clock), ["ann"]);
+  assert.deepEqual(ben.company.others(clock + GONE_AFTER * 2), []);
+});
+test("they walk up to somebody, even if that one walks on, and turn to them", async () => {
+  clock = AT_NOON;
+  const ann = player("ann");
+  const ben: KnownFooting = { who: "ben", page: "b", at: clock, x: 20, z: 3, vx: 1, vz: 0, heading: Math.PI / 2, left: 0 };
+  ann.company.learn([ben]);
+  ann.company.next({ town, time: clock, seconds: DT });
+  let answer: boolean | undefined;
+  void ann.company.approach({ to: () => ann.company.spotOf("ben"), near: BESIDE, who: "ben" }, clock).then((is) => { answer = is; });
+  for (let i = 0; i < 60 * 40 && answer === undefined; i++) {
+    clock += DT;
+    if (i % 60 === 0) ann.company.learn([{ ...ben, ...expectedAt(ben, Math.min(4, clock - ben.at)), at: clock, ...(clock - ben.at > 4 && { vx: 0 }) }]);
+    ann.company.next({ town, time: clock, seconds: DT });
+    await settle();
+  }
+  assert.equal(answer, true);
+  const [a, b] = [ann.company.ownSpot()!, ann.company.spotOf("ben")!];
+  assert.ok(Math.hypot(a.x - b.x, a.z - b.z) < BESIDE + 0.1);
+});
+test("a key calls off what they were on their way to do", async () => {
+  clock = AT_NOON;
+  const ann = player("ann");
+  ann.company.next({ town, time: clock, seconds: DT });
+  const going = ann.company.approach({ to: () => ({ x: 60, z: 3 }), near: AT }, clock);
+  ann.company.next({ town, time: clock + 0.1, seconds: 0.1 });
+  ann.company.next({ town, time: clock + 0.2, seconds: 0.1, wish: { x: 1, z: 0, runs: false } });
+  assert.equal(await going, false);
+});
+test("a scene takes along whoever is there for it, and lets go of whoever walks out", () => {
+  const ann = player("ann");
+  const [x, z] = [30, 2];
+  const begun: TownState = runTown(town, AT_NOON + 1, [{ id: "bow", at: AT_NOON + 0.5, kind: "order", who: "ann", order: { do: "deed", deed: "bow" }, stood: [{ who: "ann", x, z, left: AT_NOON + 0.5 }] }]);
+  const scene = begun.log.find(({ by }) => by === "ann")!;
+  assert.ok(scene && scene.from < AT_NOON + 2 && Math.abs(scene.x - x) < 2 && Math.abs((scene.z ?? 0) - z) < 1, JSON.stringify(scene && [scene.from - AT_NOON, scene.x, scene.z]));
+  ann.company.learn([{ who: "ann", page: "ann", at: AT_NOON, ...onMap(x, z), vx: 0, vz: 0, heading: 0, left: 0 }]);
+  const seen = (time: number, wish?: { x: number; z: number; runs: boolean }) => ann.company.next({ town: begun, time, seconds: 0.05, wish });
+  assert.ok(seen(scene.from - 0.3).strollers.has("ann"));
+  assert.ok(!seen(scene.from + 0.1).strollers.has("ann"), "the scene goes on without them");
+  assert.ok(seen(scene.from + 0.4, { x: 1, z: 0, runs: false }).strollers.has("ann"), "they can not walk out");
+  assert.equal(seen(scene.from + 0.5).scenes.some(({ id }) => id === scene.id), false);
+});
+test("two people who stand in the same place make room for each other, and then stand still", async () => {
+  clock = AT_NOON;
+  const [ann, ben] = [player("ann"), player("ben")];
+  const pages = [["ann", ann, ben], ["ben", ben, ann]] as const;
+  for (const [id, one] of pages) one.company.learn([{ who: id, page: "before", at: clock - 1, x: 20, z: 3, vx: 0, vz: 0, heading: 0, left: 0 }]);
+  for (const [, one] of pages) { one.company.next({ town, time: clock, seconds: DT }); one.company.gesture("hello", clock); }
+  for (let i = 0; i < 60 * 6; i++) {
+    clock += DT;
+    for (const [id, one, other] of pages) { one.company.next({ town, time: clock, seconds: DT }); await settle(); const heard = one.said.at(-1); if (heard) other.company.learn([row(id, heard)]); }
+  }
+  const between = () => { const [a, b] = [ann.company.ownSpot()!, ben.company.ownSpot()!]; return Math.hypot(a.x - b.x, a.z - b.z); };
+  const now = between();
+  assert.ok(now > 0.5 && now < 1.5, `${now.toFixed(2)} m apart`);
+  const told = ann.said.length;
+  for (let i = 0; i < 60 * 5; i++) { clock += DT; for (const [, one] of pages) one.company.next({ town, time: clock, seconds: DT }); await settle(); }
+  assert.ok(Math.abs(between() - now) < 0.1 && ann.said.length - told <= 1);
+});

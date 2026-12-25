@@ -9,7 +9,7 @@ export const START: readonly Written[] = [
   },
   {
     id: "first-steps", question: "How do I start?", presses: [read("how-to-walk"), read("make-character"), open("errands")],
-    answer: "Make a character first. Then walk about with the arrow keys, or press the ground. Press anybody or anything to see what you can do with it, and look at the bar at the bottom for what can be done right where you stand. Three small errands show you round, and they pay.",
+    answer: "Make a character first. Then walk about with W, A, S and D, with the arrow keys or by pressing the ground. Press anybody or anything to see what you can do with it, and look at the bar at the bottom for what can be done right where you stand. Three small errands show you round, and they pay.",
     asks: ["how to play", "how do you play", "how do i play this", "how do i begin", "start playing", "getting started", "first steps", "tutorial", "instructions", "rules", "how does it work", "i am new here", "beginner", "what do i do first", "where do i start", "guide", "manual", "help", "help me"],
   },
   {

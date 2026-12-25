@@ -13,21 +13,23 @@ import { tabStorage } from "@/lib/storage";
 import { askForPass, hasPass } from "@/lib/town-pass";
 import { useEscape } from "@/lib/use-escape";
 import { useVisitor } from "@/lib/visitor";
-import type { Moment, Pressed } from "@/town/live/engine";
+import type { LiveTown as LiveTownIs, Moment, Pressed } from "@/town/live/engine";
 import type { ErrandNow } from "@/town/src/errands";
 import { placeCalled, type PlaceId } from "@/town/src/places";
 import { RESIDENTS, shortName } from "@/town/src/residents";
 import { foundBy } from "@/town/src/secrets";
-import { doorOf, SQUARE } from "@/town/src/street";
+import { SQUARE } from "@/town/src/street";
 import { BookOfDeeds } from "./BookOfDeeds";
 import { CameraRail, SoundButton } from "./CameraRail";
 import { CardPanel } from "./CardPanel";
+import { Company } from "./Company";
 import { Chatting } from "./Chatting";
 import { ClothesPanel, HousePanel } from "./ChangingPanels";
 import { DeedsPanel } from "./DeedsPanel";
 import { DeedPicture } from "./deed-pictures";
 import { Dock } from "./Dock";
 import { NextErrands } from "./Errands";
+import { Greetings } from "./Greetings";
 import { GuideSearch } from "./GuideSearch";
 import { FindsPanel } from "./FindsPanel";
 import { GossipPanel } from "./GossipPanel";
@@ -40,6 +42,7 @@ import { Opening } from "./Opening";
 import { Ring, type Choice } from "./Ring";
 import { Tabs } from "./Pickers";
 import { QuestionCard } from "./QuestionCard";
+import { Stick } from "./Stick";
 import { StoryCard, type Vote } from "./StoryCard";
 import { StoryPanel } from "./StoryPanel";
 import { TownPanel, type TownTab } from "./TownPanel";
@@ -75,9 +78,9 @@ const [CAPTION_GAP, PANEL_GAP] = [24, 12];
 const LOOKS_AT_HOUSE = 2;
 /** They have read it by then. */
 const HINT_SHOWS = 12_000;
+/** In pixels: so much of what stands at the bottom may lie over the ground before somebody. */
+const FEET_ROOM = 70;
 const SOMEBODY = "odile";
-/** Metres out from the houses, in front of a door. */
-const DOORSTEP = -1.6;
 const JUST_WATCHING = "just-watching";
 const never = () => () => {};
 
@@ -136,9 +139,9 @@ export const LiveTown = () => {
   const showThem = () => { close(); if (mine) follow(mine.id); };
   const story = looks?.story;
   const goToSquare = () => { if (story?.phase === "playing" && story.scene) town?.attend(story.scene.id); else { town?.goLive(); town?.visit(SQUARE.x); } closeOnPhone(); };
-  const vote: Vote = { busy: character.busy, ...(mine && { onVote: (choice) => { if (choice !== story?.mine) void character.tell({ do: "vote", choice }).then((stands) => { if (stands) follow(mine.id); }); } }) };
   const talkTo = (id: string) => { setAround(undefined); setPanel({ kind: "talk", id }); town?.goLive(); town?.watch({ kind: "person", who: id }); };
   const deeds = useDeeds({ town, own: mine ?? undefined, nearest: looks?.around[0]?.id, character, onDone: () => { setAround(undefined); if (mine && !isAtFoot(panel)) follow(mine.id); } });
+  const vote: Vote = { busy: character.busy, ...(mine && { onVote: (choice) => { if (choice !== story?.mine) void deeds.vote(choice); } }) };
   const { news, dismiss: dismissNews } = useNews(town, looks?.ownLife);
   const { missed, forget: forgetMissed } = useMissed(town, looks?.time, mine?.id);
   const settled = ({ home, ...who }: Arrival & { readonly home: string }) => {
@@ -150,7 +153,9 @@ export const LiveTown = () => {
   };
   const showPerson = (id: string) => setPanel(id === mine?.id ? { kind: "you", tab: "about" } : { kind: "card", id });
   const standBy = (what: Around) => { setAround(what); setMeetings(meetings + 1); };
-  const walkTo = (to: { readonly x: number; readonly z: number }) => { setAround(undefined); if (mine) { town?.walkTo(to); town?.watch({ kind: "person", who: mine.id }); } };
+  const setOff = (send: (town: LiveTownIs) => void) => { setAround(undefined); if (!town || !mine) return; send(town); town.watch({ kind: "person", who: mine.id }); };
+  const walkTo = (to: { readonly x: number; readonly z: number }) => setOff((here) => here.walkTo(to));
+  const join = (id: string) => { closeOnPhone(); if (mine) setOff((here) => void here.getToSomebody(id)); else follow(id); };
   const goTo = (id: PlaceId) => { const { spot } = placeCalled(id)!; closeOnPhone(); if (mine) walkTo(spot); else town?.lookAtSpot(spot); standBy({ kind: "place", id }); };
   useOnPress(onPressRef, (pressed: Pressed | undefined) => {
     if (panel && !UNFINISHED.includes(panel.kind) && (isPhone() || isAtFoot(panel))) close();
@@ -195,7 +200,7 @@ export const LiveTown = () => {
       const isNarrow = width <= PHONE;
       const [above, under] = [(head.current?.offsetHeight ?? 60) + CAPTION_GAP, (foot.current?.offsetHeight ?? 90) + CAPTION_GAP];
       const [besides, below] = [board.current ? width - board.current.offsetLeft : 0, board.current && isNarrow ? height - board.current.offsetTop + PANEL_GAP : under];
-      town.cover(isNarrow ? { right: 0, bottom: below, top: above } : { right: besides, bottom: 60, top: 60 });
+      town.cover(isNarrow ? { right: 0, bottom: below, top: above } : { right: besides, bottom: Math.max(60, under - FEET_ROOM), top: 60 });
       box.style.setProperty("--cap-y", `${below}px`);
     };
     const sizes = new ResizeObserver(cover);
@@ -254,7 +259,7 @@ export const LiveTown = () => {
     const name = shortName(who?.name ?? "Somebody");
     const isOwn = what.id === own?.id;
     const [clothes, house]: readonly [Choice, Choice] = [{ key: "clothes", label: "Clothes", picture: <ShirtIcon />, onPress: () => { setAround(undefined); setPanel({ kind: "clothes" }); } }, { key: "house", label: "Paint it", picture: <HomeIcon />, onPress: () => { setAround(undefined); setPanel({ kind: "house" }); } }];
-    if (what.kind === "house") return { name: isOwn ? "Your house" : `${name}’s house`, note: who?.job ?? "", choices: [...(own && who ? [{ key: "door", label: "To the door", picture: <WalkIcon />, isMain: true, onPress: () => walkTo({ x: doorOf(who.home).x, z: DOORSTEP }) }] : []), ...(isOwn ? [house] : [{ ...about(what.id), label: "Who lives here" }])] };
+    if (what.kind === "house") return { name: isOwn ? "Your house" : `${name}’s house`, note: who?.job ?? "", choices: [...(own && who ? [{ key: "door", label: "To the door", picture: <WalkIcon />, isMain: true, onPress: () => setOff((here) => here.walkToDoor(who.home)) }] : []), ...(isOwn ? [house] : [{ ...about(what.id), label: "Who lives here" }])] };
     if (isOwn) return { name, note: doingLine(who), choices: [{ key: "all", label: "Everything", picture: <DeedsIcon />, isMain: true, onPress: () => { setAround(undefined); setPanel({ kind: "deeds" }); } }, ...(life ? onOnesOwn({ life, turn: meetings }).map(choiceOf) : []), clothes, about(what.id)] };
     const bond = life?.bonds.find(({ id }) => id === what.id);
     return { name, note: bond ? bondText(bond.kind, bond.since) : doingLine(who), choices: life ? [choiceOf({ kind: "talk", id: "talk", other: what.id, label: "Talk" }), ...dealingsWith({ life, turn: meetings, them: { id: what.id, name } }).map(choiceOf), { key: "more", label: "More", picture: <DeedsIcon />, onPress: () => { setAround(undefined); setPanel({ kind: "deeds", other: what.id }); } }, about(what.id)] : [comeIn, about(what.id)] };
@@ -265,7 +270,7 @@ export const LiveTown = () => {
   const question = questions[0];
 
   const toast = isOld ? <><span>A newer town is about to load. You will not lose anything.</span><button type="button" className="lv-btn" onClick={() => location.reload()}>Load it now</button></>
-    : arrival ? <><span><b>{shortName(arrival.name)} lives here now.</b> {arrival.isKept ? <><span className="lv-keys">Walk with the arrow keys, or press the ground.</span><span className="lv-touch">Press the ground, and off they walk.</span> Press anything you see to play with it.</> : <>This browser keeps no cookies, so it will forget you. <a href={signInLink("/live")}>Sign in</a> to keep them.</>}</span><button type="button" className="lv-ico" aria-label="Close" onClick={() => setArrival(undefined)}><CloseIcon /></button></>
+    : arrival ? <><span><b>{shortName(arrival.name)} lives here now.</b> {arrival.isKept ? <><span className="lv-keys">Walk with W A S D or the arrow keys. Shift runs, and the space bar jumps.</span><span className="lv-touch">Walk with the stick, or press the ground.</span> Press anything you see to play with it.</> : <>This browser keeps no cookies, so it will forget you. <a href={signInLink("/live")}>Sign in</a> to keep them.</>}</span><button type="button" className="lv-ico" aria-label="Close" onClick={() => setArrival(undefined)}><CloseIcon /></button></>
     : news?.kind === "find" ? <><span><b>You found it: {news.find.title}.</b> That is {news.count} in your book.</span><button type="button" className="lv-btn" onClick={() => { dismissNews(); setPanel({ kind: "finds" }); }}>Open the book</button><button type="button" className="lv-ico" aria-label="Close" onClick={dismissNews}><CloseIcon /></button></>
     : news ? <><span><b>Done: {news.errand.label}.</b> {coinsText(news.errand.pays)} for you.</span><button type="button" className="lv-ico" aria-label="Close" onClick={dismissNews}><CloseIcon /></button></>
     : missedOut ? <><span><b>Somebody would remember that.</b> Move in, and it goes into your book.</span><button type="button" className="lv-btn is-pop" onClick={() => { setMissedOut(false); make(); }}>Move in</button><button type="button" className="lv-ico" aria-label="Close" onClick={() => setMissedOut(false)}><CloseIcon /></button></>
@@ -273,7 +278,7 @@ export const LiveTown = () => {
     : undefined;
 
   return (
-    <main ref={root} onClickCapture={({ target }) => { if ((target as Element).closest("button")) town?.sound.play("press"); }} className={`lv${part === "night" ? " is-night" : ""}${isBeside ? " is-panel" : ""}${panel?.kind === "town" && panel.tab === "map" ? " is-map" : ""}${looks?.past ? " is-then" : ""}`}>
+    <main ref={root} onClickCapture={({ target, detail }) => { const button = (target as Element).closest("button"); if (!button) return; town?.sound.play("press"); /** Or else the space bar would press it again instead of jumping. */ if (detail > 0) button.blur(); }} className={`lv${part === "night" ? " is-night" : ""}${isBeside ? " is-panel" : ""}${panel?.kind === "town" && panel.tab === "map" ? " is-map" : ""}${looks?.past ? " is-then" : ""}`}>
       <h1 className="lv-hide">The live town</h1>
       <div className="lv-town" inert={isMaking || !hasEntered}>
         <div ref={stage} className="lv-stage" />
@@ -281,8 +286,9 @@ export const LiveTown = () => {
         <header ref={head} className="lv-top">
           <div className="lv-card lv-id">
             <Link href="/">{PRODUCT.name}</Link>
-            {looks && <span className="lv-when">Day {looks.day}, {looks.clock}</span>}
+            {looks && <span className="lv-when"><span>Day {looks.day}, </span>{looks.clock}</span>}
             {isIn && <button type="button" className="lv-ico" aria-label="The town: news, map, gossip and history" aria-expanded={panel?.kind === "town"} onClick={() => (panel?.kind === "town" ? close() : openTown("now"))}><MapIcon /></button>}
+            {isIn && town && looks && <Company town={town} here={looks.here} viewers={viewers} canWalk={own !== undefined} onGo={join} />}
             {isIn && <GuideSearch onDeed={own && ((id, other) => void deeds.doDeed(id, { other }))} onPlace={goTo} onOpen={openPart} found={new Set(looks?.ownLife && foundBy(looks.ownLife).map(({ id }) => id))} people={neighbours} now={looks ?? undefined} />}
           </div>
           {story && !isWelcome && <StoryCard story={story} vote={vote} isOpen={panel?.kind === "story"} onOpen={() => toggle({ kind: "story" })} onGo={goToSquare} onDeed={own && deeds.doDeed} />}
@@ -295,10 +301,11 @@ export const LiveTown = () => {
         {isIn && town && looks && <>
           <CameraRail town={town} watching={watching} sound={sound} own={own?.id} somebody={picked ?? SOMEBODY} onFullScreen={() => void (document.fullscreenElement ? document.exitFullscreen() : root.current?.requestFullscreen?.())?.catch(() => {})} />
           {ring && around && <Ring key={`${around.kind} ${around.id}`} town={town} around={around} name={ring.name} note={ring.note} problem={character.problem} busy={character.busy} choices={ring.choices} />}
+          {own && !looks.past && <Stick town={town} />}
           <footer ref={foot} className="lv-foot">
             {own && (panel?.kind === "talk"
               ? <Chatting key={panel.id} town={town} id={panel.id} deeds={deeds} busy={character.busy} problem={character.problem} onClose={close} />
-              : <><NextErrands errands={looks.errands} busy={character.busy} onHelp={help} />
+              : <><div className="lv-aside"><Greetings town={town} /><NextErrands errands={looks.errands} busy={character.busy} onHelp={help} /></div>
                 <Dock town={town} looks={looks} own={own} asked={deeds.asked} busy={character.busy} problem={isBeside || around ? undefined : character.problem} found={looks.ownLife ? foundBy(looks.ownLife).length : 0} onDeed={deeds.doDeed} onTalk={talkTo} onDeeds={() => toggle({ kind: "deeds" })} onFinds={() => toggle({ kind: "finds" })} onYou={() => toggle({ kind: "you", tab: "about" })} /></>)}
             {mine === null && <div className="lv-card lv-onlooker"><p><b>You are only watching.</b> Things happen to those who live here.</p><button type="button" className="lv-btn is-pop" onClick={make}>Make your character</button></div>}
           </footer>

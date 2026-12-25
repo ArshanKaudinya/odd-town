@@ -8,7 +8,7 @@ import { chanceFor } from "./chance.ts";
 import { chatCalled, chatted, saidBetween } from "./chats.ts";
 import { DAY, dayOf, HOUR, MINUTE } from "./clock.ts";
 import { alongTheWay, isAsleep, paceOf, routineOf, walkingSeconds, type Pastime, type Stay } from "./day.ts";
-import { HURRY, type Order, type TownEvent } from "./events.ts";
+import { HURRY, type Order, type Stood, type TownEvent } from "./events.ts";
 import { deedCalled, enactedBy, enoughForNow, type Deed, type Enacted } from "./deeds.ts";
 import { rewarded } from "./errands.ts";
 import { afterwards, bondsOf, countedDeed, forgotten, lifeOf, unsaid, type Lasting, type Life, type Lives } from "./lives.ts";
@@ -510,6 +510,17 @@ const enacted = (town: TownState, id: string, resident: Resident, start: number,
 };
 /** What they are at by themselves is dropped for whatever comes next. */
 const isOwnTurn = ({ form, script }: Scene, who: string) => form === "deed" && script.cast.length === 1 && script.cast[0] === who;
+/** So long, whoever was walked somewhere by hand is taken to stay there. Pages say it again before that. */
+const STAYS_WHERE_WALKED = 300;
+/** People who are walked by hand are where their owners have them, whatever the town had in mind for them. */
+const stoodAt = (town: TownState, stood: readonly Stood[]): TownState => stood.reduce((before, { who, x, z, left: leftAt }) => {
+  if (!before.settlers.some(({ id }) => id === who)) return before;
+  const { time } = before;
+  const free = interrupted(before, time, ({ by, from, script }) => script.cast.includes(who) && (by === undefined || from < leftAt), () => true);
+  if (free.log.some(({ from, until, script }) => from <= time && time < until && script.cast.includes(who))) return free;
+  const at: Spot = { x, z, inside: false };
+  return { ...free, visits: [...free.visits.filter((visit) => visit.who !== who || visit.leaves < time), { who, leaves: time, from: at, arrives: time, at, until: time + STAYS_WHERE_WALKED }] };
+}, town);
 /** Whoever is in the middle of a scene with others finishes it first. Anything the town had planned for them is dropped. */
 const ordered = (before: TownState, id: string, who: string, order: Order): TownState => {
   const resident = before.settlers.find((one) => one.id === who);
@@ -586,7 +597,7 @@ const heard = (town: TownState, event: TownEvent): TownState => {
     case "idea": return played(town, event.idea);
     case "arrival": return movedIn(town, event.resident);
     case "departure": return movedOut(town, event.who);
-    case "order": return ordered(town, event.id, event.who, event.order);
+    case "order": return ordered(stoodAt(town, event.stood ?? []), event.id, event.who, event.order);
     case "chapter": return nextChapter(town, event.chapter);
   }
 };

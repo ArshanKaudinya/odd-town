@@ -28,7 +28,7 @@ const rounded = (x: number, z: number, [left, right]: Pair, [back, front]: Pair,
 };
 const melted = (a: number, b: number, softness: number) => { const k = clamp(0.5 + (0.5 * (b - a)) / softness); return lerp(b, a, k) - softness * k * (1 - k); };
 /** Metres to the waterline, negative on land. */
-const coastOf = (streets: number) => {
+export const coastOf = (streets: number) => {
   const back = streetZ(streets - 1);
   return (x: number, z: number) => {
     const town = rounded(x, z, [-26, LENGTH + 28], [back - 21, 21], 16);
@@ -189,9 +189,11 @@ const lighthouse = () => {
   whenDrawn(lamp, (time) => { lamp.rotation.y = time * roundsOf(13); });
   return root.add(lamp);
 };
+/** Where it begins, how far it runs out over the water, how wide it is, and how high its planks lie. */
+export const PIER = { x: 49, metres: 8.6, planks: 17, end: 2.6, half: 1.35, endHalf: 2.8, y: -0.5 } as const;
 const pier = () => {
   const to = Carving.start();
-  const planks = 17;
+  const { planks } = PIER;
   for (let i = 0; i < planks; i++) to.crate(i % 3 ? WOOD : shade(WOOD, 1.12), [2.7 + (i % 2) * 0.12, 0.12, 0.92], [0, 0, i]);
   for (let i = 0; i <= planks; i += 4) for (const side of [-1, 1]) to.tube("#6b4430", [0.13, 0.15, 5.4], [side * 1.3, -2.1, i], { sides: 7 }).tube("#fbeed8", [0.15, 0.15, 0.16], [side * 1.3, 0.62, i], { sides: 7 });
   to.crate(WOOD, [5.6, 0.12, 3.4], [0, 0, planks + 0.9]);
@@ -200,15 +202,19 @@ const pier = () => {
   to.crate("#c08a4e", [0.8, 0.7, 0.8], [1.9, 0.4, planks + 1.6]).crate("#c08a4e", [0.6, 0.5, 0.6], [2, 1, planks + 1.6]).tube("#a8743f", [0.4, 0.4, 0.9], [-2.1, 0.5, planks + 1.4], { sides: 10 });
   return to.done();
 };
+/** Along the shore and metres from the water. */
+export const PALMS = [[-34, 7], [-13, 7.6], [6.5, 7], [9, 5.4], [40.5, 6.6], [57, 7], [60, 5.6]] as const;
+export const PARASOLS = [[13, 6, "#e8604f", "#fffaf0"], [21.5, 5, "#f4b93a", "#fffaf0"], [35.5, 6, "#4f9fae", "#fffaf0"], [-24, 5.6, "#9a6fd0", "#fffaf0"]] as const;
 /** On the sand before Main Street, so many metres from the water. */
-const onBeach = (coast: Coast, x: number, metres: number): Triple => {
+export const beachHeight = (metres: number) => (metres > 5.2 ? lerp(-1.05, LAWN - 0.16, (metres - 5.2) / 3.9) : lerp(-2.3, -1.05, (metres - 1.9) / 3.3));
+export const onBeach = (coast: Coast, x: number, metres: number): Triple => {
   let z = 12;
   while (coast(x, z) < -metres) z += 0.2;
-  return [x, metres > 5.2 ? lerp(-1.05, LAWN - 0.16, (metres - 5.2) / 3.9) : lerp(-2.3, -1.05, (metres - 1.9) / 3.3), z];
+  return [x, beachHeight(metres), z];
 };
 const seaside = (coast: Coast) => {
   const to = Carving.start();
-  for (const [x, metres, color, other] of [[13, 6, "#e8604f", "#fffaf0"], [21.5, 5, "#f4b93a", "#fffaf0"], [35.5, 6, "#4f9fae", "#fffaf0"], [-24, 5.6, "#9a6fd0", "#fffaf0"]] as const) {
+  for (const [x, metres, color, other] of PARASOLS) {
     const at = to.within(onBeach(coast, x, metres), [0.12, 0, -0.14]);
     at.tube("#fbf3e0", [0.045, 0.045, 2.2], [0, 1.1, 0], { sides: 6 });
     for (let i = 0; i < 8; i++) at.put(new THREE.ConeGeometry(1.35, 0.62, 2, 1, true, (i * Math.PI) / 4, Math.PI / 4), i % 2 ? other : color, [0, 2.1, 0]);
@@ -255,7 +261,7 @@ const woods = function* (coast: Coast, back: number, reach: Reach): Steps<THREE.
     const tree: Tree = chance.roll() < 0.2 + inHills * 0.62 ? "pine" : chance.pick(["oak", "oak", "poplar", "blossom"]);
     plant(tree, placed(px, hillAt(px, pz, back) + LAWN - 0.15, pz, size, yaw, size * chance.between(0.92, 1.18)));
   }
-  for (const [x, metres] of [[-34, 7], [-13, 7.6], [6.5, 7], [9, 5.4], [40.5, 6.6], [57, 7], [60, 5.6]] as const) { const [px, y, z] = onBeach(coast, x, metres); plant("palm", placed(px, y - 0.1, z, 0.85 + (Math.abs(x) % 3) * 0.12, x)); }
+  for (const [x, metres] of PALMS) { const [px, y, z] = onBeach(coast, x, metres); plant("palm", placed(px, y - 0.1, z, 0.85 + (Math.abs(x) % 3) * 0.12, x)); }
   const root = new THREE.Group();
   for (const { kinds, middle } of clearings.values()) { yield; root.add(clearingOf(kinds, middle, reach)); }
   root.add(manyOf(bushModel(), bushes).root);
@@ -308,7 +314,7 @@ const groundFor = function* (streets: number, isSmall: boolean): Steps<THREE.Gro
   const [light, jetty] = [lighthouse(), pier()];
   yield;
   light.position.set(HEADLAND.x, LAWN, HEADLAND.z);
-  jetty.position.set(49, -0.5, onBeach(coast, 49, 8.6)[2]);
+  jetty.position.set(PIER.x, PIER.y, onBeach(coast, PIER.x, PIER.metres)[2]);
   const small = [seaside(coast), rocks(shore)];
   yield;
   const root = asScenery(new THREE.Group().add(land, yield* woods(coast, back, isSmall ? REACH_ON_SMALL : REACH), mill, light, jetty, ...small, meadow(coast, back, isSmall ? TUFTS_ON_SMALL : TUFTS)));

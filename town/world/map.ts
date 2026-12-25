@@ -1,5 +1,5 @@
 /** Folds the one long road into a town: every further stretch lies behind the one before, and runs the other way, so that the road turns the corner without a break. */
-import { isOnSquare, isTurned, LENGTH, SQUARE, stretchAt, STRIDE, WALKABLE } from "../src/street.ts";
+import { isOnSquare, isTurned, LENGTH, onGround, SQUARE, stretchAt, STRIDE, WALKABLE } from "../src/street.ts";
 
 export const BETWEEN_STREETS = 18;
 /** How far the road goes on past the last house before it turns. */
@@ -28,6 +28,8 @@ export const onRoadAt = (x: number, z: number, streets: number): { readonly x: n
   const stretch = streetNear(z - (WALKABLE.back + WALKABLE.front) / 2, streets);
   return { x: stretch * STRIDE + streetX(stretch, Math.min(LENGTH, Math.max(0, x))), z: z - streetZ(stretch) };
 };
+/** Where a scene can be played, along the road, for somebody who stands there on the map. */
+export const stageFor = (at: { readonly x: number; readonly z: number }): { readonly x: number; readonly z: number } => { const road = onRoadAt(at.x, at.z, Infinity); const { x, z } = onGround(road.x, road.z); return { x, z }; };
 interface Way { readonly x: number; readonly y: number; readonly z: number }
 /** Where a look or a press meets the ground, unless it goes past the horizon. */
 export const groundUnder = ({ origin, direction }: { readonly origin: Way; readonly direction: Way }): { readonly x: number; readonly z: number } | undefined => {

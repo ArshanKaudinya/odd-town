@@ -346,3 +346,19 @@ test("somebody who changes their mind about the second thing still walks to the 
     }
   }
 });
+test("people who are walked by hand are where their owners have them, and whatever they walked out of is over", () => {
+  const at = 14 * HOUR;
+  const CAL: Resident = { ...BEA, id: "cal", name: "Cal", home: "plot-1-4", work: "plot-1-4" };
+  const moved: TownEvent[] = [{ id: "bea-in", at, kind: "arrival", resident: BEA }, { id: "cal-in", at: at + 1, kind: "arrival", resident: CAL }];
+  const deed = (id: string, when: number, who: string, order: { deed: string; other?: string }, stood: { who: string; x: number; left?: number }[]): TownEvent => ({ id, at: when, kind: "order", who, order: { do: "deed", ...order }, stood: stood.map((one) => ({ z: 3, left: when, ...one })) });
+  const hugged = runTown(openTown(), at + 101, [...moved, deed("hug", at + 100, "bea", { deed: "hug", other: "cal" }, [{ who: "bea", x: 20 }, { who: "cal", x: 21, left: 0 }])]);
+  const hug = hugged.log.find(({ by }) => by === "bea")!;
+  assert.ok(Math.abs(hug.x - 21) < 2.5 && hug.from < at + 102, `${hug.x}, ${hug.from - at}`);
+  const over = hug.from + 1;
+  const left = runTown(hugged, over + 0.5, [deed("bow", over, "cal", { deed: "bow" }, [{ who: "cal", x: 24 }])]);
+  assert.equal(left.log.some(({ id }) => id === hug.id), false);
+  assert.ok(Math.abs(left.log.find(({ by }) => by === "cal")!.x - 24) < 2);
+  /** Somebody else has something in mind for them while they are in the middle of it: that goes on. */
+  const stays = runTown(hugged, over + 0.5, [deed("wave", over, "bea", { deed: "bow" }, [{ who: "cal", x: 40, left: 0 }])]);
+  assert.ok(Math.abs(whereabouts(stays, CAL, over + 0.4).spot.x - 21) < 4);
+});

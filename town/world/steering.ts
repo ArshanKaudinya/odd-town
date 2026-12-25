@@ -10,7 +10,8 @@ const [CALM, WITH_SOMEBODY, WITH_A_FLIER, BY_HAND] = [2.2, 4, 7, 14];
 const KEYS = { slides: 0.8, turns: 1.7, tilts: 0.9, zooms: 3.2 } as const;
 /** How fast a held key gets going, and stops again. */
 const KEYS_EASE = 9;
-const NOTHING_HELD: Held = { across: 0, back: 0, round: 0, up: 0, closer: 0 };
+type Eased = Omit<Held, "runs">;
+const NOTHING_HELD: Eased = { across: 0, back: 0, round: 0, up: 0, closer: 0 };
 /** From where somewhere new is looked at. */
 const [LOOKS_AT, LOOKS_DOWN] = [1.6, 0.34];
 const [CLOSER_ON_TWO_PRESSES, CLOSE_ENOUGH] = [0.45, 9];
@@ -48,15 +49,13 @@ export const createSteering = (camera: Camera, { still, onWatching }: { readonly
     },
   };
   return {
-    /** Whoever is walked by hand is not circled, or straight on would soon be somewhere else. */
-    keepView: follower.choose,
     hand, watch, goTo, zoom, isFollowing, watching: () => watching,
     /** To what was pressed twice. */
     comeCloser: (place: Place) => { const { distance, yaw, pitch } = camera.now(); goTo(place, Math.max(Math.min(distance, CLOSE_ENOUGH), distance * CLOSER_ON_TWO_PRESSES), Math.min(pitch, 0.5), yaw); },
     /** Moves the view for the next picture. */
     byKeys: (held: Held, seconds: number) => {
       const k = 1 - Math.exp(-seconds * KEYS_EASE);
-      const eased = (way: keyof Held) => { const by = steady[way] + (held[way] - steady[way]) * k; return Math.abs(by) < 0.01 && !held[way] ? 0 : by; };
+      const eased = (way: keyof Eased) => { const by = steady[way] + (held[way] - steady[way]) * k; return Math.abs(by) < 0.01 && !held[way] ? 0 : by; };
       steady = { across: eased("across"), back: eased("back"), round: eased("round"), up: eased("up"), closer: eased("closer") };
       const { across, back, round, up, closer } = steady;
       const [aside, tilted] = isFollowing() ? [round + across, up - back] : [round, up];
@@ -71,9 +70,10 @@ export const createSteering = (camera: Camera, { still, onWatching }: { readonly
       camera.aim(aim);
       camera.move(seconds, eagerness);
     },
-    follow: (somebody: Followed, seconds: number) => {
+    /** `isClear` tells whether the camera can stand there without a house around it. */
+    follow: (somebody: Followed, seconds: number, isClear?: (place: Place) => boolean) => {
       const eagerness = somebody.isFlying ? WITH_A_FLIER : WITH_SOMEBODY;
-      camera.aim(follower.next(somebody, { frame: camera.frame(), yaw: camera.wanted().yaw, seconds, still, eagerness }));
+      camera.aim(follower.next(somebody, { frame: camera.frame(), yaw: camera.wanted().yaw, seconds, still, eagerness, isClear }));
       camera.move(seconds, eagerness, BY_HAND);
     },
     overlook: (seconds: number) => { camera.aim(camera.overTown(mapped)); camera.move(seconds, CALM); },

@@ -14,8 +14,10 @@ import { judgeWords } from "./judge";
 import { allow } from "./limits";
 import { removeEntry } from "./log";
 import { houseChangeOf, houseOf, lookChangeOf, lookOf } from "./looks";
-import { recordDone, timeNow, townAt } from "./record";
-import { makingValidator, orderValidator, type Making, type SentOrder } from "./shapes";
+import { characterOf, NO_CHARACTER, ownCharacter, ownedBy } from "./own";
+import { NOTICE, recordDone, timeNow, townAt } from "./record";
+import { makingValidator, orderValidator, spotValidator, type Making, type SentOrder } from "./shapes";
+import { forgetWalker, stoodOf } from "./walkers";
 
 const ID_LENGTH = 12;
 /** For a while, people could have up to three. */
@@ -26,17 +28,8 @@ const PLOT_TAKEN = "Somebody just took that plot. Pick another.";
 const MOST_TRIES = 8;
 /** Every page works out where everybody is, and a copy of the town has to fit in one document. */
 const MOST_CHARACTERS = 400;
-const NO_CHARACTER = "Make your character first.";
 const NOBODY_CALLED_THAT = "Nobody here goes by that name.";
 
-const ownedBy = (ctx: QueryCtx, owner: string) => ctx.db.query("townResidents").withIndex("by_owner", (q) => q.eq("owner", owner));
-/** Whoever made several when that was possible has the first of them, and the others live on as neighbours. */
-export const characterOf = (ctx: QueryCtx, owner: string) => ownedBy(ctx, owner).first();
-const ownCharacter = async (ctx: QueryCtx, visitor: string) => {
-  const character = await characterOf(ctx, await currentOwner(ctx, visitor));
-  if (!character) throw new ConvexError(NO_CHARACTER);
-  return character;
-};
 export const mine = query({
   args: { visitor: v.string() }, returns: v.union(v.null(), v.object({ id: v.string(), name: v.string(), home: v.string() })),
   handler: async (ctx, { visitor }) => {
@@ -139,13 +132,14 @@ export const moveIn = internalMutation({
 });
 
 const looksLikeAnId = (other: string) => /^[a-z0-9-]{1,24}$/.test(other);
+const standable = async (ctx: QueryCtx, at: { readonly x: number; readonly z: number }) => {
+  if (!Number.isFinite(at.x) || !Number.isFinite(at.z) || stretchAt(at.x) > (await furthestStretch(ctx)) + 1) throw new ConvexError("Nobody can go there.");
+  const { x, z } = onGround(at.x, at.z);
+  return { x, z };
+};
 const settled = async (ctx: QueryCtx, order: SentOrder): Promise<SentOrder> => {
   switch (order.do) {
-    case "go": {
-      if (!Number.isFinite(order.x) || !Number.isFinite(order.z) || stretchAt(order.x) > (await furthestStretch(ctx)) + 1) throw new ConvexError("Nobody can go there.");
-      const { x, z } = onGround(order.x, order.z);
-      return { do: "go", x, z };
-    }
+    case "go": return { do: "go", ...(await standable(ctx, order)) };
     case "answer": if (!looksLikeAnId(order.other)) throw new ConvexError(NOBODY_CALLED_THAT); return order;
     case "deed":
       if (!deedCalled(order.deed)) throw new ConvexError("Nobody in town knows how to do that.");
@@ -167,11 +161,13 @@ const settled = async (ctx: QueryCtx, order: SentOrder): Promise<SentOrder> => {
 const recordedAt = v.object({ at: v.number() });
 /** Walks, deeds, chats and the rest cost nothing, so they share one limit. */
 export const tell = mutation({
-  args: { visitor: v.string(), order: orderValidator }, returns: recordedAt,
-  handler: async (ctx, { visitor, order }) => {
+  args: { visitor: v.string(), order: orderValidator, /** Where their page has them, along the road. */ from: v.optional(spotValidator) }, returns: recordedAt,
+  handler: async (ctx, { visitor, order, from }) => {
     const { owner, resident } = await ownCharacter(ctx, visitor);
     await allow(ctx, owner, order.do === "vote" ? "vote" : "order");
-    const { at } = await recordDone(ctx, { kind: "order", who: resident, order: await settled(ctx, order) });
+    const own = from && { who: resident, ...(await standable(ctx, from)), left: timeNow() + NOTICE };
+    const other = own && "other" in order && order.other !== undefined && order.other !== resident ? await stoodOf(ctx, order.other) : undefined;
+    const { at } = await recordDone(ctx, { kind: "order", who: resident, order: await settled(ctx, order), ...(own && { stood: [own, ...(other ? [other] : [])] }) });
     return { at };
   },
 });
@@ -220,6 +216,7 @@ const FORGOTTEN_AFTER_MS = 40 * 60_000;
 const FORGOTTEN_AT_ONCE = 100;
 export const removeCharacter = async (ctx: MutationCtx, { _id, resident }: Doc<"townResidents">) => {
   await ctx.db.delete("townResidents", _id);
+  await forgetWalker(ctx, resident);
   const { at } = await recordDone(ctx, { kind: "departure", who: resident });
   await ctx.scheduler.runAfter(FORGOTTEN_AFTER_MS, internal.town.characters.forget, { who: resident, left: at });
 };

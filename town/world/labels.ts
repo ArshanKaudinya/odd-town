@@ -8,11 +8,13 @@ export interface Bubble { readonly who: string; readonly name: string; readonly 
 export interface Tag { readonly name: string; readonly note: string; readonly at: Spot3 }
 /** The middle of somebody's face, and half its height. */
 export interface Face { readonly at: Spot3; readonly half: number }
+/** One's own character, somebody else's, or somebody who lives here anyway. */
+export interface Named { readonly who: string; readonly name: string; readonly kind: "own" | "player" | "neighbour"; readonly at: Spot3 }
 export interface Labels {
   /** Everybody's, so that no bubble hides one if it can be helped. */ readonly faces: readonly Face[];
   readonly bubbles: readonly Bubble[]; readonly tag?: Tag; /** Whoever has just got another name or job. */ readonly titles: readonly (Tag & { readonly who: string })[];
-  /** Over the character of whoever watches. */ readonly own?: { readonly name: string; readonly at: Spot3 };
-  readonly caption?: { readonly text: string; readonly isIdea: boolean };
+  /** Over their heads, the most important first. */ readonly names: readonly Named[];
+  readonly caption?: { /** Whoever it is about. */ readonly who: string; readonly text: string; readonly isIdea: boolean };
   readonly pins: readonly Pin[]; readonly pinned?: Pinned;
   /** The most important first. */ readonly markers: readonly Marker[]; /** From 0 in the street to 1 on the map, where only the markers are left. */ readonly height: number;
 }
@@ -94,7 +96,8 @@ export const createLabels = (host: HTMLElement, { onMarker }: { readonly onMarke
   const pins = new Map<string, { readonly element: HTMLButtonElement; onPress: () => void }>();
   const add = <T extends HTMLElement>(element: T, className: string) => { element.className = className; element.style.display = "none"; layer.append(element); return element; };
   const titled = (className: string) => { const element = add(document.createElement("div"), className); element.append(document.createElement("b"), document.createElement("span")); return element; };
-  const [tag, own, caption] = [titled("t3-tag"), add(document.createElement("div"), "t3-own"), add(document.createElement("div"), "t3-cap")];
+  const [tag, caption] = [titled("t3-tag"), titled("t3-cap")];
+  const names = new Map<string, HTMLElement>();
   const write = (element: HTMLElement, text: string) => {
     if (element.textContent === text) return;
     element.textContent = text;
@@ -113,14 +116,15 @@ export const createLabels = (host: HTMLElement, { onMarker }: { readonly onMarke
     return [{ left: middle.x - reach, right: middle.x + reach, top: middle.y - reach, bottom: middle.y + reach }];
   };
   const move = (element: HTMLElement, x: number, y: number) => { element.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`; };
-  /** Not on top of what is being said. */
-  const putClearOf = (element: HTMLElement, at: Spot3, lens: THREE.Camera, taken: readonly Box[]) => {
+  /** Not on top of what is being said. Answers what room it takes. */
+  const putClearOf = (element: HTMLElement, at: Spot3, lens: THREE.Camera, taken: readonly Box[]): readonly Box[] => {
     const spot = seenAt(at, lens);
     element.style.display = spot ? "" : "none";
-    if (!spot) return;
+    if (!spot) return [];
     move(element, spot.x, spot.y);
     const [half, height] = [element.offsetWidth / 2, element.offsetHeight];
-    if (taken.some(({ left, right, top, bottom }) => spot.x + half > left && spot.x - half < right && spot.y > top - NAME_ROOM && spot.y - height < bottom)) element.style.display = "none";
+    if (taken.some(({ left, right, top, bottom }) => spot.x + half > left && spot.x - half < right && spot.y > top - NAME_ROOM && spot.y - height < bottom)) { element.style.display = "none"; return []; }
+    return [{ left: spot.x - half, right: spot.x + half, top: spot.y - height + NAME_ROOM, bottom: spot.y }];
   };
   /** Keeps the box on the picture, and its tail on whoever it belongs to. */
   const putInside = (element: HTMLElement, at: Spot3, lens: THREE.Camera, covered: Covered) => {
@@ -165,6 +169,18 @@ export const createLabels = (host: HTMLElement, { onMarker }: { readonly onMarke
       const [middle, bottom] = [spot.x + now.x, spot.y + now.y];
       return { left: middle - half, right: middle + half, top: bottom - wanted.height, bottom };
     });
+  };
+  /** Answers with the room that is taken after that. */
+  const nameAll = (all: readonly Named[], lens: THREE.Camera, taken: readonly Box[]): readonly Box[] => {
+    const wanted = new Set(all.map(({ who }) => who));
+    for (const [who, element] of names) if (!wanted.has(who)) { element.remove(); names.delete(who); }
+    return all.reduce<readonly Box[]>((room, { who, name, kind, at }) => {
+      let element = names.get(who);
+      if (!element) { element = document.createElement("div"); layer.append(element); names.set(who, element); }
+      if (element.className !== `t3-name is-${kind}`) element.className = `t3-name is-${kind}`;
+      if (element.textContent !== name) element.textContent = name;
+      return [...room, ...putClearOf(element, at, lens, room)];
+    }, taken);
   };
   const pinFor = ({ key, isPassing, onPress }: Pin) => {
     const known = pins.get(key);
@@ -238,12 +254,11 @@ export const createLabels = (host: HTMLElement, { onMarker }: { readonly onMarke
       layer.classList.toggle("is-map", labels.height > 0.5);
       mark(labels.markers, lens, covered);
       const taken = say([...labels.bubbles.map(({ who, name, text, at }) => ({ key: `say ${who}`, className: "t3-say", name, text, at })), ...labels.titles.map(({ who, name, note, at }) => ({ key: `title ${who}`, className: "t3-title", name, text: note, at }))], labels.faces, lens, covered, seconds);
-      pin(labels.pins, lens, taken);
+      pin(labels.pins, lens, nameAll(labels.names, lens, taken));
       if (labels.pinned) hold(labels.pinned, lens, covered);
       if (labels.tag) { fill(tag, labels.tag.name, labels.tag.note); putInside(tag, labels.tag.at, lens, covered); } else tag.style.display = "none";
-      if (labels.own) { write(own, labels.own.name); putClearOf(own, labels.own.at, lens, taken); } else own.style.display = "none";
       caption.style.display = labels.caption ? "" : "none";
-      if (labels.caption) { write(caption, labels.caption.text); caption.classList.toggle("is-idea", labels.caption.isIdea); }
+      if (labels.caption) { fill(caption, labels.caption.who, labels.caption.text); caption.classList.toggle("is-idea", labels.caption.isIdea); }
     },
     remove: () => layer.remove(),
   };

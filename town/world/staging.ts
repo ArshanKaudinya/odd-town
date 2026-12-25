@@ -4,22 +4,25 @@ import { clamp, lerp, noise, smooth, type Transform } from "../../render/src/geo
 import type { Pose, Role } from "../../render/src/pose.ts";
 import type { Piece, Sky, Thing } from "../../render/src/story-spec.ts";
 import { alongTheWay, isAsleep } from "../src/day.ts";
+import type { Gesture } from "../src/footing.ts";
 import type { Look } from "../src/look.ts";
 import { PLACES } from "../src/places.ts";
 import { nameFrom, type Resident } from "../src/residents.ts";
 import { FRONT, isOnSquare, LOTS, plotOf, plotX, WALKABLE } from "../src/street.ts";
 import { everybodyIn, scenesAt, whereabouts, type Scene, type TownState, type Whereabouts } from "../src/town.ts";
-import { CANNON_LEANS, chatting, cuesIn, passing, personIn, playing, setOf, shotThrough, speakingAt, watching, type Drawn, type HouseAt, type Performer } from "./acting.ts";
+import { CANNON_LEANS, chatting, cuesIn, passing, personIn, playing, setOf, shotThrough, speakingAt, watching, type Drawn, type HouseAt, type Performer, type Stride } from "./acting.ts";
 import { standingAt, type Place } from "./blocking.ts";
 import type { Effect3 } from "./effects.ts";
 import type { Held } from "./figure.ts";
 import { flourishesIn, givenOff } from "./flourishes.ts";
 import { designOf } from "./handling.ts";
 import { flowing } from "./layers.ts";
-import { onMap } from "./map.ts";
+import { onMap, onRoadAt } from "./map.ts";
 import { ridesOf } from "./riding.ts";
 
-export interface Somebody { /** One for every body, because a story can bring copies of somebody. */ readonly key: string; readonly id: string; readonly role: Role; readonly look: Look; /** What living things and trinkets are made from. */ readonly things: Things; readonly pose: Pose; readonly held?: Held }
+export interface Somebody { /** One for every body, because a story can bring copies of somebody. */ readonly key: string; readonly id: string; readonly role: Role; readonly look: Look; /** What living things and trinkets are made from. */ readonly things: Things; readonly pose: Pose; readonly held?: Held; /** By hand, and not by the town. */ readonly isWalked?: boolean }
+/** Somebody who is walked about by hand, in metres on the map. */
+export interface Stroller extends Stride { readonly x: number; readonly z: number; /** Of the ground under them. */ readonly y: number; /** Seconds since they last stood still, or since they began what they do. */ readonly since: number; readonly gesture?: Gesture }
 export interface Spoken { readonly who: string; readonly name: string; readonly text: string }
 /** Somebody who has just been given another name or another job. */
 export interface Titled { readonly who: string; readonly name: string; readonly job: string }
@@ -156,6 +159,8 @@ const [SEES_WELL, SEES] = [8, 11];
 const CHATS_WITHIN = 2.1;
 const [MAKES_ACQUAINTANCE, TURNS_AWAY] = [0.7, 0.45];
 const CHAT_SECONDS = 24;
+/** Metres a second. */
+const STANDS_BELOW = 0.4;
 /** Now and then neighbours have nothing to say. */
 const talkative = (a: string, b: string, t: number) => {
   const pair = [a, b].sort().join().length + a.length * 7 + b.length * 7;
@@ -173,7 +178,7 @@ export const skyOf = (scene: Scene, time: number): Sky | undefined => {
   const step = cuesIn(scene).findLast(({ step: { kind }, from }) => kind === "sky" && from <= time - scene.from)?.step;
   return step?.kind === "sky" ? step.sky : undefined;
 };
-export const stage = (town: TownState, time: number, places: readonly Whoabouts[], scenes: readonly Scene[], isInSight: (spot: { readonly x: number; readonly z?: number }) => boolean): Staging => {
+export const stage = (town: TownState, time: number, places: readonly Whoabouts[], scenes: readonly Scene[], isInSight: (spot: { readonly x: number; readonly z?: number }) => boolean, strollers: ReadonlyMap<string, Stroller> = new Map()): Staging => {
   /** Movement needs fine time, and the town's clock has grown too large for that. */
   const t = time % 3600;
   const residents = places.map(({ resident }) => resident);
@@ -211,9 +216,11 @@ export const stage = (town: TownState, time: number, places: readonly Whoabouts[
     const share = isComing ? 1 + changing.into / GATHERS : (time - changing.scene.until) / SCATTERS;
     return { heading: Math.atan2(to.x - from.x, to.z - from.z), gone: Math.hypot(at.x - from.x, at.z - from.z), far, speed: (6 * share * (1 - share) * far) / lasts, share, seconds: share * lasts };
   };
-  const about = places.filter(({ spot, scene, walking }) => !scene && !spot.inside && (isInSight(spot) || walking?.flying)).map((one) => { const at = placeOf(one); return { ...one, at, walk: walkOf(one), steps: stepsOf(one, at) }; });
+  const about = places.filter(({ resident, spot, scene, walking }) => !strollers.has(resident.id) && !scene && !spot.inside && (isInSight(spot) || walking?.flying)).map((one) => { const at = placeOf(one); return { ...one, at, walk: walkOf(one), steps: stepsOf(one, at) }; });
   /** How much each of them is there to be talked to. Whoever has just set off is still turning away. */
-  const standing = about.flatMap(({ resident: { id }, at, walk, walking, since }) => (!walk ? [{ id, at, there: Math.min(1, since / MAKES_ACQUAINTANCE, ...around.filter(({ set, into }) => into < 0 && set.blocking.tracks.has(id)).map(({ into }) => -into / MAKES_ACQUAINTANCE)) }] : walk.seconds < TURNS_AWAY && !walking!.flying ? [{ id, at: madeWay(walking!.from, around), there: 1 - walk.seconds / TURNS_AWAY }] : []));
+  const standing = about.flatMap(({ resident: { id }, at, walk, walking, since }) => (!walk ? [{ id, at, there: Math.min(1, since / MAKES_ACQUAINTANCE, ...around.filter(({ set, into }) => into < 0 && set.blocking.tracks.has(id)).map(({ into }) => -into / MAKES_ACQUAINTANCE)) }] : walk.seconds < TURNS_AWAY && !walking!.flying ? [{ id, at: madeWay(walking!.from, around), there: 1 - walk.seconds / TURNS_AWAY }] : []))
+    /** Neighbours turn to whoever is walked up to them. */
+    .concat([...strollers].flatMap(([id, { x, z, speed, since }]) => (speed < STANDS_BELOW ? [{ id, at: onRoadAt(x, z, Infinity), there: Math.min(1, since / MAKES_ACQUAINTANCE) }] : [])));
   const nearestTo = (id: string) => {
     const own = standing.find((one) => one.id === id);
     if (!own) return undefined;
@@ -273,9 +280,16 @@ export const stage = (town: TownState, time: number, places: readonly Whoabouts[
     return { key: `${look.id}#${nth}`, id: look.id, role, look, things, pose, ...(held && { held: { design: held.design, side: (held.side * flip) as -1 | 1, grown: held.grown } }) };
   };
   const grounded = (performer: Performer) => somebody(performer, onStreet(performer.pose), onMap(performer.pose.x).turned ? -1 : 1);
+  const strolling = places.flatMap(({ resident, pastime: { holds }, scene }): Somebody[] => {
+    const one = strollers.get(resident.id);
+    if (!one || scene) return [];
+    const [performer] = passing(resident, one, { t, since: one.since, action: one.gesture?.action ?? "stand", mood: one.gesture?.mood ?? "happy", move: one.gesture?.move, says: Boolean(one.gesture?.says), holds, stride: one }).performers;
+    const leapt = one.gesture?.leaps ? one.since / one.gesture.seconds : 0;
+    return [{ ...somebody(performer, { ...performer.pose, y: performer.pose.y + one.y + 4 * leapt * (1 - leapt) * (one.gesture?.leaps ?? 0) }, 1), isWalked: true }];
+  });
   const passersBy = new Set(passers.map(({ performer }) => performer.look.id));
   const people = stepAside([
-    ...played.flatMap((one) => takingUp(one).map(grounded)), ...passers.map(({ performer }) => grounded(performer)), ...flights.map(({ performer }) => somebody(performer, performer.pose, 1)),
+    ...played.flatMap((one) => takingUp(one).map(grounded)), ...passers.map(({ performer }) => grounded(performer)), ...flights.map(({ performer }) => somebody(performer, performer.pose, 1)), ...strolling,
   ], ({ id }) => (passersBy.has(id) ? 1 - Math.max(0, ...around.filter(({ set }) => set.blocking.tracks.has(id)).map(({ holds }) => holds)) : undefined));
 
   const relics = town.relics.filter(({ x }) => isInSight({ x })).flatMap(({ thing, x, scene }, i): Shown[] => {
@@ -301,6 +315,7 @@ export const stage = (town: TownState, time: number, places: readonly Whoabouts[
     spoken: [
       ...played.flatMap(({ scene, into }) => { const speech = speakingAt(scene, into); return speech ? [{ who: speech.who, name: personIn(scene, speech.who, residents, into)?.name ?? nameFrom(speech.who), text: speech.text }] : []; }),
       ...about.flatMap(({ resident: { id, name }, says }) => (says ? [{ who: id, name, text: says }] : [])),
+      ...places.flatMap(({ resident: { id, name }, scene }) => { const says = scene ? undefined : strollers.get(id)?.gesture?.says; return says ? [{ who: id, name, text: says }] : []; }),
     ],
     titled: played.flatMap(({ scene, set: { cues }, into }) => cues.flatMap(({ step, from, until }): Titled[] => { if (step.kind !== "become" || into < from || into > until + 1) return []; const person = personIn(scene, step.who, residents, into); return person ? [{ who: step.who, name: person.name, job: person.job }] : []; })),
     effects: [

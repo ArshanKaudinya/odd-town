@@ -3,7 +3,7 @@
 /** In shares of the picture, from its top left. */
 export interface Spot { readonly x: number; readonly y: number }
 /** Which keys are held down: how far to go across and back, round and up, and closer, each from -1 to 1. */
-export interface Held { readonly across: number; readonly back: number; readonly round: number; readonly up: number; readonly closer: number }
+export interface Held { readonly across: number; readonly back: number; readonly round: number; readonly up: number; readonly closer: number; /** 1 to run. */ readonly runs: number }
 export interface Controls {
   /** A hand stops whatever still moves, and is gone again. */ readonly touch: () => void; readonly letGo: () => void;
   /** One finger, or the left button. */ readonly drag: (from: Spot, to: Spot) => void;
@@ -27,7 +27,7 @@ const [ZOOM_A_PIXEL, PINCH_A_PIXEL] = [0.0016, 0.011];
 const [YAW_A_PIXEL, PITCH_A_PIXEL] = [0.0056, 0.0044];
 const KEYS: Readonly<Record<string, Partial<Held>>> = {
   ArrowLeft: { across: -1 }, ArrowRight: { across: 1 }, ArrowUp: { back: -1 }, ArrowDown: { back: 1 }, KeyA: { across: -1 }, KeyD: { across: 1 }, KeyW: { back: -1 }, KeyS: { back: 1 },
-  KeyQ: { round: -1 }, KeyE: { round: 1 }, PageUp: { up: 1 }, PageDown: { up: -1 }, Equal: { closer: 1 }, NumpadAdd: { closer: 1 }, Minus: { closer: -1 }, NumpadSubtract: { closer: -1 },
+  KeyQ: { round: -1 }, KeyE: { round: 1 }, PageUp: { up: 1 }, PageDown: { up: -1 }, Equal: { closer: 1 }, NumpadAdd: { closer: 1 }, Minus: { closer: -1 }, NumpadSubtract: { closer: -1 }, ShiftLeft: { runs: 1 }, ShiftRight: { runs: 1 },
 };
 /** Wherever keys mean something else already. */
 const TYPES_OR_READS = "input, textarea, select, [contenteditable], dialog, aside, [inert]";
@@ -163,7 +163,7 @@ export const listen = (host: HTMLElement, { touch, letGo, goesRound, drag, turn,
   return {
     held: (): Held => {
       for (const [code, { until }] of held) if (until !== undefined && performance.now() > until) held.delete(code);
-      const all = { across: 0, back: 0, round: 0, up: 0, closer: 0 };
+      const all = { across: 0, back: 0, round: 0, up: 0, closer: 0, runs: 0 };
       for (const code of held.keys()) for (const [way, by] of Object.entries(KEYS[code]!)) all[way as keyof Held] += by;
       return all;
     },

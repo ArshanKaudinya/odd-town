@@ -13,7 +13,7 @@
 - **Auth:** WorkOS AuthKit (development environment)
 - **AI models:** Kimi K2.5, Mistral Large 3, Gemma 4 and Qwen3 on Amazon Bedrock (scripts, shot plans, reviews and the live town), Deepgram Flux and AssemblyAI (voices), Deepgram nova-3 (word times)
 - **Started:** 2026-12-22T06:04:03Z
-- **Last updated:** 2026-12-25T15:45:54Z
+- **Last updated:** 2026-12-25T16:41:00Z
 
 ## Partner evidence
 
@@ -337,3 +337,19 @@ Played by scripts as two people at desktop, tablet and phone size. That turned u
 depending on how often somebody looked, neighbours who stood inside each other in crowded scenes, and a bar too full for a phone.
 All are fixed. The town and page tests pass, a stress test and copies saved by the released version run without a crash, and a
 production build held 60 frames a second on an M2 Max with the processor slowed down six times. Not tried on a real phone or in Safari.
+
+Made the town a place that people walk about in together. A character moves the moment a key is pressed, gets going and stops
+softly, turns through a curve and slides along walls (`town/live/walker.ts`); before, it went from spot to spot on a grid. The
+camera comes round behind them softly and goes to one side of two people, so that neither hides the other (`town/world/camera.ts`).
+
+Everybody sees everybody else walk as it happens. A page tells Convex where its character is and where it is going, only when
+that changes in a way others could notice, and every other page works out the rest (`convex/town/walkers.ts`,
+`town/live/company.ts`). In a test with four scripted walkers that never stood still for long, that came to 0.7 calls a second
+each. A list shows who is here, with a button that runs over to them, and quick greetings can be called out while walking
+(`components/town/Company.tsx`, `components/town/Greetings.tsx`). For anything with somebody else, a character first walks up to
+them, and a line on the screen says who is doing what. Phones have a thumb stick.
+
+A flying whale could fill the whole picture. Big creatures now get out of the way of the camera, and so do snowflakes. Played by
+scripts as two people in separate browsers, one person in two tabs, on a phone-sized page and just watching. A production build
+held 60 frames a second on an M2 Max among four others with the processor slowed down four times. Not tried on a real phone, in Safari,
+or with more than five people at once.
