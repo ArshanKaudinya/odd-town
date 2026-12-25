@@ -12,7 +12,7 @@ export const ResidentCard = ({ town, id, onFollow, onPick, onReplay, onClose }: 
       <p>The {who.job}, from {who.home}. Wants {who.want}.</p>
       <p><strong>{who.name} {who.doing}</strong>, near {who.place}.</p>
       {who.feelings.length > 0 && <ul>{who.feelings.map(({ about, by }) => <li key={about.id}>{who.name} {FEELS(by)} <button type="button" className="ot-link" onClick={() => onPick(about.id)}>{about.name}</button></li>)}</ul>}
-      {who.lately.length > 0 && <><h3>Lately</h3><ul>{who.lately.map(({ id: key, clock, told, scene }) => <li key={key}>{clock} {told} {scene && <button type="button" className="ot-link" onClick={() => onReplay(scene)}>Watch</button>}</li>)}</ul></>}
+      {who.lately.length > 0 && <><h3>Lately</h3><ul>{who.lately.map(({ id: key, clock, told, scene }) => <li key={`${scene ? "scene" : "note"}-${key}`}>{clock} {told} {scene && <button type="button" className="ot-link" onClick={() => onReplay(scene)}>Watch</button>}</li>)}</ul></>}
       <div className="tl-controls">
         <button type="button" className="ot-btn" onClick={() => onFollow(id)}>Follow {who.name}</button>
         <button type="button" className="ot-btn" onClick={onClose}>Close</button>

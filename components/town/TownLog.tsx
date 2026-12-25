@@ -24,7 +24,7 @@ export const TownLog = ({ town, mine, onReplay }: { town: LiveTown; mine: readon
         {entries.map((entry) => {
           const moment = entry.scene ? town.sceneOf(entry.scene) : undefined;
           return (
-            <li key={entry.id}>
+            <li key={`${entry.kind}-${entry.id}`}>
               <span className="ot-small ot-soft">Day {dayOf(entry.at) + 1}, {clockFace(entry.at)}{entry.kind === "idea" && ", somebody’s idea"}</span>
               <span>{entry.title && <strong>{entry.title}. </strong>}{entry.told}{/[.!?]$/.test(entry.told) ? "" : "."} {moment && <button type="button" className="ot-link" onClick={() => onReplay(moment)}>Watch again</button>}</span>
             </li>

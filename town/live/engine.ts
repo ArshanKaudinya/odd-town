@@ -167,7 +167,7 @@ export const openLive = ({ canvas, copy, onPick }: Opening) => {
       const time = now();
       const town = history.at(time);
       const scenes = scenesAt(town, time);
-      const x = drawn?.x ?? LENGTH / 2;
+      const { x } = whereNow();
       const over = town.log.filter(({ until }) => until <= time);
       return {
         time, clock: clockFace(time), day: dayOf(time) + 1, said, ...(past && { past: { title: past.title, clock: clockFace(past.from) } }),
