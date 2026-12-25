@@ -35,8 +35,19 @@ export const plotX = ({ stretch, number }: Plot) => stretch * STRIDE + (number +
 export const stretchAt = (x: number) => Math.max(0, Math.floor((x + 3.5) / STRIDE));
 /** Every other stretch is seen from its far end, so its left is its right. */
 export const isTurned = (stretch: number) => stretch % 2 === 1;
-/** Keeps somebody on the stretch they are on, clear of its ends. */
-export const within = (stretch: number, x: number, margin: number) => Math.min(stretch * STRIDE + LENGTH - margin, Math.max(stretch * STRIDE + margin, x));
+/** An open place at the left end of Main Street, where the chapters of the town's story are played. It has depth, too. */
+export const SQUARE = { left: -42, right: -8, back: -12, front: 7, x: -25 } as const;
+/** Where the signs stand that people choose from. */
+export const SIGNPOSTS = [{ x: -25, z: -3.4 }, { x: -34, z: -2.6 }, { x: -16, z: -2.6 }] as const;
+export const isOnSquare = (x: number) => x < -4;
+/** How far from the houses people can walk. */
+export const WALKABLE = { back: -2.2, front: 6 } as const;
+/** Keeps somebody on the ground they are on: between the ends of their stretch, or on the square. */
+export const onGround = (x: number, z: number): Spot => (isOnSquare(x)
+  ? { x: Math.min(SQUARE.right, Math.max(SQUARE.left + 1, x)), z: Math.min(SQUARE.front - 1, Math.max(SQUARE.back + 1, z)), inside: false }
+  : { x: within(stretchAt(x), x, 0.6), z: Math.min(WALKABLE.front, Math.max(WALKABLE.back, z)), inside: false });
+/** Keeps a spot on its stretch, clear of the ends. */
+export const within = (stretch: number, x: number, margin: number) => isOnSquare(x) ? Math.min(SQUARE.right - margin, Math.max(SQUARE.left + margin, x)) : Math.min(stretch * STRIDE + LENGTH - margin, Math.max(stretch * STRIDE + margin, x));
 
 const NAMES = ["Main Street", "Kettle Lane", "Button Row", "Pickle Road", "Left Street", "Spoon Hill", "Tuesday Street", "Biscuit Lane", "Sock Lane", "Other Street", "Marmalade Way", "Ladder Street", "Pigeon Row", "Teapot Lane", "Lost Glove Lane", "Quiet Street", "Wobble Road", "Custard Street", "Umbrella Row", "Nearly Lane"];
 export const stretchName = (stretch: number) => { const round = Math.floor(stretch / NAMES.length); return `${NAMES[stretch % NAMES.length]}${round ? ` ${round + 1}` : ""}`; };
@@ -49,6 +60,7 @@ export const doorOf = (id: string): Spot => { const plot = plotOf(id); if (plot)
 export const workspotOf = (id: string): Spot => (id === "stand" ? { x: STAND_X, z: -1.5, inside: false } : doorOf(id));
 export const placeNear = (x: number) => {
   const stretch = stretchAt(x);
+  if (isOnSquare(x)) return "the square";
   if (stretch) return stretchName(stretch);
   return Math.abs(x - STAND_X) < 1.5 ? "Dot's stand" : LOTS.reduce((best, lot) => (Math.abs(lot.x - x) < Math.abs(best.x - x) ? lot : best)).name;
 };

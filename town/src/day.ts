@@ -3,7 +3,7 @@ import type { Action, Mood } from "../../render/src/story-spec.ts";
 import { chanceFor, type Chance } from "./chance.ts";
 import { DAY, HOUR, MINUTE } from "./clock.ts";
 import type { Resident } from "./residents.ts";
-import { doorOf, FRONT, LENGTH, stretchAt, within, workspotOf, type Spot } from "./street.ts";
+import { doorOf, FRONT, isOnSquare, LENGTH, onGround, SQUARE, workspotOf, type Spot } from "./street.ts";
 
 export interface Pastime { readonly action: Action; readonly mood: Mood; /** What it looks like from outside, as it follows their name. */ readonly told: string; readonly holds?: string }
 export interface Stay { /** When they are there. They set out early enough. */ readonly from: number; readonly spot: Spot; readonly pastime: Pastime }
@@ -34,7 +34,10 @@ const NEWCOMER: readonly Pastime[] = [doing("look-up", "happy", "is getting to k
 const STAND = workspotOf("stand");
 /** Nobody lingers in front of Dot's stand, where they would hide her. */
 const besideStand = (x: number) => (Math.abs(x - STAND.x) < 1.7 ? STAND.x + (x < STAND.x ? -1.7 : 1.7) : x);
-const onPavement = (chance: Chance, near: number): Spot => ({ x: besideStand(within(stretchAt(near), near + chance.between(-7, 7), 1)), z: chance.between(-1.9, -0.7), inside: false });
+/** Most stay on the pavement, and some stand about further out. On the square, they are all over the place. */
+const outside = (chance: Chance, near: number): Spot => (isOnSquare(near)
+  ? onGround(near + chance.between(-13, 13), chance.between(-5, 5))
+  : onGround(besideStand(near + chance.between(-7, 7)), chance.roll() < 0.6 ? chance.between(-1.9, -0.7) : chance.between(0.8, 4.5)));
 const hours = (hour: number) => hour * HOUR;
 
 /** From one midnight to the next. Whoever goes to bed late is still up when the day begins. */
@@ -48,11 +51,11 @@ export const routineOf = (resident: Resident, day: number): readonly Stay[] => {
   const up = start + hours(wakes) + chance.between(-12, 12) * MINUTE;
   const bed = start + Math.min(DAY - MINUTE, hours(Math.min(24, sleeps)) + chance.between(-15, 0) * MINUTE);
   stays.push({ from: up, spot: indoors, pastime: AT_HOME });
-  for (let at = up + chance.between(10, 25) * MINUTE, outside = true; at < bed - 20 * MINUTE; outside = !outside) {
-    if (outside) {
-      /** Most time outside is spent near home. The rest is spent on the first stretch, where everybody meets. */
-      const near = work === "stand" ? desk.x : chance.pick([desk.x, desk.x, indoors.x, chance.between(3, LENGTH - 3)]);
-      stays.push({ from: at, spot: work === "stand" ? { ...desk, x: desk.x + chance.between(-0.5, 0.5) } : onPavement(chance, near), pastime: chance.pick(PASTIMES[id] ?? NEWCOMER) });
+  for (let at = up + chance.between(10, 25) * MINUTE, goesOut = true; at < bed - 20 * MINUTE; goesOut = !goesOut) {
+    if (goesOut) {
+      /** Most time outside is spent near home. The rest is spent on Main Street and the square, where everybody meets. */
+      const near = work === "stand" ? desk.x : chance.pick([desk.x, desk.x, indoors.x, chance.between(3, LENGTH - 3), SQUARE.x]);
+      stays.push({ from: at, spot: work === "stand" ? { ...desk, x: desk.x + chance.between(-0.5, 0.5) } : outside(chance, near), pastime: chance.pick((Object.hasOwn(PASTIMES, id) && PASTIMES[id]) || NEWCOMER) });
       at += chance.between(8, 22) * MINUTE;
     } else {
       const working = at < start + hours(18);
@@ -67,7 +70,9 @@ export const isAsleep = ({ pastime }: Pick<Stay, "pastime">) => pastime === ASLE
 
 const WALKING = 1.35;
 const HURRYING = 3.4;
-export const walkingSeconds = (from: Spot, to: Spot, hurried = false) => Math.hypot(to.x - from.x, to.z - from.z) / (hurried ? HURRYING : WALKING);
+export const walkingSeconds = (from: Spot, to: Spot, hurried = false) => Math.sqrt((to.x - from.x) ** 2 + (to.z - from.z) ** 2) / (hurried ? HURRYING : WALKING);
+/** How somebody gets from one spot to another in so many seconds. */
+export const paceOf = (from: Spot, to: Spot, seconds: number) => ({ hurried: seconds < walkingSeconds(from, to) * 0.7, flying: seconds < walkingSeconds(from, to, true) * 0.6 });
 /** Where somebody is between two spots. The middle of the way is along the pavement, clear of whatever stands in front of the houses. */
 const LANE = FRONT + 1.6;
 export const alongTheWay = (from: Spot, to: Spot, share: number): Spot => {

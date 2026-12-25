@@ -19,13 +19,13 @@ const object = (base: ReadyMade, plural = `${base}s`, noun: string = base): Arti
 /** Big enough to be in the way. */
 const IN_THE_WAY = [object("chair"), object("bathtub"), object("ladder"), object("barrel"), object("crate"), object("sofa"), object("lamp"), object("plant"), object("tv", "televisions", "television"), object("trophy", "trophies"), object("vase"), object("bicycle"), object("stove"), object("bed"), object("desk"), object("tent"), object("cactus", "cactuses"), object("boat")];
 /** Small enough to stack or to swap. */
-const HANDY = [object("cup"), object("plate"), object("bowl"), object("cake"), object("pan"), object("book"), object("ball"), object("gift", "presents", "present"), object("bottle"), object("broom"), object("egg"), object("spoon"), object("hammer"), object("key"), object("laptop"), object("pizza"), object("umbrella")];
+export const HANDY = [object("cup"), object("plate"), object("bowl"), object("cake"), object("pan"), object("book"), object("ball"), object("gift", "presents", "present"), object("bottle"), object("broom"), object("egg"), object("spoon"), object("hammer"), object("key"), object("laptop"), object("pizza"), object("umbrella")];
 const PAINTS = ["red", "yellow", "purple", "green", "blue", "pink", "teal", "white"] as const satisfies readonly Color[];
 const COUNTS = ["four", "six", "seven", "nine", "eleven", "thirteen", "nineteen", "twenty-two", "thirty-one", "forty"];
 
-const withArticle = (words: string) => `${/^[aeiou]/.test(words) ? "an" : "a"} ${words}`;
+export const withArticle = (words: string) => `${/^[aeiou]/.test(words) ? "an" : "a"} ${words}`;
 /** An object in a colour, on its way into a scene. */
-interface Prop { readonly noun: string; readonly plural: string; /** As in "a red chair". */ readonly inFull: string; readonly as: (id: string) => Thing }
+export interface Prop { readonly noun: string; readonly plural: string; /** As in "a red chair". */ readonly inFull: string; readonly as: (id: string) => Thing }
 
 interface Slots { readonly thing?: string; readonly name?: string }
 const filled = (line: string, { thing: noun = "", name = "" }: Slots) => line.replaceAll("{thing}", noun).replaceAll("{one}", withArticle(noun)).replaceAll("{name}", name);
@@ -39,9 +39,9 @@ interface Kit {
   readonly count: () => string;
   /** Above 0 when they like them, below 0 when they do not. */ readonly warmth: (who: Resident, about: Resident) => number;
 }
-interface Ending { readonly play: string; readonly told: string; readonly whispers?: readonly string[]; readonly feelings?: readonly Feeling[]; readonly things?: readonly Thing[] }
+export interface Ending { readonly play: string; readonly told: string; readonly whispers?: readonly string[]; readonly feelings?: readonly Feeling[]; readonly things?: readonly Thing[] }
 interface Draft { readonly title: string; readonly before: string; readonly things?: readonly Thing[]; readonly ending: Ending }
-interface Everyday { readonly id: string; readonly minutes: number; readonly weight: number; readonly people: readonly [least: number, most: number]; readonly draw: (kit: Kit, a: Resident, b: Resident, others: readonly Resident[]) => Draft }
+export interface Everyday { readonly id: string; readonly minutes: number; readonly weight: number; readonly people: readonly [least: number, most: number]; readonly draw: (kit: Kit, a: Resident, b: Resident, others: readonly Resident[]) => Draft }
 
 const kitFor = ({ town, chance }: Occasion): Kit => {
   const heard = new Set(town.log.flatMap(({ script }) => script.steps.flatMap((step) => (step.kind === "say" ? [step.text] : []))));
@@ -67,7 +67,7 @@ const kitFor = ({ town, chance }: Occasion): Kit => {
   };
 };
 
-const formOf = ({ id, minutes, weight, people: [least, most], draw }: Everyday): Form => ({
+export const everydayForm = ({ id, minutes, weight, people: [least, most], draw }: Everyday): Form => ({
   id, rests: minutes * MINUTES, weight,
   write: (occasion) => {
     const { town, free, chance } = occasion;
@@ -666,4 +666,4 @@ const minding: Everyday = {
   },
 };
 
-export const everyday: readonly Form[] = [pile, parcels, stare, crowd, chain, swap, shrinking, queue, race, umbrella, noise, minding].map(formOf);
+export const everyday: readonly Form[] = [pile, parcels, stare, crowd, chain, swap, shrinking, queue, race, umbrella, noise, minding].map(everydayForm);

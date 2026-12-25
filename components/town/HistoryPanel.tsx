@@ -9,10 +9,11 @@ import { capital, shortName } from "./wording";
 const PAGE = 25;
 const GHOSTS = 5;
 const EVERYBODY = "";
+const TAGS: Partial<Record<LogEntry["kind"], string>> = { idea: "Somebody’s idea", chapter: "The town’s story" };
 const ended = (text: string) => capital(/[.!?]$/.test(text) ? text : `${text}.`);
 
 /** Everything that ever happened. The last half hour is only known to the page itself, because the server writes the log in batches. */
-export const HistoryPanel = ({ town, today, mine, onReplay }: { town: LiveTown; today: number; mine: readonly Card[]; onReplay: (moment: Moment) => void }) => {
+export const HistoryPanel = ({ town, today, own, onReplay }: { town: LiveTown; today: number; own?: Card; onReplay: (moment: Moment) => void }) => {
   const [who, setWho] = useState(EVERYBODY);
   const everything = usePaginatedQuery(api.town.log.all, who ? "skip" : {}, { initialNumItems: PAGE });
   const theirs = usePaginatedQuery(api.town.log.of, who ? { who } : "skip", { initialNumItems: PAGE });
@@ -21,12 +22,12 @@ export const HistoryPanel = ({ town, today, mine, onReplay }: { town: LiveTown; 
   const isLoading = status === "LoadingFirstPage";
   const entries: readonly LogEntry[] = isLoading ? [] : [...town.since(written[0]?.at ?? 0, who || undefined).filter(({ scene }) => !scene || !written.some((one) => one.scene === scene)), ...written];
   const days = Map.groupBy(entries, ({ at }) => dayOf(at) + 1);
-  const nameOf = (id: string) => (id ? shortName(mine.find((one) => one.id === id)?.name ?? "") : "Everybody");
+  const ownName = own ? shortName(own.name) : "";
   return (
     <div className="lv-body">
-      {mine.length > 0 && <Chips options={[EVERYBODY, ...mine.map(({ id }) => id)]} value={who} nameOf={nameOf} onChoose={setWho} />}
+      {own && <Chips options={[EVERYBODY, own.id]} value={who} nameOf={(id) => (id ? ownName : "Everybody")} onChoose={setWho} />}
       {isLoading && <ul className="lv-list lv-log lv-ghost" aria-label="Loading">{Array.from({ length: GHOSTS }, (_, i) => <li key={i}><i /><div><i /><i /></div></li>)}</ul>}
-      {!isLoading && entries.length === 0 && <div className="lv-stack"><p className="lv-want">Nothing has happened{who && ` to ${nameOf(who)}`} yet.</p>{who && <p className="lv-soft">Send them to see somebody. That usually does it.</p>}</div>}
+      {!isLoading && entries.length === 0 && <div className="lv-stack"><p className="lv-want">Nothing has happened{who && ` to ${ownName}`} yet.</p>{who && <p className="lv-soft">Send them to see somebody. That usually does it.</p>}</div>}
       {[...days].map(([day, all]) => (
         <section key={day} className="lv-stack">
           <h3>{day === today ? `Today, day ${day}` : `Day ${day}`}</h3>
@@ -35,7 +36,7 @@ export const HistoryPanel = ({ town, today, mine, onReplay }: { town: LiveTown; 
               const moment = entry.scene ? town.sceneOf(entry.scene) : undefined;
               return (
                 <li key={`${entry.kind}-${entry.id}`}><time>{clockFace(entry.at)}</time><div>
-                  {entry.title && <><b>{entry.title}</b> </>}{entry.kind === "idea" && <span className="lv-tag">Somebody’s idea</span>}
+                  {entry.title && <><b>{entry.title}</b> </>}{TAGS[entry.kind] && <span className={`lv-tag${entry.kind === "chapter" ? " is-quiet" : ""}`}>{TAGS[entry.kind]}</span>}
                   <p className={entry.title ? "lv-soft" : undefined}>{ended(entry.told)}</p>
                   {moment && <button type="button" className="lv-link" onClick={() => onReplay(moment)}>Watch it again</button>}
                 </div></li>

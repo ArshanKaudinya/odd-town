@@ -1,10 +1,11 @@
 import type { Color } from "../../render/src/colors.ts";
 import type { Character } from "../../render/src/story-spec.ts";
-
-export interface House { readonly wall: Color; readonly roof: Color; readonly sign: string }
+import { readHouse, type House } from "./house.ts";
+import { lookFrom, readLook, type Look } from "./look.ts";
+import { number, record } from "./reading.ts";
 
 export interface Resident {
-  readonly id: string; readonly name: string; readonly look: Character;
+  readonly id: string; readonly name: string; readonly look: Look;
   /** What they do all day, as it follows "the". */ readonly job: string;
   /** How they take things. See `voices.ts`. */ readonly voice?: string;
   /** What their house looks like, for those who built one. */ readonly house?: House;
@@ -83,7 +84,15 @@ const SKETCHES: Record<string, Sketch> = {
     looks: animal("alien", "lime", { top: "teal", legs: "navy", outfit: "cape", accent: "purple" }),
   },
 };
-export const RESIDENTS: readonly Resident[] = Object.entries(SKETCHES).map(([id, { looks, ...sketch }]) => ({ id, ...sketch, look: look(id, looks) }));
+export const RESIDENTS: readonly Resident[] = Object.entries(SKETCHES).map(([id, { looks, ...sketch }]) => ({ id, ...sketch, look: lookFrom(look(id, looks)) }));
+/** Reads somebody from the store, whether they were made before there were looks or since. */
+export const readResident = (value: unknown): Resident => {
+  const { id, name, job, voice, house, home, work, want, known, wakes, sleeps, look: worn } = record(value);
+  return {
+    id: String(id), name: String(name), look: readLook(worn), job: String(job), home: String(home), work: String(work), want: String(want), known: String(known), wakes: number(wakes, 7), sleeps: number(sleeps, 23),
+    ...(typeof voice === "string" && { voice }), ...(house !== undefined && { house: readHouse(house) }),
+  };
+};
 
 /** A name made from an id, for whoever comes along with an idea. */
 export const nameFrom = (id: string) => id.split("-").map((word) => word.replace(/^./, (letter) => letter.toUpperCase())).join(" ");

@@ -1,5 +1,5 @@
 /** Folds the one long road into a town: every further stretch lies behind the one before, and runs the other way, so that the road turns the corner without a break. */
-import { isTurned, LENGTH, stretchAt, STRIDE } from "../src/street.ts";
+import { isOnSquare, isTurned, LENGTH, SQUARE, stretchAt, STRIDE, WALKABLE } from "../src/street.ts";
 
 export const BETWEEN_STREETS = 18;
 /** How far the road goes on past the last house before it turns. */
@@ -21,4 +21,16 @@ export const streetNear = (z: number, streets: number) => Math.min(streets - 1, 
 export const onRoad = (x: number, z: number, streets: number) => {
   const stretch = streetNear(z, streets);
   return stretch * STRIDE + streetX(stretch, Math.min(LENGTH, Math.max(0, x)));
+};
+/** The same with how far from the houses it is, which may be more than anybody can walk. On the square, both are the same as on the map. */
+export const onRoadAt = (x: number, z: number, streets: number): { readonly x: number; readonly z: number } => {
+  if (isOnSquare(x) && z > (SQUARE.back + streetZ(1)) / 2) return { x, z };
+  const stretch = streetNear(z - (WALKABLE.back + WALKABLE.front) / 2, streets);
+  return { x: stretch * STRIDE + streetX(stretch, Math.min(LENGTH, Math.max(0, x))), z: z - streetZ(stretch) };
+};
+interface Way { readonly x: number; readonly y: number; readonly z: number }
+/** Where a look or a press meets the ground, unless it goes past the horizon. */
+export const groundUnder = ({ origin, direction }: { readonly origin: Way; readonly direction: Way }): { readonly x: number; readonly z: number } | undefined => {
+  const far = -origin.y / direction.y;
+  return far > 0 && Number.isFinite(far) ? { x: origin.x + direction.x * far, z: origin.z + direction.z * far } : undefined;
 };

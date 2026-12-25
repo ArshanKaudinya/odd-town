@@ -2,8 +2,9 @@
 import type { Mood } from "../../render/src/story-spec.ts";
 import { chanceFor } from "../src/chance.ts";
 import { hourOf } from "../src/clock.ts";
+import type { Step, Weather } from "../src/script.ts";
 import type { Scene } from "../src/town.ts";
-import { setOf } from "../world/acting.ts";
+import { cuesIn } from "../world/acting.ts";
 
 const SYLLABLE = 0.115;
 const BEAT = 0.42;
@@ -18,6 +19,7 @@ export const createSound = () => {
   let out: GainNode;
   let band: GainNode;
   let hiss: AudioBuffer;
+  let air: { readonly filter: BiquadFilterNode; readonly gain: GainNode };
   const played = new Set<string>();
   let nextBeat = 0;
   let beat = 0;
@@ -40,6 +42,8 @@ export const createSound = () => {
     source.connect(filter).connect(gain).connect(out);
     source.start(at); source.stop(at + seconds);
   };
+  const chime = (at: number, notes: readonly number[], apart: number) => notes.forEach((f, i) => tone(out, at + i * apart, 0.45, f, f, 0.12, "triangle"));
+  const steps = (at: number, count: number, apart: number, loudness = 0.14) => { for (let i = 0; i < count; i++) tone(out, at + i * apart, 0.07, 300, 150, loudness); };
   /** One voice a person: how high it is and how it is shaped never change. */
   const babble = (who: string, text: string, mood: Mood, at: number) => {
     const own = chanceFor("voice", who);
@@ -66,8 +70,17 @@ export const createSound = () => {
     "drop-in": (at) => { tone(out, at + 0.3, 0.32, 150, 48, 0.6); breath(at + 0.3, 0.16, 0.35, 500); }, "pop-in": (at) => tone(out, at + 0.3, 0.12, 380, 980, 0.24), "slide-in": (at) => breath(at, 0.4, 0.2, 900),
     "fly-away": (at) => { breath(at + 0.3, 0.8, 0.22, 1200); tone(out, at + 0.3, 0.8, 240, 900, 0.12); }, vanish: (at) => tone(out, at + 0.3, 0.2, 900, 300, 0.2), break: (at) => { breath(at + 0.35, 0.5, 0.5, 3000); for (const f of [2300, 3170, 4090]) tone(out, at + 0.35, 0.5, f, f, 0.05); },
     "tip-over": (at) => tone(out, at + 0.7, 0.3, 130, 50, 0.5), "fall-off": (at) => tone(out, at + 0.7, 0.3, 160, 60, 0.45), grow: (at) => tone(out, at + 0.3, 0.35, 200, 720, 0.24), shrink: (at) => tone(out, at + 0.3, 0.2, 800, 380, 0.2), change: (at) => tone(out, at, 0.35, 220, 760, 0.24),
-    sky: (at) => { breath(at, 1.2, 0.2, 300); tone(out, at, 1.1, 60, 130, 0.2); }, arrive: (at) => { for (let i = 0; i < 4; i++) tone(out, at + i * 0.3, 0.07, 300, 150, 0.14); }, all: (at) => { for (const f of [392, 494, 587]) tone(out, at, 0.22, f, f * 1.3, 0.07, "triangle"); },
+    sky: (at) => { breath(at, 1.2, 0.2, 300); tone(out, at, 1.1, 60, 130, 0.2); }, arrive: (at) => steps(at, 4, 0.3), all: (at) => { for (const f of [392, 494, 587]) tone(out, at, 0.22, f, f * 1.3, 0.07, "triangle"); },
+    wear: (at) => { breath(at + 0.55, 0.3, 0.35, 900); chime(at + 0.6, [523, 659, 784, 1047, 1319], 0.055); }, become: (at) => chime(at, [392, 392, 523, 659], 0.13), paint: (at) => { for (let i = 0; i < 4; i++) breath(at + i * 0.22, 0.18, 0.22, 1500 + i * 350); chime(at + 0.95, [784, 1047], 0.09); },
+    "move-walk": (at) => steps(at, 5, 0.26), "move-run": (at) => steps(at, 9, 0.14), "move-sneak": (at) => steps(at, 4, 0.36, 0.05), "move-hop": (at) => { for (let i = 0; i < 4; i++) tone(out, at + i * 0.36, 0.2, 180, 420, 0.16); }, "move-fly": (at) => breath(at, 1.4, 0.24, 800), "move-roll": (at) => tone(out, at, 1.3, 90, 140, 0.24),
+    "burst-hearts": (at) => chime(at, [659, 880], 0.12), "burst-stars": (at) => chime(at, [1047, 1319, 1568], 0.06), "burst-confetti": (at) => { tone(out, at, 0.12, 300, 900, 0.3); breath(at, 0.4, 0.25, 4000); }, "burst-smoke": (at) => breath(at, 0.6, 0.35, 400), "burst-poof": (at) => breath(at, 0.35, 0.4, 700),
+    "burst-notes": (at) => chime(at, [523, 587, 659, 523], 0.14), "burst-fireworks": (at) => { for (const [after, high] of [[0, 1], [0.35, 1.2], [0.7, 0.9]] as const) { tone(out, at + after, 0.3, 400 * high, 1500 * high, 0.06); tone(out, at + after + 0.3, 0.5, 120, 40, 0.6); breath(at + after + 0.3, 0.7, 0.4, 2400 * high); } },
+    "burst-sparks": (at) => { for (let i = 0; i < 6; i++) breath(at + i * 0.06, 0.05, 0.3, 5000); }, "burst-splash": (at) => breath(at, 0.6, 0.45, 1400), "burst-question": (at) => tone(out, at, 0.35, 330, 660, 0.2, "triangle"), "burst-exclamation": (at) => tone(out, at, 0.16, 880, 880, 0.24, "square"),
+    "burst-anger": (at) => tone(out, at, 0.4, 130, 90, 0.35, "sawtooth"), "burst-zzz": (at) => { for (const after of [0, 0.7]) tone(out, at + after, 0.5, 110, 80, 0.14, "sawtooth", 0.2); }, "burst-money": (at) => chime(at, [1568, 2093, 1568, 2093], 0.07),
   };
+  const noiseOf = (step: Step) => (step.kind === "thing" ? step.motion : step.kind === "move" ? `move-${step.gait}` : step.kind === "burst" ? `burst-${step.burst}` : step.kind);
+  /** What goes on in the air for as long as the weather lasts. */
+  const AIR: Partial<Record<Weather, readonly [loudness: number, pitch: number]>> = { rain: [0.12, 2600], snow: [0.03, 500], leaves: [0.05, 700], fog: [0.025, 250], things: [0.05, 1200] };
 
   const music = (time: number, mood: Mood | undefined) => {
     const now = speaker!.currentTime;
@@ -100,24 +113,31 @@ export const createSound = () => {
         hiss = new AudioBuffer({ length: speaker.sampleRate, sampleRate: speaker.sampleRate });
         const samples = hiss.getChannelData(0);
         for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+        air = { filter: new BiquadFilterNode(speaker, { type: "bandpass", frequency: 1000, Q: 0.4 }), gain: new GainNode(speaker, { gain: 0 }) };
+        const blowing = new AudioBufferSourceNode(speaker, { buffer: hiss, loop: true });
+        blowing.connect(air.filter).connect(air.gain).connect(out);
+        blowing.start();
       }
       await speaker.resume();
     },
     turnOff: () => speaker?.suspend(),
     isOn: () => speaker?.state === "running",
     /** Keeps the sound in step with the picture. */
-    follow: (scene: Scene | undefined, time: number) => {
+    follow: (scene: Scene | undefined, time: number, weather: Weather | undefined) => {
       if (speaker?.state !== "running") return;
       const into = scene ? time - scene.from : 0;
-      const cues = scene ? setOf(scene).cues : [];
+      const cues = scene ? cuesIn(scene) : [];
       const cue = cues.findLast(({ from }) => from <= into);
       const [step, key] = [cue?.step, cue && `${scene!.id}|${cue.from}`];
       if (cue && key && !played.has(key) && into - cue.from < 0.4) {
         played.add(key);
         const at = speaker.currentTime + 0.02;
         if (step?.kind === "say") babble(step.who, step.text, step.mood, at);
-        else if (step) NOISES[step.kind === "thing" ? step.motion : step.kind]?.(at);
+        else if (step) NOISES[noiseOf(step)]?.(at);
       }
+      const [loudness, pitch] = (weather && AIR[weather]) ?? [0, 1000];
+      air.gain.gain.setTargetAtTime(loudness, speaker.currentTime, 1.2);
+      air.filter.frequency.setTargetAtTime(pitch, speaker.currentTime, 1.2);
       band.gain.setTargetAtTime(step?.kind === "say" && into < cue!.until ? 0.16 : 0.32, speaker.currentTime, 0.15);
       music(time, scene && step && "mood" in step ? step.mood : undefined);
     },

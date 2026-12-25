@@ -1,11 +1,36 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import type { Pose } from "../../render/src/pose.ts";
+import type { Thing } from "../../render/src/story-spec.ts";
 import { HOUR } from "../src/clock.ts";
 import { createHistory } from "../src/history.ts";
+import { lookFrom } from "../src/look.ts";
+import { BURSTS, cuesOf, GAITS, lengthOf, WAYS, WEATHERS, type Step } from "../src/script.ts";
 import { LENGTH, plotX, STRIDE } from "../src/street.ts";
-import { openTown, runTown, scenesAt } from "../src/town.ts";
+import { everybodyIn, openTown, runTown, scenesAt, type Scene, type TownState } from "../src/town.ts";
+import { createDirector } from "./directing.ts";
+import { lastsFor, particlesOf } from "./effects.ts";
+import { laidOut } from "./labels.ts";
 import { onMap, onRoad, streetZ } from "./map.ts";
 import { placesIn, stage } from "./staging.ts";
+
+const START = 15 * HOUR;
+const CAST = ["kevin", "odile", "gus", "dot"] as const;
+const SPOTS = [[-0.8, 0.15], [0.8, 0], [-1.7, -0.7], [1.75, -0.6]] as const;
+const CAKE: Thing = { id: "cake", base: "cake", color: "natural", text: "", pieces: [] };
+const ALIEN = lookFrom({ id: "zorp", species: "alien", madeOf: "", height: 1, skin: "green", hair: "none", hairColor: "black", outfit: "plain", top: "purple", legs: "navy", hat: "none", face: "none", accent: "yellow" });
+const FRAME = 1 / 60;
+const playedAs = (steps: readonly Step[], x = 30): { readonly town: TownState; readonly scene: Scene } => {
+  const scene: Scene = { id: `scene-at-${x}`, from: START, until: START + lengthOf(steps), title: "A test", x, form: "idea", script: { cast: CAST, things: [CAKE], newcomers: [ALIEN], steps }, told: "", whispers: [], because: [], feelings: [], keeps: [], settles: [], byViewer: true };
+  const visits = CAST.map((who, i) => { const at = { x: x + SPOTS[i]![0], z: SPOTS[i]![1], inside: false }; return { who, leaves: START - 5, from: at, arrives: START - 1, at, until: scene.until }; });
+  return { scene, town: { ...openTown(), time: START, log: [scene], visits } };
+};
+const seen = (town: TownState, time: number) => { const scenes = scenesAt(town, time); return stage(town, time, placesIn(town, time, scenes), scenes, () => true); };
+const MOVES: readonly (readonly Step[])[] = [
+  ...GAITS.map((gait) => WAYS.map((to, i): Step => ({ kind: "move", who: CAST[i % 4]!, to, gait }))),
+  GAITS.map((gait, i): Step => ({ kind: "move", who: CAST[i % 4]!, to: CAST[(i + 1) % 4]!, gait })),
+  [{ kind: "arrive", who: "zorp" }, { kind: "move", who: "zorp", to: "cake", gait: "run" }, { kind: "move", who: "kevin", to: "round", gait: "run" }, { kind: "move", who: "odile", to: "round", gait: "hop" }, { kind: "act", who: "gus", action: "fall-over", mood: "shocked" }, { kind: "leave", who: "zorp" }, { kind: "leave", who: "dot" }],
+];
 
 test("a spot on any street leads back to the same spot on the road", () => {
   for (const stretch of [0, 1, 2, 5]) for (const along of [3, LENGTH / 2, LENGTH - 3]) {
@@ -47,4 +72,129 @@ test("looking ahead tells what then happens, and changes nothing now", () => {
   assert.ok(foreseen.length > 3);
   const later = new Set(history.at(now + 600).log.map(({ id }) => id));
   assert.ok(foreseen.every((id) => later.has(id)));
+});
+
+test("nobody jumps from one place to another within a scene, or into and out of it", () => {
+  /** Whoever rolls or flies turns about their middle, so that is what has to move smoothly. */
+  const middleOf = ({ x, z, yaw, lean, size }: Pose) => { const out = Math.sin(lean) * 0.75 * size; return { x: x + Math.sin(yaw) * out, z: z + Math.cos(yaw) * out }; };
+  for (const steps of MOVES) {
+    const { town, scene } = playedAs(steps);
+    let before = new Map<string, { readonly x: number; readonly z: number }>();
+    for (let time = scene.from - 4; time < scene.until + 4; time += FRAME) {
+      const now = new Map(seen(town, time).people.filter(({ id }) => CAST.some((who) => who === id) || id === "zorp").map(({ key, pose }) => [key, middleOf(pose)]));
+      for (const [key, { x, z }] of now) {
+        const last = before.get(key);
+        if (last) assert.ok(Math.hypot(x - last.x, z - last.z) < 18 * FRAME, `${key} went ${Math.hypot(x - last.x, z - last.z).toFixed(2)} m in one picture, ${(time - scene.from).toFixed(2)} s into ${JSON.stringify(steps)}`);
+      }
+      before = now;
+    }
+  }
+});
+test("nobody in a scene stands inside anybody else", () => {
+  for (const steps of MOVES) {
+    const { town, scene } = playedAs(steps);
+    for (let time = scene.from; time < scene.until + 3; time += 0.05) {
+      const { people } = seen(town, time);
+      for (const one of people) for (const other of people) {
+        if (one.key >= other.key || Math.abs(one.pose.y - other.pose.y) > 1) continue;
+        const apart = Math.hypot(one.pose.x - other.pose.x, one.pose.z - other.pose.z);
+        assert.ok(apart > 0.4, `${one.id} and ${other.id} are ${apart.toFixed(2)} m apart, ${(time - scene.from).toFixed(2)} s into ${JSON.stringify(steps)}`);
+      }
+    }
+  }
+});
+test("whoever stands in front of a scene walks aside for it, and comes back", () => {
+  const { town, scene } = playedAs([{ kind: "say", who: "kevin", text: "Down in front, please.", mood: "happy" }]);
+  const [id] = everybodyIn(town).map((one) => one.id).filter((one) => !CAST.some((who) => who === one)) as [string];
+  const at = { x: scene.x + 0.6, z: 4, inside: false };
+  const crowded: TownState = { ...town, visits: [...town.visits, { who: id, leaves: START - 20, from: at, arrives: START - 19, at, until: scene.until + 20 }] };
+  let last: { readonly x: number; readonly z: number } | undefined;
+  for (let time = scene.from - 5; time < scene.until + 5; time += FRAME) {
+    const { pose } = seen(crowded, time).people.find((one) => one.id === id)!;
+    if (last) assert.ok(Math.hypot(pose.x - last.x, pose.z - last.z) < 4 * FRAME, `a jump ${(time - scene.from).toFixed(2)} s into it`);
+    last = pose;
+    if (time > scene.from && time < scene.until) assert.ok(Math.abs(pose.x - scene.x) > 3.5, `in the way ${(time - scene.from).toFixed(2)} s into it`);
+  }
+  assert.ok(Math.abs(last!.x - at.x) < 0.1);
+});
+test("clothes change in the middle of the turn, and stay changed until the scene is over", () => {
+  const steps: readonly Step[] = [{ kind: "say", who: "odile", text: "Try this on.", mood: "happy" }, { kind: "wear", who: "kevin", change: { hat: "crown" } }, { kind: "say", who: "kevin", text: "I am king now.", mood: "proud" }];
+  const { town, scene } = playedAs(steps);
+  const { from, until } = cuesOf(steps)[1]!;
+  const hatAt = (into: number) => seen(town, scene.from + into).people.find(({ id }) => id === "kevin")!.look.hat;
+  const usual = everybodyIn(town).find(({ id }) => id === "kevin")!.look.hat;
+  assert.notEqual(usual, "crown");
+  assert.equal(hatAt(from - 0.05), usual);
+  let changes = 0;
+  for (let into = from; into < until; into += FRAME) if (hatAt(into) !== hatAt(into + FRAME)) { changes++; assert.ok(seen(town, scene.from + into + FRAME).effects.some(({ burst }) => burst === "poof"), "it changed without a cloud to hide it"); }
+  assert.equal(changes, 1);
+  for (let into = until; into < scene.until - scene.from; into += 0.1) assert.equal(hatAt(into), "crown");
+});
+test("every step can be staged", () => {
+  const steps: readonly Step[] = [
+    { kind: "arrive", who: "zorp" }, { kind: "say", who: "zorp", text: "Hello, street.", mood: "happy", action: "wave" }, { kind: "all", action: "cheer", mood: "happy" }, { kind: "thing", thing: "cake", motion: "drop-in" },
+    { kind: "wear", who: "gus", change: { species: "frog" } }, { kind: "become", who: "gus", name: "Gustav", job: "frog" }, { kind: "change", who: "dot", effect: "size", level: 1, pileOf: "" }, { kind: "change", who: "odile", effect: "copies", level: 0.5, pileOf: "" },
+    { kind: "paint", place: "bank", change: { wall: "#ff66aa" } }, { kind: "sky", sky: "sunset" }, ...WEATHERS.map((weather): Step => ({ kind: "weather", weather, of: weather === "things" ? "cake" : "" })), ...BURSTS.map((burst, i): Step => ({ kind: "burst", at: i % 2 ? "cake" : "kevin", burst })),
+    { kind: "act", who: "kevin", action: "dance", mood: "happy" }, { kind: "leave", who: "zorp" },
+  ];
+  const { town, scene } = playedAs(steps);
+  for (let time = scene.from; time < scene.until; time += 0.1) {
+    const { people, things, effects } = seen(town, time);
+    for (const { id, pose } of people) assert.ok([pose.x, pose.y, pose.z, pose.yaw, pose.lean, pose.roll, pose.size, pose.stretch, pose.crouch, ...pose.leftArm, ...pose.rightArm, ...pose.legs, ...pose.elbows].every(Number.isFinite), `${id} at ${time - scene.from}`);
+    assert.ok(things.every(({ at }) => at.every(Number.isFinite)));
+    assert.ok(effects.every(({ at, since }) => at.every(Number.isFinite) && Number.isFinite(since)));
+  }
+  for (const { step, from } of cuesOf(steps)) if (step.kind === "burst") assert.ok(seen(town, scene.from + from + 0.5).effects.some(({ burst }) => burst === step.burst), step.burst);
+});
+test("the same moment always looks the same", () => {
+  const { town, scene } = playedAs([{ kind: "burst", at: "kevin", burst: "fireworks" }, { kind: "move", who: "gus", to: "round", gait: "run" }]);
+  const pictures = () => { const { people, effects } = seen(town, scene.from + 1.7); return { poses: people.map(({ pose }) => pose), effects, particles: effects.map(particlesOf) }; };
+  const first = pictures();
+  assert.ok(first.effects.length > 0 && first.particles.some((all) => all.length > 5));
+  seen(town, scene.from + 3);
+  assert.deepEqual(pictures(), first);
+});
+test("every burst is over in the end", () => {
+  for (const burst of BURSTS) {
+    assert.ok(particlesOf({ key: "one", burst, at: [0, 0, 0], since: 0.3 }).length > 0, burst);
+    assert.equal(particlesOf({ key: "one", burst, at: [0, 0, 0], since: lastsFor(burst) + 0.01 }).length, 0, burst);
+  }
+});
+test("two scenes can be played next to each other", () => {
+  const steps: readonly Step[] = [{ kind: "say", who: "kevin", text: "One of two.", mood: "happy" }];
+  const one = playedAs(steps);
+  const others = everybodyIn(one.town).map(({ id }) => id).filter((id) => !CAST.some((who) => who === id)).slice(0, 2);
+  const second: Scene = { ...one.scene, id: "second", x: 44, script: { cast: others, things: [], newcomers: [], steps: [{ kind: "say", who: others[0]!, text: "Two of two.", mood: "happy" }] } };
+  const town: TownState = { ...one.town, log: [one.scene, second], visits: [...one.town.visits, ...others.map((who, i) => { const at = { x: 43.2 + i * 1.6, z: 0, inside: false }; return { who, leaves: START - 5, from: at, arrives: START, at, until: second.until }; })] };
+  assert.deepEqual(seen(town, START + 1.5).spoken.map(({ text }) => text).sort(), ["One of two.", "Two of two."]);
+});
+test("the camera sees every scene that goes on at once, and stays long enough to follow it", () => {
+  const { scene } = playedAs(Array.from({ length: 30 }, (): Step => ({ kind: "all", action: "dance", mood: "happy" })));
+  const scenes = [scene, { ...scene, id: "second", x: 50 }, { ...scene, id: "third", x: 60 }];
+  const director = createDirector(false);
+  const shown: { id: string; seconds: number }[] = [];
+  for (let into = 0; into < 40; into += 0.1) { const { id } = director.choose(scenes, START + into)!; const last = shown.at(-1); if (last?.id === id) last.seconds += 0.1; else shown.push({ id, seconds: 0.1 }); }
+  assert.equal(new Set(shown.slice(0, 3).map(({ id }) => id)).size, 3);
+  assert.ok(shown.slice(0, -1).every(({ seconds }) => seconds > 7.5));
+});
+test("bubbles never lie over each other", () => {
+  const area = { left: 12, right: 988, top: 12 };
+  const wanted = [[480, 300], [520, 310], [500, 290], [610, 305], [390, 320]].map(([x, y], i) => ({ x: x!, y: y!, width: 180 + i * 12, height: 64 + (i % 2) * 22 }));
+  const boxes = laidOut(wanted, area, []).map(({ x, y }, i) => ({ left: x - wanted[i]!.width / 2, right: x + wanted[i]!.width / 2, top: y - wanted[i]!.height, bottom: y }));
+  boxes.forEach((a, i) => {
+    assert.ok(a.left >= area.left && a.right <= area.right && a.top >= area.top);
+    boxes.slice(i + 1).forEach((b) => assert.ok(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top, "two bubbles overlap"));
+  });
+});
+test("a bubble does not hide a face next to the one who speaks", () => {
+  const face = { left: 560, right: 640, top: 290, bottom: 370 };
+  const [place] = laidOut([{ x: 480, y: 330, width: 260, height: 64 }], { left: 12, right: 988, top: 12 }, [face]);
+  assert.ok(place!.x + 130 <= face.left || place!.y <= face.top);
+});
+test("the camera goes to one's own idea at once, and stays until it is over", () => {
+  const { scene } = playedAs(Array.from({ length: 30 }, (): Step => ({ kind: "all", action: "dance", mood: "happy" })));
+  const own = { ...scene, id: "own", x: 60, by: "me", byViewer: true, from: scene.from + 2 };
+  const [others, director] = [[scene, { ...scene, id: "second", x: 50, by: "you", byViewer: true }], createDirector(false)];
+  assert.notEqual(director.choose(others, START + 1, "me")?.id, "own");
+  for (let into = 2; into < 40; into += 0.5) assert.equal(director.choose([...others, own], START + into, "me")?.id, "own");
 });

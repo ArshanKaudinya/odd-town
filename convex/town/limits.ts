@@ -1,4 +1,4 @@
-/** How much one person, and everybody together, may do to the town. */
+/** How much one person, one network, and everybody together may do to the town. */
 import { DAY, HOUR, MINUTE, RateLimiter, type RateLimitConfig } from "@convex-dev/rate-limiter";
 import { ConvexError } from "convex/values";
 import { components } from "../_generated/api";
@@ -6,13 +6,24 @@ import type { MutationCtx } from "../_generated/server";
 import { networkName } from "../addresses";
 import { isBrowser } from "../owners";
 
-const each = (rate: number, period: number, capacity = rate): RateLimitConfig => ({ kind: "token bucket", rate, period, capacity });
+const each = (rate: number, period: number, atOnce = rate): RateLimitConfig => ({ kind: "token bucket", rate, period, capacity: atOnce });
+/** Kept in several parts, so that a crowd does not queue for one row. Each part has to be large enough not to run out by chance. */
+const PART = 25;
+const shared = (rate: number, period: number, atOnce = rate): RateLimitConfig => ({ kind: "token bucket", rate, period, capacity: atOnce, shards: Math.max(1, Math.floor(atOnce / PART)) });
 /** Says when to try again, so that a page can count down to it. */
 export type Refusal = { problem: string; waitMs: number };
+const OUT_OF_BREATH = "Your character needs to catch their breath.";
+/** `order`, `vote`, `say`, `wish` and `create` are what puts events on the record: together at most 16 a second for long. */
 const RULES = {
-  wish: { person: each(20, HOUR, 4), network: each(200, HOUR, 40), everyone: each(12, MINUTE, 24), refusal: "The street needs to catch its breath." },
-  order: { person: each(20, MINUTE, 10), network: each(300, MINUTE, 100), everyone: each(900, MINUTE), refusal: "Your resident needs to catch their breath." },
-  moveIn: { person: each(3, DAY), network: each(100, DAY), everyone: each(500, DAY), refusal: "That’s enough new residents for today." },
+  create: { person: each(10, DAY, 5), network: shared(100, DAY, 40), everyone: shared(500, DAY, 150), refusal: "That’s enough new faces for today. Try again later." },
+  order: { person: each(40, MINUTE, 15), network: shared(400, MINUTE, 120), everyone: shared(600, MINUTE, 150), refusal: OUT_OF_BREATH },
+  vote: { person: each(6, MINUTE, 4), network: shared(120, MINUTE, 60), everyone: shared(300, MINUTE, 150), refusal: "One sign at a time. Try again in a moment." },
+  say: { person: each(8, MINUTE, 4), network: shared(30, MINUTE, 15), everyone: shared(60, MINUTE, 30), refusal: OUT_OF_BREATH },
+  wish: { person: each(40, DAY, 10), network: shared(120, HOUR, 10), everyone: shared(8, MINUTE, 16), refusal: "The street needs to catch its breath." },
+  /** Watching for the first time on a day. */
+  visit: { person: each(5, DAY), network: each(400, DAY, 100), everyone: shared(20_000, DAY, 2000), refusal: "Too many people are watching from there." },
+  /** Asking the judge about words that are not on any list. */
+  words: { person: each(60, DAY, 20), network: shared(300, DAY, 60), everyone: shared(1500, DAY, 300), refusal: "That’s enough words of your own for now. Pick some from the lists." },
 } satisfies Record<string, { person: RateLimitConfig; network: RateLimitConfig; everyone: RateLimitConfig; refusal: string }>;
 
 const limiter = new RateLimiter(components.rateLimiter);

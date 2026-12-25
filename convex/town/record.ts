@@ -1,28 +1,39 @@
 /** The record of everything that was done to the town. The town itself is worked out from it. */
 import { v, type Infer } from "convex/values";
 import { townTime } from "../../town/src/clock.ts";
-import { eventsFrom, type StoredEvent } from "../../town/src/stored.ts";
-import { openTown, runTown, type TownState } from "../../town/src/town.ts";
+import { eventsFrom } from "../../town/src/stored.ts";
+import { openTown, readTown, runTown, type TownState } from "../../town/src/town.ts";
+import { internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
 import { query, type MutationCtx, type QueryCtx } from "../_generated/server";
-import { doneValidator } from "./shapes";
+import { doneValidator, type Done } from "./shapes";
 
 /** Long enough for every open page to hear of something before it happens. */
-const NOTICE = 1.5;
+export const NOTICE = 1.5;
 const LATEST = 6;
 const AT_ONCE = 400;
-/** More than this between two copies would mean that copying has stopped. */
-const MOST_BETWEEN_COPIES = 4000;
+export const READ_AT_ONCE = 1000;
+/** A copy is made every half hour, and also about once in this many events, so that nobody has to go through many more than that. */
+const EVENTS_A_COPY = 1000;
 
 export const timeNow = () => townTime(Date.now());
 export const eventValidator = v.object({ id: v.string(), at: v.number(), done: doneValidator });
 const sent = ({ _id, at, done }: Doc<"townEvents">): Infer<typeof eventValidator> => ({ id: _id, at, done });
 
-/** Writes down what was done. No two things share a moment, so that their order is the same everywhere. */
-export const recordDone = async (ctx: MutationCtx, done: Infer<typeof doneValidator>, soonest = timeNow() + NOTICE) => {
-  const last = await ctx.db.query("townEvents").withIndex("by_at").order("desc").first();
-  const at = Math.max(Math.round(soonest * 1000) / 1000, done.kind === "idea" ? 0 : last && last.at < soonest + 1 ? last.at + 0.001 : 0);
-  return { eventId: await ctx.db.insert("townEvents", { at, done }), at };
+/** Whose character did it, so that everything of theirs can be found again. */
+const doerOf = (done: Done) => {
+  switch (done.kind) {
+    case "idea": return "by" in done ? done.by : undefined;
+    case "arrival": return done.resident.id;
+    case "departure": case "order": return done.who;
+    case "chapter": return undefined;
+  }
+};
+/** Writes down what was done, at a moment that nothing else has, so that the order is the same everywhere. It reads nothing, because then a whole crowd can do things at once without getting in each other's way. */
+export const recordDone = async (ctx: MutationCtx, done: Done) => {
+  const at = timeNow() + NOTICE + Math.random() / 1000;
+  if (Math.random() < 1 / EVENTS_A_COPY) await ctx.scheduler.runAfter(0, internal.town.copies.save, {});
+  return { eventId: await ctx.db.insert("townEvents", { at, done, who: doerOf(done) }), at };
 };
 
 /** What was done last. Pages keep this open, so it stays small. */
@@ -41,11 +52,17 @@ export const after = query({
 
 export const latestCopy = async (ctx: QueryCtx): Promise<TownState> => {
   const copy = await ctx.db.query("townCopies").withIndex("by_at").order("desc").first();
-  return copy ? (JSON.parse(copy.state) as TownState) : openTown();
+  return copy ? readTown(copy.state) : openTown();
 };
-/** The town at a moment after the last copy. */
-export const townAt = async (ctx: QueryCtx, time: number, opening?: TownState) => {
-  const from = opening ?? (await latestCopy(ctx));
-  const stored: StoredEvent[] = (await ctx.db.query("townEvents").withIndex("by_at", (q) => q.gt("at", from.time).lte("at", time)).take(MOST_BETWEEN_COPIES)).map(sent);
-  return runTown(from, time, eventsFrom(stored, [...from.settlers, ...from.newcomers].map(({ id }) => id)));
+/** The town at a moment after `from`, which is the last copy unless somebody knows better. However much was done since, nothing is left out. */
+export const townAt = async (ctx: QueryCtx, time: number, from?: TownState): Promise<TownState> => {
+  let town = from ?? (await latestCopy(ctx));
+  for (;;) {
+    const stored = (await ctx.db.query("townEvents").withIndex("by_at", (q) => q.gt("at", town.time).lte("at", time)).take(READ_AT_ONCE)).map(sent);
+    const isAll = stored.length < READ_AT_ONCE;
+    town = runTown(town, isAll ? time : stored.at(-1)!.at, eventsFrom(stored, [...town.settlers, ...town.newcomers].map(({ id }) => id)));
+    if (isAll) return town;
+  }
 };
+/** The town right after something was done, without looking at what others did in that second: whoever writes must not wait for them. */
+export const withDone = (town: TownState, id: string, at: number, done: Done) => runTown(town, at, eventsFrom([{ id, at, done }], [...town.settlers, ...town.newcomers].map((one) => one.id)));

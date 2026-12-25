@@ -6,9 +6,12 @@
  *   ~ kevin float 2                              an exaggeration, with its level (and what a pile is made of)
  *   ^ storm                                      the sky changes
  *   > lorna   and   < lorna                      somebody comes or goes
+ *   @ gus odile run                              somebody goes up to somebody, to a thing, or to one of the ways in `WAYS`
+ *   ! gus hearts                                 a burst of something at somebody or a thing
+ *   % snow   and   % things bun                  the weather changes, or a thing falls from the sky
  */
 import { ACTIONS, EFFECTS, MOODS, MOTIONS, SKIES } from "../../../render/src/story-spec.ts";
-import type { Step } from "../script.ts";
+import { BURSTS, GAITS, WEATHERS, type Step } from "../script.ts";
 
 const oneOf = <T extends string>(known: readonly T[], word: string | undefined, line: string): T => {
   if (!known.includes(word as T)) throw new Error(`"${word}" is not known here: ${line}`);
@@ -22,6 +25,9 @@ const stepFrom = (line: string): Step => {
     case "+": return { kind: "thing", thing: first, motion: oneOf(MOTIONS, second, line) };
     case "~": return { kind: "change", who: first, effect: oneOf(EFFECTS, second, line), level: Number(third ?? 1), pileOf: words[3] ?? "" };
     case "^": return { kind: "sky", sky: oneOf(SKIES, first, line) };
+    case "@": return { kind: "move", who: first, to: second ?? "middle", gait: oneOf(GAITS, third ?? "walk", line) };
+    case "!": return { kind: "burst", at: first, burst: oneOf(BURSTS, second, line) };
+    case "%": return { kind: "weather", weather: oneOf(WEATHERS, first, line), of: second ?? "" };
     case ">": return { kind: "arrive", who: first };
     case "<": return { kind: "leave", who: first };
   }

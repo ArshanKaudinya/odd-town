@@ -1,12 +1,14 @@
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { APICallError, generateText, NoObjectGeneratedError, Output, type UserContent } from "ai";
 import { z } from "zod";
-import { costOf, LINEUPS, type Job } from "./models.ts";
+import { costOf, LINEUPS, type Job, type Tokens } from "./models.ts";
 
 const ATTEMPTS = 3;
 /** The longest answers take two minutes. Anything slower has been lost on the way. */
 const PATIENCE_MS = 140_000;
 const LONGEST_ANSWER_TOKENS = 16_000;
+/** No model of ours reads or writes more than this, so that whoever pays never thinks too little was spent. */
+const [CHARACTERS_A_TOKEN, TOKENS_A_PICTURE, TOKENS_A_SECOND] = [3, 1500, 100];
 
 /** The model kept getting it wrong, or took too long over it, so asking the same thing again would not help. */
 export class GaveUpError extends Error {}
@@ -30,28 +32,38 @@ interface Question<Schema extends z.ZodType> {
   readonly isDescribed?: boolean;
   /** When the answer stops being of use to anybody. */
   readonly until?: number;
+  readonly mostTokens?: number;
 }
 
+/** A model that is cut off has been writing all the while, and is paid for that too without saying how much it was. */
+const cutOff = (asked: Question<z.ZodType>["content"], seconds: number, mostTokens: number): Tokens => {
+  const tokensIn = (text: string) => text.length / CHARACTERS_A_TOKEN;
+  const read = typeof asked === "string" ? tokensIn(asked) : asked.reduce((sum, part) => sum + (part.type === "text" ? tokensIn(part.text) : TOKENS_A_PICTURE), 0);
+  return { inputTokens: read, outputTokens: Math.min(mostTokens, seconds * TOKENS_A_SECOND) };
+};
+const isLate = (error: unknown) => error instanceof Error && error.name === "TimeoutError";
 const isNonsense = (error: unknown) => NoObjectGeneratedError.isInstance(error) || error instanceof z.ZodError;
-const isBusy = (error: unknown) => (APICallError.isInstance(error) ? error.statusCode === 429 || (error.statusCode ?? 0) >= 500 : error instanceof Error && error.name === "TimeoutError");
+const isBusy = (error: unknown) => (APICallError.isInstance(error) ? error.statusCode === 429 || (error.statusCode ?? 0) >= 500 : isLate(error));
 
 /** A step in which every model fails is started again later by the pool it runs in. */
-export const ask = async <Schema extends z.ZodType>({ apiKey, hasMoneyLeft, pay }: Account, { job = "writer", system, content, answer, isDescribed = false, until = Infinity }: Question<Schema>): Promise<z.infer<Schema>> => {
+export const ask = async <Schema extends z.ZodType>({ apiKey, hasMoneyLeft, pay }: Account, { job = "writer", system, content, answer, isDescribed = false, until = Infinity, mostTokens = LONGEST_ANSWER_TOKENS }: Question<Schema>): Promise<z.infer<Schema>> => {
   if (!(await hasMoneyLeft())) throw new UsedUpError("today's money for models is spent");
   let refusal: unknown;
   for (const model of LINEUPS[job]) {
     const left = until - Date.now();
     if (left <= 0) throw new GaveUpError("no model answered in time");
     const bedrock = createOpenAICompatible({ name: "bedrock", baseURL: model.address, apiKey, supportsStructuredOutputs: true });
+    const since = Date.now();
     try {
       const { output, usage } = await generateText({
-        model: bedrock(model.id), maxRetries: 0, maxOutputTokens: LONGEST_ANSWER_TOKENS, timeout: Math.min(PATIENCE_MS, left), system, messages: [{ role: "user", content }],
+        model: bedrock(model.id), maxRetries: 0, maxOutputTokens: mostTokens, timeout: Math.min(PATIENCE_MS, left), system, messages: [{ role: "user", content }],
         output: isDescribed ? Output.json() : Output.object({ schema: answer }),
       });
-      await pay(costOf(model, usage));
+      await pay(costOf(model, usage.outputTokens === undefined ? cutOff(content, (Date.now() - since) / 1000, mostTokens) : usage));
       return answer.parse(output);
     } catch (error) {
       if (NoObjectGeneratedError.isInstance(error) && error.usage) await pay(costOf(model, error.usage));
+      if (isLate(error)) await pay(costOf(model, cutOff(content, (Date.now() - since) / 1000, mostTokens)));
       if (!isNonsense(error) && !isBusy(error)) throw error;
       console.warn(`${model.id} did not answer: ${error instanceof Error ? error.message : error}`);
       refusal = error;

@@ -1,43 +1,91 @@
-import { v, type Infer } from "convex/values";
+import { v, type GenericValidator, type Infer, type Validator, type VOptional } from "convex/values";
 import { COLOR_NAMES } from "../../render/src/colors.ts";
-import { ACTIONS, FACE_WEAR, HAIR, HATS, MOODS, OUTFITS, SPECIES } from "../../render/src/story-spec.ts";
-import { HOLDS, HOURS, JOBS, VOICES, WANTS, type Rhythm } from "../../town/src/making.ts";
+import * as reels from "../../render/src/story-spec.ts";
+import { HOUSE_STYLES, YARDS } from "../../town/src/house.ts";
+import { EYES, FACE_WEAR, GARMENTS, HAIR, HATS, PARTS, PATTERNS, SHAPES_OF_BODY, SPECIES } from "../../town/src/look.ts";
+import { HOLDS, HOURS, VOICES, type Rhythm } from "../../town/src/making.ts";
 
+const { ACTIONS, MOODS, OUTFITS } = reels;
 const oneOf = <T extends string>(values: readonly T[]) => v.union(...values.map((value) => v.literal(value)));
-const color = oneOf(COLOR_NAMES);
+/** The same kind of value under every one of these keys. */
+const each = <Key extends string, Value extends GenericValidator>(keys: readonly Key[], value: Value) => v.object(Object.fromEntries(keys.map((key) => [key, value])) as Record<Key, Value>);
+const some = <Key extends string, Value>(keys: readonly Key[], value: Validator<Value, "required", never>) => v.object(Object.fromEntries(keys.map((key) => [key, v.optional(value)])) as Record<Key, VOptional<Validator<Value, "required", never>>>);
 
-/** What people fill in to make a resident. */
+/** Any "#rrggbb". That it is one is checked in `looks.ts`. */
+const hex = v.string();
+const garment = v.object({ kind: oneOf(GARMENTS), color: hex });
+const pattern = v.object({ kind: oneOf(PATTERNS), color: hex });
+/** A look without its id and its trinkets. Nobody is something that came to life, unless an idea made them so. */
+const lookFields = {
+  species: oneOf(SPECIES.filter((one) => one !== "thing")), height: v.number(), build: each(SHAPES_OF_BODY, v.number()), paint: each(PARTS, hex),
+  eyes: oneOf(EYES), hair: oneOf(HAIR), hat: oneOf(HATS), face: oneOf(FACE_WEAR), garments: v.array(garment), pattern,
+};
+const lookChangeValidator = v.object({
+  height: v.optional(v.number()), build: v.optional(some(SHAPES_OF_BODY, v.number())), paint: v.optional(some(PARTS, hex)),
+  eyes: v.optional(oneOf(EYES)), hair: v.optional(oneOf(HAIR)), hat: v.optional(oneOf(HATS)), face: v.optional(oneOf(FACE_WEAR)), pattern: v.optional(pattern),
+  on: v.optional(v.array(garment)), off: v.optional(v.array(oneOf(GARMENTS))), unpin: v.optional(v.boolean()),
+});
+const houseFields = { style: oneOf(HOUSE_STYLES), wall: hex, roof: hex, door: hex, trim: hex, yard: oneOf(YARDS) };
+const houseChangeFields = { style: v.optional(oneOf(HOUSE_STYLES)), wall: v.optional(hex), roof: v.optional(hex), door: v.optional(hex), trim: v.optional(hex), yard: v.optional(oneOf(YARDS)) };
+
+/** What people fill in to make their character. */
 export const makingValidator = v.object({
-  name: v.string(), species: oneOf(SPECIES.filter((one) => one !== "thing")), skin: color, top: color, legs: color, hair: oneOf(HAIR), hairColor: color,
-  hat: oneOf(HATS), face: oneOf(FACE_WEAR), outfit: oneOf(OUTFITS), accent: color, height: v.number(),
-  job: oneOf(JOBS), want: oneOf(WANTS), voice: oneOf(VOICES), rhythm: oneOf(Object.keys(HOURS) as Rhythm[]),
-  wall: color, roof: color, sign: v.string(),
+  name: v.string(), look: v.object(lookFields), house: v.object({ ...houseFields, sign: v.string() }),
+  job: v.string(), want: v.string(), voice: oneOf(VOICES), rhythm: oneOf(Object.keys(HOURS) as Rhythm[]),
 });
 export type Making = Infer<typeof makingValidator>;
+export type LookOrder = Infer<typeof lookChangeValidator>;
 
-export const residentValidator = v.object({
-  id: v.string(), name: v.string(), job: v.string(), voice: v.string(), house: v.object({ wall: color, roof: color, sign: v.string() }),
-  home: v.string(), work: v.string(), want: v.string(), known: v.string(), wakes: v.number(), sleeps: v.number(),
-  look: v.object({
-    id: v.string(), species: oneOf(SPECIES), madeOf: v.string(), skin: color, top: color, legs: color, hair: oneOf(HAIR), hairColor: color,
-    hat: oneOf(HATS), face: oneOf(FACE_WEAR), outfit: oneOf(OUTFITS), accent: color, height: v.number(),
-  }),
-});
-export const orderValidator = v.union(
-  v.object({ do: v.literal("go"), x: v.number() }),
-  v.object({ do: v.literal("act"), action: oneOf(ACTIONS), mood: oneOf(MOODS), holds: v.optional(oneOf(HOLDS)) }),
-  v.object({ do: v.literal("say"), text: v.string(), mood: oneOf(MOODS) }),
+export const moodValidator = oneOf(MOODS);
+const deeds = [
+  v.object({ do: v.literal("go"), x: v.number(), z: v.number() }),
+  v.object({ do: v.literal("act"), action: oneOf(ACTIONS), mood: moodValidator, holds: v.optional(oneOf(HOLDS)) }),
   v.object({ do: v.literal("meet"), other: v.string() }),
-  v.object({ do: v.literal("wear"), hat: oneOf(HATS), outfit: oneOf(OUTFITS), top: color }),
+  v.object({ do: v.literal("wear"), change: lookChangeValidator }),
+  v.object({ do: v.literal("vote"), choice: v.number() }),
   v.object({ do: v.literal("rest") }),
-);
-/** What was done to the town. The draft of an idea is kept as text, and read and checked again by every device. */
+] as const;
+/** What people have their character do without a word of their own in it. */
+export const wordlessOrderValidator = v.union(...deeds, v.object({ do: v.literal("build"), change: v.object(houseChangeFields) }));
+export type WordlessOrder = Infer<typeof wordlessOrderValidator>;
+const orderValidator = v.union(...deeds, v.object({ do: v.literal("build"), change: v.object({ ...houseChangeFields, sign: v.optional(v.string()) }) }), v.object({ do: v.literal("say"), text: v.string(), mood: moodValidator }));
+
+const reelColor = oneOf(COLOR_NAMES);
+/** Rows from the first release of the town, when people looked like characters of a reel and houses had two named colours. They stay as they are, and `town/src/stored.ts` reads both. */
+const LEGACY = {
+  resident: v.object({
+    id: v.string(), name: v.string(), job: v.string(), voice: v.string(), house: v.object({ wall: reelColor, roof: reelColor, sign: v.string() }),
+    home: v.string(), work: v.string(), want: v.string(), known: v.string(), wakes: v.number(), sleeps: v.number(),
+    look: v.object({
+      id: v.string(), species: oneOf(reels.SPECIES), madeOf: v.string(), skin: reelColor, top: reelColor, legs: reelColor, hair: oneOf(reels.HAIR), hairColor: reelColor,
+      hat: oneOf(reels.HATS), face: oneOf(reels.FACE_WEAR), outfit: oneOf(OUTFITS), accent: reelColor, height: v.number(),
+    }),
+  }),
+  go: v.object({ do: v.literal("go"), x: v.number() }),
+  wear: v.object({ do: v.literal("wear"), hat: oneOf(reels.HATS), outfit: oneOf(OUTFITS), top: reelColor }),
+  /** Nobody wrote down whose idea it was, and it had to wait its turn before it was stored. */
+  idea: v.object({ kind: v.literal("idea"), draft: v.string(), x: v.number(), until: v.number() }),
+};
+
+const residentValidator = v.object({
+  id: v.string(), name: v.string(), job: v.string(), voice: oneOf(VOICES), house: v.object({ ...houseFields, sign: v.string() }),
+  home: v.string(), work: v.string(), want: v.string(), known: v.string(), wakes: v.number(), sleeps: v.number(),
+  look: v.object({ id: v.string(), ...lookFields }),
+});
+/** The id of a chapter is that of its event. */
+const chapterValidator = v.object({
+  saga: v.string(), sagaTitle: v.string(), number: v.number(), of: v.number(), heading: v.string(), draft: v.string(),
+  question: v.string(), choices: v.array(v.object({ label: v.string(), means: v.string() })), closes: v.number(),
+});
+/** What was done to the town. Drafts are kept as text, and read and checked again by every device. */
 export const doneValidator = v.union(
-  v.object({ kind: v.literal("idea"), draft: v.string(), x: v.number(), until: v.number() }),
-  v.object({ kind: v.literal("arrival"), resident: residentValidator }),
+  v.object({ kind: v.literal("idea"), draft: v.string(), x: v.number(), by: v.string() }), LEGACY.idea,
+  v.object({ kind: v.literal("arrival"), resident: v.union(residentValidator, LEGACY.resident) }),
   v.object({ kind: v.literal("departure"), who: v.string() }),
-  v.object({ kind: v.literal("order"), who: v.string(), order: orderValidator }),
+  v.object({ kind: v.literal("order"), who: v.string(), order: v.union(orderValidator, LEGACY.go, LEGACY.wear) }),
+  v.object({ kind: v.literal("chapter"), chapter: chapterValidator }),
 );
+export type Done = Infer<typeof doneValidator>;
 export const wishStageValidator = oneOf(["writing", "ready", "refused", "failed"] as const);
-/** What is left of an idea that was taken down. No device can read it, so none plays it. */
+/** What is left of a draft that was taken down. No device can read it, so none plays it. */
 export const UNPLAYABLE = "";

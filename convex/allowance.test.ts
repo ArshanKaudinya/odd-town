@@ -82,7 +82,7 @@ test("a try that is owed covers one like it, and a bigger one costs the differen
     await failWriting(site, reelId);
     await visiting.mutation(api.reels.rewrite, { visitor, reelId, options: big });
   });
-  expect(made).toBe(4);
+  expect(made).toBe(3);
   await from(site, "203.0.113.8").mutation(api.reels.create, { visitor: crypto.randomUUID(), idea: "Something odd", style: "blocky-toon", options: big });
 });
 

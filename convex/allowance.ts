@@ -12,7 +12,7 @@ import { refuseIfTheLineIsLong } from "./pacing";
  * How many questions about scripts the money for one day pays for (`spending.ts`), at a little over a cent each.
  * Every limit on writing is a share of this number.
  */
-const MODEL_REQUESTS_A_DAY = 120;
+const MODEL_REQUESTS_A_DAY = 90;
 const shareOf = (share: number) => Math.floor(MODEL_REQUESTS_A_DAY * share);
 /** The same moment as in `spending.ts`: midnight, UTC. */
 const MODELS_START_THEIR_DAY = 0;

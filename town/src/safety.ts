@@ -21,7 +21,11 @@ const ANYWHERE = ["fuck", "fuk", "phuck", "shit", "cunt", "nigger", "nigga", "fa
 const HARMLESS = new Set(["drowningly", "promontory", "promote", "promoted", "elongated", "elongate", "elongates", "democratically", "escorted", "cryptozoologist", "shitake", "shiitake"]);
 
 const LOOKALIKES: Record<string, string> = { "0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", $: "s", "!": "i", "|": "l" };
-const plain = (text: string) => text.normalize("NFKD").replace(/[\u0300-\u036f\u00ad\u200b-\u200f\u2060\ufeff]/g, "").toLowerCase();
+const FOLDED: Record<string, string> = { ı: "i", ø: "o", đ: "d", ð: "d", ł: "l", ħ: "h", ß: "ss", æ: "ae", œ: "oe", þ: "th" };
+/** The letters somebody reads, without accents and without what cannot be seen. */
+export const plain = (text: string) => text.normalize("NFKD").replace(/[\p{M}\u00ad\u200b-\u200d\u2060\ufeff]/gu, "").toLowerCase().replace(/[ıøđðłħßæœþ]/g, (letter) => FOLDED[letter]!);
+/** Whatever else there is can be made to look like a letter it is not, or to turn a word round. */
+const UNREADABLE = /[^\x20-\x7e\s‘’‚“”„«»‹›‐‑‒–—―−•·°×÷¡¿£€¥¢§†′″⁄♪♫★☆→←↑↓]/u;
 const readAsLetters = (text: string) => text.replace(/[013457@$!|](?=\w|[@$])|(?<=\w)[013457@$!|]/g, (sign) => LOOKALIKES[sign] ?? sign);
 const single = (word: string) => word.replace(/(.)\1+/g, "$1");
 const isBad = (word: string) => !HARMLESS.has(word) && [word, single(word)].some((form) => STEMS.some((stem) => form.startsWith(stem)) || WORDS.has(form) || WORDS.has(form.replace(/s$/, "")) || ANYWHERE.some((stem) => form.includes(stem)));
@@ -36,7 +40,7 @@ const MASKED = /[a-z][*#%_]+[a-z]/;
 export const isSafe = (text: string): boolean => {
   const read = plain(text);
   if (ADDRESSES.test(read) || MASKED.test(read) || /\p{Extended_Pictographic}/u.test(text)) return false;
-  if (/[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u.test(text)) return false;
+  if (UNREADABLE.test(read)) return false;
   const letters = readAsLetters(read);
   return !letters.split(/[^a-z]+/).some((word) => word && isBad(word)) && !spelledOut(letters).some((run) => isBad(run) || SPELLED.some((word) => run.includes(word)));
 };

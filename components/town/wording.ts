@@ -10,3 +10,4 @@ export const article = (word: string) => (/^[aeiou]/i.test(word) ? `an ${word}` 
 export const doingLine = (who: Portrait | undefined) => (who ? capital(who.told.replace(/^is /, "")) : "On the way in, with one suitcase");
 export const doingClass = (who: Portrait | undefined) => `lv-doing${who?.activity === "asleep" ? " is-asleep" : !who || who.activity === "busy" ? " is-busy" : ""}`;
 export const countdown = (seconds: number) => { const whole = Math.max(0, Math.floor(seconds)); return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`; };
+export const waitText = (seconds: number) => (seconds > 90 ? `in ${Math.ceil(seconds / 60)} minutes` : seconds === 1 ? "in 1 second" : `in ${seconds} seconds`);

@@ -27,6 +27,15 @@ test("a model that never answers hands over too", async () => {
   expect(await askForAWord()).toEqual({ word: "cat" });
 });
 
+test("a model that is cut off is paid for all it may have written by then", async () => {
+  const pay = vi.fn(async () => {});
+  vi.useFakeTimers();
+  answers.mockImplementationOnce(() => { vi.setSystemTime(Date.now() + 20_000); throw new DOMException("too slow", "TimeoutError"); }).mockReturnValueOnce(modelSaid({ word: "cat" }));
+  await askForAWord({ ...FREE_ACCOUNT, pay });
+  vi.useRealTimers();
+  expect(pay.mock.calls.flat()[0]).toBeCloseTo((2000 * LINEUPS.writer[0].price.answered) / 1e6, 4);
+});
+
 test("an answer that makes no sense is paid for, and the next model is asked", async () => {
   const pay = vi.fn(async () => {});
   answers.mockReturnValueOnce(modelSaid("not what was asked")).mockReturnValueOnce(modelSaid({ word: "cat" }));

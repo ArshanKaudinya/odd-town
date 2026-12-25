@@ -2,7 +2,7 @@
 
 - **Project:** Oddtown
 - **Event:** Build Break
-- **What it does:** Turns an idea into a short vertical cartoon reel, with a script, narration and a choice of art styles.
+- **What it does:** Turns an idea into a short vertical cartoon reel, with a script, narration and a choice of art styles. Also runs one live cartoon town that everybody shares, where each person has a character of their own.
 - **Live app:** https://oddtown.arshankaudinya.com
 - **Repo:** https://github.com/ArshanKaudinya/odd-town
 - **Frontend:** Vercel
@@ -11,9 +11,9 @@
 - **Partner stack:** convex, daytona, assemblyai, workos
 - **Convex features:** schema, indexes, queries, mutations, actions, scheduler, cron jobs, file storage, components, HTTP actions, typed environment variables
 - **Auth:** WorkOS AuthKit (development environment)
-- **AI models:** Gemini (scripts, shot plans and shot reviews), Deepgram Flux and AssemblyAI (voices), Deepgram nova-3 (word times)
+- **AI models:** Kimi K2.5, Mistral Large 3, Gemma 4 and Qwen3 on Amazon Bedrock (scripts, shot plans, reviews and the live town), Deepgram Flux and AssemblyAI (voices), Deepgram nova-3 (word times)
 - **Started:** 2026-12-22T06:04:03Z
-- **Last updated:** 2026-12-25T08:15:00Z
+- **Last updated:** 2026-12-25T12:20:00Z
 
 ## Partner evidence
 
@@ -267,3 +267,30 @@ Kimi K2.5 writes, Mistral Large 3 steps in, and Gemma 4 judges what may be shown
 kindly shown pop star through; it now gives its reason before it decides, and got all 95 checks right.
 An idea costs about a third of a cent and a script about five cents. Models may cost at most $2.50 a day,
 $1 for the town and $1.50 for reels (`convex/spending.ts`); after that the town makes do without a model.
+
+Rebuilt the live town around a character of one's own, and released it. It began with a wish for
+a yellow tie for Kevin: something happened, but the tie stayed red, because ideas had no way to change how
+anybody looks. Now everything about a character and a house can be changed (`town/src/look.ts`,
+`town/src/house.ts`): 17 kinds of creature, every colour, clothes in layers, hair, hats, patterns, and anything
+there is no word for, built out of solids. What an idea plainly asks for is put into the scene by code if the
+model forgets it (`town/src/asking.ts`, `town/src/wish.ts`), and it lasts.
+
+Each person makes one character, for good (`components/town/Creator.tsx`, `convex/town/characters.ts`). A cookie
+that lasts 400 days remembers it, and an account carries it to other devices (`app/live/pass/`). People walk
+their character about, have it talk, change clothes, meet others and act out ideas. The whole town is in one story at a time
+(`convex/town/story.ts`): a chapter is played on the new square, everybody walks to a sign to decide what comes
+next, and the next chapter follows from it. Eight stories written by hand stand in when no model can be asked
+(`town/src/sagas/`). Up to six ideas are played at once. The figures, houses, weather, effects and camera were
+redone (`town/world/`).
+
+Checked by a script that visits the page like a new person, at desktop and phone size: made a character with a
+name of its own, closed the page, emptied the page's storage, came back as the same character, sent ideas, voted,
+and dragged, pinched and turned the picture. It held 60 frames a second on an M2 Max, also in most frames with the
+processor slowed down four times. No real phone has been tried, and neither has signing in to keep a character.
+
+An agent that had not written the server code tried to break it. It proved that one idea with an
+impossible position could stop the town for everybody, that a busy hour could make the saved copy of the town too
+large to store, that two devices could come to disagree, and that a queue of strangers could keep somebody's
+character busy for 42 minutes. All four are fixed and tested, along with smaller ones. The town now takes 400
+characters at most, because every device works out where everybody is. Building and trying all this cost about ten cents
+of model time; the live town may spend at most $1.35 a day, and all models together $75, ever (`convex/spending.ts`).

@@ -1,16 +1,21 @@
 /** Everything people outside the town do to it. The town is worked out from these and nothing else, so they are all that is ever stored or sent. */
-import type { Action, Hat, Mood, Outfit, ReadyMade } from "../../render/src/story-spec.ts";
-import type { Color } from "../../render/src/colors.ts";
+import type { Action, Mood, ReadyMade } from "../../render/src/story-spec.ts";
 import type { Happening } from "./happening.ts";
+import type { HouseChange } from "./house.ts";
+import type { LookChange } from "./look.ts";
 import type { Resident } from "./residents.ts";
+import type { Chapter } from "./story.ts";
 
-/** What people can have their own resident do. */
+/** What people can have their own character do. */
 export type Order =
-  | { readonly do: "go"; readonly x: number }
+  | { readonly do: "go"; readonly x: number; /** How far from the houses. */ readonly z: number }
   | { readonly do: "act"; readonly action: Action; readonly mood: Mood; readonly holds?: ReadyMade }
   | { readonly do: "say"; readonly text: string; readonly mood: Mood }
   | { readonly do: "meet"; readonly other: string }
-  | { readonly do: "wear"; readonly hat: Hat; readonly outfit: Outfit; readonly top: Color }
+  | { readonly do: "wear"; readonly change: LookChange }
+  | { readonly do: "build"; readonly change: HouseChange }
+  /** Goes to stand at one of the signs on the square. */
+  | { readonly do: "vote"; readonly choice: number }
   | { readonly do: "rest" };
 
 export type TownEvent = { readonly id: string; readonly at: number } & (
@@ -18,6 +23,7 @@ export type TownEvent = { readonly id: string; readonly at: number } & (
   | { readonly kind: "arrival"; readonly resident: Resident }
   | { readonly kind: "departure"; readonly who: string }
   | { readonly kind: "order"; readonly who: string; readonly order: Order }
+  | { readonly kind: "chapter"; readonly chapter: Chapter }
 );
 
 /** People of an idea set out this long before it starts. */
