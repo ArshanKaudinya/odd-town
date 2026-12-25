@@ -13,7 +13,7 @@
 - **Auth:** WorkOS AuthKit (development environment)
 - **AI models:** Kimi K2.5, Mistral Large 3, Gemma 4 and Qwen3 on Amazon Bedrock (scripts, shot plans, reviews and the live town), Deepgram Flux and AssemblyAI (voices), Deepgram nova-3 (word times)
 - **Started:** 2026-12-22T06:04:03Z
-- **Last updated:** 2026-12-25T14:22:32Z
+- **Last updated:** 2026-12-25T15:45:54Z
 
 ## Partner evidence
 
@@ -315,3 +315,25 @@ please. The same checks turned up people who jumped across a street when they ma
 production build loads about 1 MB, can be stepped into after 1.3 seconds, or 2.5 on a phone-sized page with a slowed
 network and processor, and held 60 frames a second on an M2 Max in both. Not tried on a real phone or in Safari. The
 model calls for all of this cost about forty cents.
+
+Took the text box and the model out of play. Asking for things in words was slow to answer and hard to guess at, so
+everything is now something to press. Whatever is in the picture can be pressed: a person or a place opens a ring of things
+to do around it (`components/town/Ring.tsx`), and the bar below always holds five that can be done right there
+(`lib/town-offers.ts`). There are 265 things to do instead of 103, in a list that can be searched, with a button for a
+surprise (`components/town/DeedsPanel.tsx`). The town has 12 new places, among them swings, a street piano and a cannon
+that people fly out of (`town/src/places.ts`).
+
+Small things now happen by themselves. 18 creatures pass by at their own hours, like fireflies and a crab with a sandwich
+(`town/src/critters.ts`), and 54 secrets come from an ordinary thing done at the right place, time or size
+(`town/src/secrets/`). A book keeps what has been found and gives a hint for the rest. Three small errands are always
+waiting (`town/src/errands.ts`). People answer from 817 written lines in 24 voices (`town/src/chats.ts`).
+
+Questions are answered by a search through 154 written answers (`lib/town-guide/`). It runs in the browser, forgives
+spelling, costs nothing, and its answers have buttons that do what they describe. Only one use of a model is left in the town:
+judging whether a name, a job, a wish or a sign that somebody typed is fit for children. The town may spend $0.30 a day on
+that (`convex/spending.ts`), instead of $1.35 on everything before.
+
+Played by scripts as two people at desktop, tablet and phone size. That turned up a town that came out slightly different
+depending on how often somebody looked, neighbours who stood inside each other in crowded scenes, and a bar too full for a phone.
+All are fixed. The town and page tests pass, a stress test and copies saved by the released version run without a crash, and a
+production build held 60 frames a second on an M2 Max with the processor slowed down six times. Not tried on a real phone or in Safari.

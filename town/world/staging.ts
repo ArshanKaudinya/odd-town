@@ -110,8 +110,8 @@ const asideFor = (spot: Place, around: readonly Around[]): number => around.redu
   return by + ((dx < 0 ? -1 : 1) * (AISLE.wide + Math.abs(dx) * AISLE.squeezes) - dx) * holds * smooth(ahead / 0.8) * (1 - smooth((Math.abs(dx) / AISLE.wide - 0.8) / 0.2));
 }, 0);
 
-/** From the middle of one to the middle of the other. In a scene people stand closer. */
-const [ELBOW_ROOM, ROOM_ON_STAGE] = [1, 0.55];
+/** From the middle of one to the middle of the other. In a scene people stand closer. Those who pass each other may come nearer than that by `PASSES_BY`. */
+const [ELBOW_ROOM, ROOM_ON_STAGE] = [1, 0.62];
 /** Two who meet pass each other on opposite sides. */
 const PASSES_BY = 0.18;
 const ALOFT = 2;

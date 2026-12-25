@@ -80,7 +80,7 @@ test("a view that a hand has chosen is left alone while they go on walking", () 
   const follower = createFollower();
   follower.begin(0);
   let yaw = 0;
-  const walk = (seconds: number, from: number) => { for (let i = 0; i * FRAME < seconds; i++) yaw = follower.next({ at: { x: from + i * FRAME * 1.4, z: 0 }, height: 1.6, isWalking: true, isFlying: false }, { frame: { up: 0.3, across: 0.5 }, yaw, seconds: FRAME, still: false }).yaw!; return from + seconds * 1.4; };
+  const walk = (seconds: number, from: number) => { for (let i = 0; i * FRAME < seconds; i++) yaw = follower.next({ at: { x: from + i * FRAME * 1.4, z: 0 }, height: 1.6, isWalking: true, isFlying: false }, { frame: { up: 0.3, across: 0.5 }, yaw, seconds: FRAME, still: false, eagerness: 4 }).yaw!; return from + seconds * 1.4; };
   const at = walk(4, 0);
   assert.ok(Math.abs(yaw) > 0.3, "it did not turn behind them");
   follower.choose();
@@ -145,4 +145,15 @@ test("the camera comes closer for what two people do to each other", () => {
   for (const step of [
     { kind: "perform", who: "kevin", with: "odile", move: "punch", times: 1 }, { kind: "perform", who: "kevin", with: "odile", move: "kneel", times: 1 }, { kind: "give", who: "kevin", thing: "cake", to: "odile" },
   ] as const satisfies readonly Step[]) { const [opening, during] = [filmed(step, 0), filmed(step, 2)]; assert.ok(during < opening, `${step.kind} is seen from ${during}, and everybody from ${opening}`); }
+});
+test("whoever is followed is never left behind by the camera, however long they walk", () => {
+  const [follower, eagerness, speed] = [createFollower(), 4, 3.2];
+  follower.begin(0);
+  let [seen, x] = [0, 0];
+  for (let i = 0; i < 6 * 60; i++) {
+    x += speed / 60;
+    const aim = follower.next({ at: { x, z: 0 }, height: 1.6, isWalking: true, isFlying: false }, { frame: { up: 0.3, across: 0.5 }, yaw: 0, seconds: 1 / 60, still: false, eagerness });
+    seen += (aim.x! - seen) * (1 - Math.exp(-eagerness / 60));
+  }
+  assert.ok(seen > x && seen < x + 1, `${seen - x}`);
 });

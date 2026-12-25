@@ -1,7 +1,8 @@
 /** People's own characters: one for each person, for good, and only that person says what it does. */
 import { ConvexError, v } from "convex/values";
-import { HOURS, LONGEST_JOB, LONGEST_LINE, LONGEST_WANT, nameProblem as problemWith, plainName } from "../../town/src/making.ts";
+import { HOURS, LONGEST_JOB, LONGEST_WANT, nameProblem as problemWith, plainName } from "../../town/src/making.ts";
 import { LONGEST_SIGN } from "../../town/src/house.ts";
+import { chatCalled } from "../../town/src/chats.ts";
 import { deedCalled } from "../../town/src/deeds.ts";
 import { onGround, plotId, plotOf, PLOTS, stretchAt } from "../../town/src/street.ts";
 import { everybodyIn } from "../../town/src/town.ts";
@@ -10,14 +11,12 @@ import type { Doc } from "../_generated/dataModel";
 import { action, internalMutation, internalQuery, mutation, query, type MutationCtx, type QueryCtx } from "../_generated/server";
 import { browserOwner, currentOwner, signedInOwner } from "../owners";
 import { judgeWords } from "./judge";
-import { allow, mayBeWritten } from "./limits";
+import { allow } from "./limits";
 import { removeEntry } from "./log";
 import { houseChangeOf, houseOf, lookChangeOf, lookOf } from "./looks";
 import { recordDone, timeNow, townAt } from "./record";
-import { makingValidator, moodValidator, wordedOrderValidator, wordlessOrderValidator, type Making, type WordlessOrder } from "./shapes";
-import { answerTo } from "./talk";
+import { makingValidator, orderValidator, type Making, type SentOrder } from "./shapes";
 
-/** Scripts of ideas name people by their id, and models copy short ones better. */
 const ID_LENGTH = 12;
 /** For a while, people could have up to three. */
 const MOST_FROM_BEFORE = 10;
@@ -27,13 +26,13 @@ const PLOT_TAKEN = "Somebody just took that plot. Pick another.";
 const MOST_TRIES = 8;
 /** Every page works out where everybody is, and a copy of the town has to fit in one document. */
 const MOST_CHARACTERS = 400;
-export const NO_CHARACTER = "Make your character first.";
+const NO_CHARACTER = "Make your character first.";
 const NOBODY_CALLED_THAT = "Nobody here goes by that name.";
 
 const ownedBy = (ctx: QueryCtx, owner: string) => ctx.db.query("townResidents").withIndex("by_owner", (q) => q.eq("owner", owner));
 /** Whoever made several when that was possible has the first of them, and the others live on as neighbours. */
 export const characterOf = (ctx: QueryCtx, owner: string) => ownedBy(ctx, owner).first();
-export const ownCharacter = async (ctx: QueryCtx, visitor: string) => {
+const ownCharacter = async (ctx: QueryCtx, visitor: string) => {
   const character = await characterOf(ctx, await currentOwner(ctx, visitor));
   if (!character) throw new ConvexError(NO_CHARACTER);
   return character;
@@ -78,7 +77,7 @@ export const findRoom = internalQuery({
     const problem = problemWith(name);
     if (problem) throw new ConvexError(problem);
     await mayLiveHere(ctx, owner, name);
-    /** An idea may have given somebody on Main Street that name. */
+    /** Somebody on Main Street may go by that name by now. */
     const town = await townAt(ctx, timeNow());
     if (town.settlers.length >= MOST_CHARACTERS) throw new ConvexError("Every house in town is taken. You can still watch.");
     if (everybodyIn(town).some((one) => plainName(one.name) === plainName(name))) throw new ConvexError(NAME_TAKEN);
@@ -91,7 +90,7 @@ export const findRoom = internalQuery({
   },
 });
 
-export const wordsOf = (what: string, text: string, longest: number) => {
+const wordsOf = (what: string, text: string, longest: number) => {
   const words = tidy(text);
   if (!words) throw new ConvexError(`${what} is missing.`);
   if (words.length > longest) throw new ConvexError(`${what} is too long. ${longest} letters at most.`);
@@ -140,18 +139,19 @@ export const moveIn = internalMutation({
 });
 
 const looksLikeAnId = (other: string) => /^[a-z0-9-]{1,24}$/.test(other);
-const settled = async (ctx: QueryCtx, order: WordlessOrder): Promise<WordlessOrder> => {
+const settled = async (ctx: QueryCtx, order: SentOrder): Promise<SentOrder> => {
   switch (order.do) {
     case "go": {
       if (!Number.isFinite(order.x) || !Number.isFinite(order.z) || stretchAt(order.x) > (await furthestStretch(ctx)) + 1) throw new ConvexError("Nobody can go there.");
       const { x, z } = onGround(order.x, order.z);
       return { do: "go", x, z };
     }
-    case "meet": case "answer": if (!looksLikeAnId(order.other)) throw new ConvexError(NOBODY_CALLED_THAT); return order;
+    case "answer": if (!looksLikeAnId(order.other)) throw new ConvexError(NOBODY_CALLED_THAT); return order;
     case "deed":
       if (!deedCalled(order.deed)) throw new ConvexError("Nobody in town knows how to do that.");
       if (order.other !== undefined && !looksLikeAnId(order.other)) throw new ConvexError(NOBODY_CALLED_THAT);
       return order;
+    case "chat": if (!chatCalled(order.chat)) throw new ConvexError("Nobody in town would know what to say to that."); if (!looksLikeAnId(order.other)) throw new ConvexError(NOBODY_CALLED_THAT); return order;
     case "wear": return { do: "wear", change: lookChangeOf(order.change) };
     case "build": return { do: "build", change: houseChangeOf(order.change) };
     case "vote": {
@@ -161,12 +161,13 @@ const settled = async (ctx: QueryCtx, order: WordlessOrder): Promise<WordlessOrd
       if (!Number.isInteger(order.choice) || order.choice < 0 || order.choice >= voting.choices) throw new ConvexError("There is no such sign.");
       return order;
     }
-    case "act": case "rest": return order;
+    case "rest": return order;
   }
 };
 const recordedAt = v.object({ at: v.number() });
+/** Walks, deeds, chats and the rest cost nothing, so they share one limit. */
 export const tell = mutation({
-  args: { visitor: v.string(), order: wordlessOrderValidator }, returns: recordedAt,
+  args: { visitor: v.string(), order: orderValidator }, returns: recordedAt,
   handler: async (ctx, { visitor, order }) => {
     const { owner, resident } = await ownCharacter(ctx, visitor);
     await allow(ctx, owner, order.do === "vote" ? "vote" : "order");
@@ -175,63 +176,30 @@ export const tell = mutation({
   },
 });
 
-export const say = action({
-  args: { visitor: v.string(), text: v.string(), mood: moodValidator }, returns: recordedAt,
-  handler: async (ctx, { visitor, text, mood }): Promise<{ at: number }> => {
-    const line = wordsOf("The line", text, LONGEST_LINE);
-    const { owner, who } = await ctx.runMutation(internal.town.characters.askToSpeak, { visitor });
-    await judgeWords(ctx, owner, [{ use: "line", text: line }]);
-    return ctx.runMutation(internal.town.characters.speak, { who, order: { do: "say", text: line, mood } });
-  },
-});
-/** Somebody says something to somebody, who always has an answer. Both are heard in one scene. */
-export const talk = action({
-  args: { visitor: v.string(), other: v.string(), text: v.string(), mood: moodValidator }, returns: v.object({ at: v.number(), reply: v.string() }),
-  handler: async (ctx, { visitor, other, text, mood }): Promise<{ at: number; reply: string }> => {
-    const line = wordsOf("The line", text, LONGEST_LINE);
-    const { owner, who, isWritten } = await ctx.runMutation(internal.town.characters.askToTalk, { visitor });
-    /** Nobody waits for the judge first, and what the model costs is paid for either way. */
-    const refusal = judgeWords(ctx, owner, [{ use: "line", text: line }]).then(() => undefined, (error: unknown) => error);
-    const answer = await answerTo(ctx, { who, other, text: line, mood }, isWritten);
-    const refused = await refusal;
-    if (refused) throw refused;
-    if (!answer) throw new ConvexError(NOBODY_CALLED_THAT);
-    const { at } = await ctx.runMutation(internal.town.characters.speak, { who, order: { do: "talk", other, text: line, mood, ...answer } });
-    return { at, reply: answer.reply };
-  },
-});
-export const askToTalk = internalMutation({
-  args: { visitor: v.string() }, returns: v.object({ owner: v.string(), who: v.string(), /** Whether a model may write the answer. */ isWritten: v.boolean() }),
-  handler: async (ctx, { visitor }) => {
-    const { owner, resident } = await ownCharacter(ctx, visitor);
-    await allow(ctx, owner, "talk");
-    return { owner, who: resident, isWritten: await mayBeWritten(ctx, owner) };
-  },
-});
 /** An empty one takes the sign down. */
 export const putUpSign = action({
   args: { visitor: v.string(), sign: v.string() }, returns: recordedAt,
   handler: async (ctx, { visitor, sign: typed }): Promise<{ at: number }> => {
     const sign = signOf(typed);
-    const { owner, who } = await ctx.runMutation(internal.town.characters.askToSpeak, { visitor });
+    const { owner, who } = await ctx.runMutation(internal.town.characters.askForSign, { visitor });
     await judgeWords(ctx, owner, [{ use: "sign", text: sign }]);
-    return ctx.runMutation(internal.town.characters.speak, { who, order: { do: "build", change: { sign } } });
+    return ctx.runMutation(internal.town.characters.changeSign, { who, sign });
   },
 });
-export const askToSpeak = internalMutation({
+export const askForSign = internalMutation({
   args: { visitor: v.string() }, returns: v.object({ owner: v.string(), who: v.string() }),
   handler: async (ctx, { visitor }) => {
     const { owner, resident } = await ownCharacter(ctx, visitor);
-    await allow(ctx, owner, "say");
+    await allow(ctx, owner, "sign");
     return { owner, who: resident };
   },
 });
-export const rowOf = (ctx: QueryCtx, id: string) => ctx.db.query("townResidents").withIndex("by_resident", (q) => q.eq("resident", id)).unique();
-export const speak = internalMutation({
-  args: { who: v.string(), order: wordedOrderValidator }, returns: recordedAt,
-  handler: async (ctx, { who, order }) => {
+const rowOf = (ctx: QueryCtx, id: string) => ctx.db.query("townResidents").withIndex("by_resident", (q) => q.eq("resident", id)).unique();
+export const changeSign = internalMutation({
+  args: { who: v.string(), sign: v.string() }, returns: recordedAt,
+  handler: async (ctx, { who, sign }) => {
     if (!(await rowOf(ctx, who))) throw new ConvexError(NO_CHARACTER);
-    const { at } = await recordDone(ctx, { kind: "order", who, order });
+    const { at } = await recordDone(ctx, { kind: "order", who, order: { do: "build", change: { sign } } });
     return { at };
   },
 });

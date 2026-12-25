@@ -4,48 +4,24 @@ import { shade } from "../../render/src/colors.ts";
 import { clamp, lerp, noise, smooth } from "../../render/src/geometry.ts";
 import { chanceFor } from "../src/chance.ts";
 import { type Place, PLACES, type PlaceId } from "../src/places.ts";
+import { bulb, CREAM, hop, lit, NAVY, PINK, popped, RED, SIDES, starOutline, TAU, TEAL, TREAD, unlit, YELLOW, type Feet, type Make } from "./amusement.ts";
 import { AN_HOUR, dusk, roundsOf, seconds, whenDrawn } from "./ambience.ts";
 import { type Carving, type Pair, type Triple } from "./carving.ts";
+import { cannon, luckyWheel, pedestal, townBell, weatherMachine } from "./fairground.ts";
 import { blob } from "./flats.ts";
 import { barrel, bench, cat } from "./furniture.ts";
 import { BRASS, DARK_LEAF, DARK_WOOD, IRON, LEAF, LIGHT_LEAF, STONE, WOOD } from "./houses.ts";
+import { hopscotch, sandpit, seesaw, swings } from "./playground.ts";
+import { bendyMirror, phoneBox, streetPiano } from "./corners.ts";
 import { discard } from "./solids.ts";
 import { touchablePlace, type Touchable } from "./touch.ts";
-import { createWorkshop, type Piece, type Workshop } from "./workshop.ts";
+import { createWorkshop, type Piece } from "./workshop.ts";
 
-const SIDES = [-1, 1] as const;
-const TAU = Math.PI * 2;
-const [CREAM, RED, TEAL, YELLOW, PINK, NAVY] = ["#fff6e2", "#e8604f", "#3f9c9a", "#f4c03a", "#e889a8", "#3f4f86"] as const;
-/** What steps are covered with. */
-const TREAD = "#e2bd86";
 /** The lawn and the edge of the road, which are the island's. */
 const [LAWN, VERGE] = ["#a3c566", "#bba27a"] as const;
 /** Where the road ends and the lawn begins. */
 const ROADSIDE = 5.9;
 
-/** Somebody's feet, from the middle of the place. */
-interface Feet { readonly x: number; readonly y: number; readonly z: number }
-interface Moment {
-  /** Fine enough to move by, and at rest for whoever wants nothing to move. */ readonly t: number;
-  /** Seconds since somebody started to use it. */ readonly used?: number; /** The same as long as things may fly about. */ readonly flying?: number;
-  /** How far something gets in this moment that comes to rest by itself. */ readonly eased: number;
-  readonly feet: readonly Feet[];
-}
-interface Amusement {
-  /** What can be pressed. */ readonly size: Triple;
-  readonly move?: (now: Moment) => void; /** How far the ground gives way there. */ readonly givesAt?: (x: number, z: number) => number;
-}
-type Make = (shop: Workshop, root: THREE.Object3D, place: Place) => Amusement;
-
-const [GLOWS_BY_DAY, GLOWS_BY_NIGHT] = [new THREE.Color("#c9bf9a"), new THREE.Color("#ffd98a")];
-/** The colour of a lamp at this hour. */
-const lit = (piece: Piece, strength = 1) => piece.tint.copy(GLOWS_BY_DAY).lerp(GLOWS_BY_NIGHT, smooth(dusk.value)).multiplyScalar(strength);
-const [POSTER_BY_DAY, POSTER_BY_NIGHT] = [new THREE.Color("#fffaf0"), new THREE.Color("#8d80b8")];
-/** What is painted gets darker with everything round it. */
-const unlit = (piece: Piece) => piece.tint.copy(POSTER_BY_DAY).lerp(POSTER_BY_NIGHT, dusk.value);
-/** From 0 to 1 and back within `of`, once every `every` seconds. */
-const hop = (time: number, every: number, of: number) => { const k = (time % every) / of; return k < 1 ? Math.sin(k * Math.PI) : 0; };
-const popped = (k: number) => (k <= 0 ? 0 : k >= 1 ? 1 : 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2);
 /** Part of the lawn that reaches into the road, so that nothing stands half on the one and half on the other. */
 const layLawn = (to: Carving, { x, z }: Place["at"], { wide, deep }: NonNullable<Place["lawn"]>) => {
   const outline = (rim: number) => blob(x, z, deep + rim, 26, 0.07, (wide + rim) / (deep + rim));
@@ -53,7 +29,6 @@ const layLawn = (to: Carving, { x, z }: Place["at"], { wide, deep }: NonNullable
   lie(VERGE, outline(0.2).map(([px, pz]) => [px, Math.min(pz, ROADSIDE)]), 0.018);
   lie(LAWN, outline(0), 0.024);
 };
-const bulb = (to: Carving, at: Triple, size = 0.13) => to.ball("#ffffff", [size, size, size], at, { sides: 5, lit: true, bare: true });
 
 const NOTES = 6;
 const cashMachine: Make = (shop, root) => {
@@ -286,8 +261,8 @@ const danceFloor: Make = (shop, root, place) => {
     to.sawn(YELLOW, [[-0.52, 0], [0.52, 0], [0.52, 0.86], [0.4, 1.2], [0.18, 1.38], [-0.18, 1.38], [-0.4, 1.2], [-0.52, 0.86]], 0.42, [0, 0.05, -0.05]).sawn(wood, [[-0.42, 0], [0.42, 0], [0.42, 0.82], [0.32, 1.1], [0.14, 1.26], [-0.14, 1.26], [-0.32, 1.1], [-0.42, 0.82]], 0.54, [0, 0.08, 0])
       .crate(IRON, [1.12, 0.12, 0.64], [0, 0.06, 0]).slab(IRON, [0.6, 0.3, 0.03], [0, 0.32, 0.275], { bare: true });
     for (let i = 0; i < 5; i++) to.slab(BRASS, [0.025, 0.3, 0.03], [(i - 2) * 0.12, 0.32, 0.29], { bare: true });
-  }, [-2.95, 0, -1.7]);
-  jukebox.rotation.y = 0.6;
+  }, [2.95, 0, -1.7]);
+  jukebox.rotation.y = -0.6;
   const window = shop.one(jukebox, (to) => { to.sawn("#ffffff", [[-0.31, 0], [0.31, 0], [0.31, 0.24], [0.22, 0.46], [0.1, 0.56], [-0.1, 0.56], [-0.22, 0.46], [-0.31, 0.24]], 0.02, [0, 0.6, 0.275], { lit: true, bare: true }); });
   const record = shop.one(jukebox, (to) => { to.tube("#33304a", [0.19, 0.19, 0.02], [0, 0, 0], { turn: [Math.PI / 2, 0, 0], sides: 16, bare: true }).tube(RED, [0.07, 0.07, 0.022], [0, 0, 0.002], { turn: [Math.PI / 2, 0, 0], sides: 10, bare: true }).slab(CREAM, [0.1, 0.012, 0.004], [0.12, 0, 0.013], { bare: true }); }, [0, 0.86, 0.295]);
   const melody = shop.several(root, MELODY, (to) => { to.ball("#ffffff", [0.2, 0.15, 0.1], [0, 0, 0], { sides: 8, turn: [0, 0, 0.4], lit: true }).slab("#ffffff", [0.045, 0.38, 0.045], [0.08, 0.19, 0], { lit: true }).slab("#ffffff", [0.17, 0.09, 0.045], [0.15, 0.34, 0], { turn: [0, 0, -0.4], lit: true }); });
@@ -319,7 +294,7 @@ const danceFloor: Make = (shop, root, place) => {
         const k = flying === undefined ? 1 : ((flying / 1.9 + i / MELODY) % 1);
         one.visible = flying !== undefined;
         one.tint.copy(TILE_COLORS[i * 2]!);
-        one.position.set(-2.8 + Math.sin(k * 7 + i * 2) * 0.2 + k * 0.5, 1.5 + k * 1.15, -1.6 + i * 0.1);
+        one.position.set(2.8 + Math.sin(k * 7 + i * 2) * 0.2 - k * 0.5, 1.5 + k * 1.15, -1.6 + i * 0.1);
         one.rotation.z = Math.sin(k * 9 + i) * 0.3;
         one.scale.setScalar(Math.max(1e-3, popped(k / 0.15) * (1 - smooth((k - 0.75) / 0.25))));
       });
@@ -501,7 +476,7 @@ const telescope: Make = (shop, root, place) => {
   const coin = shop.poster(root, "coin", [0.24, 0.17], [0, 0.89, 0.236]);
   const lamp = shop.one(root, (to) => { for (const x of SIDES) bulb(to, [x * 0.62, 0.2, 0.32], 0.17); });
   shop.glow(root, 2, [0, 0.14, 0]).tint.set("#ffc890").multiplyScalar(0.7);
-  const glint = shop.one(barrelPiece, (to) => { to.sawn("#fffbe0", Array.from({ length: 8 }, (_, i): Pair => { const [angle, out] = [(i / 8) * TAU, i % 2 ? 0.05 : 0.24]; return [Math.sin(angle) * out, Math.cos(angle) * out]; }), 0.01, [0, 0, 0], { lit: true, bare: true }); }, [0.09, 0.09, 0.8]);
+  const glint = shop.one(barrelPiece, (to) => { to.sawn("#fffbe0", starOutline(4, 0.05, 0.24), 0.01, [0, 0, 0], { lit: true, bare: true }); }, [0.09, 0.09, 0.8]);
   /** Away from whoever looks through it. */
   const fromEye = Math.atan2(place.at.x - place.spot.x, place.at.z - place.spot.z);
   let [pitch, yaw] = [0.06, 0];
@@ -584,7 +559,7 @@ const photoBoard: Make = (shop, root) => {
     to.put(new THREE.SphereGeometry(0.26, 8, 5, 0, TAU, 0, Math.PI / 2), "#4b4356", [0, 0.9, 0.24], { size: [0.86, 1.15, 0.6] });
   }, [1.95, 0, 1.35]);
   camera.rotation.y = 0.75;
-  const flash = shop.one(camera, (to) => { to.sawn("#ffffff", Array.from({ length: 16 }, (_, i): Pair => { const [angle, out] = [(i / 16) * TAU, i % 2 ? 0.19 : 0.44]; return [Math.sin(angle) * out, Math.cos(angle) * out]; }), 0.02, [0, 0, 0], { lit: true, bare: true }); }, [0.24, 1.5, 0]);
+  const flash = shop.one(camera, (to) => { to.sawn("#ffffff", starOutline(8, 0.19, 0.44), 0.02, [0, 0, 0], { lit: true, bare: true }); }, [0.24, 1.5, 0]);
   const light = shop.glow(root, 3, [0, 0.07, 0.5]);
   const [EVERY, FLASHES] = [3.2, 0.24];
   return {
@@ -636,6 +611,7 @@ const benchPlace: Make = (shop, root) => {
 };
 
 const MAKES: Readonly<Partial<Record<PlaceId, Make>>> = {
+  swings, sandpit, seesaw, hopscotch, piano: streetPiano, mirror: bendyMirror, "phone-box": phoneBox, "lucky-wheel": luckyWheel, cannon, "weather-machine": weatherMachine, pedestal, "clock-tower": townBell,
   "cash-machine": cashMachine, "letter-box": letterBox, flowers: flowerStall, ring: boxingRing, trampoline, "dance-floor": danceFloor, campfire, pond, telescope, chess: chessTable, "photo-board": photoBoard, bench: benchPlace,
 };
 /** What is further from the middle of a place than this has nothing to do with it. */

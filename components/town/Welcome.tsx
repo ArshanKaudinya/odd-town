@@ -11,7 +11,7 @@ const NOSY = ["dot", "gus", "agnes", "tobias"];
 /** What people come for, three at a time: something with somebody, something in town, something of their own. */
 const EXAMPLES = [
   [["fight", "people", "Throw hands with Kevin"], ["withdraw", "places", "Go to the bank"], ["breakdance", "moves", "Breakdance"]],
-  [["propose", "people", "Propose to Nell"], ["fish", "places", "Go fishing"], ["hold-letter", "hands", "Always hold a letter"]],
+  [["propose", "people", "Propose to Nell"], ["human-cannon", "places", "Fly out of a cannon"], ["hold-rubber-duck", "hands", "Always hold a duck"]],
   [["pie", "people", "Throw a pie at the mayor"], ["bounce", "places", "Try the trampoline"], ["moonwalk", "moves", "Moonwalk"]],
 ] as const;
 const EXAMPLES_LAST = 3500;
@@ -23,7 +23,7 @@ export const Welcome = ({ town, unfinished, isSignedIn, onMake, onWatch }: { tow
     <section className="lv-card lv-hello" aria-labelledby="lv-hello">
       <div className="lv-nosy" aria-hidden>{NOSY.map((id) => { const look = town?.lookOf(id); return look && <LookPicture key={id} look={look} framing="head" />; })}</div>
       <h2 id="lv-hello">This town never stops. Move in.</h2>
-      <p>Make a character and tell it what to do. It will.</p>
+      <p>Make a character and walk about. Whatever you see, press it and see what happens.</p>
       <ul key={turn} className="lv-examples">{EXAMPLES[turn]!.map(([id, group, label]) => <li key={id}><DeedPicture deed={{ id, group }} /><span>{label}</span></li>)}</ul>
       <button type="button" className="lv-btn is-pop is-wide is-huge" onClick={onMake}>{unfinished ? `Carry on with ${shortName(unfinished)}` : "Make your character"}</button>
       <div className="lv-row is-centred"><button type="button" className="lv-link" onClick={onWatch}>Just watch</button>{!isSignedIn && <a className="lv-link" href={signInLink("/live")}>I live here already</a>}<Link className="lv-link" href="/live/things-to-do">Things to do</Link></div>

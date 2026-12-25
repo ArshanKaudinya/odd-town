@@ -76,15 +76,14 @@ export default defineSchema({
     .index("by_owner", ["owner"]).index("by_resident", ["resident"]).index("by_home", ["home"]).index("by_plainName", ["plainName"]).index("by_stretch", ["stretch"]),
   /** What the judge said about words people typed, by a key from which nobody can tell the words. */
   townVerdicts: defineTable({ key: v.string(), fine: v.boolean(), expiresAt: v.number() }).index("by_key", ["key"]).index("by_expiresAt", ["expiresAt"]),
-  /** One row: when people can choose, and the chapter that is being prepared. All in the town's own seconds. */
+  /** One row: when people can choose, and when the chapter that is being prepared begins. All in the town's own seconds. */
   townStory: defineTable({
     voting: v.optional(v.object({ from: v.number(), until: v.number(), choices: v.number() })),
-    preparing: v.optional(v.object({ startsAt: v.number(), /** Once a model has written it. */ written: v.optional(writtenChapterValidator) })),
+    preparing: v.optional(v.object({ startsAt: v.number(), /** From when models wrote chapters. Nothing reads it. */ written: v.optional(writtenChapterValidator) })),
     /** From before chapters began on the hour. Nothing reads them. */ nextAt: v.optional(v.number()), writingSince: v.optional(v.number()),
   }),
-  /** What people would like to happen next in the story, one line each, until a chapter is made of them. */
+  /** What people would have liked to happen next in the story, and ideas they sent in. Nothing writes these two any more, `town/leftovers.ts` can empty them, and they go after that. */
   townSuggestions: defineTable({ by: v.string(), text: v.string() }).index("by_by", ["by"]),
-  /** `text` is forgotten as soon as the idea is written or turned down. `by` is the sender's character. */
   townWishes: defineTable({ owner: v.string(), text: v.optional(v.string()), x: v.number(), by: v.optional(v.string()), stage: wishStageValidator, eventId: v.optional(v.id("townEvents")), startsAt: v.optional(v.number()), plain: v.optional(v.boolean()) }).index("by_owner", ["owner"]),
   townLog: defineTable({ at: v.number(), who: v.array(v.string()), title: v.optional(v.string()), told: v.string(), kind: v.union(v.literal("scene"), v.literal("idea"), v.literal("chapter"), v.literal("note")), scene: v.optional(v.string()) }).index("by_at", ["at"]).index("by_scene", ["scene"]),
   townLogPeople: defineTable({ who: v.string(), at: v.number(), logId: v.id("townLog") }).index("by_who_and_at", ["who", "at"]).index("by_logId", ["logId"]),

@@ -66,6 +66,11 @@ const seaside = (pen: Pen, w: number, h: number) => {
   shape(pen, NAVY, outline(pen, [[right - 15, h * 0.12], [right + 15, h * 0.12], [right + 10, h * 0.19], [right + 22, h * 0.43], [right, h * 0.5], [right - 22, h * 0.43], [right - 10, h * 0.19]]), 6);
 };
 
+/** One square of the hopscotch. */
+const chalked = (nth: number, color: string) => ({ at: [nth * 66, 956] as Pair, size: [64, 64] as Pair, draw: (pen: Pen, w: number, h: number) => { fill(pen, color, w, h); pen.strokeStyle = CREAM; pen.lineWidth = 6; pen.strokeRect(5, 5, w - 10, h - 10); words(pen, String(nth + 1), CREAM, [w / 2, h * 0.55], [w * 0.5, h * 0.62]); } });
+/** Four kinds of weather and a hand that points to none of them for long. */
+const dial = (pen: Pen, w: number, h: number) => { fill(pen, CREAM, w, h); for (const [i, color] of ["#8fd0f0", "#f3a0b6", GOLD, "#f0883a"].entries()) { pen.beginPath(); pen.moveTo(w / 2, h / 2); pen.arc(w / 2, h / 2, w * 0.48, Math.PI * (0.5 + i / 2), Math.PI * (1 + i / 2)); pen.fillStyle = color; pen.fill(); } };
+
 interface Drawing { readonly at: Pair; readonly size: Pair; readonly draw: (pen: Pen, w: number, h: number) => void }
 const DRAWINGS = {
   awake: { at: [0, 480], size: [180, 112], draw: face(true) },
@@ -79,6 +84,12 @@ const DRAWINGS = {
   coin: { at: [890, 772], size: [128, 96], draw: (pen, w, h) => { fill(pen, CREAM, w, h); words(pen, "1 COIN", RED, [w / 2, h * 0.55], [w * 0.82, h * 0.7]); } },
   squares: { at: [680, 686], size: [80, 80], draw: (pen, w, h) => { fill(pen, "#fbeed8", w, h); pen.fillStyle = "#8a5a43"; for (let i = 0; i < 64; i++) if ((i + (i >> 3)) % 2) pen.fillRect(((i % 8) * w) / 8, ((i >> 3) * h) / 8, w / 8, h / 8); } },
   dedication: { at: [0, 878], size: [620, 72], draw: (pen, w, h) => { fill(pen, GOLD, w, h); words(pen, "FOR MABEL, WHO PREFERRED INDOORS", INK, [w / 2, h * 0.55], [w * 0.92, h * 0.72]); } },
+  "hop-1": chalked(0, RED), "hop-2": chalked(1, TEAL), "hop-3": chalked(2, "#d99a1e"), "hop-4": chalked(3, "#7a6bc0"), "hop-5": chalked(4, "#4f8fc4"), "hop-6": chalked(5, "#d9688f"), "hop-7": chalked(6, "#5f9f52"), "hop-8": chalked(7, "#c9743a"),
+  telephone: { at: [532, 956], size: [300, 64], draw: (pen, w, h) => { fill(pen, CREAM, w, h); words(pen, "IT IS FOR YOU", RED, [w / 2, h * 0.55], [w * 0.9, h * 0.72]); } },
+  maybe: { at: [630, 878], size: [388, 72], draw: (pen, w, h) => { fill(pen, CREAM, w, h); words(pen, "EVERYBODY WINS (MAYBE)", INK, [w / 2, h * 0.55], [w * 0.92, h * 0.66]); } },
+  plaque: { at: [770, 680], size: [250, 86], draw: (pen, w, h) => { fill(pen, GOLD, w, h); words(pen, "STATUE", INK, [w / 2, h * 0.32], [w * 0.8, h * 0.44]); words(pen, "BACK IN 5 MINUTES", "#8a5a22", [w / 2, h * 0.76], [w * 0.88, h * 0.34]); } },
+  "no-digging": { at: [840, 956], size: [112, 64], draw: (pen, w, h) => { fill(pen, CREAM, w, h); words(pen, "NOTHING", INK, [w / 2, h * 0.32], [w * 0.86, h * 0.42]); words(pen, "DOWN HERE", RED, [w / 2, h * 0.73], [w * 0.86, h * 0.4]); } },
+  dial: { at: [680, 602], size: [76, 76], draw: dial },
   seaside: { at: [0, 0], size: [1024, 470], draw: seaside },
 } as const satisfies Readonly<Record<string, Drawing>>;
 export type Poster = keyof typeof DRAWINGS;

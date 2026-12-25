@@ -14,7 +14,9 @@ export type Order =
   | { readonly do: "meet"; readonly other: string }
   /** One of `DEEDS`. Without `other`, it is done with whoever is nearest. */
   | { readonly do: "deed"; readonly deed: string; readonly other?: string; /** From now on, whenever they have a moment. */ readonly always?: boolean }
-  /** What somebody said to somebody, and what that one had to say to it. */
+  /** One of `CHATS`. */
+  | { readonly do: "chat"; readonly other: string; readonly chat: string }
+  /** From when people typed what they said: what somebody said to somebody, and what that one had to say to it. */
   | { readonly do: "talk"; readonly other: string; readonly text: string; readonly mood: Mood; readonly reply: string; readonly feels: Mood; /** How it changes what the other one thinks of them. */ readonly warmth: number }
   /** To a question that another person's character asked. */
   | { readonly do: "answer"; readonly other: string; readonly yes: boolean }

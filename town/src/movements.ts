@@ -501,6 +501,11 @@ const DRAWN: Record<MoveName, Omit<Move, "id">> = {
     { at: 0.5, turn: 1.05, ...seated(-0.34), ...both([0.3, 1.14, 0.2]), head: [-0.5, 0.15, 0], eyes: 0.1, brows: -0.8, mouth: "frown" },
     { at: 0.64, turn: 1.05, ...seated(-0.28), ...both([0.3, 0.98, 0.24]), head: [-0.5, 0.1, 0], brows: -0.2, mouth: "round" },
   ]),
+  /** On a seat that hangs from two ropes: the legs go out on the way to the front and fold on the way back. */
+  swing: round(2.3, Array.from({ length: 8 }, (_, i): Frame => {
+    const [forward, faster] = [-Math.cos((i / 8) * 2 * Math.PI), Math.sin((i / 8) * 2 * Math.PI)];
+    return { at: i / 8, ahead: forward * 0.85, up: 0.3 * forward ** 2, lean: -forward * 0.3 - faster * 0.18, legs: [1.45 + faster * 0.35, 1.4 + faster * 0.35], ...both([0.3, 1.36, 0.1]), head: [faster * 0.2, 0, 0], brows: 0.4 + faster * 0.4, mouth: faster > 0.3 ? "grin" : "smile" };
+  })),
   dig: round(1.5, [
     { at: 0, turn: 0.6, lean: 0.06, legs: [0.25, -0.2], ...hands([0.05, 0.95, 0.44], [0.2, 1.2, 0.36]), head: [-0.2, 0.15, 0], brows: 0.1, mouth: "flat" },
     { at: 0.24, turn: 0.6, ...bent(0.5), crouch: 0.3, ...hands([0.05, 0.75, 0.48], [0.18, 0.95, 0.4]), head: [-0.2, 0.2, 0], eyes: 0.1, brows: -0.8, mouth: "flat" },
@@ -573,6 +578,263 @@ const DRAWN: Record<MoveName, Omit<Move, "id">> = {
     { at: 0.86, crouch: 0.05, roll: 0.04, ...both([0.08, 1.08, 0.36]), head: [0, 0, 0.14], eyes: 0.7, brows: 0.8, mouth: "smile" },
     END,
   ]),
+
+  floss: round(1.2, ([[1, 1], [-1, -1], [1, -1], [-1, 1]] as const).map(([to, passes], i): Frame => {
+    const [out, across] = [{ arm: [0.1, 0.72], elbow: 0.08 }, { arm: [0.62 * passes, -0.42], elbow: 0.08 }] as const;
+    return { at: i / 4, side: 0.13 * to, roll: 0.13 * to, turn: -0.14 * to, crouch: 0.16, legs: [0.05 * to, -0.05 * to], ...(to > 0 ? hands(out, across) : hands(across, out)), head: [0.1 * to, 0, -0.12 * to], brows: 0.2, mouth: "flat" };
+  })),
+  "disco-point": round(1.2, [
+    { at: 0, roll: -0.14, side: -0.05, stretch: 0.05, legs: [0.1, -0.3], turn: 0.2, ...hands(ON_HIP, hand([0.72, 1.82, 0.16], "side")), head: [0.35, -0.2, -0.1], brows: 0.8, mouth: "grin" },
+    { at: 0.18, roll: -0.16, side: -0.06, stretch: 0.06, legs: [0.1, -0.32], turn: 0.2, ...hands(ON_HIP, hand([0.76, 1.86, 0.16], "side")), head: [0.38, -0.22, -0.12], brows: 0.8, mouth: "grin" },
+    { at: 0.34, crouch: 0.22, turn: 0, ...hands(ON_HIP, [0.34, 1.3, 0.5]), head: [0, 0, 0], brows: 0.6, mouth: "smile" },
+    ...held(0.5, 0.68, { roll: 0.14, side: 0.08, crouch: 0.2, turn: -0.35, legs: [-0.16, 0.24], ...hands(ON_HIP, [-0.3, 0.88, 0.42]), head: [-0.1, 0.2, 0.12], brows: 0.6, mouth: "smile" }),
+    { at: 0.84, crouch: 0.16, turn: -0.05, ...hands(ON_HIP, [0.32, 1.34, 0.5]), head: [0.1, 0, 0], brows: 0.6, mouth: "smile" },
+  ]),
+  "tap-dance": round(1.2, ([[0.62, -0.1, 0.02, 1], [0.1, -0.05, 0.07, 0], [-0.1, 0.62, 0.02, -1], [-0.05, 0.1, 0.07, 0], [0.45, -0.45, 0.02, 1], [-0.45, 0.45, 0.09, -1], [0.45, -0.45, 0.02, 1], [0.05, 0, 0.08, 0]] as const).map(([left, right, up, to], i): Frame => ({
+    at: i / 8, turn: 0.35, up, crouch: up > 0.05 ? 0.04 : 0.16, roll: 0.05 * to, legs: [left, right], ...hands(hand([0.6, 0.98 + 0.12 * to, 0.22], "side"), hand([0.6, 0.98 - 0.12 * to, 0.22], "side")), head: [-0.3, -0.08, 0.08 * to], brows: 0.8, mouth: "grin",
+  }))),
+  /** Under a bar that nobody has brought, and back under it. */
+  limbo: round(3.6, ([[0, 1, -0.62, 0], [0.12, 1, -0.4, 1], [0.24, 1, 0.05, -1], [0.36, 1, 0.42, 1], [0.44, 1, 0.62, 0], [0.5, -1, 0.62, 0], [0.62, -1, 0.4, 1], [0.74, -1, -0.05, -1], [0.86, -1, -0.42, 1], [0.94, -1, -0.62, 0]] as const).map(([at, to, side, foot]): Frame => ({
+    at, turn: 1.3 * to, side, ...(foot ? { lean: -0.86, crouch: 0.62, legs: foot > 0 ? [0.1, -0.35] : [-0.35, 0.1], ...both(hand([0.72, 1.32, 0.02], "side")), head: [0, 0.5, 0], eyes: 1.15, brows: 0.8, mouth: "flat" as const } : { crouch: 0.06, stretch: 0.05, legs: [0, 0], ...both(hand([0.6, 1.6, 0.05], "side")), head: [-0.5 * to, -0.1, 0], brows: 0.8, mouth: "grin" as const }),
+  }))),
+  hula: round(0.95, Array.from({ length: 8 }, (_, i): Frame => {
+    const [across, along] = [Math.cos((i / 8) * Math.PI * 2), Math.sin((i / 8) * Math.PI * 2)];
+    return { at: i / 8, side: 0.24 * across, ahead: 0.16 * along, roll: 0.27 * across, lean: -0.2 * along, turn: 0.15 * along, crouch: 0.16, ...both(hand([0.4, 1.76, -0.04], "side")), head: [0, 0.16 * along, -0.24 * across], brows: 0.7, mouth: "smile" };
+  })),
+  "squat-kick": round(0.95, ([1, -1] as const).flatMap((to, i): Frame[] => [
+    { at: i / 2, up: 0.1, crouch: 0.55, turn: 0.45, lean: -0.04, legs: [0.1, 0.1], ...hands([-0.06, 1.12, 0.38], [-0.06, 1.2, 0.42]), head: [-0.4, -0.08, 0], brows: 0.6, mouth: "smile" },
+    ...held(0.17 + i / 2, 0.33 + i / 2, { crouch: 0.86, turn: 0.45, lean: -0.16, roll: 0.05 * to, legs: to > 0 ? [1.12, -0.12] : [-0.12, 1.12], ...hands([-0.06, 1.12, 0.38], [-0.06, 1.2, 0.42]), head: [-0.4, 0, 0.1 * to], brows: 0.9, mouth: "grin" }),
+  ])),
+  "ballet-leap": round(3, ([1, -1] as const).flatMap((to, i): Frame[] => {
+    const [from, ring] = [i / 2, to > 0 ? hands(hand([0.3, 1.86, 0.2], "side"), hand([0.8, 1.4, 0.05], "side")) : hands(hand([0.8, 1.4, 0.05], "side"), hand([0.3, 1.86, 0.2], "side"))];
+    return [
+      { at: from, turn: 0.5 * to, side: -0.75 * to, crouch: 0.42, stretch: -0.04, ...both([0.12, 0.82, 0.32]), head: [0, 0.1, 0.1 * to], eyes: 0.05, brows: 0.6, mouth: "smile" },
+      { at: from + 0.09, turn: 1.15 * to, side: -0.55 * to, up: 0.3, lean: 0.06, stretch: 0.12, legs: to > 0 ? [0.7, -0.8] : [-0.8, 0.7], ...ring, head: [-0.4 * to, -0.12, 0], brows: 0.8, mouth: "round" },
+      { at: from + 0.17, turn: 1.25 * to, side: 0, up: 0.72, lean: 0.04, stretch: 0.05, legs: to > 0 ? [1.4, -1.35] : [-1.35, 1.4], ...ring, head: [-0.6 * to, -0.15, 0], eyes: 0.05, brows: 0.9, mouth: "smile" },
+      { at: from + 0.26, turn: 1.1 * to, side: 0.55 * to, up: 0.16, lean: 0.05, legs: to > 0 ? [0.3, -0.9] : [-0.9, 0.3], ...ring, head: [-0.5 * to, -0.1, 0], brows: 0.8, mouth: "smile" },
+      { at: from + 0.36, turn: 0.4 * to, side: 0.75 * to, stretch: 0.1, legs: to > 0 ? [0, -0.7] : [-0.7, 0], ...both(hand([0.26, 1.9, 0.1], "side")), head: [0, -0.1, 0.14 * to], eyes: 0.05, brows: 0.8, mouth: "smile" },
+    ];
+  })),
+  dab: round(2.2, ([1, -1] as const).flatMap((to, i): Frame[] => {
+    const [far, near] = [{ arm: [0.12, 2.15], elbow: 0.02 }, hand([-0.36, 1.62, 0.34], "front")] as const;
+    return [
+      { at: i / 2, crouch: 0.2, turn: 0.2 * to, ...both([0.3, 0.95, 0.34]), head: [0, 0.06, 0], brows: 0.3, mouth: "smile" },
+      ...held(0.12 + i / 2, 0.34 + i / 2, { roll: 0.12 * to, turn: -0.15 * to, crouch: 0.16, stretch: 0.03, legs: [0.18 * to, -0.18 * to], ...(to > 0 ? hands(far, near) : hands(near, far)), head: [-0.5 * to, 0.5, 0.2 * to], eyes: 0.05, brows: -0.2, mouth: "grin" }),
+    ];
+  })),
+  "stadium-wave": round(2.4, [
+    { at: 0, ...bent(0.4), crouch: 0.5, stretch: -0.08, ...both([0.34, 0.62, 0.22]), head: [0, -0.2, 0], brows: 0.6, mouth: "flat" },
+    { at: 0.14, lean: 0.1, crouch: 0.3, ...both([0.3, 1.1, 0.56]), head: [0, -0.15, 0], brows: 0.8, mouth: "round" },
+    { at: 0.28, up: 0.16, stretch: 0.16, lean: -0.06, ...both(hand([0.4, 1.9, 0.08], "side")), head: [0, -0.22, 0], eyes: 1.1, brows: 1, mouth: "round" },
+    { at: 0.42, stretch: 0.1, roll: 0.2, side: 0.05, ...hands(hand([0.6, 1.82, 0.1], "side"), hand([0.24, 1.92, 0.1], "side")), head: [0, -0.15, 0.14], brows: 0.9, mouth: "grin" },
+    { at: 0.56, stretch: 0.1, roll: -0.2, side: -0.05, ...hands(hand([0.24, 1.92, 0.1], "side"), hand([0.6, 1.82, 0.1], "side")), head: [0, -0.15, -0.14], brows: 0.9, mouth: "grin" },
+    { at: 0.7, stretch: 0.1, roll: 0.14, side: 0.04, ...hands(hand([0.56, 1.84, 0.1], "side"), hand([0.28, 1.92, 0.1], "side")), head: [0, -0.15, 0.1], brows: 0.9, mouth: "grin" },
+    { at: 0.86, crouch: 0.2, lean: 0.12, ...both([0.4, 1.15, 0.5]), head: [0, 0, 0], brows: 0.6, mouth: "smile" },
+  ]),
+  tada: drawn(1.9, [
+    REST,
+    { at: 0.14, crouch: 0.4, lean: 0.14, turn: -0.4, stretch: -0.08, ...hands([-0.04, 0.9, 0.38], [-0.04, 0.98, 0.42]), head: [0.2, 0.2, 0], eyes: 0.4, brows: -0.2, mouth: "flat" },
+    { at: 0.27, lean: -0.12, turn: 0.15, up: 0.06, stretch: 0.14, legs: [0.5, -0.1], ...both(hand([0.74, 1.8, 0.2], "side")), head: [0, -0.2, 0.08], eyes: 1.15, brows: 1, mouth: "grin" },
+    { at: 0.38, lean: -0.08, turn: 0.15, stretch: 0.04, legs: [0.55, -0.1], ...both(hand([0.76, 1.68, 0.24], "side")), head: [0, -0.14, 0.1], eyes: 1.1, brows: 1, mouth: "grin" },
+    { at: 0.6, lean: -0.1, turn: 0.1, stretch: 0.06, legs: [0.55, -0.1], ...both(hand([0.76, 1.72, 0.24], "side")), head: [0.2, -0.14, -0.08], brows: 1, mouth: "grin" },
+    { at: 0.76, lean: -0.08, turn: 0.1, stretch: 0.04, legs: [0.5, -0.1], ...both(hand([0.74, 1.66, 0.26], "side")), head: [-0.2, -0.14, 0.08], brows: 1, mouth: "grin" },
+    END,
+  ]),
+  curtsy: drawn(1.9, [
+    REST,
+    { at: 0.14, stretch: 0.06, ...both({ arm: [0.1, 0.5], elbow: 0.5 }), head: [0, -0.12, 0], brows: 0.7, mouth: "smile" },
+    ...held(0.4, 0.62, { lean: 0.2, crouch: 0.62, legs: [0.35, -0.62], ...both({ arm: [0.05, 0.86], elbow: 0.45 }), head: [0, 0.4, 0.14], eyes: 0.05, brows: 0.6, mouth: "smile" }),
+    { at: 0.82, stretch: 0.05, legs: [0, -0.1], ...both({ arm: [0.1, 0.45], elbow: 0.4 }), head: [0, -0.1, -0.1], brows: 0.8, mouth: "grin" },
+    END,
+  ]),
+  "air-drums": round(0.9, [
+    { at: 0, lean: 0.12, roll: 0.05, crouch: 0.4, legs: [0.35, -0.3], ...hands([0.12, 0.92, 0.5], [0.34, 1.5, 0.3]), head: [0.2, 0.4, 0.12], eyes: 0.05, brows: -0.6, mouth: "flat" },
+    { at: 0.17, lean: 0.06, roll: -0.05, crouch: 0.32, legs: [0.35, -0.3], ...hands([0.34, 1.5, 0.3], [0.12, 0.92, 0.5]), head: [-0.2, -0.15, -0.12], eyes: 0.05, brows: -0.6, mouth: "flat" },
+    { at: 0.34, lean: 0.12, roll: 0.05, crouch: 0.4, legs: [0.35, -0.3], ...hands([0.12, 0.92, 0.5], [0.34, 1.5, 0.3]), head: [0.2, 0.4, 0.12], eyes: 0.05, brows: -0.6, mouth: "flat" },
+    { at: 0.54, lean: -0.16, crouch: 0.26, stretch: 0.06, legs: [0.35, -0.3], ...both(hand([0.56, 1.8, 0.1], "side")), head: [0, -0.35, 0], eyes: 0.05, brows: 0.8, mouth: "round" },
+    ...held(0.68, 0.78, { lean: 0.22, crouch: 0.46, stretch: -0.06, legs: [0.35, -0.3], ...both([0.56, 1.16, 0.44]), head: [0, 0.5, 0], eyes: 0.05, brows: -1, mouth: "round" }),
+  ]),
+
+  "crab-walk": round(2, ([-0.5, -0.25, 0, 0.25, 0.5, 0.25, 0, -0.25] as const).map((side, i): Frame => {
+    const [open, shut] = [hand([0.68, 1.72, 0.12], "side"), hand([0.42, 1.8, 0.22], "side")];
+    return { at: i / 8, side, crouch: 0.72, roll: i % 2 ? 0.07 : -0.07, legs: i % 2 ? [0.42, -0.3] : [-0.3, 0.42], ...(i % 2 ? hands(open, shut) : hands(shut, open)), head: [i < 4 ? 0.35 : -0.35, -0.12, 0], eyes: 1.2, brows: 0.6, mouth: "flat" };
+  })),
+  "frog-hop": round(1.3, [
+    { at: 0, turn: 0.8, crouch: 1, lean: 0.34, stretch: -0.1, legs: [0.25, 0.25], ...both([0.2, 0.62, 0.46]), head: [-0.6, -0.4, 0], eyes: 1.2, brows: 0.6, mouth: "flat" },
+    { at: 0.24, turn: 0.8, crouch: 1, lean: 0.4, stretch: -0.2, legs: [0.25, 0.25], ...both([0.2, 0.62, 0.46]), head: [-0.6, -0.4, 0], eyes: 0.05, brows: 0.6, mouth: "grin" },
+    { at: 0.38, turn: 0.8, up: 0.4, lean: 0.5, stretch: 0.22, legs: [-0.5, -0.5], ...both(hand([0.4, 1.7, 0.4], "front")), head: [-0.5, -0.4, 0], eyes: 1.3, brows: 1, mouth: "round" },
+    { at: 0.54, turn: 0.8, up: 0.78, lean: 0.55, stretch: 0.08, crouch: 0.3, legs: [-0.3, -0.3], ...both(hand([0.52, 1.6, 0.4], "front")), head: [-0.5, -0.4, 0], eyes: 1.3, brows: 1, mouth: "round" },
+    { at: 0.72, turn: 0.8, up: 0.2, lean: 0.35, stretch: 0.08, crouch: 0.5, legs: [0.3, 0.3], ...both([0.34, 1, 0.55]), head: [-0.6, -0.3, 0], eyes: 1.2, brows: 0.8, mouth: "round" },
+    { at: 0.82, turn: 0.8, crouch: 1, lean: 0.38, stretch: -0.24, legs: [0.25, 0.25], ...both([0.24, 0.62, 0.44]), head: [-0.6, -0.3, 0], eyes: 0.1, brows: 0.4, mouth: "flat" },
+  ]),
+  /** Two hops, and then it is ready to box. */
+  kangaroo: round(2, [
+    { at: 0, turn: 0.9, crouch: 0.5, lean: 0.2, stretch: -0.08, ...both({ arm: [0.75, 0.1], elbow: 1.7 }), head: [-0.5, 0, 0], brows: 0.4, mouth: "smile" },
+    { at: 0.13, turn: 0.9, up: 0.5, lean: 0.12, stretch: 0.1, legs: [0.35, 0.35], ...both({ arm: [0.95, 0.15], elbow: 1.6 }), head: [-0.5, -0.1, 0], eyes: 1.1, brows: 0.8, mouth: "round" },
+    { at: 0.27, turn: 0.9, crouch: 0.5, lean: 0.24, stretch: -0.12, ...both({ arm: [0.65, 0.1], elbow: 1.8 }), head: [-0.5, 0.1, 0], brows: 0.4, mouth: "smile" },
+    { at: 0.4, turn: 0.9, up: 0.5, lean: 0.12, stretch: 0.1, legs: [0.35, 0.35], ...both({ arm: [0.95, 0.15], elbow: 1.6 }), head: [-0.5, -0.1, 0], eyes: 1.1, brows: 0.8, mouth: "round" },
+    { at: 0.54, turn: 0.9, crouch: 0.45, lean: 0.14, stretch: -0.1, ...both({ arm: [0.75, 0.1], elbow: 1.7 }), head: [-0.5, 0.05, 0], brows: -0.6, mouth: "flat" },
+    { at: 0.64, turn: 0.9, crouch: 0.3, lean: 0.08, ...hands([0.1, 1.3, 0.72], { arm: [0.6, 0.1], elbow: 2 }), head: [-0.5, 0, 0], brows: -0.8, mouth: "flat" },
+    { at: 0.74, turn: 0.9, crouch: 0.3, lean: 0.08, ...hands({ arm: [0.6, 0.1], elbow: 2 }, [0.1, 1.3, 0.72]), head: [-0.5, 0, 0], brows: -0.8, mouth: "flat" },
+    { at: 0.84, turn: 0.9, crouch: 0.3, lean: 0.08, ...hands([0.1, 1.3, 0.72], { arm: [0.6, 0.1], elbow: 2 }), head: [-0.5, 0, 0], brows: -0.8, mouth: "round" },
+  ]),
+  penguin: round(1, ([1, 0, -1, 0] as const).map((to, i): Frame => ({
+    at: i / 4, roll: 0.24 * to, side: 0.05 * to, turn: -0.22 * to, up: to ? 0.02 : 0, stretch: to ? 0.02 : -0.05, legs: to > 0 ? [0, 0.3] : to < 0 ? [0.3, 0] : [0, 0], ...both({ arm: [-0.12, to ? 0.8 : 0.6], elbow: 0 }), head: [0.15 * to, -0.18, -0.16 * to], eyes: 1.1, brows: 0.5, mouth: "flat",
+  }))),
+  /** One hand holds the nose and the other arm is the trunk. */
+  elephant: round(3, ([[0, 1, 0.5], [0.14, 0, 0], [0.28, -1, -0.45], [0.42, 0, 0], [0.54, 1, 0.4]] as const).map(([at, to, swing]): Frame => ({
+    at, turn: 0.5, ...bent(0.5), roll: 0.09 * to, legs: to > 0 ? [0.75, 0.4] : to < 0 ? [0.4, 0.75] : [0.5, 0.5], ...hands({ arm: [1.02, swing - 0.12], elbow: 0.12 }, [-0.12, 1.44, 0.44]), head: [-0.3, 0, 0.1 * to], eyes: 0.6, brows: 0.3, mouth: "flat",
+  })).concat([
+    { at: 0.66, turn: 0.8, lean: 0.1, crouch: 0.2, legs: [0.1, -0.1], ...hands({ arm: [1.5, -0.1], elbow: 0.2 }, [-0.12, 1.44, 0.44]), head: [-0.3, 0.1, 0], eyes: 0.6, brows: -0.2, mouth: "flat" },
+    ...held(0.76, 0.9, { turn: 1.1, lean: -0.24, stretch: 0.1, legs: [0.3, -0.24], ...hands({ arm: [1.95, -0.05], elbow: 0.25 }, [-0.12, 1.44, 0.44]), head: [-0.3, -0.3, 0], eyes: 0.05, brows: 1, mouth: "round" }),
+  ])),
+  monkey: round(1.6, ([1, -1] as const).flatMap((to, i): Frame[] => {
+    const [high, low] = [hand([0.3, 1.86, 0.02], "side"), { arm: [0.1, 0.95], elbow: 2.45 }] as const;
+    const scratching = { roll: 0.16 * to, side: 0.05 * to, turn: 0.2 * to, legs: [0.3, -0.3], head: [0.1 * to, -0.05, -0.2 * to], eyes: 1.15 } as const;
+    return [
+      { at: i / 2, crouch: 0.5, ...scratching, ...(to > 0 ? hands(low, high) : hands(high, low)), brows: 0.8, mouth: "round" },
+      { at: 0.14 + i / 2, crouch: 0.42, up: 0.03, ...scratching, ...(to > 0 ? hands({ ...low, elbow: 2.1 }, hand([0.38, 1.94, 0.02], "side")) : hands(hand([0.38, 1.94, 0.02], "side"), { ...low, elbow: 2.1 })), brows: 0.8, mouth: "grin" },
+      { at: 0.28 + i / 2, crouch: 0.5, ...scratching, ...(to > 0 ? hands(low, high) : hands(high, low)), brows: 0.8, mouth: "round" },
+      { at: 0.4 + i / 2, crouch: 0.2, up: 0.16, legs: [0.2, -0.2], ...both(hand([0.62, 1.3, 0.2], "side")), head: [0, -0.1, 0], eyes: 1.2, brows: 1, mouth: "round" },
+    ];
+  })),
+  /** On its belly, clapping for a fish. */
+  seal: round(1.6, ([0, 1, 0, 1, 0, 1] as const).map((claps, i): Frame => ({
+    at: i / 6, turn: 1, side: -0.6, ahead: -0.2, lean: i > 3 ? 1.02 : 1.16, up: 0, legs: [0.12, 0.05], ...both(claps ? [0, 1.5, 0.52] : hand([0.6, 1.5, 0.4], "side")), head: [-0.4, i > 3 ? -0.95 : -0.75, claps ? 0.1 : -0.1], brows: 0.8, mouth: i > 3 ? "round" : "smile",
+  }))),
+  "bull-charge": round(3.4, ([1, -1] as const).flatMap((to, i): Frame[] => {
+    const horns = { turn: 1.25 * to, ...both(hand([0.3, 1.82, 0.16], "side")), head: [-0.5 * to, 0.02, 0] } as const;
+    const [from, scrapes, stands] = [i / 2, to > 0 ? [0.35, -0.75] as const : [-0.75, 0.35] as const, to > 0 ? [0.35, 0.5] as const : [0.5, 0.35] as const];
+    return [
+      { at: from, ...horns, side: -0.7 * to, lean: 0.42, crouch: 0.3, legs: stands, brows: -1, mouth: "flat" },
+      { at: from + 0.07, ...horns, side: -0.72 * to, lean: 0.48, crouch: 0.34, legs: scrapes, brows: -1, mouth: "frown" },
+      { at: from + 0.16, ...horns, side: -0.72 * to, lean: 0.5, crouch: 0.34, legs: stands, brows: -1, mouth: "flat" },
+      { at: from + 0.25, ...horns, side: -0.3 * to, lean: 0.72, up: 0.04, legs: [1, -0.4], eyes: 0.1, brows: -1, mouth: "round" },
+      { at: from + 0.33, ...horns, side: 0.4 * to, lean: 0.72, up: 0.04, legs: [-0.4, 1], eyes: 0.1, brows: -1, mouth: "round" },
+    ];
+  })),
+
+  "belly-flop": drawn(2.6, [
+    REST,
+    { at: 0.11, turn: 0.9, crouch: 0.66, lean: 0.24, stretch: -0.12, ...both([0.36, 0.85, -0.3]), head: [-0.4, -0.2, 0], brows: 0.5, mouth: "grin" },
+    { at: 0.2, turn: 1.1, side: -0.2, up: 0.62, lean: 0.35, stretch: 0.18, legs: [-0.2, -0.3], ...both(hand([0.5, 1.86, 0.1], "side")), head: [-0.5, -0.3, 0], brows: 0.9, mouth: "grin" },
+    { at: 0.32, turn: 1.15, side: -0.75, up: 1.05, lean: 1.45, legs: [0.3, -0.3], ...both(hand([0.84, 1.5, -0.1], "side")), head: [-0.3, -0.6, 0], eyes: 1.3, brows: 1, mouth: "round" },
+    { at: 0.42, turn: 1.15, side: -0.8, lean: 1.56, stretch: -0.18, legs: [0.05, -0.05], ...both(hand([0.84, 1.42, 0], "side")), head: [0, -0.1, 0], eyes: 0.05, brows: 0.4, mouth: "flat" },
+    { at: 0.5, turn: 1.15, side: -0.8, up: 0.14, lean: 1.5, stretch: 0.06, legs: [-0.3, -0.35], ...both(hand([0.8, 1.55, -0.1], "side")), head: [0, -0.2, 0], eyes: 0.05, brows: 0.8, mouth: "round" },
+    ...held(0.57, 0.68, { turn: 1.15, side: -0.8, lean: 1.56, legs: [0.05, -0.05], ...both(hand([0.84, 1.42, 0], "side")), head: [0, 0, 0], eyes: 0.05, brows: 0.4, mouth: "flat" }),
+    { at: 0.78, turn: 1.15, side: -0.76, lean: 1.2, legs: [0.1, 0.1], ...both([0.3, 0.9, 0.5]), head: [-0.5, -0.5, 0.1], eyes: 0.5, brows: 0.6, mouth: "frown" },
+    { at: 0.89, turn: 0.6, side: -0.3, crouch: 0.6, lean: 0.35, ...both([0.3, 0.75, 0.3]), head: [-0.2, 0, -0.1], eyes: 0.7, brows: 0.6, mouth: "flat" },
+    END,
+  ]),
+  cannonball: drawn(2.3, [
+    REST,
+    { at: 0.13, turn: 0.4, crouch: 0.72, lean: 0.24, stretch: -0.16, ...both([0.36, 0.85, -0.36]), head: [-0.2, -0.2, 0], brows: -0.4, mouth: "grin" },
+    { at: 0.24, turn: 0.6, up: 0.6, stretch: 0.2, legs: [-0.1, -0.2], ...both(hand([0.4, 1.9, 0.1], "side")), head: [-0.2, -0.2, 0], brows: 0.8, mouth: "round" },
+    { at: 0.36, turn: 0.75, up: 1.25, crouch: 0.85, lean: 0.12, legs: [1.1, 1.1], ...both([0.14, 0.92, 0.56]), head: [-0.3, 0.2, 0], eyes: 0.05, brows: -0.6, mouth: "flat" },
+    { at: 0.48, turn: 0.75, up: 1.05, crouch: 0.85, lean: -0.1, legs: [1.1, 1.1], ...both([0.14, 0.92, 0.56]), head: [-0.3, 0.2, 0], eyes: 0.05, brows: -0.6, mouth: "flat" },
+    ...held(0.6, 0.66, { turn: 0.75, lean: -0.1, stretch: -0.3, legs: [1.45, 1.45], ...both(hand([0.74, 1.2, 0.2], "side")), head: [-0.3, 0.1, 0], eyes: 0.05, brows: 0.4, mouth: "flat" }),
+    { at: 0.74, turn: 0.7, stretch: 0.06, lean: -0.05, legs: [1.45, 1.45], ...both(hand([0.66, 1.74, 0.1], "side")), head: [-0.3, -0.2, 0.08], eyes: 1.1, brows: 1, mouth: "grin" },
+    { at: 0.82, turn: 0.65, legs: [1.4, 1.4], ...both(hand([0.7, 1.68, 0.1], "side")), head: [-0.3, -0.15, -0.08], eyes: 1.1, brows: 1, mouth: "grin" },
+    { at: 0.92, turn: 0.3, crouch: 0.6, lean: 0.2, ...both([0.36, 0.8, 0.3]), brows: 0.6, mouth: "smile" },
+    END,
+  ]),
+  "slow-motion": round(3.6, ([1, -1] as const).flatMap((to, i): Frame[] => {
+    const [ahead, behind] = [hand([0.12, 1.22, 0.46]), hand([0.36, 1.02, -0.34])];
+    const strides = (front: number, back: number): Pick<Frame, "legs" | "leftArm" | "rightArm" | "elbows"> => ({ legs: to > 0 ? [front, back] : [back, front], ...(to > 0 ? hands(behind, ahead) : hands(ahead, behind)) });
+    return [
+      { at: i / 2, turn: 1.25, up: 0.06, lean: 0.2, ...strides(0.5, -0.85), head: [-0.7, -0.05, 0.1 * to], eyes: 0.9, brows: -0.3, mouth: "round" },
+      { at: 0.14 + i / 2, turn: 1.25, up: 0.3, lean: 0.24, stretch: 0.04, ...strides(1.1, -1), head: [-0.9, -0.15, 0.2 * to], eyes: 0.35, brows: -0.6, mouth: "round" },
+      { at: 0.28 + i / 2, turn: 1.25, up: 0.18, lean: 0.24, ...strides(0.85, -0.7), head: [-0.55, 0, -0.1 * to], eyes: 1.1, brows: 0.6, mouth: "grin" },
+      { at: 0.4 + i / 2, turn: 1.25, lean: 0.24, crouch: 0.26, stretch: -0.05, legs: to > 0 ? [0.2, -0.2] : [-0.2, 0.2], ...both([0.26, 1.08, 0.2]), head: [-0.7, 0.15, 0], eyes: 0.5, brows: -0.4, mouth: "flat" },
+    ];
+  })),
+  aeroplane: round(2.2, Array.from({ length: 10 }, (_, i): Frame => {
+    const angle = (i / 10) * Math.PI * 2;
+    return { at: i / 10, turn: angle, side: 0.55 * (1 - Math.cos(angle)) - 0.55, ahead: 0.55 * Math.sin(angle), roll: -0.34, lean: 0.16, up: i % 2 ? 0.07 : 0.01, legs: i % 2 ? [0.6, -0.6] : [-0.6, 0.6], ...both({ arm: [0.05, 1.5], elbow: 0.02 }), head: [0.3, -0.1, 0.12], brows: 0.8, mouth: i % 5 < 3 ? "grin" : "round" };
+  }), { turn: Math.PI * 2 }),
+  "air-swim": round(1.5, [
+    { at: 0, turn: 1.25, side: -0.85, lean: 1.42, legs: [0, -0.06], ...both(hand([0.14, 1.9, 0.16], "front")), head: [-0.3, -0.7, 0], eyes: 0.3, brows: 0.4, mouth: "flat" },
+    { at: 0.26, turn: 1.25, side: -0.82, lean: 1.42, legs: [-0.12, 0], ...both(hand([0.8, 1.55, 0.12], "side")), head: [-0.3, -0.8, 0], eyes: 0.3, brows: 0.6, mouth: "flat" },
+    { at: 0.46, turn: 1.25, side: -0.78, lean: 1.3, crouch: 0.3, legs: [-0.3, -0.5], ...both(hand([0.62, 0.95, 0.12], "side")), head: [-0.3, -0.95, 0], eyes: 1.1, brows: 0.9, mouth: "round" },
+    { at: 0.66, turn: 1.25, side: -0.86, lean: 1.3, crouch: 0.4, legs: [-0.5, -0.3], ...both([0.1, 1.16, 0.36]), head: [-0.3, -0.9, 0], eyes: 1.1, brows: 0.9, mouth: "round" },
+    { at: 0.84, turn: 1.25, side: -0.88, lean: 1.38, legs: [0.05, -0.1], ...both([0.1, 1.6, 0.4]), head: [-0.3, -0.75, 0], eyes: 0.3, brows: 0.4, mouth: "flat" },
+  ]),
+  /** The front, one side, the other side and the lid. */
+  "mime-box": round(4, [
+    { at: 0, lean: 0.06, ...hands([0.24, 1.42, 0.58], [0.2, 1.16, 0.58]), head: [0, 0, 0.06], eyes: 1.15, brows: 0.6, mouth: "flat" },
+    { at: 0.1, lean: 0.06, ...hands([0.2, 1.16, 0.58], [0.24, 1.42, 0.58]), head: [0, 0, -0.06], eyes: 1.15, brows: 0.8, mouth: "round" },
+    { at: 0.22, turn: -1.05, side: -0.08, ...hands([0.24, 1.42, 0.56], [0.2, 1.16, 0.56]), head: [0.2, 0, 0], eyes: 1.15, brows: 0.8, mouth: "flat" },
+    { at: 0.33, turn: -1.05, side: -0.08, ...hands([0.2, 1.16, 0.56], [0.24, 1.42, 0.56]), head: [0.7, 0, 0.1], eyes: 1.2, brows: 1, mouth: "round" },
+    { at: 0.46, turn: 1.05, side: 0.08, ...hands([0.24, 1.42, 0.56], [0.2, 1.16, 0.56]), head: [-0.2, 0, 0], eyes: 1.15, brows: 0.8, mouth: "flat" },
+    { at: 0.57, turn: 1.05, side: 0.08, ...hands([0.2, 1.16, 0.56], [0.24, 1.42, 0.56]), head: [-0.7, 0, -0.1], eyes: 1.2, brows: 1, mouth: "round" },
+    { at: 0.69, crouch: 0.34, stretch: -0.06, ...both(hand([0.42, 1.86, 0.1], "side")), head: [0, -0.3, 0], eyes: 1.15, brows: 0.8, mouth: "flat" },
+    { at: 0.78, crouch: 0.12, stretch: 0.02, ...both(hand([0.42, 1.9, 0.08], "side")), head: [0, -0.35, 0], eyes: 0.05, brows: -0.8, mouth: "frown" },
+    { at: 0.88, crouch: 0.4, stretch: -0.08, ...both(hand([0.44, 1.8, 0.1], "side")), head: [0, -0.1, 0], eyes: 1.2, brows: 1, mouth: "frown" },
+  ]),
+  "windy-walk": round(1.9, [
+    { at: 0, turn: 1.2, side: -0.32, lean: 0.52, crouch: 0.2, legs: [0.95, -0.05], ...hands(hand([0.34, 1.84, 0.2], "side"), [0.05, 1.36, 0.5]), head: [-0.35, 0.1, 0], eyes: 0.2, brows: -0.6, mouth: "flat" },
+    { at: 0.25, turn: 1.2, side: -0.18, lean: 0.62, crouch: 0.26, legs: [0.5, 0.3], ...hands(hand([0.34, 1.84, 0.2], "side"), [0, 1.42, 0.48]), head: [-0.3, 0.15, 0.06], eyes: 0.05, brows: -0.8, mouth: "frown" },
+    { at: 0.42, turn: 1.2, side: -0.42, lean: 0.4, crouch: 0.14, legs: [0.3, 0.55], ...hands(hand([0.36, 1.84, 0.18], "side"), [0.1, 1.3, 0.5]), head: [-0.35, 0, 0], eyes: 0.2, brows: 0.6, mouth: "round" },
+    { at: 0.6, turn: 1.2, side: -0.3, lean: 0.52, crouch: 0.2, legs: [-0.05, 0.95], ...hands(hand([0.34, 1.84, 0.2], "side"), [0.05, 1.36, 0.5]), head: [-0.35, 0.1, 0], eyes: 0.2, brows: -0.6, mouth: "flat" },
+    { at: 0.8, turn: 1.2, side: -0.18, lean: 0.62, crouch: 0.26, legs: [0.3, 0.5], ...hands(hand([0.34, 1.84, 0.2], "side"), [0, 1.42, 0.48]), head: [-0.3, 0.15, 0.06], eyes: 0.05, brows: -0.8, mouth: "frown" },
+  ]),
+  /** Once round, fast asleep. */
+  sleepwalk: round(4, Array.from({ length: 8 }, (_, i): Frame => {
+    const [angle, foot] = [(i / 8) * Math.PI * 2, i % 2 ? 1 : -1];
+    return { at: i / 8, turn: angle + 0.4, side: 0.36 * (1 - Math.cos(angle)) - 0.36, ahead: 0.36 * Math.sin(angle), lean: -0.05, roll: 0.05 * foot, legs: foot > 0 ? [0.34, -0.2] : [-0.2, 0.34], ...both([0.2, foot > 0 ? 1.25 : 1.2, 0.68]), head: [0, i % 4 < 2 ? -0.18 : 0.12, 0.22], eyes: 0.02, brows: 0.5, mouth: i % 4 < 2 ? "round" : "flat" };
+  }), { turn: Math.PI * 2 + 0.4 }),
+  dizzy: round(2.4, Array.from({ length: 8 }, (_, i): Frame => {
+    const [across, along] = [Math.cos((i / 8) * Math.PI * 2), Math.sin((i / 8) * Math.PI * 2)];
+    return { at: i / 8, side: 0.26 * across, ahead: 0.14 * along, roll: -0.26 * across, lean: 0.2 * along, turn: 0.5 * along, crouch: 0.2 + 0.12 * along, legs: i % 2 ? [0.45, -0.35] : [-0.35, 0.45], ...hands(hand([0.6, 1.02 + 0.3 * across, 0.2], "side"), hand([0.6, 1.02 - 0.3 * across, 0.2], "side")), head: [0.4 * along, 0.24 * along, 0.36 * across], eyes: 0.4, brows: 0.7, mouth: i % 4 < 2 ? "round" : "frown" };
+  })),
+  "evil-laugh": round(2.6, [
+    { at: 0, lean: 0.2, crouch: 0.3, turn: 0.3, ...hands([0.02, 1.16, 0.4], [0.02, 1.1, 0.42]), head: [-0.2, 0.2, 0.08], eyes: 0.5, brows: -1, mouth: "grin" },
+    { at: 0.12, lean: 0.2, crouch: 0.32, turn: 0.3, ...hands([0.02, 1.1, 0.42], [0.02, 1.16, 0.4]), head: [-0.25, 0.22, -0.08], eyes: 0.5, brows: -1, mouth: "grin" },
+    { at: 0.24, lean: 0.2, crouch: 0.3, turn: 0.3, ...hands([0.02, 1.16, 0.4], [0.02, 1.1, 0.42]), head: [-0.2, 0.2, 0.08], eyes: 0.5, brows: -1, mouth: "grin" },
+    { at: 0.4, lean: -0.24, stretch: 0.1, turn: 0.1, ...both({ arm: [0.45, 1.35], elbow: 1.2 }), head: [0, -0.4, 0], eyes: 0.05, brows: -0.9, mouth: "round" },
+    { at: 0.5, lean: -0.18, stretch: -0.02, turn: 0.1, ...both({ arm: [0.45, 1.25], elbow: 1.35 }), head: [0, -0.28, 0.05], eyes: 0.05, brows: -0.9, mouth: "grin" },
+    { at: 0.59, lean: -0.26, stretch: 0.1, turn: 0.1, ...both({ arm: [0.45, 1.4], elbow: 1.15 }), head: [0, -0.42, 0], eyes: 0.05, brows: -0.9, mouth: "round" },
+    { at: 0.68, lean: -0.2, stretch: -0.02, turn: 0.1, ...both({ arm: [0.45, 1.25], elbow: 1.35 }), head: [0, -0.28, -0.05], eyes: 0.05, brows: -0.9, mouth: "grin" },
+    { at: 0.78, lean: -0.28, stretch: 0.1, turn: 0.1, ...both({ arm: [0.45, 1.45], elbow: 1.1 }), head: [0, -0.44, 0], eyes: 0.05, brows: -0.9, mouth: "round" },
+  ]),
+  shiver: round(0.36, ([1, -1] as const).flatMap((to, i): Frame[] => [
+    { at: i / 2, side: 0.022 * to, roll: 0.03 * to, lean: 0.1, crouch: 0.3, legs: [0.05 * to, -0.05 * to], ...hands([-0.1, 1.14, 0.3], [-0.1, 1.2, 0.34]), head: [0.06 * to, 0.12, 0.05 * to], eyes: 0.8, brows: 0.8, mouth: "frown" },
+  ])),
+  /** It holds for nearly the whole time. Then the nose itches. */
+  statue: round(4, [
+    ...held(0, 0.5, { turn: 0.35, stretch: 0.04, legs: [0.3, -0.25], ...hands(ON_HIP, hand([0.44, 1.88, 0.2], "side")), head: [0.3, -0.2, 0], eyes: 0.7, brows: 0.1, mouth: "flat" }),
+    { at: 0.58, turn: 0.35, stretch: 0.04, roll: -0.06, legs: [0.3, -0.25], ...hands(ON_HIP, hand([0.44, 1.88, 0.2], "side")), head: [0.3, -0.2, -0.05], eyes: 1.2, brows: 1, mouth: "round" },
+    { at: 0.66, turn: 0.35, stretch: 0.02, roll: 0.05, legs: [0.3, -0.25], ...hands([0.03, 1.52, 0.44], hand([0.44, 1.88, 0.2], "side")), head: [-0.1, 0, 0.05], eyes: 0.1, brows: -0.6, mouth: "flat" },
+    { at: 0.72, turn: 0.35, stretch: 0.02, legs: [0.3, -0.25], ...hands([0.07, 1.5, 0.44], hand([0.44, 1.88, 0.2], "side")), head: [0, 0, 0], eyes: 0.1, brows: -0.6, mouth: "smile" },
+    { at: 0.82, turn: 0.35, stretch: 0.04, legs: [0.3, -0.25], ...hands(ON_HIP, hand([0.44, 1.88, 0.2], "side")), head: [0.3, -0.2, 0], eyes: 0.7, brows: 0.1, mouth: "flat" },
+  ]),
+  hiccup: drawn(1.7, [
+    REST,
+    { at: 0.14, crouch: 0.05, ...both([0.3, 0.72, 0.12]), head: [0, 0.06, 0], eyes: 1.1, brows: 0.4, mouth: "flat" },
+    { at: 0.21, up: 0.16, stretch: 0.2, ...both(hand([0.5, 0.95, 0.1], "side")), head: [0, -0.3, 0], eyes: 1.35, brows: 1, mouth: "round" },
+    { at: 0.32, crouch: 0.16, stretch: -0.12, ...both([0.36, 0.72, 0.12]), head: [0, 0.12, 0], eyes: 0.05, brows: 0.6, mouth: "flat" },
+    ...held(0.46, 0.54, { ...hands(LOOSE, [0.03, 1.46, 0.44]), head: [0.5, 0.06, 0], eyes: 1.1, brows: 0.8, mouth: "flat" }),
+    ...held(0.68, 0.76, { ...hands(LOOSE, [0.03, 1.46, 0.44]), head: [-0.5, 0.06, 0], eyes: 1.1, brows: 0.8, mouth: "flat" }),
+    END,
+  ]),
+
+  "rock-paper-scissors": drawn(1.9, [
+    REST,
+    { at: 0.12, crouch: 0.06, ...hands([0.06, 1.02, 0.34], [0.2, 1.3, 0.34]), head: [0, 0.05, 0], brows: -0.4, mouth: "flat" },
+    { at: 0.23, crouch: 0.14, ...hands([0.06, 1.02, 0.34], [0.16, 1.02, 0.42]), head: [0, 0.16, 0], brows: -0.4, mouth: "round" },
+    { at: 0.34, crouch: 0.06, ...hands([0.06, 1.02, 0.34], [0.2, 1.32, 0.34]), head: [0, 0.02, 0], brows: -0.4, mouth: "flat" },
+    { at: 0.45, crouch: 0.14, ...hands([0.06, 1.02, 0.34], [0.16, 1.02, 0.42]), head: [0, 0.16, 0], brows: -0.6, mouth: "round" },
+    { at: 0.55, lean: -0.05, crouch: 0.04, stretch: 0.04, ...hands([0.06, 1.04, 0.32], [0.24, 1.46, 0.28]), head: [0, -0.04, 0], brows: -0.6, mouth: "flat" },
+    ...held(0.66, 0.86, { lean: 0.14, crouch: 0.12, legs: [0.25, -0.25], ...hands([0.3, 0.86, 0.1], [0.14, 1.12, 0.56]), head: [0, 0.16, 0], eyes: 1.2, brows: 1, mouth: "round" }),
+    END,
+  ], { near: 1.3, answer: { move: "rock-paper-scissors", at: 0 } }),
+  /** Both lean back at once, so whatever is between them stays tight. */
+  "tug-of-war": round(1.4, [
+    { at: 0, lean: -0.2, turn: 0.2, crouch: 0.34, legs: [0.5, -0.2], ...hands([0.02, 1.08, 0.6], [0.02, 1.02, 0.42]), head: [-0.1, 0.1, 0], brows: -0.6, mouth: "flat" },
+    { at: 0.3, lean: -0.42, turn: 0.2, ahead: 0.08, crouch: 0.46, stretch: -0.04, legs: [0.6, 0], ...hands([0.02, 1.08, 0.46], [0.02, 1.02, 0.28]), head: [-0.1, 0.2, 0.08], eyes: 0.05, brows: -1, mouth: "frown" },
+    { at: 0.55, lean: -0.46, turn: 0.2, ahead: 0.08, crouch: 0.5, stretch: -0.04, legs: [0.6, 0], ...hands([0.02, 1.08, 0.44], [0.02, 1.02, 0.26]), head: [-0.1, 0.2, -0.08], eyes: 0.05, brows: -1, mouth: "frown" },
+    { at: 0.78, lean: -0.14, turn: 0.2, ahead: 0.1, crouch: 0.3, legs: [0.4, -0.3], ...hands([0.02, 1.08, 0.64], [0.02, 1.02, 0.46]), head: [-0.1, 0, 0], eyes: 1.15, brows: 0.6, mouth: "round" },
+  ], { near: 2.3, answer: { move: "tug-of-war", at: 0 } }),
 };
 
 const WHOLE = 1000;

@@ -230,7 +230,7 @@ export const buildSquare = () => {
   const bunch = balloons.done();
   bunch.position.set(-11.9, 2.9, -10.4);
   whenDrawn(bunch, (time) => { bunch.rotation.set(Math.sin(time * roundsOf(5)) * 0.1, 0, Math.sin(time * roundsOf(3.7)) * 0.12); });
-  const lamps: readonly Pair[] = [[-41.9, -8.2], [-28.9, -12.4], [-21.1, -12.4], [-8.4, -9.4], [-41.4, 8], [-9, 8]];
+  const lamps: readonly Pair[] = [[-41.9, -8.2], [-28.9, -12.4], [-21.1, -12.4], [-8.4, -9.4], [-41.4, 8], [-7.6, 8]];
   const signs = SIGNPOSTS.map((_, i) => signpost(i));
   root.add(asScenery(new THREE.Group().add(paving(), tower.root, bunch, furnishings())), ...places.map(({ root: place }) => place), manyOf(lampModel(), lamps.map(([x, z]) => placed(x, 0, z, 1, z > 0 ? Math.PI : 0))).root, poolsOfLight(lamps.map(([x, z]): Pair => [x, z + (z > 0 ? -0.6 : 0.6)])), ...signs.map(({ touch }) => touch.root));
   let choices: readonly Choice[] | undefined;

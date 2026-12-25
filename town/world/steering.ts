@@ -48,6 +48,8 @@ export const createSteering = (camera: Camera, { still, onWatching }: { readonly
     },
   };
   return {
+    /** Whoever is walked by hand is not circled, or straight on would soon be somewhere else. */
+    keepView: follower.choose,
     hand, watch, goTo, zoom, isFollowing, watching: () => watching,
     /** To what was pressed twice. */
     comeCloser: (place: Place) => { const { distance, yaw, pitch } = camera.now(); goTo(place, Math.max(Math.min(distance, CLOSE_ENOUGH), distance * CLOSER_ON_TWO_PRESSES), Math.min(pitch, 0.5), yaw); },
@@ -70,8 +72,9 @@ export const createSteering = (camera: Camera, { still, onWatching }: { readonly
       camera.move(seconds, eagerness);
     },
     follow: (somebody: Followed, seconds: number) => {
-      camera.aim(follower.next(somebody, { frame: camera.frame(), yaw: camera.wanted().yaw, seconds, still }));
-      camera.move(seconds, somebody.isFlying ? WITH_A_FLIER : WITH_SOMEBODY, BY_HAND);
+      const eagerness = somebody.isFlying ? WITH_A_FLIER : WITH_SOMEBODY;
+      camera.aim(follower.next(somebody, { frame: camera.frame(), yaw: camera.wanted().yaw, seconds, still, eagerness }));
+      camera.move(seconds, eagerness, BY_HAND);
     },
     overlook: (seconds: number) => { camera.aim(camera.overTown(mapped)); camera.move(seconds, CALM); },
     glide: (seconds: number) => camera.move(seconds, BY_HAND),

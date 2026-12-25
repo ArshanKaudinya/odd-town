@@ -29,7 +29,8 @@ export type Lasting =
   | { readonly kind: "answered"; readonly who: string; readonly to: string };
 
 export const POCKET_MONEY = 10;
-const [MOST_COINS, FACTS_KEPT, ANSWERS_WITHIN] = [999, 12, 24 * 3600];
+export const MOST_COINS = 999;
+const [FACTS_KEPT, ANSWERS_WITHIN] = [12, 24 * 3600];
 export const NEW_LIFE: Life = { coins: POCKET_MONEY, done: {}, paid: {}, facts: [] };
 export interface Lives { readonly lives: Readonly<Record<string, Life>>; readonly bonds: Readonly<Record<string, Bond>>; readonly asked: readonly Asked[] }
 export const lifeOf = ({ lives }: Pick<Lives, "lives">, who: string): Life => (Object.hasOwn(lives, who) ? lives[who]! : NEW_LIFE);

@@ -25,7 +25,7 @@ export interface StoredEvent {
 /** Where people went before they could choose how far from the houses. */
 const ON_THE_PAVEMENT = -0.9;
 const orderFrom = (value: unknown): Order | undefined => {
-  const { do: what, x, z, action, mood, text, other, change, hat, outfit, top, choice, deed, always, reply, feels, warmth, yes } = record(value);
+  const { do: what, x, z, action, mood, text, other, change, hat, outfit, top, choice, deed, always, reply, feels, warmth, yes, chat } = record(value);
   const felt = oneOf(MOODS, mood, "happy");
   switch (what) {
     case "go": return { do: "go", x: number(x, 0), z: number(z, ON_THE_PAVEMENT) };
@@ -33,6 +33,7 @@ const orderFrom = (value: unknown): Order | undefined => {
     case "say": return { do: "say", text: String(text ?? ""), mood: felt };
     case "meet": return { do: "meet", other: String(other ?? "") };
     case "deed": return { do: "deed", deed: String(deed ?? ""), ...(typeof other === "string" && { other }), ...(always === true && { always }) };
+    case "chat": return { do: "chat", other: String(other ?? ""), chat: String(chat ?? "") };
     case "talk": return { do: "talk", other: String(other ?? ""), text: String(text ?? ""), mood: felt, reply: String(reply ?? ""), feels: oneOf(MOODS, feels, "calm"), warmth: Math.sign(number(warmth, 0)) };
     case "answer": return { do: "answer", other: String(other ?? ""), yes: yes === true };
     /** Before there were looks, it was a hat, an outfit and a colour. */

@@ -1,5 +1,5 @@
 /** What people start from when they make their character and have it do things. Whatever is on these lists is known to be fit for the street; anything else that is typed has to be judged first. */
-import type { Mood, ReadyMade } from "../../render/src/story-spec.ts";
+import type { ReadyMade } from "../../render/src/story-spec.ts";
 import { RESIDENTS } from "./residents.ts";
 import { isSafe, plain } from "./safety.ts";
 
@@ -9,19 +9,6 @@ export const VOICES = ["grumbler", "optimist", "stickler", "dreamer", "showoff",
 export type Voice = (typeof VOICES)[number];
 export const HOURS = { "early bird": [5, 21], "ordinary": [7, 23], "night owl": [11, 27] } as const satisfies Record<string, readonly [number, number]>;
 export type Rhythm = keyof typeof HOURS;
-
-export interface Saying { readonly text: string; readonly mood: Mood }
-const sayings = (mood: Mood, ...texts: string[]): Saying[] => texts.map((text) => ({ text, mood }));
-export const SAYINGS: readonly Saying[] = [
-  ...sayings("happy", "Good morning, everyone.", "I live here now.", "Nice hat.", "What a street.", "I brought snacks."),
-  ...sayings("delighted", "This is the best day.", "I did it!", "Everybody look!", "We should do this again.", "Party at my house."),
-  ...sayings("angry", "Who did this?", "That was my spot.", "I am writing a letter.", "Nobody asked me.", "This is not over."),
-  ...sayings("shocked", "Did you see that?", "It moved.", "That was not there yesterday.", "Oh no.", "Since when?"),
-  ...sayings("worried", "Is anybody else hearing that?", "I left something on.", "We should go inside.", "I have a bad feeling.", "Do not look behind you."),
-  ...sayings("sly", "I know something.", "You saw nothing.", "It was me.", "Follow me.", "Tell no one."),
-  ...sayings("sad", "I miss my old house.", "Nobody came.", "It was a good sandwich.", "Can somebody help?", "Goodbye, then."),
-  ...sayings("proud", "I meant to do that.", "I am very good at this.", "You are welcome.", "Mine is bigger.", "I was here first."),
-];
 
 /** What fits in a hand. */
 export const HOLDS = ["cake", "letter", "umbrella", "trophy", "heart", "gift", "coin", "key", "hammer", "broom", "book", "phone", "cup", "egg", "microphone", "pizza", "bottle"] as const satisfies readonly ReadyMade[];
@@ -54,11 +41,8 @@ export const nameProblem = (name: string): string | undefined => {
 /** On the ready-made lists, so nobody has to judge it. */
 export const isKnownName = (name: string) => { const [first = "", last, ...more] = name.split(" "); return !more.length && FIRST_NAMES.includes(first) && (last === undefined || LAST_NAMES.includes(last)); };
 export const isKnownSign = (sign: string) => sign === "" || SIGNS.includes(sign);
-export const isKnownLine = (text: string) => SAYINGS.some((saying) => saying.text === text);
 export const isKnownJob = (job: string) => (JOBS as readonly string[]).includes(job);
 export const isKnownWant = (want: string) => (WANTS as readonly string[]).includes(want);
 
 export const LONGEST_JOB = 30;
 export const LONGEST_WANT = 60;
-export const LONGEST_LINE = 80;
-export const LONGEST_WISH = 240;

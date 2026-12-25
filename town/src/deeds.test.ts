@@ -4,7 +4,6 @@ import { DAY, HOUR } from "./clock.ts";
 import { ACHIEVEMENTS, DEEDS } from "./deeds.ts";
 import { ideaEvent, inTurn, type Order, type TownEvent } from "./events.ts";
 import { readDraft } from "./happening.ts";
-import { intentIn } from "./intent.ts";
 import { afterwards, bondBetween, lifeOf } from "./lives.ts";
 import { PLACE_IDS, PLACES } from "./places.ts";
 import { RESIDENTS, type Resident } from "./residents.ts";
@@ -107,17 +106,6 @@ test("what somebody says is answered in the same scene", () => {
   assert.equal(town.feelings["gus>bea"], 1);
 });
 
-test("plain words are understood without a model, and only when they are plain", () => {
-  const everybody = everybodyIn(begun);
-  const read = (text: string) => { const found = intentIn(text, everybody, "bea"); return found && [found.deed.id, found.other, found.always]; };
-  for (const [text, id, other, always = false] of [
-    ["dance", "twist"], ["Dance!", "twist"], ["make my character dance", "twist"], ["dancing", "twist"], ["dance with Kevin", "waltz", "kevin"], ["fight Kevin", "fight", "kevin"], ["throw hands with Gus", "fight", "gus"], ["fight", "fight"],
-    ["always hold a letter", "hold-letter", undefined, true], ["hold a letter", "hold-letter"], ["go to the bank and get some money", "withdraw"], ["go to the bank", "withdraw"], ["take out some money", "withdraw"], ["propose to Nell", "propose", "nell"], ["Bea proposes to Nell", "propose", "nell"],
-    ["do a backflip", "backflip"], ["hug Officer Stoop", "hug", "stoop"], ["buy an ice cream", "ice"], ["go fishing", "fish"], ["say sorry to Odile", "sorry", "odile"], ["always moonwalk", "moonwalk", undefined, true], ["marry Sid", "marry", "sid"], ["sit down", "rest"], ["walk to the fountain", "wish"], ["run to the bank", "withdraw"], ["ride on Gus", "piggyback", "gus"], ["punch Bertrand", "fight", "bertrand"], ["wave", "wave"], ["take a nap", "sleep"],
-  ] as const) assert.deepEqual(read(text), [id, other, always], text);
-  for (const text of ["Kevin dances", "dance on the bakery roof dressed as a banana", "a dragon opens a bakery", "it rains soup", "fight Kevin and Gus", "make Kevin's tie yellow", "Gus proposes to Nell", "nothing"]) assert.equal(read(text), undefined, text);
-});
-
 test("every place can be used, is on ground that can be walked on, and no two are in each other's way", () => {
   assert.deepEqual(PLACES.map(({ id }) => id), [...PLACE_IDS]);
   for (const { id } of PLACES) assert.ok(DEEDS.some(({ place }) => place === id), `nothing to do at ${id}`);
@@ -144,12 +132,6 @@ test("a scene can bring movements of its own, happen at a place and change a lif
   assert.equal(lifeOf(town, "bea").holds?.id, "ice-cream");
   assert.equal(lifeOf(town, "bea").coins, 30);
   assert.equal(lifeOf(town, "sid").habit, undefined, "somebody else's character was given a habit");
-});
-
-test("a name in full wins from a part of a longer one", () => {
-  const everybody = [{ id: "me", name: "Bea" }, { id: "kevin", name: "Kevin" }, { id: "k2", name: "Kevin Stone" }];
-  assert.equal(intentIn("fight Kevin", everybody, "me")?.other, "kevin");
-  assert.equal(intentIn("fight Kevin Stone", everybody, "me")?.other, "k2");
 });
 
 test("three things in a row leave everybody a place in each of them", () => {

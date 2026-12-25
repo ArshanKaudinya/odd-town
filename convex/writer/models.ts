@@ -9,7 +9,7 @@ const QWEN: Model = { id: "qwen.qwen3-235b-a22b-2507", address: `${HOST}/v1`, pr
 const GEMMA: Model = { id: "google.gemma-4-26b-a4b", address: `${HOST}/openai/v1`, price: { asked: 0.13, answered: 0.4 } };
 
 /** Best first. The next one is asked when the one before is busy or its answer makes no sense. The writer and the reviewer both need to see pictures. */
-export const LINEUPS = { writer: [KIMI, MISTRAL], judge: [GEMMA, QWEN], talker: [GEMMA, QWEN] } as const satisfies Record<string, readonly Model[]>;
+export const LINEUPS = { writer: [KIMI, MISTRAL], judge: [GEMMA, QWEN] } as const satisfies Record<string, readonly Model[]>;
 export type Job = keyof typeof LINEUPS;
 
 export interface Tokens { readonly inputTokens: number | undefined; readonly outputTokens: number | undefined }

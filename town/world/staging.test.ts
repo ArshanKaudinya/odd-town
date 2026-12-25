@@ -214,7 +214,7 @@ test("every deed can be watched until everybody has gone their way again", () =>
       town = runTown(town, time, []);
       const { people } = seen(town, time);
       for (const { id: who, pose } of people) assert.ok(Object.values(pose).flat().every((one) => typeof one !== "number" || Number.isFinite(one)), `${id}: ${who} is nowhere after ${time - until} s`);
-      assert.equal(new Set(people.map(({ id: who }) => who)).size, people.length, `${id}: somebody is there twice`);
+      assert.equal(new Set(people.map(({ key }) => key)).size, people.length, `${id}: somebody is there twice`);
     }
   }
 });

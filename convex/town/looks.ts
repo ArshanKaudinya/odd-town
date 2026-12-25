@@ -3,9 +3,9 @@ import { ConvexError } from "convex/values";
 import { readHouse, readHouseChange } from "../../town/src/house.ts";
 import { HEIGHTS, isEmptyChange, MOST_GARMENTS, readLook, readLookChange } from "../../town/src/look.ts";
 import { isHex } from "../../town/src/paint.ts";
-import type { LookOrder, Making, WordlessOrder } from "./shapes";
+import type { LookOrder, Making, SentOrder } from "./shapes";
 
-type HouseOrder = Extract<WordlessOrder, { do: "build" }>["change"];
+type HouseOrder = Extract<SentOrder, { do: "build" }>["change"];
 const within = (value: number | undefined, [least, most]: readonly [number, number]) => value === undefined || (value >= least && value <= most);
 const refuseUnless = (fits: boolean) => { if (!fits) throw new ConvexError("That cannot be made here. Reload the page and try again."); };
 const isDifferent = <T>(all: readonly T[]) => new Set(all).size === all.length;

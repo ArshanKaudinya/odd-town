@@ -8,19 +8,22 @@ import type { Look } from "../src/look.ts";
 import { housesAt, weatherAt } from "../src/makeovers.ts";
 import type { PlaceId } from "../src/places.ts";
 import { chosenIn } from "../src/story.ts";
-import { LENGTH, onGround, plotOf, plotX, stretchAt } from "../src/street.ts";
+import { isTurned, LENGTH, onGround, plotOf, plotX, stretchAt } from "../src/street.ts";
 import { scenesAt, type Scene, type TownState } from "../src/town.ts";
 import { faceOf, topOf } from "./acting.ts";
 import type { Steps } from "./carving.ts";
 import { createAmusements } from "./amusements.ts";
+import { hourOf } from "../src/clock.ts";
+import { createCritters } from "./critters.ts";
+import { createPokes, type PokeSound } from "./pokes.ts";
 import { createCamera, type Aim, type Covered, type Watching } from "./camera.ts";
-import { listen, type Spot } from "./controls.ts";
+import { listen, type Held, type Spot } from "./controls.ts";
 import { createDirector, type Shot } from "./directing.ts";
 import { createEffects } from "./effects.ts";
 import { buildFigure, createFigure, type Figure } from "./figure.ts";
 import { lightAt, type PartOfDay } from "./hours.ts";
 import { createLand } from "./island.ts";
-import { createLabels, type Bubble, type Destination, type Labels, type Spot3, type Tag } from "./labels.ts";
+import { createLabels, type Bubble, type Destination, type Labels, type Pin, type Spot3, type Tag } from "./labels.ts";
 import { designOf } from "./handling.ts";
 import { groundUnder, onMap, onRoad, onRoadAt, streetZ } from "./map.ts";
 import { heightOf, markersIn } from "./markers.ts";
@@ -37,14 +40,22 @@ import { settle, touchable, touchedBy, type Touchable } from "./touch.ts";
 import { createWeather } from "./weather.ts";
 
 export type Pressed =
-  | { readonly kind: "person" | "plot" | "house"; readonly id: string }
+  | { readonly kind: "person" | "plot" | "house" | "critter"; readonly id: string }
   | { readonly kind: "place"; readonly id: PlaceId }
   | { readonly kind: "ground"; /** Along the road. */ readonly x: number; /** How far from the houses. */ readonly z: number }
   | { readonly kind: "sign"; readonly choice: number };
+/** Whoever has one's own character on the keys, and shows them where they are about to be. */
+export interface Walker {
+  /** Which way to go, along the road and out from the houses. */ readonly steer: (way: { readonly x: number; readonly z: number } | undefined, time: number) => void;
+  readonly ahead: (places: readonly Whoabouts[], scenes: readonly Scene[], own: string, time: number) => { readonly places: readonly Whoabouts[]; readonly scenes: readonly Scene[] };
+}
 /** `focus` is a scene to stay with, whatever else is going on. `own` is the character of whoever watches. */
-export interface Wishes { readonly focus?: string; readonly own?: string }
+export interface Wishes { readonly focus?: string; readonly own?: string; readonly walker?: Walker }
+/** Something of the page's that stays at somebody or something in the town, centred there. */
+export interface Ring { readonly element: HTMLElement; readonly around: { readonly kind: Touchable["kind"]; readonly id: string }; /** Pixels to each side. */ readonly half: { readonly across: number; readonly up: number } }
 export interface Listeners {
   readonly onPress: (pressed: Pressed | undefined) => void;
+  /** Something that was poked made a sound. */ readonly onPoke: (sound: PokeSound) => void;
   readonly onWatching: (watching: Watching) => void; readonly onPartOfDay: (part: PartOfDay) => void;
 }
 export interface Drawn { readonly scene?: Scene; readonly caption?: string; /** What can be read in bubbles. */ readonly spoken: readonly { readonly who: string; readonly text: string }[]; /** From 0 in the street to 1 on the map. */ readonly height: number; /** The spot on the road in the middle of the picture. */ readonly x: number; readonly stretch: number }
@@ -57,6 +68,14 @@ const ROOM_AROUND = { person: 7, scene: 14 } as const;
 const [SMALL_SCREEN, MOST_ON_SMALL] = [500, 22];
 const [MOST_PEOPLE, SHOWN_WITHIN] = [44, 110];
 const BUBBLES_AT_ONCE = 5;
+/** Metres from one's own character to the places that are pointed out, and to those that are named. */
+/** Metres. What they stand at is named at the bottom of the page already. */
+const PINS_FROM = 2.6;
+/** A name this close to one's own character, as seen, would lie across their face. */
+const CLEAR_OF_FACE = 2.2;
+const [PINS_WITHIN, NAMED_WITHIN, MOST_PINS, TALLEST_PINNED] = [16, 5, 7, 2.3];
+/** Metres above the ground. */
+const RING_AT = 1.3;
 /** How near one gets to a place that was pressed on the map. */
 const LANDS_AT = 26;
 const LOOK_SECONDS = 12;
@@ -65,7 +84,7 @@ const POKED_FOR = 0.7;
 const PIXELS = [2, 1.5, 1.25, 1, 0.8] as const;
 const SHADOW = { near: 14, far: 78 } as const;
 /** How much of the picture things can hide when they stand in front of the camera. */
-const HIDES = { house: { radius: 2.2, height: 6 }, tree: { radius: 1.1, height: 4 }, prop: { radius: 0.4, height: 2.6 }, place: { radius: 1.5, height: 1.6 }, sign: { radius: 2.5, height: 5.6, deep: 0.3 } } as const;
+const HIDES = { house: { radius: 3, height: 6 }, tree: { radius: 1.1, height: 4 }, prop: { radius: 0.4, height: 2.6 }, sign: { radius: 2.5, height: 5.6, deep: 0.3 } } as const;
 const CALM = 2.2;
 /** Bubbles stay clear of the heads this near to whoever speaks, as a share of how far away the camera is. */
 const BUBBLE_REACH = 0.1;
@@ -91,13 +110,13 @@ const target = () => {
   return group;
 };
 
-export const createWorld = (host: HTMLElement, { onPress, onWatching, onPartOfDay }: Listeners) => {
+export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, onPartOfDay }: Listeners) => {
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const isSmall = Math.min(screen.width, screen.height) < SMALL_SCREEN;
   const mostPeople = isSmall ? MOST_ON_SMALL : MOST_PEOPLE;
   const canvas = Object.assign(document.createElement("canvas"), { tabIndex: 0 });
   canvas.setAttribute("role", "application");
-  canvas.setAttribute("aria-label", "The live town. Arrow keys move along the streets, or turn round whoever is followed. Q and E turn, plus and minus move closer and further.");
+  canvas.setAttribute("aria-label", "The live town. Arrow keys walk your character about, or move the view if you follow nobody. Q and E turn, plus and minus move closer and further.");
   Object.assign(canvas.style, { position: "absolute", inset: "0", width: "100%", height: "100%", display: "block", touchAction: "none", cursor: "grab", outlineOffset: "-4px" });
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   host.append(canvas);
@@ -127,10 +146,12 @@ export const createWorld = (host: HTMLElement, { onPress, onWatching, onPartOfDa
   const camera = createCamera();
   const steering = createSteering(camera, { still, onWatching });
   const { watch, watching } = steering;
+  let ring: Ring | undefined;
   let streets = 1;
   const [land, built] = [createLand({ isSmall }), createStreets({ isSmall })];
   const amusements = createAmusements({ isSmall });
-  scenery.add(land.root, built.root, amusements.root);
+  const [critters, pokes] = [createCritters({ isSmall }), createPokes({ still })];
+  scenery.add(land.root, built.root, amusements.root, critters.root);
   const glide = createGliding();
   const bodies = new Map<string, Body>();
   let making: { readonly key: string; readonly look: Look; readonly steps: Steps<Figure> } | undefined;
@@ -140,6 +161,12 @@ export const createWorld = (host: HTMLElement, { onPress, onWatching, onPartOfDa
   let touchables: readonly Touchable[] = [];
   let lightKey = "";
   let part: PartOfDay | undefined;
+  /** Which way the keys were found to point, until others are held. A road may turn on the way, and whoever walks goes on along it. */
+  let walks: { readonly across: number; readonly back: number; readonly way: { readonly x: number; readonly z: number } } | undefined;
+  /** By the town's clock. */
+  let hour = 12;
+  /** Where one's own character is along the road. */
+  let ownRoad = 0;
   let [lastFrame, missedFor] = [performance.now(), 0];
 
   const goToPlot = (plot: string) => { const place = plotOf(plot); if (!place) return; const { x, z } = onMap(plotX(place)); steering.goTo({ x, z: z - 3 }, 19); };
@@ -180,14 +207,18 @@ export const createWorld = (host: HTMLElement, { onPress, onWatching, onPartOfDa
     if (one) highlight(one.root, true);
     canvas.style.cursor = one ? "pointer" : "grab";
   };
-  const press = (spot: Spot) => {
-    const one = touchAt(spot);
+  const hop = (body: Body | undefined) => { if (body) body.pokedAt = performance.now() / 1000; };
+  const press = (spot: Spot) => { const one = touchAt(spot); pressOn(one, spot); };
+  const pressOn = (one: Touchable | undefined, spot: Spot) => {
     if (isMap() && !one) { const place = groundAt(spot); if (place) steering.goTo(place, LANDS_AT); return onPress(undefined); }
     if (one) one.since = 0;
-    if (one?.kind === "person") { const body = bodies.get(one.id); if (body) body.pokedAt = performance.now() / 1000; }
+    const poke = one && pokes.poke(one, hour, performance.now() / 1000);
+    if (poke) onPoke(poke.sound);
+    if (one?.kind === "person") hop(bodies.get(one.id));
     switch (one?.kind) {
       case "plot": goToPlot(one.id); return onPress({ kind: "plot", id: one.id });
       case "house": return onPress({ kind: "house", id: one.id });
+      case "critter": return onPress({ kind: "critter", id: one.id });
       case "place": return onPress({ kind: "place", id: one.id as PlaceId });
       case "person": return onPress({ kind: "person", id: idOf(one) });
       case "sign": return onPress({ kind: "sign", choice: Number(one.id) });
@@ -299,7 +330,7 @@ export const createWorld = (host: HTMLElement, { onPress, onWatching, onPartOfDa
         standing.set(key, (one = { design, root, pieces, duck: 0 }));
         scenery.add(root);
       }
-      const isInTheWay = watched !== undefined && scene !== watched.id && camera.isBlockedBy({ x: at[3]!, z: at[11]! }, { radius: Math.max(design.width, design.depth) / 2, height: design.height, deep: design.depth / 2 }, BESIDE_STARS);
+      const isInTheWay = scene !== watched?.id && !isMap() && camera.isBlockedBy({ x: at[3]!, z: at[11]! }, { radius: Math.max(design.width, design.depth) / 2, height: design.height, deep: design.depth / 2 }, BESIDE_STARS);
       one.duck += (Number(isInTheWay) - one.duck) * Math.min(1, seconds * 5);
       one.root.matrix.fromArray([...at, 0, 0, 0, 1]).transpose();
       one.root.matrix.elements[13] -= one.duck * (design.height + 0.5);
@@ -322,6 +353,17 @@ export const createWorld = (host: HTMLElement, { onPress, onWatching, onPartOfDa
     return idle.length ? chanceFor("look", turn).pick(idle) : undefined;
   };
 
+  /** Places come in every size, and may be turned. */
+  const roomOf = ({ box: { geometry } }: Touchable) => { const { width, height, depth } = (geometry as THREE.BoxGeometry).parameters; return { radius: Math.max(width, depth) / 2, height }; };
+  /** On top of it, or in front of what is so tall that its top is hardly ever seen. */
+  const abovePlace = ({ root: { position: { x, y, z } }, box }: Touchable): Spot3 => [x, y + Math.min(2 * box.position.y, TALLEST_PINNED) + 0.35, z];
+  /** Where a ring belongs: at the middle of a body, or of a thing that is not too tall for that. */
+  const middleOf = ({ around: { kind, id } }: Ring): Spot3 => {
+    const one = touchables.find((other) => other.kind === kind && (kind === "person" ? idOf(other) : other.id) === id);
+    if (!one) return [camera.now().x, 1, camera.now().z];
+    const { x, y, z } = one.root.position;
+    return [x, y + Math.min(RING_AT, one.box.position.y), z];
+  };
   /** Seen from further away, it has to be bigger. */
   const markerSize = () => clamp(camera.now().distance / 13, 0.6, 3);
   const showOwn = (body: Somebody | undefined, place: Whoabouts | undefined, time: number) => {
@@ -342,9 +384,41 @@ export const createWorld = (host: HTMLElement, { onPress, onWatching, onPartOfDa
     square.showSigns(isOpen ? story.now.choices.map(({ label }, i) => ({ label, votes: chosenIn(story)!.counts[i]! })) : undefined);
   };
 
+  /** One's own character goes where the keys point in the picture, as long as somebody follows people or the action. Otherwise the keys move the view. */
+  const walkByKeys = (held: Held, time: number, own: string | undefined, walker: Walker | undefined): Held => {
+    const { kind } = watching();
+    if (!walker || own === undefined || kind === "free" || kind === "map") { walker?.steer(undefined, time); return held; }
+    const { across, back } = held;
+    const long = Math.hypot(across, back);
+    if (!long) { walks = undefined; walker.steer(undefined, time); return held; }
+    if (walks?.across !== across || walks.back !== back || held.round) {
+      watch({ kind: "person", who: own });
+      const { yaw } = camera.wanted();
+      const [x, z] = [(Math.cos(yaw) * across + Math.sin(yaw) * back) / long, (Math.cos(yaw) * back - Math.sin(yaw) * across) / long];
+      const isTurnedRound = isTurned(stretchAt(ownRoad));
+      walks = { across, back, way: { x: isTurnedRound ? -x : x, z } };
+    }
+    walker.steer(walks.way, time);
+    steering.keepView();
+    return { ...held, across: 0, back: 0 };
+  };
+  /** What can be used around one's own character, and whoever passes by. */
+  const pinsAround = (body: Somebody | undefined, inUse: ReadonlyMap<PlaceId, number>): Pin[] => {
+    const away = ({ root: { position: { x, z } } }: Touchable) => (body ? Math.hypot(x - body.pose.x, z - body.pose.z) : Infinity);
+    const isClearOfFace = ({ root: { position: { x, z } } }: Touchable) => {
+      if (!body) return true;
+      const [ownX, ownZ, toX, toZ] = [body.pose.x - camera.lens.position.x, body.pose.z - camera.lens.position.z, x - camera.lens.position.x, z - camera.lens.position.z];
+      return Math.abs(ownX * toZ - ownZ * toX) / Math.hypot(toX, toZ) > CLEAR_OF_FACE;
+    };
+    const passing = critters.touchables().map((one): Pin => ({ key: one.id, isPassing: true, at: abovePlace(one), name: one.name, onPress: () => pressOn(one, { x: 0.5, y: 0.5 }) }));
+    const places = touchables.filter((one) => one.kind === "place" && !inUse.has(one.id as PlaceId) && ring?.around.id !== one.id && away(one) > PINS_FROM && away(one) < PINS_WITHIN && isInPicture(one.root.position, 0.5)).sort((a, b) => away(a) - away(b)).slice(0, MOST_PINS)
+      .map((one): Pin => ({ key: `${one.kind} ${one.id}`, isPassing: false, at: abovePlace(one), ...(away(one) < NAMED_WITHIN && isClearOfFace(one) && { name: one.name }), onPress: () => pressOn(one, { x: 0.5, y: 0.5 }) }));
+    return [...passing, ...places];
+  };
+
   return {
     canvas,
-    draw: (town: TownState, time: number, { focus, own }: Wishes = {}): Drawn => {
+    draw: (town: TownState, time: number, { focus, own, walker }: Wishes = {}): Drawn => {
       const at = performance.now();
       const seconds = clamp((at - lastFrame) / 1000, 1e-3, 0.1);
       lastFrame = at;
@@ -352,12 +426,15 @@ export const createWorld = (host: HTMLElement, { onPress, onWatching, onPartOfDa
       sharpen(pace(seconds));
       /** Movement needs fine time, and the town's clock has grown too large for that. */
       const t = time % 3600;
+      hour = hourOf(time);
       layStreets(town, time);
       camera.keepWithin(streets);
       picture.setFromProjectionMatrix(projection.multiplyMatrices(camera.lens.projectionMatrix, camera.lens.matrixWorldInverse));
-      const scenes = scenesAt(town, time);
-      const places = placesIn(town, time, scenes);
-      steering.byKeys(controls.held(), seconds);
+      steering.byKeys(walkByKeys(controls.held(), time, own, walker), seconds);
+      const known = scenesAt(town, time);
+      const told = placesIn(town, time, known);
+      const { places, scenes } = own !== undefined && walker ? walker.ahead(told, known, own, time) : { places: told, scenes: known };
+      ownRoad = places.find(({ resident }) => resident.id === own)?.spot.x ?? ownRoad;
       const given = watching();
       const followed = given.kind === "person" ? places.find(({ resident }) => resident.id === given.who) : undefined;
       /** Somebody can be missing for a moment, while the page hears of them. */
@@ -399,18 +476,20 @@ export const createWorld = (host: HTMLElement, { onPress, onWatching, onPartOfDa
       square.update(seconds, time, still);
       const inUse = new Map(scenes.flatMap(({ place, from }) => (place ? [[place, time - from] as const] : [])));
       amusements.update(seconds, time, still, inUse, staging.people.map(({ pose }) => pose));
+      const poked = pokes.current(performance.now() / 1000);
+      critters.update(seconds, time, still, poked.flights);
       drawPeople(staging.people, t, seconds, given.kind === "person" ? new Set([given.who, ...(main ? castOf(main) : [])]) : kind === "action" && main ? new Set(castOf(main)) : undefined);
       drawThings(staging.things, seconds, main);
       const height = heightOf(camera.now().distance);
-      effects.show(height < 1 ? staging.effects : [], camera.lens);
+      effects.show(height < 1 ? [...staging.effects, ...poked.effects] : [], camera.lens);
       const ownBody = own === undefined ? undefined : staging.people.find(({ id, key }) => id === own && bodies.has(key));
       showOwn(ownBody, places.find(({ resident }) => resident.id === own), t);
 
       const now = camera.now();
-      touchables = [...built.touchables(), ...square.touchables, ...amusements.touchables, ...[...bodies.values()].map(({ touch }) => touch)];
+      touchables = [...built.touchables(), ...square.touchables, ...amusements.touchables, ...critters.touchables(), ...[...bodies.values()].map(({ touch }) => touch)];
       if (pointedAt && !touchables.includes(pointedAt)) pointedAt = undefined;
-      for (const one of touchables) if (one.kind !== "person") {
-        const isInTheWay = kind !== "map" && one.kind !== "plot" && !inUse.has(one.id as PlaceId) && !isPicked(one) && camera.isBlockedBy(one.root.position, HIDES[one.kind]);
+      for (const one of touchables) if (one.kind !== "person" && one.kind !== "critter") {
+        const isInTheWay = kind !== "map" && one.kind !== "plot" && !inUse.has(one.id as PlaceId) && !isPicked(one) && camera.isBlockedBy(one.root.position, one.kind === "place" ? roomOf(one) : HIDES[one.kind]);
         settle(one, { seconds, time: t, isPointedAt: isPicked(one), isInTheWay, still });
       }
       isPrepared ||= prepare();
@@ -424,21 +503,23 @@ export const createWorld = (host: HTMLElement, { onPress, onWatching, onPartOfDa
         const covered = staging.people.filter(({ pose }) => Math.abs(pose.x - headX) < now.distance * BUBBLE_REACH && pose.z >= headZ - 0.5 && pose.z < headZ + 3);
         const top = Math.max(...covered.map((one) => topOf(one) + (one.id === own ? 0.75 : 0.3)));
         return [{ who, name, text, at: [headX, top, headZ] }];
-      }).sort((a, b) => near(a) - near(b)).slice(0, BUBBLES_AT_ONCE);
-      const told = (one: Whoabouts) => `${one.resident.name} ${doing(one).told}`;
-      const caption = height > 0.5 || kind === "map" ? undefined : main?.title ?? (followed ? told(followed) : idle ? told(idle) : undefined);
+      }).concat(poked.bubbles).sort((a, b) => near(a) - near(b)).slice(0, BUBBLES_AT_ONCE);
+      const toldOf = (one: Whoabouts) => `${one.resident.name} ${doing(one).told}`;
+      const caption = height > 0.5 || kind === "map" ? undefined : main?.title ?? (followed ? (followed.resident.id === own ? undefined : toldOf(followed)) : idle ? toldOf(idle) : undefined);
+      const isRinged = (one: Touchable) => ring !== undefined && one.kind === ring.around.kind && idOf(one) === ring.around.id;
       const marked = pointedAt ?? touchables.find((one) => one.kind !== "person" && isPicked(one));
       const tagFor = (one: Touchable): Labels["tag"] => {
         const [id, { x: left, y: up, z: deep }] = [one.id.split("#")[0]!, one.root.position];
         if (one.kind === "tree" || one.kind === "prop" || bubbles.some(({ who }) => who === id)) return undefined;
         const who = places.find(({ resident }) => resident.id === id);
-        const at: Spot3 = [left, up + (one.kind === "person" ? 2.45 : one.kind === "plot" ? 2 : one.kind === "place" ? 2 * one.box.position.y + 0.35 : 6.4), deep + (one.kind === "house" ? 1.5 : 0)];
+        const at: Spot3 = [left, up + (one.kind === "person" ? 2.45 : one.kind === "plot" ? 2 : one.kind === "place" || one.kind === "critter" ? 2 * one.box.position.y + 0.35 : 6.4), deep + (one.kind === "house" ? 1.5 : 0)];
         return one.kind === "person" ? { name: who?.resident.name ?? "Somebody new", note: who ? doing(who).told : "", at } : { name: one.name, note: one.note, at };
       };
       const titles = height === 1 ? [] : staging.titled.flatMap(({ who, name, job }): (Tag & { who: string })[] => { const one = staging.people.find(({ id }) => id === who); return one ? [{ who, name, note: job, at: [one.pose.x, topOf(one) + 0.3, one.pose.z] }] : []; });
       const isNamed = ownBody && height < 1 && !bubbles.some(({ who }) => who === own);
       labels.show({
-        faces: height === 1 ? [] : staging.people.filter(({ key }) => bodies.has(key)).map(faceOf), bubbles, titles, own: isNamed ? { name: nameIn(town, own!), at: [ownBody.pose.x, topOf(ownBody) + 0.75 * markerSize(), ownBody.pose.z] } : undefined, tag: marked && (height < 0.5 || marked.kind === "plot") ? tagFor(marked) : undefined, caption: caption ? { text: caption, isIdea: main?.form === "idea" } : undefined,
+        faces: height === 1 ? [] : staging.people.filter(({ key }) => bodies.has(key)).map(faceOf), bubbles, titles, own: isNamed ? { name: nameIn(town, own!), at: [ownBody.pose.x, topOf(ownBody) + 0.75 * markerSize(), ownBody.pose.z] } : undefined, tag: marked && !isRinged(marked) && (height < 0.5 || marked.kind === "plot") ? tagFor(marked) : undefined, caption: caption ? { text: caption, isIdea: main?.form === "idea" } : undefined,
+        pins: height < 0.5 ? pinsAround(ownBody, inUse) : [], pinned: ring && { element: ring.element, half: ring.half, at: middleOf(ring) },
         height, markers: height > 0 ? markersIn({ town, time, scenes, streets, own, ownBody }) : [],
       }, camera.lens, camera.covered(), seconds);
 
@@ -450,15 +531,20 @@ export const createWorld = (host: HTMLElement, { onPress, onWatching, onPartOfDa
     watching,
     watch,
     lookAt: (road: number, distance = 24) => steering.goTo(onMap(road), distance),
+    lookAtSpot: ({ x, z }: { readonly x: number; readonly z: number }) => steering.goTo(onMap(x, z), LANDS_AT / 2),
     lookAtStreet: goToStreet,
     lookAtPlot: goToPlot,
     zoom: (by: number) => steering.zoom(by),
     cover: (covered: Covered) => camera.cover(covered),
-    pick: (next: { readonly kind: "person" | "plot"; readonly id: string } | undefined) => {
+    /** Keeps something of the page's around somebody or something. */
+    hold: (next: Ring | undefined) => { ring = next; },
+    /** They have heard what they are to do. */
+    hop: (who: string) => hop(bodies.get(`${who}#0`)),
+    pick: (next: { readonly kind: "person" | "plot" | "place" | "house"; readonly id: string } | undefined) => {
       picked = next && { kind: next.kind, id: next.kind === "person" ? `${next.id}#0` : next.id };
-      for (const one of touchables) if (one.kind === "person" || one.kind === "plot") highlight(one.root, isPicked(one));
+      for (const one of touchables) if (one.kind !== "place") highlight(one.root, isPicked(one));
     },
-    close: () => { controls.stop(); sizes.disconnect(); labels.remove(); sky.close(); weather.close(); effects.close(); discard(square.root); amusements.close(); land.close(); built.close(); bodies.forEach(({ figure }) => discard(figure.root)); renderer.dispose(); canvas.remove(); },
+    close: () => { controls.stop(); sizes.disconnect(); labels.remove(); sky.close(); weather.close(); effects.close(); discard(square.root); amusements.close(); critters.close(); land.close(); built.close(); bodies.forEach(({ figure }) => discard(figure.root)); renderer.dispose(); canvas.remove(); },
   };
 };
 export type World = ReturnType<typeof createWorld>;

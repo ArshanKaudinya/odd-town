@@ -4,12 +4,12 @@ import type { FunctionArgs } from "convex/server";
 import { convexTest } from "convex-test";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { realTime, townTime } from "../town/src/clock.ts";
-import { readWritten } from "../town/src/happening.ts";
-import { SAYINGS } from "../town/src/making.ts";
+import { CHATS } from "../town/src/chats.ts";
 import { eventsFrom } from "../town/src/stored.ts";
 import { COUNTING, onTheHour, taskNow } from "../town/src/story.ts";
 import { everybodyIn, openTown, readTown, runTown } from "../town/src/town.ts";
-import { SAGAS } from "../town/src/sagas/index.ts";
+import { DEEDS } from "../town/src/deeds.ts";
+import { FINALE, SAGAS } from "../town/src/sagas/index.ts";
 import { api, internal } from "./_generated/api";
 import schema from "./schema";
 import { accountFor, type Purse } from "./spending";
@@ -36,6 +36,8 @@ const PIP: Making = {
 };
 const create = (site: Caller, { visitor = ada, home, ...change }: Partial<Making> & { visitor?: string; home?: string } = {}) => site.action(api.town.characters.create, { visitor, making: { ...PIP, ...change }, home });
 const tell = (site: Caller, order: FunctionArgs<typeof api.town.characters.tell>["order"], visitor = ada) => site.mutation(api.town.characters.tell, { visitor, order });
+
+const putUpSign = (site: Caller, sign: string, visitor = ada) => site.action(api.town.characters.putUpSign, { visitor, sign });
 
 beforeEach(() => {
   vi.useFakeTimers(); vi.setSystemTime(realTime(NOON));
@@ -127,7 +129,7 @@ test("only its own person says what a character does", async () => {
   const site = setUp();
   const { id } = await create(site);
   await expect(tell(site, { do: "rest" }, bo)).rejects.toThrow("Make your character first");
-  await expect(site.action(api.town.characters.say, { visitor: bo, text: "Nice hat.", mood: "happy" })).rejects.toThrow("Make your character first");
+  await expect(putUpSign(site, "SOUP", bo)).rejects.toThrow("Make your character first");
   const { id: other } = await create(site, { visitor: bo, name: "Milo" });
   await tell(site, { do: "go", x: 90, z: 3 }, bo);
   expect((await eventsIn(site)).flatMap(({ done }) => (done.kind === "order" ? [done.who] : []))).toEqual([other]);
@@ -145,7 +147,7 @@ test("clothes and houses change, but never a name, a kind of creature or into so
   await expect(tell(site, { do: "wear", change: { height: 40 } })).rejects.toThrow("cannot be made here");
   await expect(tell(site, { do: "wear", change: {} })).rejects.toThrow("cannot be made here");
   await expect(tell(site, { do: "go", x: 1e5, z: 0 })).rejects.toThrow("Nobody can go there");
-  await expect(tell(site, { do: "meet", other: "Buy my stuff" })).rejects.toThrow("goes by that name");
+  await expect(tell(site, { do: "deed", deed: "hug", other: "Buy my stuff" })).rejects.toThrow("goes by that name");
 });
 
 test("a character goes along when somebody signs in, unless their account has one", async () => {
@@ -166,21 +168,23 @@ test("words on the lists need no judge, and any others are let through only if o
   const site = setUp();
   const asked = modelsAnswer(FINE, UNFIT);
   const { id } = await create(site);
-  const say = (text: string) => site.action(api.town.characters.say, { visitor: ada, text, mood: "happy" });
-  await say("Nice hat.");
+  await putUpSign(site, "SOUP");
   expect(asked).toHaveLength(0);
-  await say("My bees can count to nine");
-  expect(asked[0]).toContain("My bees can count to nine");
-  await say("my  bees can count to NINE");
+  later(1);
+  await putUpSign(site, "NINE BEES");
+  expect(asked[0]).toContain("NINE BEES");
+  later(1);
+  await putUpSign(site, "nine  bees");
   expect(asked).toHaveLength(1);
-  await expect(say("Something unkind in kind words")).rejects.toThrow("not for the street");
+  expect((await personIn(site, id))!.house!.sign).toMatch(/nine bees/i);
+  await expect(putUpSign(site, "UNKIND")).rejects.toThrow("not for the street");
   later(60);
-  await expect(say("something unkind in kind words")).rejects.toThrow("not for the street");
-  await expect(say("b o m b the bakery")).rejects.toThrow("not for the street");
+  await expect(putUpSign(site, "unkind")).rejects.toThrow("not for the street");
+  await expect(putUpSign(site, "b o m b")).rejects.toThrow("not for the street");
   expect(asked).toHaveLength(2);
-  expect((await townIn(site)).notes.filter(({ who }) => who.includes(id)).map(({ told }) => told)).toContain("Pip said: My bees can count to nine");
+  expect((await personIn(site, id))!.house!.sign).toMatch(/nine bees/i);
   const verdicts = await site.run((ctx) => ctx.db.query("townVerdicts").collect());
-  expect(JSON.stringify(verdicts)).not.toMatch(/bees|browser:/);
+  expect(JSON.stringify(verdicts)).not.toMatch(/bees|browser:/i);
 });
 
 test("all words of a new character are judged in one question", async () => {
@@ -198,12 +202,11 @@ test("without a judge, only words on the lists are let through", async () => {
   await expect(create(site, { name: "Zorblax" })).rejects.toThrow(unjudged);
   expect(await mine(site)).toBeNull();
   await create(site);
-  const sign = (text: string) => site.action(api.town.characters.putUpSign, { visitor: ada, sign: text });
-  await sign("SOUP"); await sign("");
-  await expect(sign("MY OWN")).rejects.toThrow(unjudged);
+  await putUpSign(site, "SOUP"); await putUpSign(site, "");
+  await expect(putUpSign(site, "MY OWN")).rejects.toThrow(unjudged);
   const asked = modelsAnswer(FINE);
   await spend(site, "words", 0.3);
-  await expect(sign("MY OWN")).rejects.toThrow(unjudged);
+  await expect(putUpSign(site, "MY OWN")).rejects.toThrow(unjudged);
   expect(asked).toHaveLength(0);
 });
 
@@ -211,13 +214,13 @@ test("the judge does not wait for a model that takes too long", async () => {
   const site = setUp();
   await create(site);
   vi.stubGlobal("fetch", () => { later(7); throw new DOMException("too slow", "TimeoutError"); });
-  await expect(site.action(api.town.characters.say, { visitor: ada, text: "Is anybody there at all", mood: "happy" })).rejects.toThrow("Nobody can look over");
+  await expect(putUpSign(site, "MY OWN")).rejects.toThrow("Nobody can look over");
 });
 
 test("nobody can walk without end, and it says when they can go on", async () => {
   const site = setUp();
   await create(site);
-  for (let i = 0; i < 15; i++) await tell(site, { do: "go", x: 90 + i, z: 0 });
+  for (let i = 0; i < 20; i++) await tell(site, { do: "go", x: 90 + i, z: 0 });
   await expect(tell(site, { do: "rest" })).rejects.toMatchObject({ data: { problem: expect.stringContaining("catch their breath"), waitMs: expect.any(Number) } });
   later(60);
   await tell(site, { do: "rest" });
@@ -231,76 +234,17 @@ test("one network cannot make characters without end by changing its token", asy
   await expect(admit()).rejects.toMatchObject({ data: { problem: expect.stringContaining("new faces") } });
 });
 
-const send = async (site: Site, text: string, x = 30) => {
-  await site.mutation(api.town.wishes.send, { visitor: ada, text, x });
-  await settled(site);
-  const wish = (await site.query(api.town.wishes.mine, { visitor: ada }))!;
-  return { wish, drafts: (await eventsIn(site)).flatMap(({ done }) => (done.kind === "idea" ? [done.draft] : [])) };
-};
-
-test("only somebody with a character makes things happen, and an idea says whose it was", async () => {
-  const site = setUp();
-  await expect(send(site, "a dragon brings a piano")).rejects.toThrow("Make your character first");
-  const { id } = await create(site);
-  const { wish } = await send(site, "a dragon brings a piano");
-  const [idea] = (await eventsIn(site)).filter(({ done }) => done.kind === "idea");
-  expect(idea).toMatchObject({ id: wish.eventId, done: { by: id } });
-  expect((await townIn(site, 120)).log.find((scene) => scene.id === wish.eventId)).toMatchObject({ by: id, from: wish.startsAt, x: wish.x });
-});
-
-test("an idea still happens when no model can be reached, and its words are forgotten", async () => {
-  const site = setUp();
-  await create(site);
-  const { wish } = await send(site, "a dragon brings a piano");
-  expect(wish).toMatchObject({ stage: "ready", plain: true });
-  expect(await site.query(api.town.wishes.mine, { visitor: bo })).toBeNull();
-  expect((await site.run((ctx) => ctx.db.query("townWishes").collect()))[0]!.text).toBeUndefined();
-  expect((await townIn(site, 120)).log.find(({ id }) => id === wish.eventId)?.title).toBe("The dragon");
-});
-
+/** An idea that somebody typed when that was possible. It stays in the record for good. */
+const oldIdea = (site: Site, scene: object, by = "r-1") => site.run((ctx) => ctx.db.insert("townEvents", { at: townTime(Date.now()), who: by, done: { kind: "idea", draft: JSON.stringify(scene), x: 30, by } }));
 const SCENE = { title: "Soup day", told: "a cloud of soup came by", whispers: ["it was only stew"], cast: ["gus", "nell"], newcomers: [{ id: "the-chef", species: "bear" }], things: [], steps: [{ kind: "arrive", who: "the-chef" }, { kind: "say", who: "gus", text: "That is a lot of soup.", mood: "shocked" }] };
-const SOUP = "it rains soup and a dragon comes";
-
-test("a model writes the idea, and a second look at what would be played lets it through", async () => {
-  const site = setUp();
-  await create(site);
-  const asked = modelsAnswer(SCENE, FINE);
-  const { wish, drafts } = await send(site, SOUP);
-  expect(wish).toMatchObject({ stage: "ready", plain: false });
-  expect(drafts[0]).toContain("Soup day");
-  expect(asked).toHaveLength(2);
-  expect(asked[1]).toContain("That is a lot of soup.");
-});
-
-test("what was plainly asked for happens and is judged, also when the model forgot about it", async () => {
-  const site = setUp();
-  await create(site);
-  const asked = modelsAnswer(SCENE, FINE);
-  await send(site, "make Kevin's tie yellow");
-  expect(asked[1]).toMatch(/wear.*kevin/);
-  const kevin = everybodyIn(await townIn(site, 180)).find(({ id }) => id === "kevin")!;
-  expect(kevin.look.garments.find(({ kind }) => kind === "tie")?.color).toBe("#f4c62f");
-});
-
-test("what the second look turns down never reaches the town", async () => {
-  const site = setUp();
-  await create(site);
-  modelsAnswer(SCENE, UNFIT, UNFIT);
-  const { wish, drafts } = await send(site, SOUP);
-  expect(wish.stage).toBe("refused");
-  expect(drafts).toEqual([]);
-});
-
-test("what the town can play by itself starts at once, without a model and without waiting", async () => {
+test("a deed starts at once, and one that nobody knows or with somebody who cannot exist is refused", async () => {
   const site = setUp();
   const { id } = await create(site);
   later(60);
-  const asked = modelsAnswer();
-  const { wish } = await send(site, "fight Gus");
-  expect(wish).toMatchObject({ stage: "ready" });
-  expect(wish.startsAt! - townTime(Date.now())).toBeLessThan(20);
-  expect(asked).toEqual([]);
-  expect((await townIn(site)).log.find((scene) => scene.id === wish.eventId)).toMatchObject({ deed: "fight", by: id });
+  const { at } = await tell(site, { do: "deed", deed: "fight", other: "gus" });
+  const scene = (await townIn(site)).log.find(({ deed }) => deed === "fight")!;
+  expect(scene).toMatchObject({ by: id });
+  expect(scene.from - at).toBeLessThan(20);
   await tell(site, { do: "deed", deed: "twist", always: true });
   await expect(tell(site, { do: "deed", deed: "fly to the moon" })).rejects.toThrow("knows how to do that");
   await expect(tell(site, { do: "deed", deed: "hug", other: "Gus!" })).rejects.toThrow("goes by that name");
@@ -308,144 +252,48 @@ test("what the town can play by itself starts at once, without a model and witho
   await tell(site, { do: "answer", other: "gus", yes: true });
 });
 
-test("a fine idea is played even if a writer refuses it or gets it wrong, and only an unfit one is refused", async () => {
-  for (const [answers, stage] of [[[{ refused: true }, FINE], "ready"], [[SCENE, UNFIT, FINE], "ready"], [[{ refused: true }, UNFIT], "refused"], [[{ refused: true }], "failed"]] as const) {
-    const site = setUp();
-    await create(site);
-    const asked = modelsAnswer(...answers);
-    const { wish, drafts } = await send(site, SOUP);
-    expect(wish).toMatchObject({ ready: { stage, plain: true }, refused: { stage, problem: expect.stringContaining("not for the street") }, failed: { stage, problem: expect.stringContaining("work out how to act") } }[stage]);
-    expect(drafts).toHaveLength(stage === "ready" ? 1 : 0);
-    expect(asked.at(-1)).toContain(SOUP);
-  }
-});
-
-const talk = (site: Caller, text = "Hello there", other = "gus", visitor = ada) => site.action(api.town.characters.talk, { visitor, other, text, mood: "happy" });
-const REPLY = { reply: "Hello. Stand a little to the left, please.", mood: "proud", warmth: 1 };
-/** Stands in for the models, which are asked at the same time: one speaks, and the other judges. */
-const talkersSay = ({ reply = REPLY, isLineFine = true, isReplyFine = true }: { reply?: object; isLineFine?: boolean; isReplyFine?: boolean } = {}) => {
-  const asked: string[] = [];
-  vi.stubGlobal("fetch", async (_: unknown, { body }: { body: string }) => {
-    asked.push(body);
-    if (body.includes("You speak for one character")) return modelSaid(reply);
-    return modelSaid({ reason: "because", fine: body.includes("reply: ") ? isReplyFine : isLineFine });
-  });
-  return asked;
-};
-
-test("whoever is talked to answers in their own voice, and both are heard in one scene", async () => {
+test("whoever is talked to has an answer, without a model, and both are heard in one scene", async () => {
   const site = setUp();
+  const asked = modelsAnswer();
   const { id } = await create(site);
   later(60);
-  const asked = talkersSay();
-  const { reply } = await talk(site, "Is that my hat?");
-  expect(reply).toBe(REPLY.reply);
-  const question = asked.find((body) => body.includes("You speak for one character"))!;
-  for (const known of ["YOU ARE Gus", "WHO TALKS TO YOU: Pip, the beekeeper", "Is that my hat?"]) expect(question).toContain(known);
-  expect(asked.some((body) => body.includes(`reply: ${reply}`))).toBe(true);
-  const events = (await eventsIn(site)).flatMap(({ done }) => (done.kind === "order" ? [done.order] : []));
-  expect(events).toEqual([{ do: "talk", other: "gus", text: "Is that my hat?", mood: "happy", reply, feels: "proud", warmth: 1 }]);
-  const town = await townIn(site);
-  expect(town.log.find(({ form }) => form === "talk")!.script.cast).toEqual([id, "gus"]);
-  later(120);
-  talkersSay();
-  expect((await talk(site, "Say it again?")).reply).toBe(reply);
+  const [chat] = CHATS as [(typeof CHATS)[number]];
+  await tell(site, { do: "chat", other: "gus", chat: chat.id });
+  const { script } = (await townIn(site)).log.find(({ form }) => form === "talk")!;
+  expect(script.cast).toEqual([id, "gus"]);
+  const said = script.steps.flatMap((step) => (step.kind === "say" ? [step] : []));
+  expect(said.map(({ who }) => who)).toEqual([id, "gus"]);
+  expect(chat.says).toContain(said[0]!.text);
+  expect(asked).toEqual([]);
 });
 
-test("a reply that is unfit, does not fit or never comes gives way to one the town has ready", async () => {
-  for (const wrong of [{ isReplyFine: false }, { reply: { ...REPLY, reply: "See www.example.com" } }, { reply: { ...REPLY, reply: "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen" } }, { reply: { nonsense: true } }]) {
-    const site = setUp();
-    await create(site);
-    talkersSay(wrong);
-    const { reply } = await talk(site);
-    expect(REPLY.reply).not.toBe(reply);
-    expect(reply.length).toBeGreaterThan(5);
-  }
-});
-
-test("without money or a model, a line from the list is still answered, and words of one's own are not heard", async () => {
+test("a chat that nobody wrote is refused, and so is one with somebody who cannot exist", async () => {
   const site = setUp();
   await create(site);
-  await spend(site, "words", 0.3);
-  const asked = talkersSay();
-  const [{ text: line }] = SAYINGS as [(typeof SAYINGS)[number]];
-  expect((await talk(site, line)).reply).toBeTruthy();
-  expect(asked).toEqual([]);
-  await expect(talk(site, "Something of my own")).rejects.toThrow("Nobody can look over");
-});
-
-test("an unfit line is neither said nor answered, and nobody talks to somebody who is not there or to themselves", async () => {
-  const site = setUp();
-  const { id } = await create(site);
-  talkersSay({ isLineFine: false });
-  await expect(talk(site, "Something rude")).rejects.toThrow("not for the street");
-  talkersSay();
-  for (const other of ["nobody", id]) await expect(talk(site, "Good day to you", other)).rejects.toThrow("goes by that name");
+  await expect(tell(site, { do: "chat", other: "gus", chat: "words of my own" })).rejects.toThrow("know what to say to that");
+  await expect(tell(site, { do: "chat", other: "Buy my stuff", chat: CHATS[0]!.id })).rejects.toThrow("goes by that name");
+  await expect(tell(site, { do: "chat", other: "gus", chat: CHATS[0]!.id }, bo)).rejects.toThrow("Make your character first");
   expect((await eventsIn(site)).filter(({ done }) => done.kind === "order")).toEqual([]);
 });
 
-test("nobody new and nobody renamed can pose as somebody's character", async () => {
-  const site = setUp();
-  await create(site, { name: "Pip Teacup" });
-  later(5);
-  for (const steps of [[{ kind: "arrive", who: "pip-teacup" }, ...SCENE.steps.slice(1)], [{ kind: "become", who: "gus", name: "Píp Teacup" }, ...SCENE.steps.slice(1)]]) {
-    modelsAnswer({ ...SCENE, newcomers: [{ id: "pip-teacup", species: "bear" }], steps }, FINE);
-    const { wish, drafts } = await send(site, SOUP);
-    expect(wish.plain).toBe(true);
-    for (const { script: { newcomers, steps } } of drafts.map((draft) => readWritten(draft, []))) expect([...newcomers.map(({ id }) => id), ...steps.map(({ kind }) => kind)]).not.toEqual(expect.arrayContaining([expect.stringMatching(/pip-teacup|become/)]));
-    later(300);
-  }
-});
-
-test("an unsafe idea never gets in, and one the town cannot read says so", async () => {
+test("once the money for all time is spent, no model is ever asked again, and what purses that are gone have spent still counts", async () => {
   const site = setUp();
   await create(site);
-  await expect(send(site, "b o m b the bakery")).rejects.toThrow("not for the street");
-  expect((await send(site, "qwerty zxcv")).wish).toMatchObject({ stage: "failed" });
-});
-
-test("when a dozen ideas are waiting, the town takes no more", async () => {
-  const site = setUp();
-  await create(site);
-  await site.run(async (ctx) => { for (let i = 0; i < 40; i++) await ctx.db.insert("townEvents", { at: NOON - 1 + i / 1000, done: { kind: "idea", x: 30, by: "r-1", draft: JSON.stringify({ ...SCENE, newcomers: [], steps: [{ kind: "act", who: "gus", action: "dance", mood: "happy" }, ...SCENE.steps.slice(1)] }) } }); });
-  later(5);
-  await expect(send(site, SOUP)).rejects.toThrow("booked up");
-});
-
-test("once the town's money for the day is spent, ideas are read without a model, and tomorrow they are written again", async () => {
-  const site = setUp();
-  await create(site);
-  const asked = modelsAnswer(SCENE, FINE);
-  await spend(site, "town", 0.7);
-  expect((await send(site, SOUP)).wish).toMatchObject({ stage: "ready", plain: true });
-  expect(asked).toHaveLength(0);
-  later(24 * 3600);
-  expect((await send(site, SOUP)).wish).toMatchObject({ stage: "ready", plain: false });
-});
-
-test("once the money for all time is spent, no model is ever asked again", async () => {
-  const site = setUp();
-  await create(site);
-  const asked = modelsAnswer(SCENE, FINE);
-  await spend(site, "reels", 40); await spend(site, "story", 35);
+  const asked = modelsAnswer(FINE);
+  await site.run(async (ctx) => { for (const [purse, dollars] of [["town", 20], ["story", 15]] as const) await ctx.db.insert("spent", { purse, dollars }); });
+  await spend(site, "reels", 39);
+  expect((await site.query(internal.spending.leftToday, {})).ever).toBeCloseTo(1);
+  await spend(site, "words", 1);
   expect((await site.query(internal.spending.leftToday, {})).ever).toBeCloseTo(0);
   later(400 * 24 * 3600);
-  expect(await site.run((ctx) => Promise.all((["town", "story", "words", "reels"] as const).map((purse) => accountFor(ctx, purse).hasMoneyLeft())))).toEqual([false, false, false, false]);
-  await expect(site.action(api.town.characters.say, { visitor: ada, text: "Is anybody there at all", mood: "happy" })).rejects.toThrow("Nobody can look over");
+  expect(await site.run((ctx) => Promise.all((["words", "reels"] as const).map((purse) => accountFor(ctx, purse).hasMoneyLeft())))).toEqual([false, false]);
+  await expect(putUpSign(site, "MY OWN")).rejects.toThrow("Nobody can look over");
   expect(asked).toHaveLength(0);
 });
 
 test("a day costs two and a half dollars at the most", async () => {
-  const { town, story, words, reels } = await setUp().query(internal.spending.leftToday, {});
-  expect(town + story + words + reels).toBeCloseTo(2.5);
-});
-
-test("a scene in which nothing happens is written again by the next model", async () => {
-  const site = setUp();
-  await create(site);
-  const asked = modelsAnswer({ title: "Nothing", steps: [] }, SCENE, FINE);
-  expect((await send(site, SOUP)).wish).toMatchObject({ stage: "ready", plain: false });
-  expect(asked).toHaveLength(3);
+  const { words, reels } = await setUp().query(internal.spending.leftToday, {});
+  expect(words + reels).toBeLessThanOrEqual(2.5);
 });
 
 const OLD_PERSON = {
@@ -496,7 +344,7 @@ test("a copy gives the same town as the whole record, and the log is written onc
   later(1200);
   await site.mutation(internal.town.copies.save, {});
   await settled(site);
-  await tell(site, { do: "meet", other: "gus" });
+  await tell(site, { do: "deed", deed: "hug", other: "gus" });
   later(1200);
   const now = townTime(Date.now());
   const copy = (await site.query(api.town.copies.latest, {}))!;
@@ -531,8 +379,7 @@ test("a busy town is copied early, and nothing is left out however much was done
 test("what is taken down leaves the record, the copies and the log, and what it changed is as it was", async () => {
   const site = setUp();
   await create(site);
-  modelsAnswer({ ...SCENE, title: "The dragon", steps: [{ kind: "wear", who: "gus", change: { hat: "fez" } }, { kind: "paint", place: "bakery", change: { sign: "DRAGONS" } }, { kind: "weather", weather: "snow" }, ...SCENE.steps] }, FINE);
-  const { wish: { eventId } } = await send(site, SOUP);
+  const eventId = await oldIdea(site, { ...SCENE, title: "The dragon", steps: [{ kind: "wear", who: "gus", change: { hat: "fez" } }, { kind: "paint", place: "bakery", change: { sign: "DRAGONS" } }, { kind: "weather", weather: "snow" }, ...SCENE.steps] });
   later(1200);
   await site.mutation(internal.town.copies.save, {});
   await settled(site);
@@ -541,7 +388,7 @@ test("what is taken down leaves the record, the copies and the log, and what it 
   expect(await everything()).toContain("The dragon");
   expect(await copied()).toMatchObject({ makeovers: { gus: { look: { hat: "fez" } } }, repaintings: { bakery: { house: { sign: "DRAGONS" } } } });
   const { takenDown } = await site.query(api.town.viewers.pulse, {});
-  await site.mutation(internal.town.copies.takeDown, { eventId: eventId! });
+  await site.mutation(internal.town.copies.takeDown, { eventId });
   expect((await site.query(api.town.viewers.pulse, {})).takenDown).toBe(takenDown + 1);
   expect(await everything()).not.toMatch(/The dragon|DRAGONS/);
   expect(await copied()).toMatchObject({ makeovers: {}, repaintings: {} });
@@ -554,17 +401,16 @@ const nextHour = async (site: Site, isWatched = true) => {
   vi.setSystemTime(Math.max(Date.now(), realTime(hour - 120)));
   if (isWatched) await watch(site);
   await site.mutation(internal.town.story.prepare, {});
-  /** The writer has to be done before the chapter is put up. */
-  for (const before of [80, 19.5]) {
-    vi.advanceTimersByTime(Math.max(0, realTime(hour - before) - Date.now()));
-    await site.finishInProgressScheduledFunctions();
-  }
+  vi.advanceTimersByTime(Math.max(0, realTime(hour - 19.5) - Date.now()));
+  await site.finishInProgressScheduledFunctions();
 };
 const chaptersIn = async (site: Caller) => (await eventsIn(site)).flatMap(({ done }) => (done.kind === "chapter" ? [done.chapter] : []));
-const CHAPTER = {
-  title: "The soup that sang", heading: "A pot nobody ordered", draft: SCENE, question: "What about the soup?",
-  choices: [{ label: "Sing back", means: "Everybody sings to the soup" }, { label: "Add salt", means: "The soup gets saltier" }],
-};
+/** A story that a model began when models wrote them. */
+const begunByAModel = (site: Site, at: number, closes: number, heading = "A plinth for nobody") => site.run(async (ctx) => {
+  const choices = [{ label: "Add a hat", means: "The monument gets a hat" }, { label: "Dig deeper", means: "Everybody digs" }];
+  await ctx.db.insert("townEvents", { at, done: { kind: "chapter", chapter: { saga: "story-1", sagaTitle: "The Unfinishable Monument", number: 1, of: 5, heading, draft: JSON.stringify(SCENE), question: "What now?", choices, closes, thanks: ["r-1"] } } });
+  await ctx.db.insert("townStory", { nextAt: closes, writingSince: at, voting: { from: at + 60, until: closes, choices: choices.length } });
+});
 
 const storyOf = async (site: Caller) => (await townIn(site)).story!;
 test("a chapter begins on every full hour, whether or not anybody saw the last one", async () => {
@@ -578,30 +424,41 @@ test("a chapter begins on every full hour, whether or not anybody saw the last o
   }
 });
 
-test("models write for a town that was looked at within the hour, a story by hand goes on for three, and then the town is left alone", async () => {
+test("the story goes on for three hours after somebody looked, and then the town is left alone", async () => {
   const site = setUp();
-  const asked = modelsAnswer();
   await nextHour(site, false);
   expect(await chaptersIn(site)).toEqual([]);
   later(60);
   await watch(site);
   for (let i = 0; i < 5; i++) await nextHour(site, false);
   expect(await chaptersIn(site)).toMatchObject([{ number: 1 }, { number: 2 }, { number: 3 }]);
-  expect(asked).toHaveLength(2);
 });
 
-test("a story that a model began waits until somebody is back", async () => {
+test("a story that a model began comes to an end by hand at the next hour, and then a written one begins", async () => {
   const site = setUp();
-  modelsAnswer(CHAPTER, FINE, { ...CHAPTER, heading: "It sings back" }, FINE);
+  const asked = modelsAnswer();
+  await begunByAModel(site, NOON + 60, NOON + 3600 - COUNTING);
   await nextHour(site);
-  later(3600);
-  await nextHour(site, false);
-  expect(await chaptersIn(site)).toHaveLength(1);
+  expect((await chaptersIn(site)).at(-1)).toMatchObject({ saga: "story-1", sagaTitle: "The Unfinishable Monument", number: 2, of: 2, heading: FINALE.heading, question: "", choices: [] });
   await nextHour(site);
-  expect(await chaptersIn(site)).toMatchObject([{ number: 1 }, { number: 2, heading: "It sings back" }]);
+  const chapters = await chaptersIn(site);
+  expect(chapters).toHaveLength(3);
+  expect(chapters[2]).toMatchObject({ number: 1, of: 5 });
+  expect(SAGAS.map(({ id }) => id)).toContain(chapters[2]!.saga);
+  expect((await townIn(site)).sagas.at(-1)).toMatchObject({ title: "The Unfinishable Monument" });
+  expect(asked).toEqual([]);
 });
 
-test("a chapter starts in time without its writer, and only once however often it is prepared", async () => {
+test("a chapter that a model had ready before the release is not played any more", async () => {
+  const site = setUp();
+  vi.setSystemTime(realTime(NOON + 3600 - 60));
+  await site.run((ctx) => ctx.db.insert("townStory", { preparing: { startsAt: NOON + 3600, written: { saga: "story-2", title: "Late", number: 1, of: 5, heading: "Late", draft: JSON.stringify(SCENE), question: "", choices: [] } } }));
+  await site.mutation(internal.town.story.play, { startsAt: NOON + 3600 });
+  expect((await chaptersIn(site)).map(({ heading }) => heading)).not.toContain("Late");
+  expect(await chaptersIn(site)).toHaveLength(1);
+});
+
+test("a chapter starts in time, and only once however often it is prepared", async () => {
   const site = setUp();
   vi.setSystemTime(realTime(NOON + 3600 - 120));
   await watch(site);
@@ -610,20 +467,13 @@ test("a chapter starts in time without its writer, and only once however often i
   vi.setSystemTime(realTime(NOON + 3600 - 19.5));
   await site.mutation(internal.town.story.play, { startsAt: NOON + 3600 });
   await settled(site);
-  await site.mutation(internal.town.story.handIn, { startsAt: NOON + 3600, written: { saga: "late", title: "Late", number: 1, of: 5, heading: "Late", draft: "{}", question: "", choices: [] } });
   expect(await chaptersIn(site)).toMatchObject([{ number: 1 }]);
   expect(await site.run(async (ctx) => "preparing" in (await ctx.db.query("townStory").first())!)).toBe(false);
 });
 
 test("a story from before chapters began on the hour goes on at the next one", async () => {
   const site = setUp();
-  modelsAnswer(CHAPTER, FINE);
-  const { title, ...chapter } = CHAPTER;
-  const closes = NOON + 3300;
-  await site.run(async (ctx) => {
-    await ctx.db.insert("townEvents", { at: NOON + 3000, done: { kind: "chapter", chapter: { ...chapter, heading: "Chapter 1: Chapter 1: A pot", saga: "story-1", sagaTitle: title, number: 1, of: 5, draft: JSON.stringify(SCENE), closes } } });
-    await ctx.db.insert("townStory", { nextAt: NOON + 4100, writingSince: NOON + 3500, voting: { from: NOON + 3060, until: closes, choices: 2 } });
-  });
+  await begunByAModel(site, NOON + 3000, NOON + 3300, "Chapter 1: Chapter 1: A pot");
   vi.setSystemTime(realTime(NOON + 3100));
   expect((await storyOf(site)).now.heading).toBe("A pot");
   await nextHour(site);
@@ -678,55 +528,9 @@ test("whichever way people choose, every device can play every chapter written b
   }
 });
 
-test("a model writes a chapter of its own, the judge sees all of it, and the next one follows from what was chosen", async () => {
-  const site = setUp();
-  await create(site);
-  const asked = modelsAnswer(CHAPTER, FINE, { ...CHAPTER, title: "Ignored", heading: "It sings back" }, FINE);
-  await nextHour(site);
-  expect(await chaptersIn(site)).toMatchObject([{ sagaTitle: "The soup that sang", heading: "A pot nobody ordered", number: 1 }]);
-  expect(asked[1]).toMatch(/The soup gets saltier.*That is a lot of soup/);
-  vi.setSystemTime(realTime((await townIn(site)).story!.until + 10));
-  await tell(site, { do: "vote", choice: 1 });
-  await nextHour(site);
-  expect(asked[2]).toContain("NOW IT HAPPENS, because the town chose it: The soup gets saltier");
-  expect(asked[2]).toContain("Pip");
-  expect(await chaptersIn(site)).toMatchObject([{ number: 1 }, { number: 2, sagaTitle: "The soup that sang", heading: "It sings back" }]);
-});
-
-test("a story nobody can go on with comes to a good end", async () => {
-  const site = setUp();
-  modelsAnswer(CHAPTER, FINE);
-  await nextHour(site);
-  await nextHour(site);
-  expect(await chaptersIn(site)).toMatchObject([{ number: 1, of: 5 }, { number: 2, of: 2, sagaTitle: "The soup that sang", question: "", choices: [] }]);
-  await nextHour(site);
-  expect((await chaptersIn(site)).at(-1)).toMatchObject({ number: 1 });
-});
-
-test("a chapter that is turned down, or that asks nothing, gives way to one written by hand", async () => {
-  for (const answers of [[CHAPTER, UNFIT], [{ ...CHAPTER, choices: [] }, { ...CHAPTER, question: "" }]]) {
-    const site = setUp();
-    modelsAnswer(...answers);
-    await nextHour(site);
-    const [chapter] = await chaptersIn(site);
-    expect(SAGAS.map(({ id }) => id)).toContain(chapter!.saga);
-  }
-});
-
-test("the story has money of its own", async () => {
-  const site = setUp();
-  const asked = modelsAnswer(CHAPTER, FINE);
-  await spend(site, "story", 0.35);
-  await nextHour(site);
-  expect(asked).toHaveLength(0);
-  expect(await chaptersIn(site)).toHaveLength(1);
-  expect((await site.query(internal.spending.leftToday, {})).town).toBeCloseTo(0.7);
-});
-
 test("a chapter can be taken down, and nobody can choose any more", async () => {
   const site = setUp();
   await create(site);
-  modelsAnswer(CHAPTER, FINE);
   await nextHour(site);
   const { story } = await townIn(site);
   vi.setSystemTime(realTime(story!.until + 60));
@@ -738,22 +542,19 @@ test("a chapter can be taken down, and nobody can choose any more", async () => 
   expect(readTown((await site.query(api.town.copies.latest, {}))!.state).story).toBeUndefined();
 });
 
-const TASK = { label: "{goal} dances will keep the soup warm", deeds: ["twist", "waltz", "withdraw", "swimming"], done: "The soup is warm." };
 test("what everybody does for the story is counted once, only if it counts, and the next chapter knows how it went", async () => {
   const site = setUp();
   const { id } = await create(site);
-  const leaves = [{ kind: "holds", who: id, thing: "cup" }, { kind: "fact", who: "gus", text: "Gus knows about soup." }];
-  const asked = modelsAnswer({ ...CHAPTER, task: TASK, draft: { ...SCENE, leaves }, choices: [{ ...CHAPTER.choices[0], label: "Sing it back, loudly" }, CHAPTER.choices[1]] }, FINE, CHAPTER, FINE);
   await nextHour(site);
-  const [{ task, draft, choices }] = await chaptersIn(site) as [NonNullable<Awaited<ReturnType<typeof chaptersIn>>[number]>];
-  expect(task).toEqual({ label: "Five dances will keep the soup warm", deeds: ["twist", "waltz"], goal: 5, done: "The soup is warm." });
-  expect(readWritten(draft, ["gus", "nell"]).leaves).toEqual([leaves[1]]);
-  expect(choices[0]!.label).toBe("Sing it back");
+  const [{ task }] = await chaptersIn(site) as [NonNullable<Awaited<ReturnType<typeof chaptersIn>>[number]>];
+  expect(task).toMatchObject({ goal: 5, label: expect.stringContaining("ive ") });
+  const [helps] = task!.deeds as [string];
+  const other = DEEDS.find((deed) => deed.needs === "nobody" && !deed.price && !task!.deeds.includes(deed.id))!.id;
   vi.setSystemTime(realTime((await storyOf(site)).until + 10));
-  for (const deed of ["twist", "yoga", "twist", "twist", "twist"]) { await tell(site, { do: "deed", deed }); later(60); }
+  for (const deed of [helps, other, helps, helps, helps]) { await tell(site, { do: "deed", deed }); later(60); }
   expect((await storyOf(site)).helped).toEqual({ [id]: 4 });
   await site.mutation(internal.town.copies.save, {});
-  await tell(site, { do: "deed", deed: "twist" });
+  await tell(site, { do: "deed", deed: helps });
   later(60);
   const [copy, now] = [(await site.query(api.town.copies.latest, {}))!, townTime(Date.now())];
   const { events } = await site.query(api.town.record.after, { at: copy.at });
@@ -761,18 +562,21 @@ test("what everybody does for the story is counted once, only if it counts, and 
   expect(late.story).toEqual(runTown(openTown(), now, eventsFrom(await eventsIn(site))).story);
   expect(taskNow(late.story!)).toMatchObject({ count: 5, isDone: true });
   await nextHour(site);
-  expect(asked[2]).toContain("They did it, so this is true now, and it helps: The soup is warm.");
   expect((await storyOf(site)).before).toMatchObject([{ task: { label: task!.label, isDone: true } }]);
   expect((await storyOf(site)).helped).toBeUndefined();
 });
 
-test("what somebody held was part of an order once, and such rows can still be read", async () => {
+test("orders that no page sends any more are refused, and such rows can still be read", async () => {
   const site = setUp();
-  const { id } = await create(site);
-  await site.run((ctx) => ctx.db.insert("townEvents", { at: NOON + 60, who: id, done: { kind: "order", who: id, order: { do: "act", action: "wave", mood: "happy", holds: "cup" } } }));
+  const { id: who } = await create(site);
+  const old = [
+    { do: "act", action: "wave", mood: "happy", holds: "cup" }, { do: "act", action: "wave", mood: "happy" }, { do: "meet", other: "gus" }, { do: "say", text: "Good morning.", mood: "happy" },
+    { do: "talk", other: "gus", text: "Hello.", mood: "happy", reply: "Morning.", feels: "proud", warmth: 1 },
+  ] as const;
+  for (const order of old) await expect(tell(site, order as never)).rejects.toThrow("Validator");
+  await site.run(async (ctx) => { for (const [i, order] of old.entries()) await ctx.db.insert("townEvents", { at: NOON + 60 + i, who, done: { kind: "order", who, order } }); });
   later(120);
-  expect(eventsFrom(await eventsIn(site)).at(-1)).toMatchObject({ order: { do: "act", action: "wave", mood: "happy" } });
-  await expect(tell(site, { do: "act", action: "wave", mood: "happy", holds: "cup" } as never)).rejects.toThrow();
+  expect(eventsFrom(await eventsIn(site)).flatMap((event) => (event.kind === "order" ? [event.order] : []))).toEqual([old[1], ...old.slice(1)]);
 });
 
 test("a task takes more when more people with a character are about", async () => {
@@ -786,49 +590,25 @@ test("a task takes more when more people with a character are about", async () =
   expect((await chaptersIn(site))[0]!.task!.goal).toBe(8);
 });
 
-test("what people would like next waits for a chapter that a model writes, which can thank them", async () => {
+test("what people typed when they could send in ideas is deleted, however much there is", async () => {
   const site = setUp();
-  const { id } = await create(site);
-  const suggest = (text: string, visitor = ada) => site.action(api.town.story.suggest, { visitor, text });
-  const waiting = (visitor = ada) => site.query(api.town.story.suggestions, { visitor });
-  await expect(suggest("A whale", bo)).rejects.toThrow("Make your character first");
-  await expect(suggest("w".repeat(101))).rejects.toThrow("too long");
-  modelsAnswer(UNFIT);
-  await expect(suggest("Something rude")).rejects.toThrow("not for the street");
-  modelsAnswer(FINE, FINE);
-  await suggest("A whale rings the bell");
-  await suggest("The soup asks for a spoon");
-  expect([await waiting(), await waiting(bo)]).toEqual([{ mine: "The soup asks for a spoon", count: 1 }, { count: 1 }]);
-  const asked = modelsAnswer({ ...CHAPTER, thanks: [id, "gus"] }, FINE);
-  await nextHour(site);
-  expect(asked[0]).toContain(`${id}: The soup asks for a spoon`);
-  expect((await chaptersIn(site))[0]!.thanks).toEqual([id]);
-  expect(await waiting()).toEqual({ count: 0 });
-  modelsAnswer(FINE);
-  await suggest("More soup");
-  await site.mutation(internal.town.characters.evict, { id });
-  expect((await waiting(bo)).count).toBe(0);
+  await site.run(async (ctx) => {
+    for (let i = 0; i < 501; i++) await ctx.db.insert("townWishes", { owner: `browser:${ada}`, text: "a dragon brings a piano", x: 30, by: "r-1", stage: "failed" });
+    await ctx.db.insert("townSuggestions", { by: "r-1", text: "A whale rings the bell" });
+  });
+  await site.mutation(internal.town.leftovers.clear, {});
+  await settled(site);
+  expect(await site.run(async (ctx) => [await ctx.db.query("townWishes").first(), await ctx.db.query("townSuggestions").first()])).toEqual([null, null]);
 });
 
 test("nothing that is sent can stop the town", async () => {
   const site = setUp();
   await create(site);
-  await expect(send(site, SOUP, Number.NaN)).rejects.toThrow("not on the road");
+  await expect(tell(site, { do: "go", x: Number.NaN, z: 0 })).rejects.toThrow("Nobody can go there");
   await site.run((ctx) => ctx.db.insert("townEvents", { at: townTime(Date.now()), done: { kind: "idea", draft: JSON.stringify(SCENE), x: Number.NaN, by: "r-gone" } }));
   later(7200);
   await site.mutation(internal.town.copies.save, {});
   expect((await townIn(site)).log.some(({ title }) => title === "Soup day")).toBe(true);
-});
-test("an idea is played for its sender also in the moment they move in, and not once they were thrown out", async () => {
-  const site = setUp();
-  const { id } = await create(site);
-  const asked = modelsAnswer(SCENE, FINE);
-  await send(site, "give me wings");
-  expect(asked[0]).toContain(`the person who plays ${id}`);
-  const wishId = await site.mutation(api.town.wishes.send, { visitor: ada, text: SOUP, x: 30 });
-  await site.mutation(internal.town.characters.evict, { id });
-  await site.mutation(internal.town.wishes.settle, { wishId, outcome: "ready", draft: JSON.stringify(SCENE) });
-  expect((await eventsIn(site)).filter(({ done }) => done.kind === "idea")).toHaveLength(1);
 });
 test("whatever happens in a busy town is written down", async () => {
   const site = setUp();
@@ -840,13 +620,6 @@ test("whatever happens in a busy town is written down", async () => {
   await site.mutation(internal.town.copies.save, {});
   const notes = await site.run(async (ctx) => (await ctx.db.query("townLog").collect()).filter(({ told }) => told.endsWith("changed clothes")).length);
   expect(notes).toBe(450);
-});
-test("the name of a story is judged, too", async () => {
-  const site = setUp();
-  await create(site);
-  const asked = modelsAnswer(CHAPTER, FINE);
-  await nextHour(site);
-  expect(asked[1]).toContain(CHAPTER.title);
 });
 test("one network cannot make the town look full of people", async () => {
   const home = setUp().withRequestMetadata({ ip: "203.0.113.9" }) as unknown as Caller;
@@ -868,18 +641,20 @@ test("deleting an account takes its character along, and then everything it said
   const site = setUp();
   const account = signedIn(site);
   const { id } = await create(account);
-  await account.action(api.town.characters.say, { visitor: ada, text: "Nice hat.", mood: "happy" });
-  await account.mutation(api.town.wishes.send, { visitor: ada, text: "a dragon brings a piano", x: 30 });
+  await putUpSign(account, "SOUP");
+  const owner = "account:https://api.workos.com/user_management/client_test|user_ada";
+  await oldIdea(site, SCENE, id);
+  await site.run(async (ctx) => { await ctx.db.insert("townWishes", { owner, x: 30, by: id, stage: "ready" }); await ctx.db.insert("townSuggestions", { by: id, text: "More soup" }); });
   await create(site, { visitor: bo, name: "Milo" });
   await watch(account);
   later(1);
-  await site.mutation(internal.account.removeBatch, { owner: `account:https://api.workos.com/user_management/client_test|user_ada`, before: Date.now() });
+  await site.mutation(internal.account.removeBatch, { owner, before: Date.now() });
   expect(await mine(account)).toBeNull();
   expect(await personIn(site, id)).toBeUndefined();
   later(2000);
   await site.mutation(internal.town.copies.save, {});
   await site.mutation(internal.town.characters.forget, { who: id, left: townTime(Date.now()) - 1000 });
-  const left = await site.run(async (ctx) => JSON.stringify([await ctx.db.query("townResidents").collect(), await ctx.db.query("townEvents").collect(), await ctx.db.query("townLogPeople").collect(), await ctx.db.query("townWishes").collect(), await ctx.db.query("townVisits").collect()]));
+  const left = await site.run(async (ctx) => JSON.stringify([await ctx.db.query("townResidents").collect(), await ctx.db.query("townEvents").collect(), await ctx.db.query("townLogPeople").collect(), await ctx.db.query("townWishes").collect(), await ctx.db.query("townSuggestions").collect(), await ctx.db.query("townVisits").collect()]));
   expect(left).not.toMatch(new RegExp(`${id}|Pip|user_ada`));
   expect(left).toContain("Milo");
 });

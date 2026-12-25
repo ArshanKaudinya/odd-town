@@ -28,8 +28,6 @@ interface Question<Schema extends z.ZodType> {
   readonly system: string;
   readonly content: string | Exclude<UserContent, string>;
   readonly answer: Schema;
-  /** The question itself says what the answer looks like, because its shape is too free to be enforced. */
-  readonly isDescribed?: boolean;
   /** When the answer stops being of use to anybody. */
   readonly until?: number;
   readonly mostTokens?: number;
@@ -46,7 +44,7 @@ const isNonsense = (error: unknown) => NoObjectGeneratedError.isInstance(error) 
 const isBusy = (error: unknown) => (APICallError.isInstance(error) ? error.statusCode === 429 || (error.statusCode ?? 0) >= 500 : isLate(error));
 
 /** A step in which every model fails is started again later by the pool it runs in. */
-export const ask = async <Schema extends z.ZodType>({ apiKey, hasMoneyLeft, pay }: Account, { job = "writer", system, content, answer, isDescribed = false, until = Infinity, mostTokens = LONGEST_ANSWER_TOKENS }: Question<Schema>): Promise<z.infer<Schema>> => {
+export const ask = async <Schema extends z.ZodType>({ apiKey, hasMoneyLeft, pay }: Account, { job = "writer", system, content, answer, until = Infinity, mostTokens = LONGEST_ANSWER_TOKENS }: Question<Schema>): Promise<z.infer<Schema>> => {
   if (!(await hasMoneyLeft())) throw new UsedUpError("today's money for models is spent");
   let refusal: unknown;
   for (const model of LINEUPS[job]) {
@@ -57,7 +55,7 @@ export const ask = async <Schema extends z.ZodType>({ apiKey, hasMoneyLeft, pay 
     try {
       const { output, usage } = await generateText({
         model: bedrock(model.id), maxRetries: 0, maxOutputTokens: mostTokens, timeout: Math.min(PATIENCE_MS, left), system, messages: [{ role: "user", content }],
-        output: isDescribed ? Output.json() : Output.object({ schema: answer }),
+        output: Output.object({ schema: answer }),
       });
       await pay(costOf(model, usage.outputTokens === undefined ? cutOff(content, (Date.now() - since) / 1000, mostTokens) : usage));
       return answer.parse(output);

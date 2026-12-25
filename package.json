@@ -11,7 +11,7 @@
     "machines": "node scripts/publish-machines.ts",
     "typecheck": "tsc --noEmit && npm run typecheck --prefix render && render/node_modules/.bin/tsc --noEmit -p town",
     "lint": "eslint .",
-    "test": "node --test render/src/*.test.ts town/src/*.test.ts town/src/sagas/*.test.ts town/world/*.test.ts && vitest run",
+    "test": "node --test render/src/*.test.ts town/src/*.test.ts town/src/*/*.test.ts town/world/*.test.ts town/live/*.test.ts && vitest run",
     "build": "tsc --noEmit && next build",
     "start": "next start"
   },

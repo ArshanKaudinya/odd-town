@@ -38,13 +38,12 @@ export const chosenIn = ({ now: { choices }, votes }: Pick<Story, "now" | "votes
 };
 export const MOST_CHOICES = 3;
 export const LONGEST_LABEL = 18;
-export const LONGEST_SUGGESTION = 100;
 /** Models like to number the chapters themselves. */
 export const headingFrom = (written: string) => written.replace(/^(\s*chapter\s+(\d+|one|two|three|four|five)\s*[:.–—-]\s*)+/i, "").trim();
 
 /** The next full hour by the town's own clock. */
 export const onTheHour = (time: number) => (Math.floor(time / HOUR) + 1) * HOUR;
-/** The signs come down this long before the next chapter, because what was chosen still has to be written. */
+/** The signs come down this long before the next chapter, so that every choice has arrived when it is counted. */
 export const COUNTING = 90;
 /** After a chapter that came late, the next one waits an hour longer rather than leave nobody time to choose. */
 const LEAST_TO_CHOOSE = 5 * MINUTE;

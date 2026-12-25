@@ -6,8 +6,8 @@ import { DAY, HOUR, MINUTE } from "./clock.ts";
 import { chanceFor } from "./chance.ts";
 import { problemsIn } from "./audit.ts";
 import { ACTIONS } from "../../render/src/story-spec.ts";
-import { SAYINGS } from "./making.ts";
-import { plotX } from "./street.ts";
+import { CHATS } from "./chats.ts";
+import { DEEDS } from "./deeds.ts";
 import { ideaEvent, inTurn, type Order, type TownEvent } from "./events.ts";
 import { readDraft, readWritten, UnplayableError, writtenDown, type Happening } from "./happening.ts";
 import { createHistory } from "./history.ts";
@@ -17,10 +17,9 @@ import { ARCS } from "./scenes/index.ts";
 import { play } from "./scenes/play.ts";
 import { lengthOf } from "./script.ts";
 import { scoreOf } from "./score.ts";
-import { everybodyIn, ideasWaiting, MOST_IDEAS_AT_ONCE, openTown, readTown, runTown, scenesAt, whereabouts, without, type Scene, type TownState } from "./town.ts";
+import { everybodyIn, MOST_IDEAS_AT_ONCE, openTown, readTown, runTown, scenesAt, whereabouts, without, type Scene, type TownState } from "./town.ts";
 import { eventsFrom, type StoredEvent } from "./stored.ts";
 import { asPlayed, housesAt, weatherAt } from "./makeovers.ts";
-import { ensured, plainReading } from "./wish.ts";
 
 const PIANO = JSON.parse(readFileSync(new URL("./idea.sample.json", import.meta.url), "utf8"));
 const pianoIdea = (id: string, from: number): Happening => ({ ...readDraft(PIANO, ["kevin", "odile"]), id, from });
@@ -174,11 +173,6 @@ test("the score counts people, visits and who came back", () => {
   const score = scoreOf([{ who: "a", day: 0, seconds: 120 }, { who: "a", day: 1, seconds: 240 }, { who: "b", day: 0, seconds: 0 }, { who: "c", day: 2, seconds: 120 }], 3, 3);
   assert.deepEqual(score, { viewers: 3, minutesAVisit: 2, backNextDay: 0.5, ideasPer100: 100 });
 });
-test("without a model, an idea still happens or is owned up to", () => {
-  const town = openTown(), time = 15 * HOUR, ids = RESIDENTS.map(({ id }) => id);
-  for (const wish of ["a giant chicken arrives", "it rains gold on the bank", "everyone dances", "ODILE eats a cake with a ghost"]) assert.ok(readDraft(plainReading(wish, town, time, 30), ids).script.steps.length > 3, wish);
-  assert.equal(plainReading("qwerty zxcv", town, time, 30), undefined);
-});
 test("every story can be played: its people exist, its things are brought in, and its lines fit a bubble", () => {
   const ids = RESIDENTS.map(({ id }) => id);
   assert.equal(new Set(ARCS.map(({ id }) => id)).size, ARCS.length);
@@ -241,35 +235,15 @@ test("a full town stays quick", () => {
 });
 
 const KEVIN_TIE = (town: TownState) => everybodyIn(town).find(({ id }) => id === "kevin")!.look.garments.find(({ kind }) => kind === "tie")?.color;
-test("make Kevin's tie yellow, and it is yellow, and stays yellow", () => {
-  const ids = RESIDENTS.map(({ id }) => id);
+test("what an idea changed about somebody stays that way", () => {
   const at = 14.3 * HOUR;
-  /** What a model really answered once: a scene about a tie that forgets to change it. */
-  const forgetful = { title: "The tie", told: "Kevin talked about his tie", cast: ["kevin", "odile"], steps: [{ kind: "say", who: "kevin", mood: "proud", text: "Behold my tie." }, { kind: "act", who: "odile", action: "clap", mood: "happy" }] };
-  for (const answer of [ensured(forgetful, "Make Kevin's tie yellow", openTown()), plainReading("make kevins tie yellow", openTown(), at, 30)]) {
-    const event = ideaEvent({ ...readDraft(answer, ids), id: "tie", from: at, x: 30 });
-    const before = runTown(openTown(), at + 1, [event]);
-    assert.equal(KEVIN_TIE(before), "#cf3f34");
-    const scene = before.log.find(({ id }) => id === "tie")!;
-    assert.equal(asPlayed(scene.script, everybodyIn(before).find(({ id }) => id === "kevin")!).person.look.garments[0]!.color, "#f4c62f");
-    assert.equal(KEVIN_TIE(runTown(openTown(), 2 * DAY, [event])), "#f4c62f");
-  }
-});
-test("what is plainly asked for is found, and nothing is made up", () => {
-  const stepOf = (wish: string) => { const steps = (ensured({ cast: ["gus"], steps: [] }, wish, runTown(openTown(), 14 * HOUR + 60, [{ id: "in", at: 14 * HOUR, kind: "arrival", resident: BEA }]), "bea") as { steps: Record<string, unknown>[] }).steps; return steps; };
-  const cases: [string, Record<string, unknown>[]][] = [
-    ["Make Kevin's tie yellow", [{ kind: "wear", who: "kevin", change: { on: [{ kind: "tie", color: "#f4c62f" }] } }]],
-    ["paint the bank pink", [{ kind: "paint", place: "bank", change: { wall: "#f3a0b6" } }]],
-    ["Give Gus a purple top hat", [{ kind: "wear", who: "gus", change: { "hat": "top-hat", paint: { hat: "#6f4a9e" } } }]],
-    ["turn Gus into a frog", [{ kind: "wear", who: "gus", change: { species: "frog" } }]],
-    ["turn Nell blue", [{ kind: "wear", who: "nell", change: { paint: { skin: "#3b7fc9" } } }]],
-    ["take off Kevin's tie", [{ kind: "wear", who: "kevin", change: { off: ["tie"] } }]],
-    ["make my scarf green", [{ kind: "wear", who: "bea", change: { on: [{ kind: "scarf", color: "#4f9d4a" }] } }]],
-    ["Paint the roof of Agnes's house red", [{ kind: "paint", place: "agnes", change: { roof: "#cf3f34" } }]],
-    ["Turn my house into a castle with a red roof", [{ kind: "paint", place: "bea", change: { roof: "#cf3f34", style: "castle" } }]],
-    ["a blue boat runs into Nell", []], ["everybody dances", []], ["Odile bakes a golden cake for the mayor", []], ["Kevin and Dot play chess", []],
-  ];
-  for (const [wish, steps] of cases) assert.deepEqual(stepOf(wish), steps, wish);
+  const draft = readDraft({ title: "The tie", told: "Kevin got a yellow tie", cast: ["kevin", "odile"], steps: [{ kind: "wear", who: "kevin", change: { on: [{ kind: "tie", color: "yellow" }] } }, { kind: "act", who: "odile", action: "clap", mood: "happy" }] }, ["kevin", "odile"]);
+  const event = ideaEvent({ ...draft, id: "tie", from: at, x: 30 });
+  const before = runTown(openTown(), at + 1, [event]);
+  assert.equal(KEVIN_TIE(before), "#cf3f34");
+  const scene = before.log.find(({ id }) => id === "tie")!;
+  assert.equal(asPlayed(scene.script, everybodyIn(before).find(({ id }) => id === "kevin")!).person.look.garments[0]!.color, "#f4c62f");
+  assert.equal(KEVIN_TIE(runTown(openTown(), 2 * DAY, [event])), "#f4c62f");
 });
 test("a house is painted for everybody, and weather lingers", () => {
   const at = 14.3 * HOUR;
@@ -315,7 +289,6 @@ test("a town from before there were looks can be read, and so can what was done 
 
 test("three days with visitors doing as they please leave a history in which nothing is impossible", () => {
   const chance = chanceFor("visitors");
-  const WISHES = ["a dragon brings a piano", "everybody dances in the rain", "a giant robot", "two tiny sharks and a cake", "gus floats away", "a ghost with a lamp", "it is night and there is a rocket"];
   const history = new Map<string, Scene>();
   const people: string[] = [];
   let town = openTown();
@@ -330,13 +303,11 @@ test("three days with visitors doing as they please leave a history in which not
       people.push(who);
       events.push({ id, at: time, kind: "arrival", resident: { ...BEA, id: who, name: `Bea ${who}`, look: { ...BEA.look, id: who }, home, work: home, wakes: chance.pick([5, 7, 11]), sleeps: chance.pick([21, 23, 27]) } });
     } else if (roll < 0.35) {
-      town = runTown(town, time - 0.01, []);
-      const x = chance.pick([20, 40, plotX({ stretch: 1, number: 4 })]);
-      const draft = plainReading(chance.pick(WISHES), town, time, x);
-      if (draft && ideasWaiting(town, time) < 8) events.push(ideaEvent({ ...readDraft(draft, everybodyIn(town).map((one) => one.id)), id, from: time + 5, x }));
+      const [who, other] = [chance.pick(people), chance.pick(["gus", "odile", ...people])];
+      events.push({ id, at: time, kind: "order", who, order: chance.pick<Order>([{ do: "deed", deed: chance.pick(DEEDS).id }, { do: "deed", deed: chance.pick(DEEDS).id, other }, { do: "chat", chat: chance.pick(CHATS).id, other }]) });
     } else if (people.length) {
       const who = chance.pick(people);
-      const order = chance.pick<Order>([{ do: "go", x: chance.between(-40, 190), z: chance.between(-2, 6) }, { do: "act", action: chance.pick(ACTIONS), mood: "happy" }, { do: "say", ...chance.pick(SAYINGS) }, { do: "meet", other: chance.pick(["gus", "odile", ...people]) }, { do: "rest" }]);
+      const order = chance.pick<Order>([{ do: "go", x: chance.between(-40, 190), z: chance.between(-2, 6) }, { do: "act", action: chance.pick(ACTIONS), mood: "happy" }, { do: "say", text: "Good morning, everyone.", mood: "happy" }, { do: "meet", other: chance.pick(["gus", "odile", ...people]) }, { do: "rest" }]);
       events.push({ id, at: time, kind: "order", who, order });
       if (chance.roll() < 0.5) events.push({ id: `${id}b`, at: time + 1, kind: "order", who, order: { do: "meet", other: chance.pick(["gus", "nell", ...people]) } });
     }

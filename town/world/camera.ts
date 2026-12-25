@@ -143,8 +143,12 @@ export const behind = (heading: number): number | undefined => {
   return Math.abs(yaw) > TOO_FAR_ROUND ? undefined : clamp(yaw, -SIDEWAYS, SIDEWAYS);
 };
 export interface Followed { readonly at: Place & { readonly y?: number }; readonly height: number; readonly isWalking: boolean; readonly isFlying: boolean }
-const [FOLLOWS_FROM, FOLLOWS_YAW] = [0.2, 0.5];
-const [NEAREST, ROOM_TO_FLY] = [0.55, 1.8];
+const [FOLLOWS_FROM, FOLLOWS_YAW] = [0.32, 0.5];
+const [NEAREST, ROOM_TO_WALK, ROOM_TO_FLY] = [0.55, 1.25, 1.8];
+/** Seconds. Whoever walks is seen this much behind the middle, with the way ahead in front of them. */
+const LOOKS_AHEAD = 0.12;
+/** Metres a second. Whoever goes faster has been put somewhere else. */
+const FASTEST_WALK = 12;
 /** Seconds: a few steps do not count as a walk, and a hand that has just let go may come back. */
 const [SETS_OFF, SETTLES, HANDS_OFF] = [1.2, 1, 4];
 /** Radians a second, and how fast it gets there. */
@@ -165,18 +169,19 @@ export const createFollower = () => {
     /** A hand turns the view. */
     choose: () => { isChosen = true; untouchedFor = 0; },
     zoom: (by: number, furthest: number) => { if (room) share = clamp(share * by, Math.max(NEAREST, CLOSEST / room), furthest / room); },
-    next: ({ at: { x, y = 0, z }, height, isWalking, isFlying }: Followed, { frame, yaw, seconds, still }: { readonly frame: Frame; readonly yaw: number; readonly seconds: number; readonly still: boolean }): Partial<Aim> => {
-      const aim = framed({ x, z, width: 3.4, height }, { frame, yaw: 0, pitch: 0.15, closer: 1.65 * (isFlying ? ROOM_TO_FLY : 1) });
+    next: ({ at: { x, y = 0, z }, height, isWalking, isFlying }: Followed, { frame, yaw, seconds, still, eagerness }: { readonly frame: Frame; readonly yaw: number; readonly seconds: number; readonly still: boolean; /** Of the camera that is given this view. It arrives late by one over this. */ readonly eagerness: number }): Partial<Aim> => {
+      const aim = framed({ x, z, width: 3.4, height }, { frame, yaw: 0, pitch: 0.15, closer: 1.65 * (isFlying ? ROOM_TO_FLY : isWalking ? ROOM_TO_WALK : 1) });
       room = room === undefined ? aim.distance : room * (aim.distance / room) ** (1 - Math.exp(-seconds * 2));
       const k = 1 - Math.exp(-seconds * 4);
-      if (before) going = { x: lerp(going.x, (x - before.x) / seconds, k), z: lerp(going.z, (z - before.z) / seconds, k) };
+      if (before && seconds > 0 && Math.hypot(x - before.x, z - before.z) < FASTEST_WALK * seconds) going = { x: lerp(going.x, (x - before.x) / seconds, k), z: lerp(going.z, (z - before.z) / seconds, k) };
       before = { x, z };
       [walksFor, standsFor, untouchedFor] = [isWalking ? walksFor + seconds : standsFor > SETTLES ? 0 : walksFor, isWalking ? 0 : standsFor + seconds, untouchedFor + seconds];
       if (isWalking && walksFor < SETS_OFF && untouchedFor > HANDS_OFF) isChosen = false;
       const to = isWalking && walksFor > SETS_OFF && !isChosen && !still ? behind(Math.atan2(going.x, going.z)) : undefined;
       const wish = to === undefined ? 0 : (nearestTurn(to, yaw) - yaw) * TURNS;
       const eased = smooth(clamp(walksFor - SETS_OFF));
-      return { x, y: aim.y + y, z, distance: room * share, yaw: yaw + clamp(wish, -TURNS_AT_MOST, TURNS_AT_MOST) * eased * seconds };
+      const lead = 1 / eagerness + LOOKS_AHEAD;
+      return { x: x + going.x * lead, y: aim.y + y, z: z + going.z * lead, distance: room * share, yaw: yaw + clamp(wish, -TURNS_AT_MOST, TURNS_AT_MOST) * eased * seconds };
     },
   };
 };

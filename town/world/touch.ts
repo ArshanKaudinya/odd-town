@@ -3,10 +3,10 @@ import * as THREE from "three";
 import type { Place } from "../src/places.ts";
 import { discard } from "./solids.ts";
 
-export type TouchKind = "person" | "house" | "plot" | "tree" | "prop" | "sign" | "place";
+export type TouchKind = "person" | "house" | "plot" | "tree" | "prop" | "sign" | "place" | "critter";
 export interface Touchable {
   readonly kind: TouchKind; /** Who, which plot, whose house, which of the signs, or which place. */ readonly id: string; /** The lot or plot a house stands on. */ readonly place?: string; readonly name: string; readonly note: string; readonly root: THREE.Object3D; readonly box: THREE.Mesh;
-  readonly restsAt: number; readonly size: number; /** From 0 to 1: raised while pointed at, and out of the way of the camera. */ lift: number; duck: number; /** Seconds since it was pressed or landed. */ since: number; /** Pointed at, or chosen. */ isPicked: boolean;
+  /** Its height above the ground. What flies takes it along. */ restsAt: number; readonly size: number; /** From 0 to 1: raised while pointed at, and out of the way of the camera. */ lift: number; duck: number; /** Seconds since it was pressed or landed. */ since: number; /** Pointed at, or chosen. */ isPicked: boolean;
 }
 const LONG_AGO = 99;
 export const FALLS_FOR = 0.9;
@@ -21,10 +21,11 @@ export const touchable = (kind: TouchKind, id: string, root: THREE.Object3D, [wi
   return one;
 };
 export const touchablePlace = ({ id, name, note }: Place, root: THREE.Object3D, size: readonly [number, number, number]) => touchable("place", id, root, size, { name: `${name[0]!.toUpperCase()}${name.slice(1)}`, note });
+const isLittle = ({ kind }: Touchable) => kind === "person" || kind === "critter";
 export const touchedBy = (ray: THREE.Raycaster, all: readonly Touchable[]): Touchable | undefined => {
   const hits = ray.intersectObjects(all.filter(({ root }) => root.visible).map(({ box }) => box), false);
-  /** People are small, so they win from whatever stands just in front of them. */
-  const hit = hits.find(({ object, distance }) => (object.userData.touchable as Touchable).kind === "person" && distance < hits[0]!.distance + 2) ?? hits[0];
+  /** People are small, and those who only pass by are smaller, so they win from whatever stands just in front of them. */
+  const hit = hits.find(({ object, distance }) => isLittle(object.userData.touchable as Touchable) && distance < hits[0]!.distance + 2) ?? hits[0];
   return hit?.object.userData.touchable as Touchable | undefined;
 };
 /** Sways, squashes when pressed, drops in when new, and sinks out of the way of the camera. */

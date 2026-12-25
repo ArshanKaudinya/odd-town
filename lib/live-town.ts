@@ -2,7 +2,7 @@
 import { useConvex, useMutation } from "convex/react";
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { api } from "@/convex/_generated/api";
-import type { LiveTown, PartOfDay, Pressed, Snapshot, Watching } from "@/town/live/engine";
+import type { LiveTown, Opening, PartOfDay, Pressed, Snapshot, Watching } from "@/town/live/engine";
 import { useQueryOr } from "./use-query-or";
 import { useVisitor } from "./visitor";
 
@@ -20,6 +20,7 @@ const RELOAD_AT_MOST_EVERY = 120_000;
 const AT_FIRST: Watching = { kind: "action" };
 
 type OnPress = (pressed: Pressed | undefined) => void;
+type OnWalk = Opening["onWalk"];
 /** The town in the element `stage`, kept up to date with the server. `looks` is what is going on, twice a second. `own` is the visitor's character. */
 export const useLiveTown = (own: string | undefined) => {
   const stage = useRef<HTMLDivElement>(null);
@@ -39,6 +40,9 @@ export const useLiveTown = (own: string | undefined) => {
   const [part, setPart] = useState<PartOfDay>("day");
   const caughtUpTo = useRef(0);
   const onPressRef = useRef<OnPress>(() => {});
+  const tell = useMutation(api.town.characters.tell);
+  const walkRef = useRef<OnWalk>(async () => false);
+  useEffect(() => { walkRef.current = async ({ x, z }) => visitor !== null && own !== undefined && tell({ visitor, order: { do: "go", x, z } }).then(() => true, () => false); }, [visitor, own, tell]);
 
   const catchUp = useCallback(async (into: LiveTown) => {
     for (let isAll = false; !isAll; ) {
@@ -56,7 +60,7 @@ export const useLiveTown = (own: string | undefined) => {
     const open = async () => {
       const [engine, copy] = await Promise.all([import("@/town/live/engine").then(step), fetch("/live/town").then((answer) => { if (!answer.ok) throw new Error(`no copy of the town: ${answer.status}`); return answer.json() as Promise<{ at: number; state: string; takenDown: number } | null>; }).then(step), document.fonts.load(SIGN_FONT).then(step)]);
       if (left || !stage.current) return;
-      opened = engine.openLive({ host: stage.current, copy: copy?.state, onPress: (pressed) => onPressRef.current(pressed), onWatching: setWatching, onPartOfDay: setPart });
+      opened = engine.openLive({ host: stage.current, copy: copy?.state, onPress: (pressed) => onPressRef.current(pressed), onWalk: (to) => walkRef.current(to), onWatching: setWatching, onPartOfDay: setPart });
       step(opened);
       caughtUpTo.current = copy?.at ?? 0;
       await Promise.all([catchUp(opened), opened.whenShown]);

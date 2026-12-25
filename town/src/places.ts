@@ -1,7 +1,7 @@
 /** What stands about in town and can be used. Where somebody does it, and which way they look, is the same for everybody. */
 import { LOTS, SQUARE } from "./street.ts";
 
-export const PLACE_IDS = ["cash-machine", "letter-box", "lemonade", "ices", "pies", "flowers", "fountain", "bandstand", "ring", "trampoline", "dance-floor", "campfire", "pond", "telescope", "chess", "photo-board", "bench"] as const;
+export const PLACE_IDS = ["cash-machine", "letter-box", "lemonade", "ices", "pies", "flowers", "fountain", "bandstand", "ring", "trampoline", "dance-floor", "campfire", "pond", "telescope", "chess", "photo-board", "bench", "swings", "sandpit", "piano", "seesaw", "hopscotch", "mirror", "phone-box", "lucky-wheel", "cannon", "weather-machine", "pedestal", "clock-tower"] as const;
 export type PlaceId = (typeof PLACE_IDS)[number];
 export interface Place {
   readonly id: PlaceId; /** As it stands in a sentence. */ readonly name: string; /** One dry line about it. */ readonly note: string;
@@ -34,9 +34,28 @@ export const PLACES: readonly Place[] = [
   { id: "chess", name: "the chess table", note: "White has been thinking since Thursday.", at: { x: 42, z: 5.7 }, spot: { x: 42, z: 4.9 }, faces: 0, lawn: { wide: 2.5, deep: 1.25 } },
   { id: "photo-board", name: "the photo board", note: "Improves most people.", at: { x: 30.5, z: 6.1 }, spot: { x: 30.5, z: 5.65 }, faces: 0, lawn: { wide: 2.1, deep: 0.8 } },
   { id: "bench", name: "the bench", note: "Seats two, or one who has had enough.", at: { x: lotX("bank", 0.5) + 0.2, z: 5.8 }, spot: { x: lotX("bank", 0.5) + 0.2, z: 5.85 }, faces: 0, up: { height: 0.45, reach: 0.7 }, lawn: { wide: 1.9, deep: 0.85 } },
+  { id: "swings", name: "the swings", note: "One is free. The bear got there first.", at: { x: 18.75, z: 6 }, spot: { x: 19.55, z: 6 }, faces: 0, up: { height: 0.5, reach: 0.45 }, lawn: { wide: 1.75, deep: 1.15 } },
+  { id: "sandpit", name: "the sandpit", note: "The cross was there when we found it.", at: { x: 15.65, z: 6.1 }, spot: { x: 15.72, z: 5.6 }, faces: ASLANT, up: { height: 0.18, reach: 0.5 }, lawn: { wide: 1.2, deep: 1.2 } },
+  { id: "piano", name: "the street piano", note: "Plays by itself. Badly, but by itself.", at: { x: 26.85, z: 5.5 }, spot: { x: 26.13, z: 5.83 }, faces: 2, lawn: { wide: 1.4, deep: 1 } },
+  { id: "seesaw", name: "the seesaw", note: "The goose has never once been outweighed.", at: { x: 52.75, z: 6 }, spot: { x: 51.77, z: 6 }, faces: 0, up: { height: 0.92, reach: 0.4 }, lawn: { wide: 1.3, deep: 0.9 } },
+  { id: "hopscotch", name: "the hopscotch", note: "It goes round. Nobody has ever finished.", at: { x: 59.2, z: 4.25 }, spot: { x: 59.2, z: 3.9 }, faces: 0 },
+  { id: "mirror", name: "the bendy mirror", note: "Shows you as you are, roughly.", at: { x: lotX("post", 0.5) + 0.75, z: -1.95 }, spot: { x: lotX("post", 0.5) + 1.5, z: -0.9 }, faces: BACK + ASLANT },
+  { id: "phone-box", name: "the telephone box", note: "It is always for you.", at: { x: lotX("townhall", 0.5) + 0.75, z: -1.85 }, spot: { x: lotX("townhall", 0.5) + 1.55, z: -0.75 }, faces: BACK + ASLANT },
+  { id: "lucky-wheel", name: "the lucky wheel", note: "Two coins. Everybody wins, maybe.", at: { x: -10.6, z: 4.6 }, spot: { x: -9.5, z: 5.7 }, faces: BACK + 0.8 },
+  { id: "cannon", name: "the cannon", note: "Very accurate. You land where you started.", at: { x: -36.4, z: 5.7 }, spot: { x: -36.4, z: 5.7 }, faces: 0, up: { height: 0.62, reach: 0.45 } },
+  { id: "weather-machine", name: "the weather machine", note: "Please do not kick it. It remembers.", at: { x: -39.4, z: 0.2 }, spot: { x: -38.2, z: 1.2 }, faces: BACK + 0.87 },
+  { id: "pedestal", name: "the empty pedestal", note: "The statue is running late.", at: { x: -17.6, z: -7.4 }, spot: { x: -17.6, z: -7.4 }, faces: 0, up: { height: 0.9, reach: 0.4 } },
+  { id: "clock-tower", name: "the town bell", note: "Rings the hour, or whenever you like.", at: { x: -20.6, z: -9.6 }, spot: { x: -20.3, z: -8.85 }, faces: BACK + 0.35 },
 ];
 export const placeCalled = (id: string | undefined): Place | undefined => PLACES.find((one) => one.id === id);
 /** How far to the front one can stand without getting in the way of a place. */
 export const clearOf = (x: number) => Math.min(...PLACES.map(({ at, lawn }) => (lawn && Math.abs(x - at.x) < lawn.wide ? at.z - lawn.deep : Infinity)));
 /** Whether nothing should grow there at the side of the road, because something stands on that lawn. */
 export const isLawnTaken = (x: number, room: number) => PLACES.some(({ at, lawn }) => lawn && Math.abs(x - at.x) < lawn.wide + room);
+/** Metres from where a place is used to somebody who is still at it. */
+const AT_IT = 3.2;
+/** What somebody stands at. */
+export const placeAt = ({ x, z }: { readonly x: number; readonly z: number }): Place | undefined => {
+  const away = ({ spot, at }: Place) => Math.min(Math.hypot(spot.x - x, spot.z - z), Math.hypot(at.x - x, at.z - z));
+  return PLACES.filter((one) => away(one) < AT_IT).sort((a, b) => away(a) - away(b))[0];
+};

@@ -6,7 +6,11 @@ export const MOVE_NAMES = [
   "hug", "high-five", "handshake", "kneel", "offer", "accept", "bow", "tickle", "pat", "waltz", "blow-kiss", "arm-wrestle",
   "spin", "backflip", "cartwheel", "handstand", "moonwalk", "breakdance", "twist", "robot-dance", "headbang", "air-guitar", "chicken-dance", "worm", "catwalk", "conga",
   "push-up", "star-jump", "stretch", "yoga", "flex", "salute", "facepalm", "stomp", "tantrum", "faint", "yawn", "sneeze", "zombie", "tiptoe", "sing",
-  "throw", "catch", "juggle", "drink", "eat-up", "read", "write", "knock", "pull-rope", "fish", "row", "dig", "hammer", "drum", "strum", "conduct", "paint", "peer", "bounce", "toast", "swoon",
+  "throw", "catch", "juggle", "drink", "eat-up", "read", "write", "knock", "pull-rope", "fish", "row", "swing", "dig", "hammer", "drum", "strum", "conduct", "paint", "peer", "bounce", "toast", "swoon",
+  "floss", "disco-point", "tap-dance", "limbo", "hula", "squat-kick", "ballet-leap", "dab", "stadium-wave", "tada", "curtsy", "air-drums",
+  "crab-walk", "frog-hop", "kangaroo", "penguin", "elephant", "monkey", "seal", "bull-charge",
+  "belly-flop", "cannonball", "slow-motion", "aeroplane", "air-swim", "mime-box", "windy-walk", "sleepwalk", "dizzy", "evil-laugh", "shiver", "statue", "hiccup",
+  "rock-paper-scissors", "tug-of-war",
 ] as const;
 export type MoveName = (typeof MOVE_NAMES)[number];
 export const MOUTHS = ["smile", "flat", "round", "grin", "frown"] as const;

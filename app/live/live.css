@@ -32,6 +32,10 @@
 .t3-cap { left: var(--cap-x) !important; top: auto !important; bottom: var(--cap-y); max-width: min(560px, calc(100% - 40px)); padding: 8px 16px 9px; border-radius: 12px; background: #2b1628; color: #fff6e2; font: 400 21px/1.2 "Lilita One", var(--display); }
 .t3-cap.is-idea { background: var(--pop); color: #2b1628; }
 .t3-own { z-index: 1; }
+/* this can be pressed */
+.t3-pin { display: flex; align-items: center; gap: 0; padding: 5px; border: 2px solid #2b1628; border-radius: 99px; background: #fffdf8; color: #1d1b18; font: 400 16px/1 var(--display); white-space: nowrap; cursor: pointer; pointer-events: auto; } .t3-pin::before { content: ""; position: absolute; inset: -10px; border-radius: 99px; }
+.t3-pin i { width: 12px; height: 12px; border-radius: 50%; background: #ffc93c; box-shadow: 0 0 0 2px #2b1628; animation: lv-breathe 1.6s ease-in-out infinite; } .t3-pin b { font-weight: 400; } .t3-pin:not(.is-near) b { display: none; } .t3-pin.is-near { gap: 8px; padding: 6px 12px 6px 9px; } .t3-pin:hover { background: var(--pop); }
+.t3-pin.is-passing { background: var(--pop); } .t3-pin.is-passing i { background: #fffdf8; }
 /* on the way up they make way for the markers of the map */
 :is(.t3-say, .t3-title, .t3-own) { opacity: calc(1 - var(--height, 0)); }
 .t3-mark { display: flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 13px; border: 2px solid #2b1628; border-radius: 99px; background: #fffdf8; color: #1d1b18; font: 400 17px/1 var(--display); white-space: nowrap; cursor: pointer; opacity: var(--height); transition: opacity .2s; }
@@ -80,30 +84,57 @@
 /* foot: somebody's own character, or whoever they are talking to */
 .lv-foot { position: absolute; z-index: 4; left: var(--gap); right: var(--gap); bottom: var(--gap); display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 8px; pointer-events: none; }
 .lv-foot > * { pointer-events: auto; }
-.lv-dock { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; width: min(760px, 100%); padding: 8px; }
-.lv-me { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; max-width: 270px; min-height: 52px; padding: 0 6px 0 0; border: 0; border-radius: 12px; background: none; text-align: left; cursor: pointer; } .lv-me:hover { background: var(--sheet); }
+.lv-dock { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 8px; width: min(860px, 100%); padding: 8px; }
+.lv-me { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px; max-width: 190px; min-height: 64px; padding: 0 10px 0 4px; border: 0; border-radius: 14px; background: none; text-align: left; cursor: pointer; } .lv-me:hover { background: var(--sheet); }
 .lv-me__name { min-width: 0; line-height: 1.2; } .lv-me__name > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .lv-me__name b { font: 400 20px/1.15 var(--display); } .lv-me__name span { font-size: 14px; color: var(--ink-soft); }
 .lv-purse { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.lv-tell { display: grid; grid-auto-flow: column; grid-template-columns: minmax(0, 1fr); align-items: center; gap: 8px; } .lv-tell .lv-btn { min-height: 52px; } .lv-moodb { grid-column: 1; } .lv-tell:has(.lv-moodb) { grid-template-columns: auto minmax(0, 1fr); }
-.lv-offers { display: flex; justify-content: safe center; gap: 8px; width: 100%; padding: 2px 2px 4px; overflow-x: auto; scrollbar-width: none; }
-.lv-offer { flex: none; display: inline-flex; align-items: center; gap: 9px; max-width: 290px; min-height: 48px; padding: 0 16px 0 5px; border: 2px solid var(--rim); border-radius: 99px; background: var(--card); font-size: 15px; font-weight: 700; line-height: 1.15; cursor: pointer; animation: lv-in .25s var(--ease); transition: background var(--quick), transform .25s var(--ease); }
-.lv-offer > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .lv-offer .deed-picture { width: 36px; height: 36px; padding: 3px; border-radius: 50%; } .lv-offer span.deed-picture { display: grid; place-items: center; overflow: visible; }
-.lv-offer:hover { background: var(--sheet); transform: translateY(-2px); } .lv-offer:active { transform: scale(.96); } .lv-offer[disabled] { cursor: progress; } .lv-offer.is-asked { background: var(--pop); color: var(--on-pop); cursor: default; } .lv-offer.is-asked .lv-dots { flex: none; overflow: visible; } .lv-offer.is-asked .lv-dots i { width: 6px; height: 6px; } .lv-offer.is-others { width: 48px; padding: 0; justify-content: center; }
+
+.lv-offers { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: repeat(5, minmax(0, 1fr)) 40px; align-items: center; gap: 6px; min-width: 0; }
+.lv-offers .lv-tile { grid-template-rows: auto 1fr; gap: 3px; height: 82px; padding: 6px 3px 4px; font-size: 13px; line-height: 1.1; animation: lv-in .25s var(--ease); } .lv-offers .lv-tile > :is(.deed-picture, svg) { width: 40px; height: 40px; } .lv-offers .lv-tile > svg:not(.deed-picture) { padding: 7px; border-radius: 12px; background: var(--pop); color: var(--on-pop); } .lv-offers .lv-tile > span { min-height: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; align-self: center; }
+.lv-offers kbd { position: absolute; left: 4px; top: 4px; display: none; place-items: center; width: 19px; height: 19px; border-radius: 6px; background: var(--ink); color: var(--card); font: 700 12px/1 var(--text); } @media (hover: hover) and (pointer: fine) { .lv-offers kbd { display: grid; } }
+.lv-others { width: 40px; height: 82px; } .lv-door.is-pop { background: var(--pop); color: var(--on-pop); } .lv-door.is-pop:hover { background: var(--pop-hover); } .lv-dock .lv-door { position: relative; height: 82px; min-width: 82px; } .lv-count { position: absolute; right: 12px; top: 8px; min-width: 20px; padding: 3px 5px; border-radius: 99px; background: var(--ink); color: var(--card); font: 700 12px/1.2 var(--text); text-align: center; }
+/* where they are, or what they are on the way to do */
+.lv-here { padding: 4px 14px 5px; border-radius: 99px; background: #2b1628; color: #fff6e2; font: 400 17px/1.2 var(--display); } .lv-here.is-asked { display: flex; align-items: center; gap: 9px; background: var(--pop); color: var(--on-pop); } .lv-here .lv-dots i { width: 6px; height: 6px; }
+
+
+
 .lv-refusal { padding: 9px 16px; background: var(--alert-soft); color: var(--alert); font-weight: 600; font-size: 15px; animation: lv-open .25s var(--ease); } .lv-refusal.is-kind { background: var(--pop-soft); color: var(--ink); }
-.lv-wish { display: flex; align-items: center; gap: 14px; width: min(760px, 100%); padding: 8px 8px 8px 10px; animation: lv-open .25s var(--ease); } .lv-wish > div { flex: 1; min-width: 0; } .lv-wish b { display: block; font: 400 19px/1.15 var(--display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .lv-wish p { font-size: 15px; line-height: 1.35; color: var(--ink-soft); font-variant-numeric: tabular-nums; } .lv-wish > div:first-child { padding-left: 8px; }
+
 
 /* somebody who was pressed, and what is said */
-.lv-meet { display: grid; gap: 10px; width: min(620px, 100%); padding: 10px; animation: lv-open .25s var(--ease); }
+.lv-meet { display: grid; gap: 10px; width: min(780px, 100%); padding: 10px; animation: lv-open .25s var(--ease); }
 .lv-meet header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; } .lv-meet h2 { font: 400 23px/1.1 var(--display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .lv-meet header p { font-size: 15px; line-height: 1.3; color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* what is said is in the box already */ .lv:has(.lv-meet) .t3-cap { display: none; }
-.lv-choices { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
-.lv-choice, .lv-tile { position: relative; display: grid; justify-items: center; align-content: start; gap: 6px; padding: 10px 4px 9px; border: 2px solid transparent; border-radius: 14px; background: var(--sheet); font-size: 14px; font-weight: 600; line-height: 1.15; text-align: center; cursor: pointer; transition: border-color var(--quick), transform .25s var(--ease); }
-.lv-choice > span, .lv-tile > span { display: grid; place-items: center; min-height: 2.3em; } :is(.lv-choice, .lv-tile):hover { border-color: var(--ink); } :is(.lv-choice, .lv-tile):active { transform: scale(.95); } :is(.lv-choice, .lv-tile, .lv-entry)[disabled] { cursor: progress; }
-.lv-choice > svg:not(.deed-picture) { width: 44px; height: 44px; padding: 9px; } .lv-choice.is-main { background: var(--pop); border-color: var(--rim); color: var(--on-pop); } .lv-choice.is-main:hover { background: var(--pop-hover); }
-.lv-lines { display: flex; flex-direction: column; gap: 6px; max-height: min(230px, 32cqh); padding: 2px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
-.lv-lines li { max-width: 82%; min-height: 40px; padding: 8px 14px; border-radius: 16px 16px 16px 4px; background: var(--sheet); font-size: 17px; line-height: 1.35; overflow-wrap: anywhere; animation: lv-open .2s var(--ease); } .lv-lines li.is-me { align-self: flex-end; border-radius: 16px 16px 4px 16px; background: var(--pop-soft); } .lv-lines li.is-them { align-self: flex-start; display: flex; align-items: center; }
+
+ .lv-tile { position: relative; display: grid; justify-items: center; align-content: start; gap: 6px; padding: 10px 4px 9px; border: 2px solid transparent; border-radius: 14px; background: var(--sheet); font-size: 14px; font-weight: 600; line-height: 1.15; text-align: center; cursor: pointer; transition: border-color var(--quick), transform .25s var(--ease); }
+ .lv-tile > span { display: grid; place-items: center; min-height: 2.3em; } .lv-tile:hover { border-color: var(--ink); } .lv-tile:active { transform: scale(.95); } :is(.lv-tile, .lv-entry)[disabled] { cursor: progress; }
+
+
+
+
+.lv-says { display: flex; flex-wrap: wrap; gap: 8px; } .lv-says .lv-chip { background: var(--card); }
+
+/* what there is to do with whatever was pressed, round it */
+.lv-ring { position: absolute; z-index: 3; left: 0; top: 0; width: 0; height: 0; pointer-events: none; } .lv-ring > * { position: absolute; translate: -50% -50%; pointer-events: auto; }
+.lv-round { display: grid; justify-items: center; align-content: center; gap: 2px; width: 82px; height: 82px; padding: 4px; border: 2px solid var(--rim); border-radius: 26px; background: var(--card); color: var(--ink); font-size: 13px; font-weight: 700; line-height: 1.05; text-align: center; cursor: pointer; animation: lv-burst .28s var(--ease) backwards; transition: background var(--quick), transform .25s var(--ease); }
+.lv-round > :is(.deed-picture, svg) { width: 38px; height: 38px; } .lv-round > svg:not(.deed-picture) { padding: 6px; } .lv-round > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.lv-round:hover { background: var(--pop-soft); transform: scale(1.08); } .lv-round:active { transform: scale(.94); } .lv-round.is-main { background: var(--pop); color: var(--on-pop); } .lv-round.is-main:hover { background: var(--pop-hover); } .lv-round .lv-price { position: absolute; right: -6px; top: -6px; padding: 2px 7px 2px 3px; border: 2px solid var(--rim); border-radius: 99px; background: var(--card); color: var(--ink); }
+.lv-ring > .lv-ring__name { translate: -50% 0; display: grid; justify-items: center; gap: 1px; width: max-content; max-width: 210px; padding: 6px 14px 8px; border-radius: 14px; background: #2b1628; color: #fff6e2; text-align: center; font-size: 14px; line-height: 1.25; } .lv-ring__name b { font: 400 21px/1.1 var(--display); color: #ffc873; }
+
+/* small things to do next */
+.lv-next { position: absolute; right: 0; bottom: 0; width: 262px; padding: 6px; } .lv.is-panel .lv-next { display: none; }
+.lv-errand { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 9px; width: 100%; min-height: 44px; padding: 4px 8px 4px 12px; border: 0; border-radius: 12px; background: none; text-align: left; font-size: 15px; line-height: 1.2; cursor: pointer; } .lv-errand:hover { background: var(--sheet); } .lv-errand > span { font-size: 14px; color: var(--ink-soft); white-space: nowrap; }
+.lv-errands .is-open { border-radius: 12px; background: var(--sheet); } .lv-errand__how { display: grid; gap: 8px; padding: 0 12px 10px; font-size: 14.5px; line-height: 1.35; color: var(--ink-soft); } .lv-errand__how .lv-btn { justify-self: start; min-height: 44px; font-size: 15px; }
+
+/* the book of finds */
+.lv-finds { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 8px; } .lv-finds li { display: grid; align-content: start; gap: 4px; min-height: 104px; padding: 11px 13px 12px; border: 2px dashed var(--edge); border-radius: 14px; font-size: 14.5px; line-height: 1.35; } .lv-finds b { font: 400 19px/1.15 var(--display); } .lv-finds li:not(.is-found) b { font-size: 24px; color: var(--ink-soft); }
+.lv-finds .is-found { border: 2px solid var(--rim); background: var(--pop-soft); } .lv-passing { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.lv-toast.is-news { border-width: 3px; background: var(--pop); color: var(--on-pop); } .lv.lv .lv-toast.is-news .lv-btn { border-color: #1D1B18; background: #FFFDF8; color: #1D1B18; } .lv-toast.is-news .lv-ico { color: inherit; }
+.lv-touch { display: none; } @media (hover: none) { .lv-touch { display: inline; } .lv-keys { display: none; } }
 
 /* everything there is to do */
+.lv-in::-webkit-search-cancel-button { display: none; }
+.lv-look { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 0 20px 12px; } .lv-look .lv-in { height: 48px; font-size: 16px; } .lv-look .lv-btn { min-height: 48px; padding: 0 14px; }
 .lv-deedsb { grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; gap: 14px; } .lv-deedsb > .lv-link { justify-self: center; }
 .lv-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; } .lv-tile .deed-picture { width: 52px; height: 52px; } .lv-tile.is-on { background: var(--pop); border-color: var(--rim); color: var(--on-pop); }
 .lv-price { display: inline-flex; align-items: center; gap: 3px; font: 700 14px/1 var(--text); } .lv-tile .lv-price { position: absolute; right: 3px; top: 3px; padding: 2px 6px 2px 3px; border-radius: 99px; background: var(--card); }
@@ -122,7 +153,7 @@
 .lv.lv .lv-top .lv-question .lv-btn { border-color: #1D1B18; background: none; color: #1D1B18; } .lv.lv .lv-top .lv-question .lv-btn.is-yes { background: #FFFDF8; } .lv.lv .lv-top .lv-question .lv-btn:hover { background: #fffdf8b0; }
 .lv-strip { display: flex; gap: 6px; margin: 0 -10px; padding: 3px 10px; overflow-x: auto; scrollbar-width: none; }
 .lv-strip > * { flex: none; }
-.lv-mood { display: grid; justify-items: center; gap: 1px; min-width: 59px; padding: 5px 2px 6px; border: 0; border-radius: 12px; background: none; font-size: 13px; font-weight: 600; line-height: 1.15; cursor: pointer; } .lv-mood:hover { background: var(--line); } .lv-mood.is-on { background: var(--pop); color: var(--on-pop); } .lv-chip[disabled] { opacity: .5; cursor: progress; }
+ .lv-chip[disabled] { opacity: .5; cursor: progress; }
 .lv-onlooker { display: flex; align-items: center; gap: 18px; padding: 12px 12px 12px 20px; line-height: 1.35; }
 .lv-door { display: grid; justify-items: center; align-content: center; gap: 3px; min-width: 74px; height: 64px; padding: 0 8px; border: 0; border-radius: 12px; background: none; font-size: 13.5px; font-weight: 600; line-height: 1.1; white-space: nowrap; cursor: pointer; transition: background var(--quick); }
 .lv-door:hover { background: var(--line); }
@@ -331,7 +362,7 @@ button.lv-plot:hover i::before, .lv-plot.is-on i::before { color: var(--on-pop);
 }
 @container lv (max-width: 1240px) { .lv-make { grid-template-columns: minmax(0, 1fr) 560px; } .lv-door { min-width: 62px; } .lv-top { grid-template: "id story" auto "news news" auto / auto minmax(0, 1fr); } .lv-story { justify-self: end; max-width: 100%; } }
 @container lv (min-width: 760.01px) { .lv.is-panel .lv-top { grid-template: "id story" auto "news news" auto / auto minmax(0, 1fr); } .lv.is-panel .lv-story { justify-self: end; max-width: 100%; } }
-@container lv (max-width: 1100px) and (min-width: 760.01px) { .lv.is-panel :is(.lv-story, .lv-me__name) { display: none; } .lv.is-panel .lv-btn.is-deeds span { display: none; } }
+@container lv (max-width: 1100px) and (min-width: 760.01px) { .lv.is-panel :is(.lv-story, .lv-me__name) { display: none; } .lv.is-panel .lv-offers { grid-template-columns: repeat(3, minmax(0, 1fr)) 40px; } .lv.is-panel .lv-offers > .lv-tile:nth-child(n + 4):not(:last-child) { display: none; } }
 @container lv (max-width: 760px) {
   .lv-top { left: 10px; right: 10px; top: 10px; grid-template: "id" auto "story" auto "news" auto / minmax(0, 1fr); gap: 8px; }
   .lv-id { gap: 12px; min-height: 48px; padding: 0 2px 0 14px; } .lv-id a { font-size: 21px; } .lv-id .lv-when { margin-left: auto; padding-right: 4px; font-size: 15px; }
@@ -342,11 +373,15 @@ button.lv-plot:hover i::before, .lv-plot.is-on i::before { color: var(--on-pop);
   .lv-cam { left: auto; right: 10px; top: auto; bottom: var(--cap-y); grid-template-columns: repeat(2, auto); } .lv-ico[data-tip]::after { display: none; } :is(.lv.is-then, .lv:has(.lv-meet)) .lv-cam { display: none; }
   /* fingers zoom by themselves */ .lv-cam :is(hr, .is-spare) { display: none; }
   .lv-foot { left: 10px; right: 10px; bottom: 10px; }
+  .lv:has(.lv-ring) :is(.lv-cam, .lv-next, .lv-here) { display: none; } .lv-here:not(.is-asked) { display: none; }
+  .lv-here { justify-self: start; font-size: 15px; } .lv-ring > .lv-ring__name { max-width: 190px; }
+  .lv-says { flex-wrap: nowrap; overflow-x: auto; margin: 0 -10px; padding: 2px 10px; scrollbar-width: none; } .lv-says .lv-chip { flex: none; }
   .lv-door { flex: 1; min-width: 0; height: 50px; padding: 0 2px; font-size: 12.5px; }
-  .lv-dock { gap: 8px; padding: 6px; } .lv-me { position: relative; display: block; padding: 0; } .lv-me__name { display: none; } .lv-me .lv-face { width: 50px; height: 50px; } .lv-me .lv-purse { position: absolute; right: -5px; bottom: -3px; gap: 2px; padding: 1px 6px 1px 2px; border: 2px solid var(--rim); border-radius: 99px; background: var(--card); font-size: 13px; line-height: 1.2; } .lv-purse svg { width: 15px; height: 15px; }
-  .lv-offers { width: calc(100% + 20px); padding-inline: 10px; } .lv-offer { max-width: 270px; } .lv-tell { gap: 6px; } .lv-tell .lv-btn { padding: 0 14px; } .lv-tell .lv-btn.is-deeds { flex-direction: column; gap: 1px; width: 56px; padding: 0; } .lv-btn.is-deeds span { display: none; } .lv-btn.is-deeds::after { content: "To do" / ""; font-size: 13px; line-height: 1; }
-  .lv-wish { gap: 10px; } .lv-wish b { font-size: 17px; } .lv-wish .lv-btn { padding: 0 12px; font-size: 15px; } .lv-wish .lv-num { width: 44px; height: 44px; font-size: 20px; } .lv-wish .lv-num.is-now { font-size: 15px; }
-  .lv-choices { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; } .lv-body .lv-strip { margin: 0 -16px; padding: 3px 16px; } .lv-lines { max-height: 26cqh; }
+  .lv-dock { gap: 5px; padding: 6px; } .lv-me { position: relative; display: block; padding: 0; } .lv-me__name { display: none; } .lv-me .lv-face { width: 50px; height: 50px; } .lv-me .lv-purse { position: absolute; right: -5px; bottom: -3px; gap: 2px; padding: 1px 6px 1px 2px; border: 2px solid var(--rim); border-radius: 99px; background: var(--card); font-size: 13px; line-height: 1.2; } .lv-purse svg { width: 15px; height: 15px; }
+  .lv-dock { grid-template: "offers offers offers" auto "me things finds" 46px / minmax(0, 1fr) auto auto; } .lv-offers { grid-area: offers; grid-template-columns: repeat(5, minmax(0, 1fr)) 34px; gap: 4px; } .lv-others { width: 34px; } .lv-me { min-height: 46px; max-width: none; }
+  .lv-dock .lv-door { display: inline-flex; align-items: center; gap: 6px; height: 46px; min-width: 0; padding: 0 13px; font-size: 14.5px; } .lv-dock .lv-door svg { width: 20px; height: 20px; } .lv-count { position: static; }
+  
+   .lv-body .lv-strip { margin: 0 -16px; padding: 3px 16px; }
   .lv-onlooker { flex-direction: column; align-items: stretch; gap: 10px; padding: 12px; }
   .lv-in { font-size: 17px; padding: 0 12px; }
   .lv-head h2 { font-size: 24px; }
@@ -371,18 +406,25 @@ button.lv-plot:hover i::before, .lv-plot.is-on i::before { color: var(--on-pop);
   .lv-town { --gap: 10px; --cap-x: 10px; --cap-y: 206px; }
   .lv.is-panel :is(.lv-foot, .lv-cam) { display: none; } .lv.is-map .lv-panel { top: auto; max-height: 40%; } .lv.is-map .lv-head { min-height: 52px; } .lv-cam.is-alone { top: 68px; bottom: auto; }
 }
+.lv-offers .lv-price { right: -4px; top: -5px; font-size: 12.5px; }
+/* no room beside the bar: one slim row above it */
+@container lv (max-width: 1420px) { .lv-next { position: static; width: min(400px, 100%); padding: 3px; border-radius: 15px; } .lv-next li:not(.is-open), .lv-next .lv-errand__how p { display: none; } .lv-next .is-open { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; background: none; } .lv-next .lv-errand__how { padding: 0; } .lv-next .lv-btn { min-height: 44px; padding: 0 14px; } }
+@container lv (max-width: 760px) { .lv-next { width: 100%; } }
 @container lv (max-height: 760px) { .lv-cam :is(hr, .is-spare) { display: none; } .lv-model { height: 180px; } }
 @container lv (max-height: 720px) and (max-width: 760px) { .lv-cam .lv-ico:not(.is-key) { display: none; } }
 @container lv (min-width: 760.01px) and (max-width: 1100px) and (max-height: 900px) { .lv-cam :is(hr, .is-spare) { display: none; } }
 /* a phone on its side */
 @container lv (min-width: 760.01px) and (max-height: 520px) {
   .lv-cam { top: 80px; grid-template-columns: repeat(2, auto); } .lv.is-panel .lv-foot, .lv:has(.lv-meet) .lv-cam { display: none; }
-  .lv.is-panel :is(.lv-story, .t3-cap) { display: none; } .lv-me__name { display: none; } .lv-dock { width: min(600px, 100%); padding: 5px; } .lv-offer { min-height: 44px; } .lv-meet { width: min(640px, 100%); padding: 8px; gap: 6px; } .lv-lines { max-height: 104px; } .lv-choice { padding: 6px 4px 5px; gap: 2px; } .lv-choice .deed-picture, .lv-choice > svg:not(.deed-picture) { width: 38px; height: 38px; } .lv-choice > svg:not(.deed-picture) { padding: 7px; }
+  .lv-next, .lv-here:not(.is-asked) { display: none; }
+  /* the ring needs all of the height */ .lv:has(.lv-ring) :is(.lv-top, .lv-foot, .lv-cam, .lv-ring__name) { display: none; }
+  .lv.is-panel :is(.lv-story, .t3-cap) { display: none; } .lv-me__name { display: none; } .lv-dock { width: min(600px, 100%); padding: 5px; } .lv-meet { width: min(640px, 100%); padding: 8px; gap: 6px; }
   .lv-story { width: 350px; padding-block: 2px; } .lv-story__more { display: none; } .lv-story__vote { display: inline-flex; min-height: 44px; } .lv-examples { grid-template-columns: repeat(3, auto); justify-content: center; } .lv-examples li { grid-auto-flow: column; align-items: center; min-height: 0; } .lv-examples .deed-picture { width: 38px; height: 38px; }
   .lv-hello { width: 560px; padding: 16px 24px 4px; gap: 8px; bottom: 10px; } .lv-hello h2 { font-size: 28px; } .lv-hello > p { font-size: 16px; } .lv-btn.is-huge { min-height: 52px; } .lv-nosy .lv-shot { width: 76px; height: 76px; } .lv-nosy { bottom: calc(100% - 18px); }
   .lv-make { grid-template-columns: minmax(0, 1fr) 500px; } .lv-making > .lv-big { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); padding: 0; } .lv-steps { margin: 8px 16px 10px; } .lv-steps .lv-door { height: 48px; } .lv-making .lv-base { padding: 8px 16px 10px; } .lv-making .lv-btn.is-tall { min-height: 48px; } .lv-making .lv-body { padding: 0 16px 16px; } .lv-make.is-leaving .lv-body { padding-top: 14px; gap: 12px; } .lv-big { font-size: 25px; }
   .lv-caption { display: none; } .lv-booth__acts { right: 12px; bottom: 12px; flex-direction: column; } .lv-booth .lv-btn.is-round { left: 12px; top: 12px; }
 }
+@keyframes lv-burst { from { transform: scale(.3); opacity: 0; } }
 @keyframes lv-in { from { scale: .92; } }
 @keyframes lv-side { from { translate: 30px 0; } }
 @keyframes lv-up { from { translate: 0 60px; } }

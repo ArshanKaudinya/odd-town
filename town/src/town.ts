@@ -5,15 +5,17 @@
  */
 import type { Thing } from "../../render/src/story-spec.ts";
 import { chanceFor } from "./chance.ts";
+import { chatCalled, chatted, saidBetween } from "./chats.ts";
 import { DAY, dayOf, HOUR, MINUTE } from "./clock.ts";
 import { alongTheWay, isAsleep, paceOf, routineOf, walkingSeconds, type Pastime, type Stay } from "./day.ts";
 import { HURRY, type Order, type TownEvent } from "./events.ts";
 import { deedCalled, enactedBy, enoughForNow, type Deed, type Enacted } from "./deeds.ts";
-import { afterwards, bondsOf, countedDeed, forgotten, unsaid, type Lasting, type Life, type Lives } from "./lives.ts";
+import { rewarded } from "./errands.ts";
+import { afterwards, bondsOf, countedDeed, forgotten, lifeOf, unsaid, type Lasting, type Life, type Lives } from "./lives.ts";
 import { changed, readLook, type Look } from "./look.ts";
-import { asPlayed, firstTwelve, repaintedIn, weatherOf, type Falling, type Makeover, type Repainting } from "./makeovers.ts";
+import { asPlayed, firstTwelve, repaintedIn, weatherAt, weatherOf, type Falling, type Makeover, type Repainting } from "./makeovers.ts";
 import { list, record } from "./reading.ts";
-import { placeCalled, type PlaceId } from "./places.ts";
+import { placeAt, placeCalled, type PlaceId } from "./places.ts";
 import { nameFrom, readResident, shortName, type Resident } from "./residents.ts";
 import { lengthOf, readingSeconds, type Script, type Step } from "./script.ts";
 import { writeScene, type Sketch } from "./scenes/index.ts";
@@ -26,7 +28,7 @@ export interface Scene {
   readonly id: string; readonly from: number; readonly until: number;
   readonly title: string; readonly x: number; /** How far from the houses its middle is, unless it is 0. */ readonly z?: number;
   /** What it is played at. */ readonly place?: PlaceId; /** How far it reaches to each side, unless it is an ordinary one. */ readonly room?: number;
-  /** Which of `DEEDS` it is. */ readonly deed?: string;
+  /** Which of `DEEDS` it is. */ readonly deed?: string; /** Which of `SECRETS` it turned out to be. */ readonly found?: string;
   /** Which way of writing it came from: a scene form, or a viewer. */ readonly form: string;
   readonly script: Script;
   /** What happened, as a clause that can follow "remember when". */ readonly told: string;
@@ -191,17 +193,22 @@ const current = (visits: readonly Visit[], time: number): readonly Visit[] => {
   const kept = visits.toReversed().filter(({ who, leaves, until, told }) => { const isOver = later.has(who) ? told !== undefined || until < time - LEAVES_WITHIN : until < time - HOUR; if (leaves <= time) later.add(who); return !isOver; });
   return kept.length === visits.length ? visits : kept.reverse();
 };
+/** A scene that was planned long ago may bring up one that is forgotten by the time it is played. */
+const remembered = (mentions: TownState["mentions"], log: readonly Scene[]): TownState["mentions"] => {
+  const ids = new Set(log.map(({ id }) => id));
+  const [all, kept] = [Object.entries(mentions), Object.entries(mentions).filter(([key]) => ids.has(key.split(">")[1]!))];
+  return kept.length === all.length ? mentions : Object.fromEntries(kept);
+};
 /** Lets go of what nobody will refer to again, so that a town that has run for weeks is as quick as a new one. */
 const trimmed = (all: TownState): TownState => {
-  const state = { ...all, visits: current(all.visits, all.time) };
+  const state = { ...all, visits: current(all.visits, all.time), mentions: remembered(all.mentions, all.log) };
   const { log, rumours, relics, time } = state;
   const notes = state.notes.length > NOTES_KEPT || (state.notes[0] && time - state.notes[0].at > LOG_KEPT) ? state.notes.slice(-NOTES_KEPT).filter(({ at }) => time - at < LOG_KEPT) : state.notes;
   if (!log[0] || (log.length <= SCENES_KEPT && time - log[0].until < LOG_KEPT)) return notes === state.notes ? state : { ...state, notes };
   const needed = new Set([...rumours.map(({ scene }) => scene), ...relics.map(({ scene }) => scene), ...new Map(log.map(({ form, id }) => [form, id])).values(), ...log.filter(({ byViewer }) => byViewer).slice(-IDEAS_KEPT).map(({ id }) => id)]);
   const kept = log.filter(({ id, until }, i) => until > time || (i >= log.length - SCENES_KEPT && time - until < LOG_KEPT) || needed.has(id));
   if (kept.length === log.length) return { ...state, notes };
-  const ids = new Set(kept.map(({ id }) => id));
-  return { ...state, notes, log: kept, mentions: Object.fromEntries(Object.entries(state.mentions).filter(([key]) => ids.has(key.split(">")[1]!))) };
+  return { ...state, notes, log: kept, mentions: remembered(state.mentions, kept) };
 };
 const countedUp = (counts: Readonly<Record<string, number>>, key: string) => ({ ...counts, [key]: (counts[key] ?? 0) + 1 });
 
@@ -229,10 +236,18 @@ const permitted = ({ settlers }: Pick<TownState, "settlers">, { leaves = [], by,
 };
 /** Whoever has left town is nothing to anybody any more. */
 const left = (town: TownState, who: string): TownState => ({ ...forgotten(town, who), feelings: Object.fromEntries(Object.entries(town.feelings).filter(([pair]) => !pair.split(">").includes(who))) });
+const withRewards = (town: TownState, who: string, { id, until }: Scene): TownState => {
+  const { town: paid, finished } = rewarded(town, who);
+  const name = everybodyIn(town).find((one) => one.id === who)!.name;
+  return finished.length ? { ...paid, notes: [...paid.notes, ...finished.map((one): Note => ({ id: `${id}-${one.id}`, at: until, who: [who], told: `${name} was paid ${one.pays} coins for an errand: ${one.label.toLowerCase()}` }))] } : town;
+};
 /** The state once a scene has run its course. */
 const lived = (before: TownState, scene: Scene): TownState => {
   const changed = afterwards(before, permitted(before, scene), { id: scene.id, time: scene.until });
-  const state = scene.deed && scene.by ? countedDeed(changed, scene.by, scene.deed, deedCalled(scene.deed)?.paysEvery ? scene.until : undefined) : changed;
+  const counted = scene.deed && scene.by ? countedDeed(changed, scene.by, scene.deed, deedCalled(scene.deed)?.paysEvery ? scene.until : undefined) : changed;
+  const story = before.story && helpedBy(before.story, scene);
+  const known = [scene.found, scene.form === "talk" ? "chat" : undefined, story !== before.story ? "story" : undefined].reduce((town, what) => (what && scene.by ? countedDeed(town, scene.by, what) : town), counted);
+  const state = scene.by && known.settlers.some(({ id }) => id === scene.by) ? withRewards(known, scene.by, scene) : known;
   const kept = scene.keeps.map((thing, i): Relic => ({ thing, x: scene.x + i * 1.4, since: scene.until, scene: scene.id }));
   const heard = state.rumours.map((rumour) => (scene.because.includes(rumour.scene) && scene.form === "gossip" ? { ...rumour, told: rumour.told + 1, knownTo: [...new Set([...rumour.knownTo, ...scene.script.cast])], last: scene.until } : rumour));
   const fresh: Rumour[] = scene.whispers.length ? [{ scene: scene.id, told: 0, knownTo: scene.script.cast, last: scene.until }] : [];
@@ -248,7 +263,7 @@ const lived = (before: TownState, scene: Scene): TownState => {
     relics: [...state.relics.filter(({ since }) => scene.until - since < RELIC_LASTS), ...kept].slice(-RELICS_KEPT),
     rumours: [...heard, ...fresh].slice(-RUMOURS_KEPT),
     newcomers: newcomers.slice(-NEWCOMERS_KEPT),
-    ...(state.story && { story: helpedBy(state.story, scene) }),
+    ...(story && { story }),
   };
   return newcomers.slice(0, -NEWCOMERS_KEPT).reduce((town, { id }) => left(town, id), after);
 };
@@ -293,7 +308,6 @@ const isClose = (a: Ground, b: Ground) => Math.hypot(a.x - b.x, (a.z ?? 0) - (b.
 const sharesPeople = (scene: Scene, script: Script) => scene.script.cast.some((who) => script.cast.includes(who));
 /** Ideas and chapters that are being played, or are waiting to be. */
 const booked = ({ log, time }: Pick<TownState, "log" | "time">) => log.filter((scene) => scene.byViewer && scene.until > time);
-export const ideasWaiting = ({ log }: Pick<TownState, "log">, time: number) => log.filter(({ form, from }) => form === "idea" && from > time).length;
 
 /** The spot nearest to where it was wanted that nobody has booked, on the same ground. */
 const freeSpot = (wanted: number, bookings: readonly Scene[]) => {
@@ -389,6 +403,8 @@ const ORDERED_FOR = 75;
 const STAYS_PUT_FOR = 300;
 /** Nobody waits longer than this for their own character. Whoever has further to go is shot there. */
 const LONGEST_WALK = 9;
+/** Seconds until somebody who was sent somewhere is there. */
+export const onTheWayFor = (from: Spot, to: Spot) => Math.min(LONGEST_WALK, walkingSeconds(from, to, true));
 /** Somebody who has just been told to do something gets this long to do it before anybody can draw them into a scene. */
 const LEFT_ALONE_FOR = 20;
 /** Everybody finds their own spot in front of a sign. */
@@ -411,9 +427,9 @@ const outOfDoors = (spot: Spot): Spot => (spot.inside ? onGround(spot.x, -1.4) :
 /** What a scene of one or two people begins with, whoever wrote it. */
 interface Staging { readonly id: string; /** Whose person asked for it. */ readonly by: Resident; readonly cast: readonly Resident[]; readonly ground: Spot; readonly room: number; readonly place?: PlaceId; readonly deed?: string; /** When whoever asked for it can set out. */ readonly start: number; /** When it begins. */ readonly from: number }
 type Written = Omit<Enacted, "play"> & { readonly form: string; readonly steps: readonly Step[] };
-const stagedFor = (town: TownState, { id, by, cast, ground, room, place, deed, start, from }: Staging, { steps, things = [], title, told, whispers = [], feelings = [], leaves, form }: Written): TownState => {
+const stagedFor = (town: TownState, { id, by, cast, ground, room, place, deed, start, from }: Staging, { steps, things = [], title, told, whispers = [], feelings = [], leaves, form, found }: Written): TownState => {
   const sketch: Sketch = { title, form, told, whispers, feelings, because: [], keeps: [], settles: [], script: { cast: cast.map((one) => one.id), newcomers: [], things, steps } };
-  const scene: Scene = { ...sceneFrom(sketch, id, from, ground.x, true), z: ground.z, room, by: by.id, ...(leaves && { leaves }), ...(place && { place }), ...(deed && { deed }) };
+  const scene: Scene = { ...sceneFrom(sketch, id, from, ground.x, true), z: ground.z, room, by: by.id, ...(leaves && { leaves }), ...(place && { place }), ...(deed && { deed }), ...(found && { found }) };
   const clear = interrupted(town, town.time, (one) => one.until > from && (sharesPeople(one, sketch.script) || (cast.length > 1 && isClose(one, scene))));
   const spots = standingsAround(scene, cast.length, 0.8);
   const coming = cast.flatMap((one, i): Visit[] => {
@@ -425,7 +441,7 @@ const stagedFor = (town: TownState, { id, by, cast, ground, room, place, deed, s
     }
     /** Whoever asked for it sets out at once, and waits there. */
     const { spot } = whereabouts(clear, one, start);
-    const arrives = Math.min(from, start + Math.min(LONGEST_WALK, walkingSeconds(spot, at, true)));
+    const arrives = Math.min(from, start + onTheWayFor(spot, at));
     const waits: Visit = { who: one.id, leaves: start, from: spot, arrives, at, until: from, told: { pastime: WAITING } };
     return [waits, { who: one.id, leaves: from, from: at, arrives: from, at, until: scene.until }, { who: one.id, leaves: scene.until, from: at, arrives: scene.until, at, until: scene.until + LINGERS_FOR, told: { pastime: LINGERING } }];
   });
@@ -458,7 +474,7 @@ const together = (before: TownState, id: string, resident: Resident, other: Resi
   const ground = known || isFeast ? there : { ...there, x: within(stretchAt(there.x), there.x, 2) };
   const room = isFeast ? ROOM : TOGETHER;
   const town = givingWay(free, start, (scene) => isClose(scene, { ...ground, room }));
-  const arrives = start + Math.min(LONGEST_WALK, walkingSeconds(spot, ground, true)) + 0.4;
+  const arrives = start + onTheWayFor(spot, ground) + 0.4;
   const inTheWay = booked(town).filter((scene) => isClose(scene, { ...ground, room }) && !scene.script.cast.includes(resident.id));
   const from = Math.max(arrives, meets, ...inTheWay.map(({ until }) => until + 0.5)) + (isFeast ? GATHERING : 0);
   if (from - town.time > PATIENCE + (isFeast ? GATHERING : 0)) return undefined;
@@ -476,15 +492,18 @@ const alone = (before: TownState, id: string, resident: Resident, start: number,
   /** Without a place of its own, it is done next to whatever else goes on. */
   const ground = known ? wanted : [0, 1.6, -1.6, 3.2, -3.2, 4.8, -4.8].map((by) => onGround(wanted.x + by, wanted.z)).find(isFree) ?? wanted;
   const free = known ? Math.max(start, ...booked(town).filter((scene) => isClose(scene, { ...ground, room: ALONE }) && !scene.script.cast.includes(resident.id)).map(({ until }) => until + 0.5)) : start;
-  const from = Math.max(free, start + Math.min(LONGEST_WALK, walkingSeconds(spot, ground, true)) + 0.1);
+  const from = Math.max(free, start + onTheWayFor(spot, ground) + 0.1);
   return from - town.time > PATIENCE ? undefined : stagedFor(town, { id, by: resident, cast: [resident], ground, room: ALONE, place, deed, start, from }, written);
 };
 const acted = ({ play: written, ...made }: Enacted): Written => ({ ...made, form: "deed", steps: play(written) });
+/** Seconds. Deeds that follow each other this closely belong together. */
+const ONE_AFTER_ANOTHER = 90;
+const justDid = ({ log }: TownState, who: string, start: number) => log.flatMap(({ by, deed, until }) => (by === who && deed && until <= start + 0.5 && start - until < ONE_AFTER_ANOTHER ? [deed] : []));
 const enacted = (town: TownState, id: string, resident: Resident, start: number, deed: Deed, { other, always = false }: { readonly other?: string; readonly always?: boolean }): TownState | undefined => {
   const them = deed.needs === "somebody" ? partnerFor(town, resident, other, Boolean(deed.isFeast), whereabouts(town, resident, start).spot.x) : undefined;
   const isSomebodys = town.settlers.some((one) => one.id === them?.id);
   if (them && isPestered(town, resident.id, them.id, MOST_DEEDS_WITH, (scene) => !isTalk(scene))) return alone(town, id, resident, start, acted(enoughForNow({ me: resident, them, chance: chanceOf(id) })));
-  const made = enactedBy(deed, { me: resident, them, isSomebodys, always, town, time: start, chance: chanceOf(id) });
+  const made = enactedBy(deed, { me: resident, them, isSomebodys, always, town, time: start, chance: chanceOf(id), before: justDid(town, resident.id, start), place: deed.place ?? placeAt(whereabouts(town, resident, start).spot)?.id, weather: weatherAt(town, start)?.weather });
   if (!made) return undefined;
   const counts = made.isInVain ? undefined : deed.id;
   return them ? together(town, id, resident, them, start, () => acted(made), { place: deed.place, deed: counts, isFeast: deed.needs === "somebody" && deed.isFeast && !made.isInVain }) : alone(town, id, resident, start, acted(made), deed.place, counts);
@@ -514,7 +533,13 @@ const ordered = (before: TownState, id: string, who: string, order: Order): Town
   const outside = outOfDoors(spot);
   const waiting = (told: string) => sent(outside, ORDERED_FOR, { pastime: { action: "wave", mood: "happy", told: `is ${told}` } }, `was ${told}`);
   switch (order.do) {
-    case "go": { const at = onGround(order.x, order.z); return sent(at, STAYS_PUT_FOR, { pastime: { action: "stand", mood: "happy", told: "is having a look around" } }, `went to ${placeNear(at.x)}`); }
+    case "go": {
+      const at = onGround(order.x, order.z);
+      const [there, last] = [`went to ${placeNear(at.x)}`, town.notes.findLast((note) => note.who.includes(who))];
+      const walked = sent(at, STAYS_PUT_FOR, { pastime: { action: "stand", mood: "happy", told: "is having a look around" } }, there);
+      /** Whoever is steered goes a few metres at a time, and all of it is one walk. */
+      return last?.told === `${resident.name} ${there}` ? { ...walked, notes: town.notes } : walked;
+    }
     case "vote": {
       const { story } = town;
       const choice = story?.now.choices[order.choice];
@@ -536,13 +561,16 @@ const ordered = (before: TownState, id: string, who: string, order: Order): Town
       const { answered } = deed;
       return together(town, id, resident, asker, start, () => acted(answered({ me: asker, them: resident, isSomebodys: true, town, chance: chanceOf(id) }, order.yes))) ?? waiting(`looking for ${asker.name}`);
     }
-    case "talk": case "meet": {
+    case "chat": case "talk": case "meet": {
       const other = everybodyIn(town).find((one) => one.id === order.other && one.id !== who);
-      if (!other) return town;
-      const isTalking = order.do === "talk";
+      const chat = order.do === "chat" ? chatCalled(order.chat) : undefined;
+      if (!other || (order.do === "chat" && !chat)) return town;
+      const isTalking = order.do !== "meet";
       if (isPestered(town, who, other.id, isTalking ? MOST_WORDS_WITH : MOST_DEEDS_WITH, (scene) => isTalk(scene) === isTalking)) return alone(town, id, resident, start, acted(enoughForNow({ me: resident, them: other, chance: chanceOf(id) }))) ?? town;
       const write = (): Written | undefined => {
-        if (order.do === "talk") return { title: `A word with ${shortName(other.name)}`, told: `${resident.name} had a word with ${other.name}`, form: "talk", feelings: order.warmth ? [{ who: other.id, about: who, by: order.warmth }] : [], steps: [{ kind: "say", who, text: order.text, mood: order.mood }, { kind: "say", who: other.id, text: order.reply, mood: order.feels }] };
+        const spoken = (warmth: number, steps: readonly Step[]): Written => ({ title: `A word with ${shortName(other.name)}`, told: `${resident.name} had a word with ${other.name}`, form: "talk", feelings: warmth ? [{ who: other.id, about: who, by: warmth }] : [], steps });
+        if (chat) { const { steps, warmth } = chatted(chat, { me: resident, them: other, life: lifeOf(town, who), feelings: town.feelings[`${other.id}>${who}`] ?? 0, chance: chanceFor("chat", id) }, new Set(saidBetween(town, who, other.id).map(({ text }) => text))); return spoken(warmth, steps); }
+        if (order.do === "talk") return spoken(order.warmth, [{ kind: "say", who, text: order.text, mood: order.mood }, { kind: "say", who: other.id, text: order.reply, mood: order.feels }]);
         const sketch = writeScene({ town, free: [resident, other], time: start, chance: chanceFor("meeting", id) }, true);
         return sketch && { ...sketch, things: sketch.script.things, steps: sketch.script.steps };
       };

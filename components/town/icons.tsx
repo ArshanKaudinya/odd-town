@@ -27,4 +27,6 @@ export const Bolt = () => <svg width="12" height="20" viewBox="0 0 12 20" fill="
 export const DeedsIcon = () => <Drawing size={24}><circle cx="7.5" cy="7.5" r="3.5" /><path d="M14 4h6.500v6.500H14zM4 14h7v6.500H4zM17.300 13.500l1.100 2.300 2.500.3-1.800 1.800.4 2.500-2.200-1.200-2.200 1.200.4-2.500-1.800-1.800 2.500-.3z" /></Drawing>;
 export const CoinIcon = () => <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden><circle cx="9" cy="9" r="7.8" fill="#ffc53f" stroke="#2b1628" strokeWidth="1.8" /><path d="M11 6.700a3.200 3.200 0 1 0 0 4.600" fill="none" stroke="#2b1628" strokeWidth="1.8" strokeLinecap="round" /></svg>;
 export const OthersIcon = () => <Drawing size={22}><path d="M18 9A7.500 7.500 0 0 0 4.500 7M4 3v4.500h4.500M4 13a7.500 7.500 0 0 0 13.500 2M18 19v-4.500h-4.5" /></Drawing>;
-export const QuoteIcon = () => <Drawing size={22}><path d="M4 4.500h14M4 10h14M4 15.500h8" /></Drawing>;
+export const WalkIcon = () => <Drawing size={24}><circle cx="13" cy="4.500" r="2" /><path d="m7 21 3-6 .500-6L14 12l3 1M10 15l4 2 1 4M10.500 9 7 10.500 6 14" /></Drawing>;
+export const FindsIcon = () => <Drawing size={24}><path d="M4 5.500A2.500 2.500 0 0 1 6.500 3H20v15H6.500A2.500 2.500 0 0 0 4 20.500zM4 20.500A2.500 2.500 0 0 0 6.500 21H20v-3M12 6.500l1.200 2.500 2.700.300-2 1.900.500 2.700-2.400-1.300-2.400 1.300.500-2.700-2-1.900 2.700-.300z" /></Drawing>;
+export const TickIcon = () => <Drawing size={20}><path d="m4 10.500 4 4 8-9" /></Drawing>;

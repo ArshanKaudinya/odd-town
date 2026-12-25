@@ -13,6 +13,7 @@ export interface Labels {
   readonly bubbles: readonly Bubble[]; readonly tag?: Tag; /** Whoever has just got another name or job. */ readonly titles: readonly (Tag & { readonly who: string })[];
   /** Over the character of whoever watches. */ readonly own?: { readonly name: string; readonly at: Spot3 };
   readonly caption?: { readonly text: string; readonly isIdea: boolean };
+  readonly pins: readonly Pin[]; readonly pinned?: Pinned;
   /** The most important first. */ readonly markers: readonly Marker[]; /** From 0 in the street to 1 on the map, where only the markers are left. */ readonly height: number;
 }
 export type Destination = { readonly kind: "person"; readonly who: string } | { readonly kind: "street"; readonly stretch: number } | { readonly kind: "plot"; readonly plot: string } | { readonly kind: "spot"; readonly x: number; readonly z: number; readonly distance: number };
@@ -80,11 +81,17 @@ export const placed = (wanted: readonly Room[], area: Area & { readonly bottom: 
 
 interface Said { readonly element: HTMLElement; readonly lead: HTMLElement; /** How far it stands from where it belongs. */ shifted?: { x: number; y: number } }
 
+/** Something of the page's that belongs to a spot in the picture. It is centred on that and kept clear of the edges by half its size. */
+export interface Pinned { readonly element: HTMLElement; readonly at: Spot3; readonly half: { readonly across: number; readonly up: number } }
+/** Shows that something can be pressed. The name of what is near is written on it. */
+export interface Pin { readonly key: string; readonly name?: string; /** Will not be there for long. */ readonly isPassing: boolean; readonly at: Spot3; readonly onPress: () => void }
+
 export const createLabels = (host: HTMLElement, { onMarker }: { readonly onMarker: (leadsTo: Destination) => void }) => {
   const layer = Object.assign(document.createElement("div"), { className: "t3" });
   host.append(layer);
   const said = new Map<string, Said>();
   const markers = new Map<string, { readonly element: HTMLButtonElement; had?: number; leadsTo: Destination }>();
+  const pins = new Map<string, { readonly element: HTMLButtonElement; onPress: () => void }>();
   const add = <T extends HTMLElement>(element: T, className: string) => { element.className = className; element.style.display = "none"; layer.append(element); return element; };
   const titled = (className: string) => { const element = add(document.createElement("div"), className); element.append(document.createElement("b"), document.createElement("span")); return element; };
   const [tag, own, caption] = [titled("t3-tag"), add(document.createElement("div"), "t3-own"), add(document.createElement("div"), "t3-cap")];
@@ -159,6 +166,33 @@ export const createLabels = (host: HTMLElement, { onMarker }: { readonly onMarke
       return { left: middle - half, right: middle + half, top: bottom - wanted.height, bottom };
     });
   };
+  const pinFor = ({ key, isPassing, onPress }: Pin) => {
+    const known = pins.get(key);
+    if (known) { known.onPress = onPress; return known.element; }
+    const element = Object.assign(document.createElement("button"), { type: "button", className: `t3-pin${isPassing ? " is-passing" : ""}` });
+    element.append(document.createElement("i"), document.createElement("b"));
+    layer.append(element);
+    const made = { element, onPress };
+    element.onclick = () => made.onPress();
+    pins.set(key, made);
+    return element;
+  };
+  const pin = (all: readonly Pin[], lens: THREE.Camera, taken: readonly Box[]) => {
+    const wanted = new Set(all.map(({ key }) => key));
+    for (const [key, { element }] of pins) if (!wanted.has(key)) { element.remove(); pins.delete(key); }
+    for (const one of all) {
+      const element = pinFor(one);
+      element.classList.toggle("is-near", one.name !== undefined);
+      if (one.name !== undefined && element.lastElementChild!.textContent !== one.name) { element.lastElementChild!.textContent = one.name; element.setAttribute("aria-label", one.name); }
+      putClearOf(element, one.at, lens, taken);
+    }
+  };
+  const hold = ({ element, at, half }: Pinned, lens: THREE.Camera, covered: Covered) => {
+    const spot = seenAt(at, lens) ?? { x: layer.clientWidth / 2, y: layer.clientHeight / 2 };
+    const [left, right] = [half.across + MARGIN, layer.clientWidth - covered.right - half.across - MARGIN];
+    const [top, bottom] = [half.up + covered.top, layer.clientHeight - covered.bottom - half.up];
+    element.style.transform = `translate(${clamp(spot.x, left, Math.max(left, right)).toFixed(1)}px, ${clamp(spot.y, Math.min(top, bottom), Math.max(top, bottom)).toFixed(1)}px)`;
+  };
   const markerFor = ({ key, kind, leadsTo }: Marker) => {
     const known = markers.get(key);
     if (known) { known.leadsTo = leadsTo; return known; }
@@ -204,6 +238,8 @@ export const createLabels = (host: HTMLElement, { onMarker }: { readonly onMarke
       layer.classList.toggle("is-map", labels.height > 0.5);
       mark(labels.markers, lens, covered);
       const taken = say([...labels.bubbles.map(({ who, name, text, at }) => ({ key: `say ${who}`, className: "t3-say", name, text, at })), ...labels.titles.map(({ who, name, note, at }) => ({ key: `title ${who}`, className: "t3-title", name, text: note, at }))], labels.faces, lens, covered, seconds);
+      pin(labels.pins, lens, taken);
+      if (labels.pinned) hold(labels.pinned, lens, covered);
       if (labels.tag) { fill(tag, labels.tag.name, labels.tag.note); putInside(tag, labels.tag.at, lens, covered); } else tag.style.display = "none";
       if (labels.own) { write(own, labels.own.name); putClearOf(own, labels.own.at, lens, taken); } else own.style.display = "none";
       caption.style.display = labels.caption ? "" : "none";

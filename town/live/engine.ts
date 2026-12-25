@@ -1,6 +1,8 @@
 /** The live town for a page: works out what is going on, shows it, and answers what the page wants to know. The page only passes on what the server sent and what people press. */
 import { clockFace, dayOf, townTime } from "../src/clock.ts";
 import { createHistory } from "../src/history.ts";
+import { CRITTERS } from "../src/critters.ts";
+import { errandsNow, type ErrandNow } from "../src/errands.ts";
 import type { House } from "../src/house.ts";
 import { bondsOf, lifeOf, type BondKind, type Life } from "../src/lives.ts";
 import type { Look } from "../src/look.ts";
@@ -10,18 +12,20 @@ import type { Weather } from "../src/script.ts";
 import { RELEASE } from "../src/scenes/index.ts";
 import { eventsFrom, type StoredEvent } from "../src/stored.ts";
 import { chosenIn, nextChapterAt, taskNow, type Task, type Told } from "../src/story.ts";
-import { isTurned, LENGTH, LOTS, placeNear, PLOTS, plotId, plotOf, stretchName } from "../src/street.ts";
+import { placeAt, type PlaceId } from "../src/places.ts";
+import { isTurned, LENGTH, LOTS, placeNear, PLOTS, plotId, plotOf, stretchName, type Spot } from "../src/street.ts";
 import { everybodyIn, isUp, MOST_IDEAS_AT_ONCE, openTown, readTown, scenesAt, whereabouts, type Scene, type TownState } from "../src/town.ts";
 import { speakingAt } from "../world/acting.ts";
 import type { Covered, Watching } from "../world/camera.ts";
 import type { PartOfDay } from "../world/hours.ts";
 import { doing, nameIn, placesIn, type Activity } from "../world/staging.ts";
-import { createWorld, type Drawn, type Pressed } from "../world/world.ts";
+import { createWorld, type Drawn, type Pressed, type Ring } from "../world/world.ts";
+import { createForesight, type Way } from "./foresight.ts";
 import { createSound } from "./sound.ts";
 
 export { openFittingRoom, pictureOf, pictureOfHouse, type FittingRoom } from "../world/fitting-room.ts";
 export { RELEASE };
-export type { Activity, Covered, PartOfDay, Pressed, Watching };
+export type { Activity, Covered, PartOfDay, Pressed, Ring, Watching };
 /** Milliseconds. On screens that are faster than this, every other picture is enough. */
 const LEAST_GAP = 9;
 const [LISTED, PAIRS, WHISPERS, MOST_EARS] = [6, 5, 4, 3];
@@ -31,6 +35,8 @@ const [LOOKED_AHEAD, LOOK_AHEAD_EVERY] = [600, 10];
 const STRONG = 2;
 
 export interface Card { readonly id: string; readonly name: string }
+/** Metres from one's own character, or endless for whoever is behind a door. */
+export interface Nearby extends Card { readonly away: number }
 export interface Moment { readonly id: string; readonly title: string; readonly told: string; readonly from: number; readonly until: number; readonly x: number; readonly place: string; readonly clock: string; readonly cast: readonly string[] }
 /** One place for a house on the map. Main Street's have names, and the others can be built on. */
 export interface Plot { readonly id: string; readonly house?: House }
@@ -47,7 +53,7 @@ export interface StoryNow {
 export interface Snapshot {
   readonly story?: StoryNow; readonly sagas: TownState["sagas"]; readonly weather?: Weather; readonly ideasNow: number; readonly mostIdeas: number;
   readonly time: number; readonly clock: string; readonly day: number; readonly said: string;
-  /** What becomes of one's own character, and what others want to know from it. */ readonly ownLife?: LifeNow; readonly questions: readonly Question[]; /** Whoever is close enough to do something with, the nearest first. */ readonly around: readonly Card[];
+  /** What becomes of one's own character, and what others want to know from it. */ readonly ownLife?: LifeNow; readonly questions: readonly Question[]; /** Whoever is close enough to do something with, the nearest first. */ readonly around: readonly Nearby[]; /** Where one's own character is, or nowhere. */ readonly spot: Pick<Spot, "x" | "z">; /** What they stand at. */ readonly at?: PlaceId; /** What to do next. */ readonly errands: readonly ErrandNow[]; /** Whoever passes by just now. */ readonly passing: readonly Card[];
   readonly past?: { readonly title: string; readonly clock: string }; readonly stretch: number; readonly population: number;
   readonly streets: readonly Street[]; readonly now: readonly Moment[]; readonly next: readonly (Moment & { readonly in: number })[];
   readonly feuds: readonly Pair[]; readonly friends: readonly Pair[]; readonly awake: number;
@@ -70,13 +76,10 @@ const momentIn = (town: TownState, { id, title, told, from, until, x, script }: 
 const cardIn = (town: TownState, id: string): Card => ({ id, name: nameIn(town, id) });
 const lifeNow = (town: TownState, id: string): LifeNow => ({ ...lifeOf(town, id), bonds: bondsOf(town, id).map(({ other, kind, since }) => ({ ...cardIn(town, other), kind, since: clockFace(since) })) });
 const NEAREST = 12;
-const aroundOne = (town: TownState, id: string, time: number): Card[] => {
-  const everybody = everybodyIn(town);
-  const me = everybody.find((one) => one.id === id);
-  if (!me) return [];
-  const here = whereabouts(town, me, time).spot;
-  return everybody.filter((one) => one.id !== id && isUp(one, time)).map((one) => ({ one, spot: whereabouts(town, one, time).spot })).sort((a, b) => Number(a.spot.inside) - Number(b.spot.inside) || Math.hypot(a.spot.x - here.x, a.spot.z - here.z) - Math.hypot(b.spot.x - here.x, b.spot.z - here.z)).slice(0, NEAREST).map(({ one }) => ({ id: one.id, name: one.name }));
-};
+/** `here` is where that one is to be seen. */
+const aroundOne = (town: TownState, id: string, here: Pick<Spot, "x" | "z">, time: number): Nearby[] =>
+  everybodyIn(town).filter((one) => one.id !== id && isUp(one, time)).map((one) => { const { spot } = whereabouts(town, one, time); return { id: one.id, name: one.name, isInside: spot.inside, away: Math.hypot(spot.x - here.x, spot.z - here.z) }; })
+    .sort((a, b) => Number(a.isInside) - Number(b.isInside) || a.away - b.away).slice(0, NEAREST).map(({ isInside, away, ...card }) => ({ ...card, away: isInside ? Infinity : away }));
 
 const pairsIn = (town: TownState, time: number, sign: 1 | -1): Pair[] => {
   const known = new Set(everybodyIn(town).map(({ id }) => id));
@@ -120,15 +123,16 @@ const storyIn = (town: TownState, time: number, own: string | undefined): StoryN
 
 export interface Opening {
   readonly host: HTMLElement; /** The last copy of the town, as text. */ readonly copy?: string; /** The visitor's own character. */ readonly own?: string;
-  readonly onPress: (pressed: Pressed | undefined) => void; readonly onWatching: (watching: Watching) => void; readonly onPartOfDay: (part: PartOfDay) => void;
+  readonly onPress: (pressed: Pressed | undefined) => void; /** One's own character is to go there, for everybody. Answers whether it was taken. */ readonly onWalk: (to: Way) => Promise<boolean>; readonly onWatching: (watching: Watching) => void; readonly onPartOfDay: (part: PartOfDay) => void;
 }
-export const openLive = ({ host, copy, own: ownAtFirst, onPress, onWatching, onPartOfDay }: Opening) => {
+export const openLive = ({ host, copy, own: ownAtFirst, onPress, onWalk, onWatching, onPartOfDay }: Opening) => {
   const opening = copy ? readTown(copy) : openTown();
   const already = [...opening.settlers, ...opening.newcomers].map(({ id }) => id);
   const history = createHistory(opening);
   const stored = new Map<string, StoredEvent>();
-  const world = createWorld(host, { onPress, onWatching, onPartOfDay });
   const sound = createSound();
+  const world = createWorld(host, { onPress, onPoke: (name) => sound.play(name), onWatching, onPartOfDay });
+  const foresight = createForesight(onWalk);
   let own = ownAtFirst;
   let skew = 0;
   let drawn: Drawn | undefined;
@@ -144,6 +148,12 @@ export const openLive = ({ host, copy, own: ownAtFirst, onPress, onWatching, onP
   const goLive = () => { past = undefined; sound.forget(); };
   const present = () => history.at(now());
 
+  /** Where one's own character can be seen, which is ahead of what everybody knows while they are on their way. */
+  const ownSpot = (town: TownState, time: number): Pick<Spot, "x" | "z"> => {
+    const me = everybodyIn(town).find(({ id }) => id === own);
+    return foresight.spot() ?? (me ? whereabouts(town, me, time).spot : { x: Infinity, z: Infinity });
+  };
+
   let drawnAt = 0;
   let running = 0;
   let isCovered = false;
@@ -154,7 +164,7 @@ export const openLive = ({ host, copy, own: ownAtFirst, onPress, onWatching, onP
     if (past && shown() > past.until) goLive();
     const time = shown();
     const town = history.at(time);
-    drawn = world.draw(town, time, { focus: past?.scene ?? attended, own });
+    drawn = world.draw(town, time, { focus: past?.scene ?? attended, own, ...(!past && { walker: foresight }) });
     lookAhead(now());
     sound.follow(drawn, time, weatherAt(town, time)?.weather);
     const speech = drawn.scene && speakingAt(drawn.scene, time - drawn.scene.from);
@@ -176,9 +186,19 @@ export const openLive = ({ host, copy, own: ownAtFirst, onPress, onWatching, onP
     /** Draws nothing while something else fills the screen. */
     setCovered: (covered: boolean) => { isCovered = covered; },
     setOwn: (id: string | undefined) => { own = id; },
+    /** One's own character sets off at once. */
+    walkTo: (to: Way) => { goLive(); foresight.walkTo(to, now()); },
+    /** They were told to do something, and are seen to have heard it. With somewhere to do it, they set off at once. */
+    heard: (to?: Way) => { if (own !== undefined) world.hop(own); if (to) foresight.expectAt(to, now()); },
+    /** The town would not have it. */
+    unheard: foresight.drop,
+    hold: world.hold,
     watch: (watching: Watching) => { attended = undefined; world.watch(watching); },
     attend: (scene: string) => { goLive(); attended = scene; world.watch({ kind: "action" }); },
     zoom: world.zoom, cover: world.cover, pick: world.pick, visit: world.lookAt, visitStreet: world.lookAtStreet, visitPlot: world.lookAtPlot,
+    /** Shows somebody who passes by, for as long as they do. */
+    lookAtSpot: (spot: { readonly x: number; readonly z: number }) => { goLive(); world.lookAtSpot(spot); },
+    visitPassing: (id: string) => { const spot = CRITTERS.find((one) => one.id === id)?.at(now()); if (spot) { goLive(); world.lookAtSpot(spot); } },
     /** The spot on the road in the middle of the picture. */
     lookingAt: () => drawn?.x ?? LENGTH / 2,
     /** Shows something again, wherever it was. */
@@ -193,7 +213,7 @@ export const openLive = ({ host, copy, own: ownAtFirst, onPress, onWatching, onP
       const town = history.at(time);
       const scenes = scenesAt(town, time);
       return {
-        ...(own !== undefined && { ownLife: lifeNow(town, own) }), questions: town.asked.filter(({ to, until }) => to === own && until > time).map(({ id, deed, who }) => ({ id, deed, from: cardIn(town, who) })), around: own === undefined ? [] : aroundOne(town, own, time),
+        ...(own !== undefined && { ownLife: lifeNow(town, own) }), questions: town.asked.filter(({ to, until }) => to === own && until > time).map(({ id, deed, who }) => ({ id, deed, from: cardIn(town, who) })), around: own === undefined ? [] : aroundOne(town, own, ownSpot(town, time), time), errands: own === undefined ? [] : errandsNow({ life: lifeOf(town, own), bonds: bondsOf(town, own) }), passing: CRITTERS.filter(({ at }) => at(time)).map(({ id, name }) => ({ id, name })), spot: ownSpot(town, time), at: own === undefined ? undefined : placeAt(ownSpot(town, time))?.id,
         time, clock: clockFace(time), day: dayOf(time) + 1, said, ...(past && { past: { title: past.title, clock: clockFace(past.from) } }), stretch: drawn?.stretch ?? 0,
         population: everybodyIn(town).length, streets: streetsIn(town, time), story: storyIn(town, time, own), sagas: town.sagas, weather: weatherAt(town, time)?.weather, ideasNow: scenes.filter(({ form }) => form === "idea").length, mostIdeas: MOST_IDEAS_AT_ONCE, now: scenes.map((scene) => momentIn(town, scene)),
         next: comingAfter(time).slice(0, LISTED).map((scene) => ({ ...momentIn(town, scene), in: scene.from - time })),
