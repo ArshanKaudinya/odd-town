@@ -2,7 +2,8 @@
 import { NonRetryableError } from "@convex-dev/workpool";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
-import { env, internalAction } from "./_generated/server";
+import { internalAction } from "./_generated/server";
+import { accountFor } from "./spending";
 import { tryFields } from "./tries";
 import { GaveUpError, UsedUpError } from "./writer/ask";
 import { reviewShots } from "./writer/review";
@@ -20,7 +21,7 @@ export const mendShots = internalAction({
         if (!picture) throw new GaveUpError("a test picture is gone");
         return new Uint8Array(await picture.arrayBuffer());
       }));
-      await ctx.runMutation(internal.studio.roundReviewed, { ...review, ...(await reviewShots(story, style, options, pictures, env.GEMINI_API_KEY, until)) });
+      await ctx.runMutation(internal.studio.roundReviewed, { ...review, ...(await reviewShots(story, style, options, pictures, accountFor(ctx, "reels"), until)) });
     } catch (error) {
       if (error instanceof GaveUpError || error instanceof UsedUpError) throw new NonRetryableError(error.message);
       throw error;

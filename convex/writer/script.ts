@@ -2,7 +2,7 @@ import { z } from "zod";
 import { SAMPLES } from "../../render/src/samples.ts";
 import { LIMITS, wordsOf } from "../../render/src/story-spec.ts";
 import { lengthOf, type Options } from "../options.ts";
-import { ask, persist } from "./ask.ts";
+import { ask, persist, type Account } from "./ask.ts";
 import { factsIn, ideaIn, range, rejectedIn, type Brief, type Fact } from "./brief.ts";
 import { TONE_BRIEFS } from "./tones.ts";
 
@@ -144,10 +144,10 @@ export const fitted = ({ source, title, lines }: Draft): Script => {
   return { source, title, leftOut: kept.length < all, lines: kept.map(({ text, picture }) => ({ text, picture })) };
 };
 
-export const draftScript = (brief: Brief, facts: readonly Fact[], angle: string | undefined, rejected: string | undefined, apiKey: string): Promise<Script> => {
+export const draftScript = (brief: Brief, facts: readonly Fact[], angle: string | undefined, rejected: string | undefined, account: Account): Promise<Script> => {
   const request = ideaIn(brief) + factsIn(facts) + (angle ? `\n\nThe angle:\n${angle}` : rejectedIn(rejected));
   return persist({
-    askWith: (correction) => ask(apiKey, { effort: "medium", system: draftBrief(brief), content: request + correction, answer: draftSchema }),
+    askWith: (correction) => ask(account, { system: draftBrief(brief), content: request + correction, answer: draftSchema }),
     finish: fitted,
     problemsIn: (draft) => scriptProblems(draft, brief.idea),
   });
@@ -161,11 +161,11 @@ export const settled = (line: Script["lines"][number], { verdict, text, picture 
 };
 
 /** A fresh pair of eyes: it sees the script and what was asked for, but not the reasoning behind it. */
-export const readAloud = (brief: Brief, facts: readonly Fact[], script: Script, apiKey: string): Promise<Script> => {
+export const readAloud = (brief: Brief, facts: readonly Fact[], script: Script, account: Account): Promise<Script> => {
   const request = `${ideaIn(brief)}${factsIn(facts)}\n\nThe script "${script.title}":\n${script.lines.map(({ text, picture }, i) => `${i + 1}. ${text}\n   Picture: ${picture}`).join("\n")}`;
   const everyLineRead = tableReadSchema.extend({ verdicts: tableReadSchema.shape.verdicts.length(script.lines.length) });
   return persist({
-    askWith: (correction) => ask(apiKey, { effort: "high", system: tableReadBrief(brief), content: request + correction, answer: everyLineRead }),
+    askWith: (correction) => ask(account, { system: tableReadBrief(brief), content: request + correction, answer: everyLineRead }),
     finish: ({ title, verdicts }): Script => ({ ...script, title, lines: script.lines.flatMap((line, i) => settled(line, verdicts[i]!)) }),
     problemsIn: (read) => scriptProblems(read, brief.idea),
   });

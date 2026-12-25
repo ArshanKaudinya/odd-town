@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ask } from "./ask.ts";
+import { ask, type Account } from "./ask.ts";
 import { ideaIn, type Brief, type Fact } from "./brief.ts";
 import { pagesAbout } from "./encyclopedia.ts";
 
@@ -19,11 +19,11 @@ Return 5 to ${FACTS_AT_MOST} facts a comedy writer could build on:
 - Only what has to do with what the visitor gave you. Pages that turn out to be about something else are to be ignored.
 - Leave out anything cruel, medical advice, and private people.`;
 
-export const lookUp = async (brief: Brief, apiKey: string): Promise<Fact[]> => {
-  const { searches } = await ask(apiKey, { effort: "low", system: SEARCH_BRIEF, content: ideaIn(brief), answer: searchesSchema });
+export const lookUp = async (brief: Brief, account: Account): Promise<Fact[]> => {
+  const { searches } = await ask(account, { system: SEARCH_BRIEF, content: ideaIn(brief), answer: searchesSchema });
   const pages = await pagesAbout(searches);
-  const { facts } = await ask(apiKey, {
-    effort: "low", system: RESEARCH_BRIEF, answer: findingsSchema,
+  const { facts } = await ask(account, {
+    system: RESEARCH_BRIEF, answer: findingsSchema,
     content: `${ideaIn(brief)}\n\n${pages.map(({ title, text }, i) => `Page ${i + 1}, "${title}":\n${text}`).join("\n\n")}`,
   });
   return facts.flatMap(({ text, page }) => { const source = pages[page - 1]; return source ? [{ text, url: source.url }] : []; }).slice(0, FACTS_AT_MOST);

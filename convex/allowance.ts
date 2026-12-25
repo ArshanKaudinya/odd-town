@@ -1,5 +1,5 @@
 /** The one place that decides how much one person may make. */
-import { calculateRateLimit, DAY, HOUR, RateLimiter, type RateLimitConfig } from "@convex-dev/rate-limiter";
+import { calculateRateLimit, DAY, RateLimiter, type RateLimitConfig } from "@convex-dev/rate-limiter";
 import { ConvexError, v } from "convex/values";
 import { components } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
@@ -9,13 +9,13 @@ import { accountOwner, isBrowser } from "./owners";
 import { refuseIfTheLineIsLong } from "./pacing";
 
 /**
- * What the models behind the scripts answer in a day, all four together. The free Gemini key gives each of them 20.
- * Every limit on writing is a share of this number, so raising it is all a bigger plan needs.
+ * How many questions about scripts the money for one day pays for (`spending.ts`), at a little over a cent each.
+ * Every limit on writing is a share of this number.
  */
-const MODEL_REQUESTS_A_DAY = 80;
+const MODEL_REQUESTS_A_DAY = 120;
 const shareOf = (share: number) => Math.floor(MODEL_REQUESTS_A_DAY * share);
-/** Google starts a new day at midnight in California, which is this hour in UTC for most of the year. */
-const MODELS_START_THEIR_DAY = 8 * HOUR;
+/** The same moment as in `spending.ts`: midnight, UTC. */
+const MODELS_START_THEIR_DAY = 0;
 
 const aDay = (rate: number, atOnce = rate): RateLimitConfig => ({ kind: "token bucket", rate, period: DAY, capacity: atOnce });
 const everyDay = (rate: number, start?: number): RateLimitConfig => ({ kind: "fixed window", rate, period: DAY, start });

@@ -2,13 +2,14 @@ import { NonRetryableError, vOnCompleteValidator } from "@convex-dev/workpool";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
-import { env, internalAction, internalMutation, type MutationCtx } from "./_generated/server";
+import { internalAction, internalMutation, type MutationCtx } from "./_generated/server";
 import { madeGood } from "./allowance";
 import { idleUntil, WRITING_STEP_MS } from "./due";
 import { discardWork, WITHOUT_WORK } from "./kept";
 import { USUAL_OPTIONS, type Options, type WritingStep } from "./options";
 import { untilNextModelRequest } from "./pacing";
 import { writers } from "./pools";
+import { accountFor } from "./spending";
 import { isAt, nextRun, reelAt, tryFields, type Try } from "./tries";
 import { notesValidator, storyValidator, writingStepValidator } from "./validators";
 import { planFor, stepAfter, takeStep } from "./writer";
@@ -67,7 +68,7 @@ export const writeStep = internalAction({
     if (!isAt(reel, { run }, "writing") || reel.writing?.step !== step) return;
     const { idea, style, options = USUAL_OPTIONS } = reel;
     try {
-      const { story, ...next } = await takeStep(step, { idea, style, options }, notes, env.GEMINI_API_KEY);
+      const { story, ...next } = await takeStep(step, { idea, style, options }, notes, accountFor(ctx, "reels"));
       await ctx.runMutation(internal.writing.stepWritten, { reelId, run, step, notes: next, story });
     } catch (error) {
       if (error instanceof UsedUpError) {

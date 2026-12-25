@@ -7,7 +7,9 @@ import { eventsFrom } from "../town/src/stored.ts";
 import { everybodyIn, openTown, runTown } from "../town/src/town.ts";
 import { api, internal } from "./_generated/api";
 import schema from "./schema";
+import { accountFor } from "./spending";
 import type { Making } from "./town/shapes";
+import { modelSaid } from "./writer/model.fixture";
 
 const [ada, bo] = ["11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"];
 const NOON = 14 * 3600;
@@ -18,7 +20,7 @@ const setUp = () => {
 };
 const PIP: Making = { name: "Pip", species: "frog", skin: "green", top: "red", legs: "navy", hair: "none", hairColor: "black", hat: "crown", face: "none", outfit: "plain", accent: "yellow", height: 9, job: "beekeeper", want: "a rival", voice: "optimist", rhythm: "ordinary", wall: "yellow", roof: "brown", sign: "BEES" };
 
-beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(realTime(NOON)); vi.stubEnv("GEMINI_API_KEY", "none"); vi.stubGlobal("fetch", () => Promise.reject(new Error("no network"))); });
+beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(realTime(NOON)); vi.stubEnv("AWS_BEARER_TOKEN_BEDROCK", "none"); vi.stubGlobal("fetch", () => Promise.reject(new Error("no network"))); });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 const later = (seconds: number) => vi.setSystemTime(Date.now() + seconds * 1000);
 
@@ -86,9 +88,9 @@ test("an idea on a street with one person on it is played by them", async () => 
 
 /** Stands in for the model: first it writes, then it judges. */
 const modelAnswers = (scene: object, fine: boolean) => {
-  const answers: object[] = [{ draft: JSON.stringify(scene) }, { fine }];
+  const answers: object[] = [scene, { reason: "because", fine }];
   const asked: string[] = [];
-  vi.stubGlobal("fetch", async (_: unknown, { body }: { body: string }) => { asked.push(body); return Response.json({ candidates: [{ content: { role: "model", parts: [{ text: JSON.stringify(answers.shift()) }] }, finishReason: "STOP" }], usageMetadata: { promptTokenCount: 1, candidatesTokenCount: 1, totalTokenCount: 2 } }); });
+  vi.stubGlobal("fetch", async (_: unknown, { body }: { body: string }) => { asked.push(body); return modelSaid(answers.shift()); });
   return asked;
 };
 const SCENE = { title: "Soup day", told: "a cloud of soup came by", whispers: ["it was only stew"], cast: ["gus", "nell"], newcomers: [{ id: "the-chef", species: "bear" }], things: [], steps: [{ kind: "arrive", who: "the-chef" }, { kind: "say", who: "gus", text: "That is a lot of soup.", mood: "shocked" }] };
@@ -179,4 +181,22 @@ test("minutes count only while somebody is there", async () => {
   expect(await site.query(api.town.viewers.pulse, {})).toMatchObject({ watching: 1 });
   const [visit] = await site.query(internal.town.viewers.visitsOn, { day: 0 });
   expect(visit!.seconds).toBeCloseTo(120);
+});
+
+test("once the town's money for the day is spent, ideas are read without a model, and tomorrow they are written again", async () => {
+  const site = setUp();
+  const asked = modelAnswers(SCENE, true);
+  await site.run((ctx) => accountFor(ctx, "town").pay(1));
+  expect((await sendAndSettle(site)).wish).toMatchObject({ stage: "ready", plain: true });
+  expect(asked).toHaveLength(0);
+  later(24 * 3600);
+  expect((await sendAndSettle(site)).wish).toMatchObject({ stage: "ready", plain: false });
+});
+
+test("a scene in which nothing happens is written again by the next model", async () => {
+  const site = setUp();
+  const answers = [{ title: "Nothing", steps: [] }, SCENE, { reason: "because", fine: true }];
+  vi.stubGlobal("fetch", async () => modelSaid(answers.shift()));
+  expect((await sendAndSettle(site)).wish).toMatchObject({ stage: "ready", plain: false });
+  expect(answers).toHaveLength(0);
 });

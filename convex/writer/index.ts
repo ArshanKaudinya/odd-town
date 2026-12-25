@@ -2,6 +2,7 @@
 import type { Story } from "../../render/src/story-spec.ts";
 import { stepsOf, type Options, type WritingStep } from "../options.ts";
 import { findAngle } from "./angles.ts";
+import type { Account } from "./ask.ts";
 import type { Brief, Fact } from "./brief.ts";
 import { lookUp } from "./research.ts";
 import { draftScript, readAloud, type Script } from "./script.ts";
@@ -25,11 +26,11 @@ const scriptIn = ({ script }: Notes) => {
   if (!script) throw new Error("there is no script to work from");
   return script;
 };
-const WORK: Record<WritingStep, (brief: Brief, notes: Notes, apiKey: string) => Promise<Notes>> = {
-  research: async (brief, _, apiKey) => ({ facts: await lookUp(brief, apiKey) }),
-  angles: async (brief, { facts = [], rejected }, apiKey) => ({ angle: await findAngle(brief, facts, rejected, apiKey) }),
-  draft: async (brief, { facts = [], angle, rejected }, apiKey) => ({ script: await draftScript(brief, facts, angle, rejected, apiKey) }),
-  tableRead: async (brief, notes, apiKey) => ({ script: await readAloud(brief, notes.facts ?? [], scriptIn(notes), apiKey) }),
-  staging: async ({ style, options }, notes, apiKey) => ({ story: await stage(scriptIn(notes), style, options, apiKey) }),
+const WORK: Record<WritingStep, (brief: Brief, notes: Notes, account: Account) => Promise<Notes>> = {
+  research: async (brief, _, account) => ({ facts: await lookUp(brief, account) }),
+  angles: async (brief, { facts = [], rejected }, account) => ({ angle: await findAngle(brief, facts, rejected, account) }),
+  draft: async (brief, { facts = [], angle, rejected }, account) => ({ script: await draftScript(brief, facts, angle, rejected, account) }),
+  tableRead: async (brief, notes, account) => ({ script: await readAloud(brief, notes.facts ?? [], scriptIn(notes), account) }),
+  staging: async ({ style, options }, notes, account) => ({ story: await stage(scriptIn(notes), style, options, account) }),
 };
-export const takeStep = async (step: WritingStep, brief: Brief, notes: Notes, apiKey: string): Promise<Notes> => ({ ...notes, ...(await WORK[step](brief, notes, apiKey)) });
+export const takeStep = async (step: WritingStep, brief: Brief, notes: Notes, account: Account): Promise<Notes> => ({ ...notes, ...(await WORK[step](brief, notes, account)) });

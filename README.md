@@ -21,7 +21,7 @@ There are six art styles, and all of them draw the same story format. A frame de
 | Database, functions, queues, live progress | Convex |
 | Render machines | Daytona |
 | Voices | Deepgram and AssemblyAI |
-| Scripts, shot plans, shot reviews | Gemini |
+| Scripts, shot plans, shot reviews | Kimi K2.5 and Mistral Large 3, on Amazon Bedrock |
 | Finished videos | Cloudflare R2 |
 | Sign-in | WorkOS AuthKit |
 
@@ -44,7 +44,7 @@ The reel is `render/out/cats-and-tables/blocky-toon.mp4`. The other samples are 
 
 ## Run the whole app
 
-You need accounts with Convex, Gemini, Deepgram, AssemblyAI, Daytona and Cloudflare R2. Convex sets up WorkOS for development.
+You need accounts with Convex, Amazon Bedrock, Deepgram, AssemblyAI, Daytona and Cloudflare R2. Convex sets up WorkOS for development.
 
 1. Copy `.env.example` to `.env.keys` and fill it in.
 2. Connect a Convex deployment, then give it the keys:

@@ -7,7 +7,9 @@ replays, sound, the owner's design in three dimensions (`town/world`), all its p
 only ideas are typed. Without a model, an idea is read with words the town knows. Copies are saved every 30
 minutes and just before a release, so new stories never change the past. The page works the town out and draws it itself (`town/live/engine.ts`).
 
-**Waiting on the owner:** a paid model key with a daily cap, the word to release.
+**Models:** Amazon Bedrock, at most $1 a day for the town and $1.50 for reels (`convex/spending.ts`). `npx convex run --prod spending:leftToday` shows what is left.
+
+**Waiting on the owner:** the word to release, and `AWS_BEARER_TOKEN_BEDROCK` on the production backend, without which the release is refused.
 
 **Release:** the branch sits on top of `main`, so `git push origin oddtown-live:main` releases it. Do it while no reel is being made.
 Rehearsed on 2026-12-25 from a clean copy: installs, tests, backend types and the site's build, all but the deploy itself.
@@ -18,5 +20,5 @@ To take something down: `npx convex run --prod town/copies:takeDown '{"eventId":
 **Next:** a real phone; three days running untouched on the real server; first real viewers and the honest
 score (`town/viewers:visitsOn`); blind comparison; the public stream.
 
-**Known limits:** a free model key writes about 12 ideas a day. `RULES` in `town/src/scenes/index.ts` must be
+**Known limits:** about 300 ideas a day are written by a model, the rest are read with words the town knows. `RULES` in `town/src/scenes/index.ts` must be
 raised by hand when the way the town runs changes.

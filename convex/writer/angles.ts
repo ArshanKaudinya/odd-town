@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ask } from "./ask.ts";
+import { ask, type Account } from "./ask.ts";
 import { factsIn, ideaIn, rejectedIn, type Brief, type Fact } from "./brief.ts";
 import { TONE_BRIEFS } from "./tones.ts";
 
@@ -43,8 +43,8 @@ The tone: ${TONE_BRIEFS[options.tone].script}
 Keep it fine for children. Name no brands or characters the visitor did not mention.`;
 
 /** The angle worth writing, or nothing when the visitor pasted a finished script. */
-export const findAngle = async (brief: Brief, facts: readonly Fact[], rejected: string | undefined, apiKey: string): Promise<string | undefined> => {
-  const { source, angles, best } = await ask(apiKey, { effort: "high", system: briefFor(brief), content: ideaIn(brief) + factsIn(facts) + rejectedIn(rejected), answer: anglesSchema });
+export const findAngle = async (brief: Brief, facts: readonly Fact[], rejected: string | undefined, account: Account): Promise<string | undefined> => {
+  const { source, angles, best } = await ask(account, { system: briefFor(brief), content: ideaIn(brief) + factsIn(facts) + rejectedIn(rejected), answer: anglesSchema });
   const angle = source === "idea" ? (angles[best] ?? angles[0]) : undefined;
   return angle && `In one sentence: ${angle.retold}\n${angle.situation}\nOpens: ${angle.opening}\nGets worse: ${angle.getsWorse}\nEnds: ${angle.ending}\nWatch out: ${angle.weakness}`;
 };

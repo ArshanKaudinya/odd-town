@@ -14,7 +14,7 @@ const picturesIn = (site: FullSite) => site.run(async (ctx) => (await ctx.db.sys
 let failsAt = Infinity;
 beforeEach(() => {
   failsAt = Infinity;
-  for (const name of ["DAYTONA_API_KEY", "RENDER_IMAGE", "GEMINI_API_KEY"]) vi.stubEnv(name, "test");
+  for (const name of ["DAYTONA_API_KEY", "RENDER_IMAGE", "AWS_BEARER_TOKEN_BEDROCK"]) vi.stubEnv(name, "test");
   vi.mocked(reviewShots).mockReset().mockResolvedValue({ story, changes: ["The mug is closer."] });
   let fetched = 0;
   daytona.create.mockReset().mockImplementation(async () => ({

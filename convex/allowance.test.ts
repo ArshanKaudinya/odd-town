@@ -26,7 +26,7 @@ test("one network cannot take every visitor's scripts by changing its token, and
   vi.setSystemTime(Date.UTC(2026, 0, 5, 9));
   const { site, ada } = await setUp();
   const { made, refusal } = await until(() => writeAs(from(site, "203.0.113.7")));
-  expect(made).toBeLessThan(6);
+  expect(made).toBeLessThan(9);
   expect(refusal).toContain("from one place");
   await writeAs(from(site, "203.0.113.8"));
   await from(ada as unknown as FullSite, "203.0.113.7").mutation(api.reels.create, { visitor: ADA, idea: "Something odd", style: "blocky-toon" });
@@ -37,7 +37,7 @@ test("visitors together leave some of the day's scripts to people with an accoun
   const { site, ada } = await setUp();
   let host = 0;
   const { made, refusal } = await until(() => writeAs(from(site, `203.0.113.${host++}`)));
-  expect(made).toBeLessThan(16);
+  expect(made).toBeLessThan(24);
   expect(refusal).toContain("Sign in to write one");
   await writeAs(ada as unknown as FullSite);
   vi.setSystemTime(Date.now() + DAY);
@@ -52,9 +52,9 @@ test("new scripts are turned away while the line for the writers is long, and wo
     for (let i = 0; i < requests; i++) wait = await untilNextModelRequest(ctx);
     return wait / MINUTE;
   });
-  expect(await waitFor(35)).toBeGreaterThan(10);
+  expect(await waitFor(230)).toBeGreaterThan(10);
   await expect(writeAs(site)).rejects.toThrow("long line for the writers");
-  expect(await waitFor(60)).toBe(20);
+  expect(await waitFor(400)).toBe(20);
   await site.mutation(internal.writing.stepWritten, { reelId, run: 1, step: "angles", notes: {} });
   expect(await readReel(site, reelId)).toMatchObject({ stage: "writing", writing: { step: "draft" } });
 });
@@ -82,7 +82,7 @@ test("a try that is owed covers one like it, and a bigger one costs the differen
     await failWriting(site, reelId);
     await visiting.mutation(api.reels.rewrite, { visitor, reelId, options: big });
   });
-  expect(made).toBe(3);
+  expect(made).toBe(4);
   await from(site, "203.0.113.8").mutation(api.reels.create, { visitor: crypto.randomUUID(), idea: "Something odd", style: "blocky-toon", options: big });
 });
 

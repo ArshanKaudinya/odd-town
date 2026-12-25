@@ -6,11 +6,6 @@ import type { MutationCtx } from "../_generated/server";
 import { networkName } from "../addresses";
 import { isBrowser } from "../owners";
 
-/**
- * How many ideas a model writes in a day. Each takes two questions, one to write it and one to judge it, out of the few that the free key answers and that reels need too.
- * After that, ideas are read without a model. A paid key only needs a higher number here.
- */
-export const WRITTEN_A_DAY = 12;
 const each = (rate: number, period: number, capacity = rate): RateLimitConfig => ({ kind: "token bucket", rate, period, capacity });
 /** Says when to try again, so that a page can count down to it. */
 export type Refusal = { problem: string; waitMs: number };
@@ -32,4 +27,3 @@ export const allow = async (ctx: MutationCtx, owner: string, kind: keyof typeof 
   if (place) await within("network", network, place);
   await within("everyone", everyone);
 };
-export const mayBeWritten = async (ctx: MutationCtx) => (await limiter.limit(ctx, "town-written", { config: { kind: "fixed window", rate: WRITTEN_A_DAY, period: DAY } })).ok;

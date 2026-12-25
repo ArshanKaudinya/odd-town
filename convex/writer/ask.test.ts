@@ -1,35 +1,43 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { z } from "zod";
 import { ask, UsedUpError } from "./ask";
+import { FREE_ACCOUNT, modelSaid } from "./model.fixture";
+import { LINEUPS } from "./models";
 
-const answers = vi.fn<(address: string) => Response>();
-const said = (word: string) => Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify({ word }) }] }, finishReason: "STOP" }] });
-const refused = (status: number, quotaId = "") => Response.json({ error: { code: status, message: "no", status: "NO", details: [{ violations: [{ quotaId }] }] } }, { status });
-const askForAWord = () => ask("key", { system: "Say a word.", content: "Now.", answer: z.object({ word: z.string() }) });
+const answers = vi.fn<(model: string) => Response>();
+const refused = (status: number) => Response.json({ error: { message: "no", type: "no" } }, { status });
+const word = z.object({ word: z.string() });
+const askForAWord = (account = FREE_ACCOUNT) => ask(account, { system: "Say a word.", content: "Now.", answer: word });
 
 beforeEach(() => {
   answers.mockReset();
-  vi.stubGlobal("fetch", async (address: string | URL) => answers(String(address)));
+  vi.stubGlobal("fetch", async (_: unknown, { body }: { body: string }) => answers((JSON.parse(body) as { model: string }).model));
   vi.spyOn(console, "warn").mockImplementation(() => {});
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-test("a model that is busy or used up hands over to the next one", async () => {
-  answers.mockReturnValueOnce(refused(429, "GenerateRequestsPerDay")).mockReturnValueOnce(refused(503)).mockReturnValueOnce(said("cat"));
+test("a model that is busy hands over to the next one", async () => {
+  answers.mockReturnValueOnce(refused(429)).mockReturnValueOnce(modelSaid({ word: "cat" }));
   expect(await askForAWord()).toEqual({ word: "cat" });
-  expect(new Set(answers.mock.calls.map(([address]) => address)).size).toBe(3);
+  expect(answers.mock.calls.flat()).toEqual(LINEUPS.writer.map(({ id }) => id));
 });
 
 test("a model that never answers hands over too", async () => {
-  answers.mockImplementationOnce(() => { throw new DOMException("too slow", "TimeoutError"); }).mockReturnValueOnce(said("cat"));
+  answers.mockImplementationOnce(() => { throw new DOMException("too slow", "TimeoutError"); }).mockReturnValueOnce(modelSaid({ word: "cat" }));
   expect(await askForAWord()).toEqual({ word: "cat" });
 });
 
-test("only when every model is used up for the day is there no point in trying again soon", async () => {
-  answers.mockImplementation(() => refused(429, "GenerateRequestsPerDay"));
-  await expect(askForAWord()).rejects.toBeInstanceOf(UsedUpError);
-  answers.mockImplementationOnce(() => refused(503));
-  await expect(askForAWord()).rejects.not.toBeInstanceOf(UsedUpError);
+test("an answer that makes no sense is paid for, and the next model is asked", async () => {
+  const pay = vi.fn(async () => {});
+  answers.mockReturnValueOnce(modelSaid("not what was asked")).mockReturnValueOnce(modelSaid({ word: "cat" }));
+  expect(await askForAWord({ ...FREE_ACCOUNT, pay })).toEqual({ word: "cat" });
+  const [first, second] = LINEUPS.writer.map(({ price }) => (price.asked + price.answered) / 1000);
+  expect(pay.mock.calls.flat()).toEqual([expect.closeTo(first!), expect.closeTo(second!)]);
+});
+
+test("when the day's money is spent, nobody is asked", async () => {
+  await expect(askForAWord({ ...FREE_ACCOUNT, hasMoneyLeft: async () => false })).rejects.toBeInstanceOf(UsedUpError);
+  expect(answers).not.toHaveBeenCalled();
 });
 
 test("a request that is wrong in itself is not sent to anyone else", async () => {

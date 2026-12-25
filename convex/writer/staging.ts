@@ -3,10 +3,10 @@ import { SAMPLES } from "../../render/src/samples.ts";
 import { COLOR_NAMES } from "../../render/src/colors.ts";
 import { DIRECTING } from "../../render/src/directing.ts";
 import type { Style } from "../../render/src/style-names.ts";
-import { ACTIONS, BACKDROPS, DEEDS, FACE_WEAR, FACINGS, FRAMINGS, GROUNDS, HAIR, HATS, LIMITS, MOODS, MOTIONS, OUTFITS, READY_MADE, ROWS, SHAPES, SKIES, SPECIES, storyProblems, thingNamed, tidied, WALL_THINGS, WHERES, type Line, type Shot, type Story, wordsOf } from "../../render/src/story-spec.ts";
+import { ACTIONS, BACKDROPS, DEEDS, DEEDS_TO_THINGS, FACE_WEAR, FACINGS, FRAMINGS, GROUNDS, HAIR, HATS, LIMITS, MOODS, MOTIONS, OUTFITS, READY_MADE, ROWS, SHAPES, SKIES, SPECIES, storyProblems, thingNamed, tidied, WALL_THINGS, WHERES, type Line, type Shot, type Story, wordsOf } from "../../render/src/story-spec.ts";
 import { FRAGILE } from "../../render/src/design/ready-made.ts";
 import type { Options } from "../options.ts";
-import { ask, persist } from "./ask.ts";
+import { ask, persist, type Account } from "./ask.ts";
 import type { Script } from "./script.ts";
 import { TONE_BRIEFS } from "./tones.ts";
 
@@ -121,6 +121,24 @@ export const withoutUnseen = (story: Story): Story => {
   ]);
   return { ...story, characters, places, things: story.things.filter(({ id }) => seen.has(id)) };
 };
+const mostUsed = <Named extends { readonly id: string }>(all: readonly Named[], uses: readonly (string | undefined)[], most: number): Named[] => {
+  const usesOf = ({ id }: Named) => uses.filter((name) => name === id).length;
+  const kept = new Set([...all].sort((a, b) => usesOf(b) - usesOf(a)).slice(0, most));
+  return all.filter((one) => kept.has(one));
+};
+/** Keeps whoever and whatever is used most when there are too many, and leaves out things that cannot be built. */
+const withinLimits = (story: Story): Story => {
+  const shots = story.lines.flatMap(({ shots }) => shots);
+  const problems = storyProblems(story);
+  const places = mostUsed(story.places, shots.map(({ place }) => place), LIMITS.places).map((place) => ({ ...place, things: place.things.slice(0, LIMITS.placements) }));
+  const characters = mostUsed(story.characters, shots.flatMap(({ cast }) => cast.map(({ who }) => who)), LIMITS.characters);
+  const buildable = story.things.filter(({ id }) => !problems.some((problem) => problem.startsWith(`Thing "${id}"`)));
+  const things = mostUsed(buildable, [
+    ...characters.map(({ madeOf }) => madeOf), ...places.flatMap(({ things, centre, props = [] }) => [centre, ...props, ...things.map(({ thing }) => thing)]),
+    ...shots.flatMap(({ cast, exhibits, acts = [], focus }) => [focus, ...cast.map(({ holds }) => holds), ...exhibits.map(({ thing }) => thing), ...acts.map(({ thing }) => thing)]),
+  ], LIMITS.things);
+  return { ...story, characters, places, things };
+};
 /** Leaves out everybody and everything that was named but never described. A shot that would be empty goes, or shows the lead. */
 export const withoutUnknown = (story: Story): Story => {
   const exists = (name: string) => thingNamed(story, name) !== undefined;
@@ -130,11 +148,16 @@ export const withoutUnknown = (story: Story): Story => {
     const place = story.places.find(({ id }) => id === shot.place);
     return [place?.centre, ...(place?.props ?? []), ...(place?.things ?? []).map(({ thing }) => thing), ...shot.exhibits.map(({ thing }) => thing), ...shot.cast.flatMap(({ who, holds }) => [who, holds])].includes(name) && (exists(name) || characters.some(({ id }) => id === name));
   };
+  /** Scenery stays where it is, so a hand on it is all there can be. */
+  const isLoose = (shot: Shot, name: string) => {
+    const place = story.places.find(({ id }) => id === shot.place);
+    return [place?.centre, ...(place?.props ?? []), ...shot.exhibits.map(({ thing }) => thing), ...shot.cast.flatMap(({ who, holds }) => [who, holds])].includes(name);
+  };
   const settledShot = (shot: Shot): Shot => ({
     ...shot,
     place: story.places.some(({ id }) => id === shot.place) ? shot.place : story.places[0]!.id,
     exhibits: shot.exhibits.filter(({ thing }) => exists(thing)),
-    focus: here(shot, shot.focus ?? "") ? shot.focus : "", acts: shot.acts?.filter(({ thing }) => !thing || here(shot, thing)),
+    focus: here(shot, shot.focus ?? "") ? shot.focus : "", acts: shot.acts?.filter(({ who, thing }) => shot.cast.some((member) => member.who === who) && (!thing || here(shot, thing))).map((act) => (act.thing && DEEDS_TO_THINGS.has(act.does) && !isLoose(shot, act.thing) ? { ...act, does: "touch" as const, to: "" } : act)),
     cast: shot.cast.filter(({ who }) => characters.some(({ id }) => id === who)).map((member) => ({
       ...member, holds: exists(member.holds) ? member.holds : "", says: member.says && member.says.length <= LIMITS.says ? member.says : "",
       ...(member.effect === "pile" && !exists(member.pileOf) && { effect: "none" as const, pileOf: "", level: 0, levelAfter: 0 }),
@@ -151,12 +174,14 @@ export const withoutUnknown = (story: Story): Story => {
     }),
   });
 };
-export const stage = ({ title, lines }: Script, style: Style, options: Options, apiKey: string): Promise<Story> => {
+/** Makes something that can be filmed out of a draft that keeps breaking the rules. */
+export const salvaged = (story: Story): Story => withoutUnknown(withinLimits(story));
+export const stage = ({ title, lines }: Script, style: Style, options: Options, account: Account): Promise<Story> => {
   const request = `${lookOf(style, options)}\n\nScript "${title}":\n${lines.map(({ text, picture }) => `${numbered(text)}\n  Picture: ${picture}`).join("\n")}`;
   return persist({
-    askWith: (correction) => ask(apiKey, { effort: "low", system: STAGING_BRIEF, content: request + correction, answer: stagingSchema }),
+    askWith: (correction) => ask(account, { system: STAGING_BRIEF, content: request + correction, answer: stagingSchema }),
     finish: (staging) => withoutUnseen(tidied({ ...staging, title, lines: staging.lines.slice(0, lines.length).map((line, i) => ({ ...filmable(line), text: lines[i]!.text })) })),
     problemsIn: (story) => [...(story.lines.length < lines.length ? [`The script has ${lines.length} lines, but only ${story.lines.length} are staged.`] : []), ...storyProblems(story)],
-    lastResort: withoutUnknown,
+    lastResort: salvaged,
   });
 };

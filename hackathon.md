@@ -260,3 +260,10 @@ whoever drags it, and day, dusk and night. The home page now leads to it. Checke
 wide screen and at phone size, not on a real phone. That turned up the last house of every street
 standing on the bend of the road, and people standing inside each other, both now fixed and tested.
 One frame takes about 8 ms on an M2 Max. Not released.
+
+Moved every AI call from Gemini to Amazon Bedrock (`convex/writer/models.ts`, `convex/writer/ask.ts`).
+Ten models wrote the same six ideas for the town, and six of them each wrote two whole reel scripts.
+Kimi K2.5 writes, Mistral Large 3 steps in, and Gemma 4 judges what may be shown. The judge first let a
+kindly shown pop star through; it now gives its reason before it decides, and got all 95 checks right.
+An idea costs about a third of a cent and a script about five cents. Models may cost at most $2.50 a day,
+$1 for the town and $1.50 for reels (`convex/spending.ts`); after that the town makes do without a model.
