@@ -1,5 +1,7 @@
 /** What the page knows about secrets: what there is to do for each, how far somebody has got with it, and which one is nearest. */
+import { chanceFor } from "../town/src/chance.ts";
 import { deedCalled } from "../town/src/deeds.ts";
+import { NEW_LIFE } from "../town/src/lives.ts";
 import { placeCalled } from "../town/src/places.ts";
 import { RESIDENTS, shortName } from "../town/src/residents.ts";
 import { secretFor, SECRETS, type Secret } from "../town/src/secrets.ts";
@@ -22,6 +24,14 @@ export const secretNow = (secret: Secret, seeking: Seeker): SecretNow => {
   return { secret, steps: steps.map((step, i) => ({ step, label: labelsOf(steps)[i]! })), stepsDone: done };
 };
 export const priceOf = ({ steps, stepsDone: done }: SecretNow) => steps.slice(done).reduce((sum, { step }) => sum + (step.kind === "deed" ? (deedCalled(step.deed)!.price ?? 0) : 0), 0);
+/** The coins somebody gets for finding it, or loses if there are fewer than none. Those who only pass by pay nothing. It is the same whoever finds it, so two of the neighbours act it out. */
+export const paidFor = (find: string): number => {
+  const secret = SECRETS.find(({ id }) => id === find);
+  if (!secret) return 0;
+  const [me, them] = [RESIDENTS[0]!, RESIDENTS[1]!];
+  const { leaves = [] } = secret.enact({ me, them, town: { lives: {}, bonds: {}, asked: [], feelings: {} }, chance: chanceFor(find), deed: deedCalled(secret.deeds[0])!, life: NEW_LIFE, before: [] });
+  return leaves.reduce((sum, one) => (one.kind === "coins" && one.who === me.id ? sum + one.by : sum), 0);
+};
 /** The one with the least left to do, or another one of those with every `turn`. */
 export const nearestSecret = (seeking: Seeker, turn = 0): SecretNow | undefined => {
   const all = SECRETS.filter(({ id }) => !seeking.life.done[id]).map((one) => secretNow(one, seeking)).filter((one) => priceOf(one) <= seeking.life.coins);

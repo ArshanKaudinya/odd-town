@@ -1,0 +1,16 @@
+/* a race: what to do next, and how long it has been. It is out of the way of whoever runs */
+.lv-race { position: absolute; z-index: 5; left: 50%; top: 96px; translate: -50% 0; display: flex; align-items: center; gap: 12px; max-width: calc(100% - 32px); padding: 8px 8px 8px 18px; font-size: 17px; line-height: 1.35; animation: lv-drop .18s var(--ease); }
+.lv-race.is-big { min-width: 230px; padding: 6px 8px 6px 20px; } .lv-race.is-big .lv-ico { margin-left: auto; }
+.lv-race strong { min-width: 66px; font: 400 40px/1.1 var(--display); font-variant-numeric: tabular-nums; }
+/* beside whoever has just run, not over them */ .lv-race.is-list { left: auto; right: var(--gap); translate: none; display: grid; width: 330px; padding: 6px 16px 16px; gap: 10px; } .lv-race.is-list .lv-head { padding: 0; }
+.lv-race ol { display: grid; gap: 4px; counter-reset: place; } .lv-race li { counter-increment: place; display: flex; gap: 10px; padding: 7px 12px; border-radius: 10px; background: var(--sheet); } .lv-race li::before { content: counter(place); width: 1.2em; color: var(--ink-soft); } .lv-race li b { margin-left: auto; font-variant-numeric: tabular-nums; } .lv-race li.is-own { background: var(--pop); color: var(--on-pop); } .lv-race li.is-own::before { color: inherit; }
+
+.lv-photo { width: min(430px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); margin: auto; padding: 0; border: 0; background: none; color: var(--ink); overflow: auto; }
+/* fills the window, so that a press beside a button is still inside */ .lv-photo__in { display: grid; gap: 14px; padding: 6px 16px 16px; }
+.lv-photo::backdrop { background: #1d1b18b3; }
+.lv-photo[open] { animation: lv-drop .18s var(--ease); } .lv-photo .lv-head { padding: 0; }
+.lv-photo img { display: block; width: auto; height: auto; max-width: 100%; max-height: calc(100dvh - 210px); margin: 0 auto; border: 2px solid var(--rim); border-radius: 12px; }
+.lv-photo__do { display: flex; flex-wrap: wrap; gap: 8px; } .lv-photo__do .lv-btn { flex: 1; white-space: nowrap; text-decoration: none; }
+
+@container lv (max-width: 760px) { .lv-race { left: 10px; right: 10px; top: 66px; translate: none; max-width: none; } .lv-race .lv-ico { margin-left: auto; } .lv-race.is-list { left: 10px; right: 10px; top: auto; bottom: 10px; width: auto; max-width: none; } }
+@container lv (max-height: 480px) { .lv-race { top: 10px; } .lv-race.is-list { max-height: calc(100% - 20px); overflow: auto; } }

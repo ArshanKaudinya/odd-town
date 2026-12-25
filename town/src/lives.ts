@@ -9,6 +9,8 @@ export interface Habit { /** As it follows their name: "is dancing". */ readonly
 export interface Fact { readonly text: string; readonly at: number; /** What it came from. */ readonly from: string }
 export interface Life {
   readonly holds?: Thing; readonly habit?: Habit; /** Pretend money. */ readonly coins: number; /** What they bought. Lives from before there was a shop do not say. */ readonly owns?: readonly WareId[];
+  /** Their best race along Main Street, when that was, and when they last ran it at all. */ readonly sprint?: { readonly seconds: number; readonly at: number; readonly last: number };
+  /** Which golden socks they found on the last day that they found any. */ readonly socks?: { readonly day: number; readonly found: readonly number[] };
   /** How often they did each deed. */ readonly done: Readonly<Record<string, number>>;
   /** When a deed that only pays now and then last did. */ readonly paid: Readonly<Record<string, number>>;
   /** What everybody knows of them since they came, the latest last. */ readonly facts: readonly Fact[];

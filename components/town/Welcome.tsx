@@ -16,14 +16,14 @@ const EXAMPLES = [
 ] as const;
 const EXAMPLES_LAST = 3500;
 
-export const Welcome = ({ town, unfinished, isSignedIn, livesHere, onMake, onWatch }: { town: LiveTown | null; /** The character of this browser, whose account is signed out. */ livesHere?: string; /** The name of a character that was left half made. */ unfinished?: string; isSignedIn: boolean; onMake: () => void; onWatch: () => void }) => {
+export const Welcome = ({ town, friend, unfinished, isSignedIn, livesHere, onMake, onWatch }: { town: LiveTown | null; /** The name of whoever sent them the link. */ friend?: string; /** The character of this browser, whose account is signed out. */ livesHere?: string; /** The name of a character that was left half made. */ unfinished?: string; isSignedIn: boolean; onMake: () => void; onWatch: () => void }) => {
   const [turn, setTurn] = useState(0);
   useEffect(() => { const timer = setInterval(() => setTurn((now) => (now + 1) % EXAMPLES.length), EXAMPLES_LAST); return () => clearInterval(timer); }, []);
   return (
     <section className="lv-card lv-hello" aria-labelledby="lv-hello">
       <div className="lv-nosy" aria-hidden>{NOSY.map((id) => { const look = town?.lookOf(id); return look && <LookPicture key={id} look={look} framing="head" />; })}</div>
-      <h2 id="lv-hello">{livesHere ? `${shortName(livesHere)} is waiting for you.` : "This town never stops. Move in."}</h2>
-      <p>{livesHere ? "Everybody has one character here. Sign in, and you are yours again." : "Make a character and walk about. Whatever you see, press it and see what happens."}</p>
+      <h2 id="lv-hello">{livesHere ? `${shortName(livesHere)} is waiting for you.` : friend ? `${shortName(friend)} lives here. Move in.` : "This town never stops. Move in."}</h2>
+      <p>{livesHere ? "Everybody has one character here. Sign in, and you are yours again." : friend ? `Make a character, and you start right beside ${shortName(friend)}. Whatever you see, press it and see what happens.` : "Make a character and walk about. Whatever you see, press it and see what happens."}</p>
       <ul key={turn} className="lv-examples">{EXAMPLES[turn]!.map(([id, group, label]) => <li key={id}><DeedPicture deed={{ id, group }} /><span>{label}</span></li>)}</ul>
       {livesHere ? <a className="lv-btn is-pop is-wide is-huge" href={signInLink("/")}>Sign in as {shortName(livesHere)}</a> : <button type="button" className="lv-btn is-pop is-wide is-huge" onClick={onMake}>{unfinished ? `Carry on with ${shortName(unfinished)}` : "Make your character"}</button>}
       <div className="lv-row is-centred"><button type="button" className="lv-link" onClick={onWatch}>Just watch</button>{!isSignedIn && !livesHere && <a className="lv-link" href={signInLink("/")}>I live here already</a>}<Link className="lv-link" href="/things-to-do">Things to do</Link></div>

@@ -6,13 +6,15 @@ import type { Bond, BondKind, Life, Lives } from "./lives.ts";
 import { bondsOf, lifeOf, MOST_COINS } from "./lives.ts";
 import type { PlaceId } from "./places.ts";
 import { FINDS, foundBy } from "./secrets.ts";
+import { SOCK } from "./socks.ts";
+import { SPRINT } from "./sprint.ts";
 
 export interface Lived { readonly life: Life; readonly bonds: readonly Bond[] }
 type Count = (lived: Lived) => number;
 export interface Errand {
   readonly id: string; /** What to do, as a short order. */ readonly label: string; /** Where or how, for whoever does not know. */ readonly how: string;
   readonly goal: number; readonly count: Count; /** Pretend coins. */ readonly pays: number;
-  /** Does it, or helps along, with one press. */ readonly deed?: string; readonly place?: PlaceId;
+  /** Does it, or helps along, with one press. */ readonly deed?: string; readonly place?: PlaceId; /** Something that is no deed, but has a card of its own. */ readonly opens?: "race";
 }
 /** How often they did any of these. */
 const times = (...deeds: readonly string[]): Count => ({ life: { done } }) => deeds.reduce((sum, deed) => sum + (done[deed] ?? 0), 0);
@@ -42,11 +44,13 @@ export const ERRANDS: readonly Errand[] = [
   { id: "up-high", label: "Bounce on the trampoline", how: "It stands on the lawn across the road from the town hall.", goal: 1, count: times("bounce", "trampoline-flop"), pays: 5, deed: "bounce", place: "trampoline" },
   { id: "meet-one", label: "Meet somebody passing by", how: "Press whoever creeps, rolls or floats past. The snail outside the post office is easy to catch.", goal: 1, count: met, pays: 10, place: "letter-box" },
   { id: "a-present", label: "Give somebody a present", how: "They get what is in your hand. If there is nothing in it, they get flowers.", goal: 1, count: times("give"), pays: 6, deed: "give" },
+  { id: "a-sprint", label: "Run the race on Main Street", how: "The gate at the start of the street is where it begins. It is to the flag and back, and the clock is honest.", goal: 1, count: times(SPRINT), pays: 5, opens: "race" },
   { id: "three-finds", label: "Get 3 finds into the book", how: "Secrets count, and so does everybody who only passes by.", goal: 3, count: finds, pays: 12 },
   { id: "a-picture", label: "Have your picture taken", how: "Put your head through the photo board. It improves most people.", goal: 1, count: times("photo", "funny-face"), pays: 4, deed: "photo", place: "photo-board" },
   { id: "three-dances", label: "Do three different dances", how: "They are all under “On your own”. The chicken one counts.", goal: 3, count: kinds(DANCES), pays: 8 },
   { id: "some-post", label: "See if there is any post", how: "The letter box is next to the post office. There is always something, if not for you.", goal: 1, count: times("post"), pays: 4, deed: "post", place: "letter-box" },
   { id: "helping-out", label: "Help the town’s story along", how: "There is something everybody can do for it, in the box with the story. It takes a few of you.", goal: 1, count: times("story"), pays: 8 },
+  { id: "a-golden-sock", label: "Find a golden sock", how: "Five are hidden around town, somewhere else every day. They glitter.", goal: 1, count: times(SOCK), pays: 6 },
   { id: "a-friend", label: "Become friends with somebody", how: "Be kind to them first, and then ask. It has to be said out loud.", goal: 1, count: friends, pays: 12, deed: "befriend" },
   { id: "in-hand", label: "Hold two different things", how: "Look under “In your hands”. Most people begin with the banana.", goal: 2, count: heldThings, pays: 5 },
   { id: "two-fish", label: "Go fishing twice", how: "The duck pond is across the road from the post office. Not everything in it is a fish.", goal: 2, count: times("fish"), pays: 8, deed: "fish", place: "pond" },

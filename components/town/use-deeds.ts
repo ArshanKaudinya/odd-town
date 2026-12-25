@@ -39,7 +39,7 @@ export const useDeeds = ({ town, own, nearest, character, onDone }: Means) => {
   return {
     asked, doDeed,
     answer: async (other: string, yes: boolean) => ask({ do: "answer", other, yes }, yes ? "Say yes" : "Say no", (here) => here.getToSomebody(other)),
-    vote: async (choice: number) => ask({ do: "vote", choice }, "Go and stand at the sign", (here) => here.getToSign(choice)),
+    vote: async (choice: number, label: string) => ask({ do: "vote", choice }, `Go and stand at “${label}”`, (here) => here.getToSign(choice)),
     say: async (other: string, chat: string) => ask({ do: "chat", other, chat }, chatCalled(chat)?.label ?? "Talk", (here) => here.getToSomebody(other)),
   };
 };

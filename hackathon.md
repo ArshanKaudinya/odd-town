@@ -398,3 +398,20 @@ action also begins where somebody comes to a stop, and no longer half a metre be
 
 A new test turns a character in eight directions and measures how far it goes round (`town/live/setting-off.test.ts`). The 701 page
 and server tests and 198 town tests pass. Seen in recordings of a bow and in the logged directions of hugs in the running town.
+
+The town got five new things to do. There is a real race along Main Street, timed by the runner's own page and checked by the
+town, which keeps everybody's best (`town/src/sprint.ts`, `town/live/engine.ts`). Five golden socks hide somewhere else every day
+(`town/src/socks.ts`). The shop sells a puppy that follows its owner about (`town/world/pets.ts`). A camera button takes a photo of
+one's character to keep or send (`components/town/use-photo.ts`). A link for a friend starts them right beside whoever sent it
+(`components/town/use-invitation.ts`).
+
+Playing it as strangers would turned up eight faults, now fixed. Houses blocked the view of one's own character. The first lesson
+ended before anybody had learnt anything. Quick buttons changed under the finger. On phones, buttons lay over each other and talking
+did not fit a phone on its side. Voting gave no sign that it had worked. The town also read far more of the database than it had to:
+copies of it are now compressed and made every hour, people in the same part of town share one answer, and big groups tell and ask
+once a second (`convex/town/copies.ts`, `convex/town/walkers.ts`).
+
+A second model reviewed the features and found 16 faults, among them a race that started before its runner had reached the line,
+and coins that could be earned by reporting one race after another without running. All 16 are fixed. The 730 page and server tests and 217 town tests
+pass, and a production build held 60 frames a second on an M2 Max with the processor slowed down six times. Played by scripts as
+two people and at phone size, upright and sideways. Not tried on a real phone or in Safari.

@@ -42,9 +42,9 @@ export const DOING: readonly Written[] = [
     asks: ["funny", "something funny", "silly", "make me laugh", "joke", "tell me a joke", "prank", "best thing to do", "weird things", "crazy", "coolest move", "what is the funniest", "surprise me with something", "chaos"],
   },
   {
-    id: "have-a-pet", question: "Can I have a pet?", presses: [read("who-passes-by"), open("finds")],
-    answer: "Not of your own. But a few creatures pass through town at their own times, and you can press them while they are there. The closest anybody has come to a pet is holding a fish from the pond, and the fish had views on it.",
-    asks: ["pets", "get a dog", "get a cat", "buy a pet", "animals", "adopt", "where are the animals", "tame", "have a dog", "horse", "can i keep the duck", "feed the animals", "puppy", "kitten"],
+    id: "have-a-pet", question: "Can I have a pet?", presses: [open("shop"), read("get-money"), read("who-passes-by")],
+    answer: "Yes, there is a puppy in the shop. It follows you wherever you go and sits down when you stop, and everybody in town can see it. When you fly, it comes along under a balloon. Other creatures only pass through, at times of their own.",
+    asks: ["pets", "get a dog", "get a cat", "buy a pet", "animals", "adopt", "where are the animals", "tame", "have a dog", "horse", "can i keep the duck", "feed the animals", "puppy", "kitten", "dog", "buy a dog", "my dog", "where is my puppy", "does my dog follow me", "feed my dog", "name my dog"],
   },
   {
     id: "ride-something", question: "Can I ride or drive something?", presses: [deed("piggyback"), read("the-cannon")],
@@ -57,8 +57,8 @@ export const DOING: readonly Written[] = [
     asks: ["food", "eat", "i am hungry", "hungry", "drink", "thirsty", "where is the food", "restaurant", "cafe", "lunch", "snack", "do i need to eat", "ice cream", "buy food", "cook", "dinner", "will i starve"],
   },
   {
-    id: "take-a-picture", question: "How do I take a picture?", presses: [deed("photo"), read("full-screen")],
-    answer: "Your character can have one taken at the photo board, with their head through the hole. For one you can keep, use the screenshot of your own device, best in full screen. Sending it to people is allowed and encouraged.",
+    id: "take-a-picture", question: "How do I take a picture?", presses: [deed("photo"), read("play-with-a-friend")],
+    answer: "Press the camera beside the picture. Your character turns to you and cheers, and you get a framed photo to save or to send. It is made on your own device and goes nowhere by itself. There is also the photo board, with a hole to put your head through.",
     asks: ["photo", "screenshot", "selfie", "take a photo", "save a picture", "share a picture", "camera to take a picture", "record a video", "post it online", "photograph", "send a picture to my friend", "share this", "make a video of my character"],
   },
   {

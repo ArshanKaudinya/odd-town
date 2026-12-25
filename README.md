@@ -10,11 +10,13 @@ It is live at [oddtown.arshankaudinya.com](https://oddtown.arshankaudinya.com). 
 - Do any of 265 things: throw hands with Kevin, propose to Nell, go fishing, fly out of a cannon.
 - Meet other people. Everybody sees everybody else move as it happens.
 - Vote on what happens next in a story that goes on every hour.
-- Find secrets, run errands, earn coins and spend them on wings or a water pistol.
+- Find secrets, run errands, earn coins and spend them on wings, a water pistol or a puppy.
+- Race to the flag and back against everybody's best time, and look for five golden socks that hide somewhere else every day.
+- Take a photo of your character, or send a friend a link that starts them right beside you.
 
 ## How it works
 
-**The town is worked out, not stored.** What people do is kept as a list of events. From those, every browser and the server work out the same town with the same rules, so nobody has to send it around. A copy of the town is saved every half hour, so a new visitor does not start from the first day (`town/src/town.ts`, `convex/town/copies.ts`).
+**The town is worked out, not stored.** What people do is kept as a list of events. From those, every browser and the server work out the same town with the same rules, so nobody has to send it around. A compressed copy of the town is saved every hour, so a new visitor does not start from the first day (`town/src/town.ts`, `convex/town/copies.ts`).
 
 **Walking is shared live.** A page moves its own character at once and tells Convex where they are going only when others would notice. The other pages fill in the rest (`town/live/walker.ts`, `convex/town/walkers.ts`).
 

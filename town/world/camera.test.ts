@@ -100,6 +100,15 @@ test("straight on stays straight on, and only going round turns the view of whoe
   seen.walk(1, { x: 2, z: -2 }, { curves: 0.7 });
   assert.ok(seen.yaw() < -0.4 && seen.yaw() > -1.2, `${seen.yaw()}`);
 });
+test("in a race the street is seen from the front, however somebody runs and wherever the view was", () => {
+  for (const from of [2.8, -1.4]) {
+    const follower = createFollower();
+    follower.begin(0);
+    let [yaw, x] = [from, 0];
+    for (let i = 0; i < 3 / FRAME; i++) yaw = follower.next({ at: { x: (x += 6 * FRAME), z: 0 }, height: 1.6, isWalking: true, isFlying: false, curves: 0.7, keptAt: 0 }, { frame: { up: 0.3, across: 0.5 }, yaw, seconds: FRAME, still: false, eagerness: 4 }).yaw!;
+    assert.ok(Math.abs(Math.sin(yaw / 2)) < 0.02, `${yaw}`);
+  }
+});
 test("the view does not turn into a house", () => {
   const seen = following();
   let isAtStart = true;

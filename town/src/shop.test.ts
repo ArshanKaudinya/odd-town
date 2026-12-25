@@ -37,8 +37,8 @@ test("somebody can buy something straight away, and everything in the end", () =
 });
 test("everything for sale does something", () => {
   for (const id of WARE_IDS) {
-    const { toy, gives, wears } = wareCalled(id);
-    assert.ok(toy ? gestureWith(id) : gives && wears, id);
+    const { toy, gives, wears, pet } = wareCalled(id);
+    assert.ok(toy ? gestureWith(id) : pet ?? (gives && wears), id);
   }
   assert.equal(FOR_SALE.get("wings"), "wings");
   assert.equal(FASTEST_EVER, FASTEST * FASTEST_OF_ALL);

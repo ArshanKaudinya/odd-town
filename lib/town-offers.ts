@@ -6,7 +6,7 @@ import { placeCalled, type PlaceId } from "../town/src/places.ts";
 import { deedWith, nameWithin, type Neighbour } from "./town-words.ts";
 
 export type Offer = { readonly id: string; readonly label: string } & (
-  | { readonly kind: "deed"; readonly deed: Deed; readonly other?: string }
+  | { readonly kind: "deed"; readonly deed: Deed; readonly other?: string; /** The id of what is in their hand, if that is what they would give. */ readonly gift?: string }
   | { readonly kind: "talk"; readonly other: string }
 );
 export interface Now {
@@ -16,8 +16,6 @@ export interface Now {
   readonly time: number; /** Goes up whenever others are to be shown. */ readonly turn: number;
 }
 
-/** As many as there are number keys within reach. */
-const MOST = 5;
 /** Metres. Somebody this near is somebody one is standing with. */
 const WITH_THEM = 6;
 /** Whoever has less than this cannot buy much. */
@@ -35,7 +33,7 @@ const promised = (bonds: Now["life"]["bonds"]) => bonds.find(({ kind }) => kind 
 const offer = (life: Now["life"], deed: Deed | undefined, other?: Neighbour): Offer[] => {
   if (!deed || (deed.needs === "somebody" && !other)) return [];
   const them = deed.needs === "somebody" ? other : undefined;
-  return [{ kind: "deed", id: them ? `${deed.id}>${them.id}` : deed.id, deed, ...(them && { other: them.id }), label: them ? deedWith(deed, them.name, life.holds) : deed.label }];
+  return [{ kind: "deed", id: them ? `${deed.id}>${them.id}` : deed.id, deed, ...(them && { other: them.id }), ...(deed.id === "give" && life.holds && { gift: life.holds.id }), label: them ? deedWith(deed, them.name, life.holds) : deed.label }];
 };
 /** What two people are to each other decides what comes next between them. */
 const nextBetween = ({ bonds }: Now["life"], them: string) => {
@@ -45,10 +43,11 @@ const nextBetween = ({ bonds }: Now["life"], them: string) => {
   return !bond || bond === "rivals" ? "befriend" : promised(bonds) ? "hug" : "propose";
 };
 const once = (all: readonly Offer[]) => all.filter(({ id }, i) => all.findIndex((one) => one.id === id) === i);
-/** Whatever has not been done yet comes first, and `turn` goes through the rest. */
-const inTurn = (all: readonly Deed[], done: Life["done"], turn: number): readonly Deed[] => { const fresh = all.filter(({ id }) => !done[id]); const from = fresh.length ? fresh : all; return from.map((_, i) => from[(turn * STRIDE + i * STRIDE) % from.length]!); };
+const strewn = <T,>(all: readonly T[], turn: number): readonly T[] => { const stride = all.length % STRIDE ? STRIDE : 1; return all.map((_, i) => all[((turn + i) * stride) % all.length]!); };
+/** Whatever has not been done yet comes first, and `turn` goes through all of it. */
+const inTurn = (all: readonly Deed[], done: Life["done"], turn: number): readonly Deed[] => { const [fresh, known] = [all.filter(({ id }) => !done[id]), all.filter(({ id }) => done[id])]; return [...strewn(fresh, turn), ...strewn(known, turn)]; };
 
-/** What can be done right here, for the bar at the bottom. */
+/** Everything worth doing right here, the best first. */
 export const offersHere = ({ life, around, at, wanted, time, turn }: Now): readonly Offer[] => {
   const near = around.filter(({ away }) => away < WITH_THEM);
   const [one] = near;
@@ -60,8 +59,8 @@ export const offersHere = ({ life, around, at, wanted, time, turn }: Now): reado
     ...here.slice(0, AT_ONE_PLACE), ...(life.habit ? offer(life, deedCalled("stop")) : []), ...(partner?.kind === "engaged" ? offer(life, deedCalled("marry"), partner) : []),
     ...(one ? [{ kind: "talk", id: `talk>${one.id}`, other: one.id, label: `Talk to ${nameWithin(one.name)}` } as const, ...offer(life, inTurn(CASUAL, life.done, turn)[0], one)] : []),
     ...(isPaying(helping) ? offer(life, helping, around[0]) : []), ...(life.coins < BROKE && isPaying(deedCalled("withdraw")) ? offer(life, deedCalled("withdraw")) : []), ...(life.holds && one ? offer(life, deedCalled("give"), one) : []),
-    ...inTurn(ANYWHERE, life.done, turn).slice(0, MOST).flatMap((deed) => offer(life, deed)),
-  ]).slice(0, MOST);
+    ...inTurn(ANYWHERE, life.done, turn).flatMap((deed) => offer(life, deed)),
+  ]);
 };
 /** Where that is. */
 export const hereCalled = ({ at, around }: Pick<Now, "at" | "around">) => (at ? `At ${placeCalled(at)!.name}` : around[0] && around[0].away < WITH_THEM ? `With ${nameWithin(around[0].name)}` : undefined);

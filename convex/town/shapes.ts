@@ -47,6 +47,8 @@ export const orderValidator = v.union(
   v.object({ do: v.literal("wear"), change: lookChangeValidator }),
   v.object({ do: v.literal("build"), change: v.object(houseChangeFields) }),
   v.object({ do: v.literal("buy"), ware: oneOf(WARE_IDS) }),
+  v.object({ do: v.literal("sprint"), seconds: v.number() }),
+  v.object({ do: v.literal("sock"), day: v.number(), nth: v.number() }),
   v.object({ do: v.literal("vote"), choice: v.number() }),
   v.object({ do: v.literal("rest") }),
 );

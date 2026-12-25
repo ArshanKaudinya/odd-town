@@ -153,3 +153,16 @@ test("two people who stand in the same place make room for each other, and then 
   for (let i = 0; i < 60 * 5; i++) { clock += DT; for (const [, one] of pages) one.company.next({ town, time: clock, seconds: DT }); await settle(); }
   assert.ok(Math.abs(between() - now) < 0.1 && ann.said.length - told <= 1);
 });
+
+test("whoever comes by a friend's link starts right beside them, wherever they have walked to", () => {
+  const ben = player("ben");
+  ben.company.next({ town, time: AT_NOON, seconds: DT });
+  const home = ben.company.ownSpot()!;
+  ben.company.learn([row("ann", { at: AT_NOON, footing: { x: home.x + 40, z: home.z, vx: 0, vz: 0, heading: 0, left: AT_NOON } })]);
+  ben.company.next({ town, time: AT_NOON + DT, seconds: DT });
+  const friend = ben.company.spotOf("ann")!;
+  assert.equal(ben.company.appearBeside("nobody", AT_NOON + DT), false);
+  assert.ok(ben.company.appearBeside("ann", AT_NOON + DT));
+  const spot = ben.company.ownSpot()!;
+  assert.ok(Math.hypot(spot.x - friend.x, spot.z - friend.z) < 2 * BESIDE);
+});

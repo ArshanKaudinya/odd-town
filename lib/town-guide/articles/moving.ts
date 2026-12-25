@@ -72,6 +72,11 @@ export const MOVING: readonly Written[] = [
     asks: ["run", "how do i run", "sprint", "go faster", "walk faster", "jump", "how do i jump", "how do i hop", "space bar", "crouch", "my character is too slow", "speed up walking", "hurry"],
   },
   {
+    id: "run-a-race", question: "How does the race work?", presses: [read("run-and-jump"), open("shop"), read("get-money")],
+    answer: "Press the gate that says RACE, in the middle of the main road. Your character walks to the line, and after three, two, one you run: to the flag and back over the line, holding Shift or with the stick pushed all the way. It pays coins, more if you beat your own best and most for the best in town. Skates are allowed, wings are not.",
+    asks: ["race track", "racing", "where is the race", "start the race", "run a race", "how do i race", "best time", "best times", "fastest runner", "record in the race", "race against my friend", "the flag", "what is the gate for", "finish line", "beat the record"],
+  },
+  {
     id: "all-keys", question: "Which keys are there?", presses: [read("how-to-walk"), read("with-a-trackpad")],
     answer: "W, A, S and D or the arrow keys walk, Shift runs and the space bar jumps. H says hello, F says follow me, G dances and L laughs. Q and E turn the camera, plus and minus zoom, and 1 to 5 press what the bar offers. The key / opens this help, and Escape closes whatever is open.",
     asks: ["keyboard shortcuts", "shortcuts", "keys", "hotkeys", "keyboard", "key bindings", "list of keys", "what does the q key do", "controls list", "which buttons on the keyboard", "escape key", "keyboard controls", "cheat sheet"],

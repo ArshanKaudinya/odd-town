@@ -16,7 +16,11 @@ import { faceOf, topOf } from "./acting.ts";
 import type { Steps } from "./carving.ts";
 import { createAmusements } from "./amusements.ts";
 import { hourOf } from "../src/clock.ts";
+import { lifeOf } from "../src/lives.ts";
+import { hasPet } from "../src/shop.ts";
+import type { Sock } from "../src/socks.ts";
 import { createCritters } from "./critters.ts";
+import { createPets } from "./pets.ts";
 import { createPokes, type PokeSound } from "./pokes.ts";
 import { createCamera, type Aim, type Covered, type Watching } from "./camera.ts";
 import { listen, type Held, type Spot } from "./controls.ts";
@@ -40,12 +44,16 @@ import { createStreets } from "./streets.ts";
 import { layOutSwatches } from "./swatches.ts";
 import type { Point, Terrain } from "./terrain.ts";
 import { settle, touchable, touchedBy, type Touchable } from "./touch.ts";
+import { createTrack } from "./track.ts";
+import { createHiddenSocks } from "./hidden-socks.ts";
 import { createWeather } from "./weather.ts";
 
 export type Pressed =
   | { readonly kind: "person" | "plot" | "house" | "critter"; readonly id: string }
   | { readonly kind: "place"; readonly id: PlaceId }
   | { readonly kind: "ground"; /** On the map. */ readonly x: number; readonly z: number }
+  /** At the line or at the flag. */
+  | { readonly kind: "race"; readonly id: string }
   | { readonly kind: "sign"; readonly choice: number };
 /** What is to be seen of the town, with everybody where they are walked. */
 export interface Seen {
@@ -65,7 +73,7 @@ export interface Walked {
   /** A scene has somebody there, and that is where they walk on from. */ readonly carried: (id: string, at: Point, yaw: number) => void;
 }
 /** `focus` is a scene to stay with, whatever else is going on. `own` is the character of whoever watches. */
-export interface Wishes { readonly focus?: string; readonly own?: string; readonly walked?: Walked }
+export interface Wishes { readonly focus?: string; readonly own?: string; readonly walked?: Walked; /** The golden socks they have yet to find. */ readonly socks?: readonly Sock[]; /** They run along the street, which is seen from the front all the while. */ readonly isRacing?: boolean }
 /** Something of the page's that stays at somebody or something in the town, centred there. */
 export interface Ring { readonly element: HTMLElement; readonly around: { readonly kind: Touchable["kind"]; readonly id: string }; /** Pixels to each side. */ readonly half: { readonly across: number; readonly up: number } }
 export interface Listeners {
@@ -73,6 +81,10 @@ export interface Listeners {
   /** Something that was poked made a sound. */ readonly onPoke: (sound: PokeSound) => void;
   readonly onWatching: (watching: Watching) => void; readonly onPartOfDay: (part: PartOfDay) => void;
 }
+/** Where in the picture somebody stands, from 0 to 1 to the right and to the bottom. */
+export interface Portrayed { readonly x: number; readonly head: number; readonly feet: number }
+/** Gets the picture while it is there. */
+export type Take = (picture: HTMLCanvasElement, somebody: Portrayed) => void;
 export interface Drawn { readonly scene?: Scene; readonly caption?: string; /** What can be read in bubbles. */ readonly spoken: readonly { readonly who: string; readonly text: string }[]; /** From 0 in the street to 1 on the map. */ readonly height: number; /** The spot on the road in the middle of the picture. */ readonly x: number; readonly stretch: number }
 
 /** Milliseconds that may be spent on somebody new before a picture. */
@@ -100,6 +112,10 @@ const FORGOTTEN_AFTER = 20;
 /** Seconds and metres of the little hop with which somebody answers a press. */
 const [HOPS_FOR, HOPS] = [0.35, 0.25];
 const PIXELS = [2, 1.5, 1.25, 1, 0.8] as const;
+/** Pixels from top to bottom, and the most from side to side that every device can draw. */
+const [PHOTO_TALL, PHOTO_WIDE] = [1800, 4096];
+/** Metres. */
+const USUAL_HEIGHT = 1.8;
 const SHADOW = { near: 14, far: 78 } as const;
 /** How much of the picture things can hide when they stand in front of the camera. */
 /** Metres from the middle of a creature to its side. */
@@ -181,8 +197,9 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
   let streets = 1;
   const [land, built] = [createLand({ isSmall }), createStreets({ isSmall })];
   const amusements = createAmusements({ isSmall });
-  const [critters, pokes] = [createCritters({ isSmall }), createPokes({ still })];
-  scenery.add(land.root, built.root, amusements.root, critters.root);
+  const [critters, pets, pokes] = [createCritters({ isSmall }), createPets({ isSmall }), createPokes({ still })];
+  const [track, hiddenSocks] = [createTrack(), createHiddenSocks()];
+  scenery.add(land.root, built.root, amusements.root, critters.root, pets.root, track.root, hiddenSocks.root);
   const glide = createGliding();
   const bodies = new Map<string, Body>();
   let making: { readonly key: string; readonly look: Look; readonly steps: Steps<Figure> } | undefined;
@@ -249,6 +266,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
       case "place": return onPress({ kind: "place", id: one.id as PlaceId });
       case "person": return onPress({ kind: "person", id: idOf(one) });
       case "sign": return onPress({ kind: "sign", choice: Number(one.id) });
+      case "race": return onPress({ kind: "race", id: one.id });
       default: return onPress(standingAt(spot));
     }
   };
@@ -264,6 +282,24 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
     setLineScale((0.00052 * 900 * 1.05) / Math.max(420, height));
   };
   const sharpen = (wanted: number) => { if (wanted === sharpness) return; sharpness = wanted; renderer.setPixelRatio(Math.min(PIXELS[wanted]!, devicePixelRatio)); resize(); };
+  let takes: Take | undefined;
+  /** As sharp as a photo should be, and without the marks for whoever plays. */
+  const develop = (take: Take, body: Somebody | undefined) => {
+    const marks = [ownMarker, ownTarget].filter(({ visible }) => visible);
+    for (const mark of marks) mark.visible = false;
+    renderer.setPixelRatio(Math.min(PHOTO_TALL / canvas.clientHeight, PHOTO_WIDE / canvas.clientWidth));
+    try {
+      renderer.render(scenery, camera.lens);
+      const at = body?.pose ?? camera.now();
+      const [head, feet] = (body ? [topOf(body), body.pose.y] : [USUAL_HEIGHT, 0]).map((y) => new THREE.Vector3(at.x, y, at.z).project(camera.lens));
+      take(canvas, { x: (head!.x + 1) / 2, head: (1 - head!.y) / 2, feet: (1 - feet!.y) / 2 });
+    } catch (error) {
+      console.error("the photo did not turn out:", error);
+    } finally {
+      renderer.setPixelRatio(Math.min(PIXELS[sharpness]!, devicePixelRatio));
+      for (const mark of marks) mark.visible = true;
+    }
+  };
   /** A canvas is wiped when its size changes, so that waits for the next picture. */
   let hasNewSize = false;
   const sizes = new ResizeObserver(() => { hasNewSize = true; });
@@ -434,7 +470,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
 
   return {
     canvas,
-    draw: (known: TownState, time: number, { focus, own, walked }: Wishes = {}): Drawn => {
+    draw: (known: TownState, time: number, { focus, own, walked, socks = [], isRacing = false }: Wishes = {}): Drawn => {
       const at = performance.now();
       const seconds = clamp((at - lastFrame) / 1000, 1e-3, 0.1);
       lastFrame = at;
@@ -489,7 +525,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
         /** Somebody who is told to go straight on, to one side or back is seen from where they were. */
         const curves = wish ? -Math.min(0, held.back) * held.across : undefined;
         const beside = middleOfOthers(followed.scene ? castOf(followed.scene) : met && followed.resident.id === own ? [met] : [], followed.resident.id, staging.people);
-        steering.follow({ beside, at: { ...at, y: at.y - under }, height: 1.6 * followed.resident.look.height + under, isWalking: followed.walking !== undefined || (stroller?.speed ?? 0) > 0.5, isFlying, ...(curves !== undefined && { curves }) }, seconds, terrain?.isUnderSky);
+        steering.follow({ beside, at: { ...at, y: at.y - under }, height: 1.6 * followed.resident.look.height + under, isWalking: followed.walking !== undefined || (stroller?.speed ?? 0) > 0.5, isFlying, ...(curves !== undefined && { curves }), ...(isRacing && followed.resident.id === own && { keptAt: 0 }) }, seconds, terrain?.isUnderSky);
       } else steering.glide(seconds);
       lightUp(time, seconds, main);
       const falling = weatherAt(town, time);
@@ -500,6 +536,12 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
       amusements.update(seconds, time, still, inUse, staging.people.map(({ pose }) => pose));
       const poked = pokes.current(performance.now() / 1000);
       critters.update(seconds, time, still, poked.flights);
+      pets.update(seconds, t, still, kind === "map" ? [] : staging.people.flatMap(({ id, key, pose }) => {
+        if (key !== `${id}#0` || !hasPet(lifeOf(town, id).owns)) return [];
+        const ground = terrain?.heightAt(pose) ?? 0;
+        return [{ who: id, x: pose.x, z: pose.z, yaw: pose.yaw, ground, up: Math.max(0, pose.y - ground), away: Math.hypot(pose.x - x, pose.z - z) }];
+      }));
+      hiddenSocks.update(t, still, kind === "map" ? [] : socks, (at) => terrain?.heightAt(at) ?? 0);
       drawPeople(staging.people, t, seconds, given.kind === "person" ? new Set([given.who, ...(met && given.who === own ? [met] : []), ...(main ? castOf(main) : [])]) : kind === "action" && main ? new Set(castOf(main)) : undefined);
       drawThings(staging.things, seconds, main);
       const height = heightOf(camera.now().distance);
@@ -508,17 +550,18 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
       showOwn(ownBody, goal && { ...goal, y: terrain?.heightAt(goal) ?? 0 }, t);
 
       const now = camera.now();
-      touchables = [...built.touchables(), ...square.touchables, ...amusements.touchables, ...critters.touchables(), ...[...bodies.values()].map(({ touch }) => touch)];
+      touchables = [...built.touchables(), ...square.touchables, ...amusements.touchables, ...critters.touchables(), ...track.touchables, ...[...bodies.values()].map(({ touch }) => touch)];
       if (pointedAt && !touchables.includes(pointedAt)) pointedAt = undefined;
       for (const one of touchables) if (one.kind === "critter") {
         /** A whale can fill the whole picture. */
         const room = roomOf(one);
         if (room.radius > FILLS_PICTURE) settle(one, { seconds, time: t, isPointedAt: isPicked(one), isInTheWay: kind !== "map" && camera.isBlockedBy(one.root.position, room), still });
       } else if (one.kind !== "person") {
-        const isInTheWay = kind !== "map" && one.kind !== "plot" && !inUse.has(one.id as PlaceId) && !isChosen(one) && camera.isBlockedBy(one.root.position, one.kind === "place" ? roomOf(one) : HIDES[one.kind]);
+        const isInTheWay = kind !== "map" && one.kind !== "plot" && !inUse.has(one.id as PlaceId) && !isChosen(one) && camera.isBlockedBy(one.root.position, one.kind === "place" || one.kind === "race" ? roomOf(one) : HIDES[one.kind]);
         settle(one, { seconds, time: t, isPointedAt: isPicked(one), isInTheWay, still });
       }
       isPrepared ||= prepare();
+      if (isPrepared && takes) { const take = takes; takes = undefined; develop(take, ownBody); }
       if (isPrepared) { renderer.render(scenery, camera.lens); hasShown(); }
 
       const near = (one: Bubble) => Math.hypot(one.at[0] - now.x, one.at[2] - now.z);
@@ -576,13 +619,19 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
     /** What lies over the picture, and where its cards are. */ cover: (covered: Covered, cards: readonly Box[]) => { camera.cover(covered); labels.keepClearOf(cards); },
     /** Keeps something of the page's around somebody or something. */
     hold: (next: Ring | undefined) => { ring = next; },
+    /** The camera is still going to where it was sent. */
+    isOnTheWay: () => camera.isTravelling(),
+    /** With the next picture. */
+    photograph: (take: Take) => { takes = take; },
+    /** Which way somebody has to look to face the camera. */
+    seenFrom: () => camera.now().yaw,
     /** They have heard what they are to do. */
     hop: (who: string) => hop(bodies.get(`${who}#0`)),
     pick: (next: { readonly kind: "person" | "plot" | "place" | "house"; readonly id: string } | undefined) => {
       picked = next && { kind: next.kind, id: next.kind === "person" ? `${next.id}#0` : next.id };
       for (const one of touchables) if (one.kind !== "place") highlight(one.root, isPicked(one));
     },
-    close: () => { controls.stop(); sizes.disconnect(); labels.remove(); sky.close(); weather.close(); effects.close(); discard(square.root); amusements.close(); critters.close(); land.close(); built.close(); bodies.forEach(({ figure }) => discard(figure.root)); renderer.dispose(); canvas.remove(); },
+    close: () => { controls.stop(); sizes.disconnect(); labels.remove(); sky.close(); weather.close(); effects.close(); discard(square.root); amusements.close(); critters.close(); pets.close(); track.close(); hiddenSocks.close(); land.close(); built.close(); bodies.forEach(({ figure }) => discard(figure.root)); renderer.dispose(); canvas.remove(); },
   };
 };
 export type World = ReturnType<typeof createWorld>;

@@ -32,7 +32,6 @@ interface Props {
 export const GuideSearch = ({ onDeed, onPlace, onOpen, found, people, now }: Props) => {
   const box = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
-  const opener = useRef<HTMLButtonElement>(null);
   const [isOpen, setOpen] = useState(false);
   const [guide, setGuide] = useState<Guide>();
   const [hasFailed, setFailed] = useState(false);
@@ -84,7 +83,8 @@ export const GuideSearch = ({ onDeed, onPlace, onOpen, found, people, now }: Pro
   useEffect(() => {
     const inside = box.current;
     if (!isOpen || !inside) return;
-    const [seen, back] = [visualViewport, opener];
+    const seen = visualViewport;
+    const before = document.activeElement;
     /** The keyboard of a phone covers the lower half of the page without telling it. */
     const fit = () => { if (seen) inside.style.setProperty("--room", `${seen.height}px`); };
     fit();
@@ -100,7 +100,7 @@ export const GuideSearch = ({ onDeed, onPlace, onOpen, found, people, now }: Pro
       inside.removeEventListener("keydown", keys);
       document.removeEventListener("pointerdown", elsewhere, true);
       document.removeEventListener("focusin", elsewhere);
-      if (!document.activeElement || document.activeElement === document.body) back.current?.focus({ preventScroll: true });
+      if (!document.activeElement || document.activeElement === document.body) (before as HTMLElement | null)?.focus({ preventScroll: true });
     };
   }, [isOpen]);
   const pressedAnywhere = useEffectEvent((event: KeyboardEvent) => {
@@ -132,7 +132,7 @@ export const GuideSearch = ({ onDeed, onPlace, onOpen, found, people, now }: Pro
 
   return (
     <div ref={box} className="lv-help">
-      <button ref={opener} type="button" className="lv-help__open" aria-label="Search the help" aria-expanded={isOpen} aria-keyshortcuts="/" title="Search the help" onPointerEnter={fetchGuide} onFocus={fetchGuide} onClick={open}><LensIcon /><span>Search the help</span><kbd>/</kbd></button>
+      <button type="button" className="lv-help__open" aria-label="Search the help" aria-expanded={isOpen} aria-keyshortcuts="/" title="Search the help" onPointerEnter={fetchGuide} onFocus={fetchGuide} onClick={open}><LensIcon /><span>Search the help</span><kbd>/</kbd></button>
       {isOpen && (
         <section className="lv-card lv-help__box" role="search" aria-label="Help">
           <div className="lv-help__field"><LensIcon /><input ref={field} className="lv-in" type="search" enterKeyHint="search" autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="How do I get married?" aria-label="Search the help" aria-controls={list} value={text} onChange={(event) => type(event.target.value)} /><button type="button" className="lv-ico" aria-label="Close the help" onClick={close}><CloseIcon /></button></div>

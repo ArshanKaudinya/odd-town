@@ -1,16 +1,16 @@
 import type { ReactNode } from "react";
 import type { LiveTown, Watching } from "@/town/live/engine";
 import { shortName } from "@/town/src/residents";
-import { ActionIcon, AroundIcon, CloserIcon, FullIcon, FurtherIcon, PersonIcon, SoundIcon } from "./icons";
+import { ActionIcon, AroundIcon, CameraIcon, CloserIcon, FullIcon, FurtherIcon, PersonIcon, SoundIcon } from "./icons";
 import { SOUND_BUTTON, type TownSound } from "./use-sound";
 
 const [CLOSER, FURTHER] = [0.72, 1.38];
 
 interface Props {
   readonly town: LiveTown; readonly watching: Watching; readonly sound: TownSound;
-  /** The visitor's own character. */ readonly own?: string; /** Whom to follow without one. */ readonly somebody: string; readonly onFullScreen: () => void;
+  /** The visitor's own character. */ readonly own?: string; /** Whom to follow without one. */ readonly somebody: string; /** For those with somebody to take a picture of. */ readonly onPhoto?: () => void; readonly isPosing: boolean; readonly onFullScreen: () => void;
 }
-export const CameraRail = ({ town, watching, sound, own, somebody, onFullScreen }: Props) => {
+export const CameraRail = ({ town, watching, sound, own, somebody, onPhoto, isPosing, onFullScreen }: Props) => {
   const person = own ?? somebody;
   const followed = watching.kind === "person" ? watching.who : undefined;
   const name = followed !== undefined && followed !== own ? town.portrait(followed)?.name : undefined;
@@ -24,6 +24,7 @@ export const CameraRail = ({ town, watching, sound, own, somebody, onFullScreen 
       {button("Closer", <CloserIcon />, () => town.zoom(CLOSER), undefined, "is-spare")}
       {button("Further", <FurtherIcon />, () => town.zoom(FURTHER), undefined, "is-spare")}
       <hr />
+      {onPhoto && button("Take a photo", <CameraIcon />, () => { if (!isPosing) onPhoto(); }, isPosing, "is-key")}
       <SoundButton sound={sound} />
       {button("Full screen", <FullIcon />, onFullScreen, undefined, "is-spare")}
     </div>

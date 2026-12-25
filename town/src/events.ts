@@ -24,6 +24,10 @@ export type Order =
   | { readonly do: "wear"; readonly change: LookChange }
   | { readonly do: "build"; readonly change: HouseChange }
   | { readonly do: "buy"; readonly ware: WareId }
+  /** They have run the race along Main Street. */
+  | { readonly do: "sprint"; readonly seconds: number }
+  /** They have picked up one of the golden socks of a day. */
+  | { readonly do: "sock"; readonly day: number; readonly nth: number }
   /** Goes to stand at one of the signs on the square. */
   | { readonly do: "vote"; readonly choice: number }
   | { readonly do: "rest" };

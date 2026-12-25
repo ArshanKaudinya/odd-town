@@ -34,12 +34,14 @@ export const Greetings = memo(function Greetings({ town, owns = [], canFly, isUp
   const button = (id: GestureId, isSpare = false) => { const key = keyFor(id); return <button key={id} type="button" className={`lv-greeting${toyFor(id) ? " is-toy" : isSpare ? " is-spare" : ""}${id === "jump" ? " is-jump" : ""}`} onClick={() => { town.gesture(id); setOpen(false); }}>{GESTURES[id].label}{key && <kbd>{key}</kbd>}</button>; };
   const mine = GESTURE_IDS.filter((id) => toyFor(id) && isTheirs(id));
   const room = ROW - mine.length - Number(canFly) - Number(isUp);
+  /** Jumping has no other button on a phone. */
+  const atHand = AT_HAND.filter((id, i) => i < room || id === "jump");
   return (
     <div className={`lv-greetings${isOpen ? " is-open" : ""}`} role="group" aria-label="Say or do in passing">
       {canFly && <button type="button" className="lv-greeting is-toy" onClick={() => town.rise()}><UpIcon />{isUp ? "Higher" : "Fly"}<kbd>R</kbd></button>}
       {isUp && <button type="button" className="lv-greeting is-toy" onClick={() => town.land()}><DownIcon />Land<kbd>C</kbd></button>}
       {mine.map((id) => button(id))}
-      {isOpen ? GESTURE_IDS.filter((id) => !toyFor(id)).map((id) => button(id)) : AT_HAND.slice(0, Math.max(0, room)).map((id, i) => button(id, i + ROW - room >= NARROW_ROW))}
+      {isOpen ? GESTURE_IDS.filter((id) => !toyFor(id)).map((id) => button(id)) : atHand.map((id, i) => button(id, i + ROW - room >= NARROW_ROW))}
       <button type="button" className="lv-greeting is-more" aria-expanded={isOpen} onClick={() => setOpen(!isOpen)}><TalkIcon />{isOpen ? "Less" : "More"}</button>
     </div>
   );

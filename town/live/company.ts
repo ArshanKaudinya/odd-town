@@ -223,6 +223,11 @@ export const createCompany = ({ page, tell, keep, onLetOff }: Means) => {
     return joined.get(key)!;
   });
 
+  const spotOf = (id: string): Point | undefined => {
+    const one = last?.places.find(({ resident }) => resident.id === id);
+    const stroller = last?.strollers.get(id);
+    return stroller ?? (one && onMap(one.spot.x, one.spot.inside ? -1.4 : one.spot.z));
+  };
   return {
     setOwn: (id: string | undefined) => { if (id === own) return; [own, walker, ownRow, told] = [id, undefined, undefined, undefined]; if (id) others.delete(id); end(false); },
     setWatchers: (count: number) => { watchers = count; },
@@ -328,10 +333,24 @@ export const createCompany = ({ page, tell, keep, onLetOff }: Means) => {
       return new Promise<boolean>((over) => { errand = { ...target, over, lookedAt: -Infinity }; });
     },
     stop: () => { end(false); walker?.halt(); },
+    /** One's own character is simply there, beside somebody. Answers whether that one could be found. */
+    appearBeside: (id: string, time: number): boolean => {
+      const at = spotOf(id);
+      if (!at || !walker || !last) return false;
+      end(false);
+      play(time);
+      left = time;
+      walker.put(groundOf(last.town).settle({ x: at.x + BESIDE, z: at.z }), -Math.PI / 2);
+      met = id;
+      return true;
+    },
+    turnTo: (heading: number) => { if (!walker?.isUnderWay()) walker?.turn(heading); },
     /** With wings they go up a level, and come down again wherever there is ground to stand on. */
     rise: (time: number) => { play(time); isLanding = false; level = higher(level); },
     land: (time: number) => { play(time); isLanding = true; },
     isUp: () => isUp(ownShown.height),
+    /** Metres above the ground. */
+    ownHeight: () => ownShown.height,
     practice: () => practice,
     gesture: (id: string, time: number) => { play(time); if (gestureCalled(id)?.leaps) practice = { ...practice, jumps: practice.jumps + 1 }; gesture = { id, nth: ++nth + Math.floor(time) * 100, at: time }; },
     /** Where one's own character is on the map, whatever they are doing. */
@@ -339,11 +358,7 @@ export const createCompany = ({ page, tell, keep, onLetOff }: Means) => {
     stopsAt: (): Point | undefined => walker?.stopsAt(),
     isBusy: () => isBusy,
     /** Where somebody can be walked to. */
-    spotOf: (id: string): Point | undefined => {
-      const one = last?.places.find(({ resident }) => resident.id === id);
-      const stroller = last?.strollers.get(id);
-      return stroller ?? (one && onMap(one.spot.x, one.spot.inside ? -1.4 : one.spot.z));
-    },
+    spotOf,
     seen: () => last,
     /** Everybody else who is walked about just now. */
     others: (time: number): readonly string[] => [...others.keys()].filter((id) => isOnline(id, time)),

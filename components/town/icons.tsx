@@ -9,6 +9,7 @@ export const AroundIcon = () => <Drawing size={24}><path d="M12 3v18M3 12h18M9.5
 export const CloserIcon = () => <Drawing size={22}><path d="M11 4v14M4 11h14" /></Drawing>;
 export const FurtherIcon = () => <Drawing size={22}><path d="M4 11h14" /></Drawing>;
 export const SoundIcon = ({ isOn }: { isOn: boolean }) => <Drawing size={24}><path d="M4 9.500h3.500L12 5.500v13l-4.500-4H4z" /><path d={isOn ? "M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11" : "m16 9.500 5 5M21 9.500l-5 5"} /></Drawing>;
+export const CameraIcon = () => <Drawing size={24}><path d="M3.500 8h4l1.500-2.500h6L16.500 8h4v11h-17z" /><circle cx="12" cy="13" r="3.200" /></Drawing>;
 export const FullIcon = () => <Drawing size={22}><path d="M3 8V3h5M14 3h5v5M19 14v5h-5M8 19H3v-5" /></Drawing>;
 export const MapIcon = () => <Drawing size={24}><path d="m3 6 6-2.500 6 2.500 6-2.500V18l-6 2.500L9 18l-6 2.500zM9 3.500V18M15 6v14.500" /></Drawing>;
 export const TalkIcon = () => <Drawing size={24}><path d="M3.500 4.500h17v11.500H11L6.500 20v-4h-3z" /></Drawing>;

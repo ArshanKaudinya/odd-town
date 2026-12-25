@@ -61,13 +61,18 @@ export const useLiveTown = (own: string | undefined) => {
   /** How often something had been taken down before the copy that this page opened with. */
   const [takenDown, setTakenDown] = useState<number>();
   const [looks, setLooks] = useState<Snapshot | null>(null);
+  /** It has heard at least once where everybody is who is walked about. */
+  const [knowsWhoIsWhere, setKnowsWhoIsWhere] = useState(false);
   const [failed, setFailed] = useState(false);
   const [stepsDone, setStepsDone] = useState(0);
   const [watching, setWatching] = useState<Watching>(AT_FIRST);
   const [part, setPart] = useState<PartOfDay>("day");
   const caughtUpTo = useRef(0);
   const onPressRef = useRef<OnPress>(() => {});
+  const onSockRef = useRef<(sock: { readonly day: number; readonly nth: number }) => Promise<void>>(async () => {});
   const tell = useMutation(api.town.characters.tell);
+  /** If the town does not hear of it, the sock is there again a moment later. */
+  useEffect(() => { onSockRef.current = async (sock) => { if (visitor) await tell({ visitor, order: { do: "sock", ...sock } }).catch(() => {}); }; }, [visitor, tell]);
   const walk = useMutation(api.town.walkers.walk);
   const leave = useMutation(api.town.walkers.leave);
   const walksRef = useRef<Means>(NOBODYS);
@@ -96,7 +101,7 @@ export const useLiveTown = (own: string | undefined) => {
     const open = async () => {
       const [engine, copy] = await Promise.all([import("@/town/live/engine").then(step), fetch(`/town/copy?${tabStorage.read(TAKEN_DOWN) ?? ""}`).then((answer) => { if (!answer.ok) throw new Error(`no copy of the town: ${answer.status}`); return answer.json() as Promise<{ at: number; state: string; takenDown: number } | null>; }).then(step), document.fonts.load(SIGN_FONT).then(step)]);
       if (left || !stage.current) return;
-      opened = engine.openLive({ host: stage.current, copy: copy?.state, onPress: (pressed) => onPressRef.current(pressed), walks: { page: PAGE, tell: (footing) => walksRef.current.tell(footing), keep: (road) => walksRef.current.keep(road) }, onWatching: setWatching, onPartOfDay: setPart });
+      opened = engine.openLive({ host: stage.current, copy: copy?.state, onPress: (pressed) => onPressRef.current(pressed), walks: { page: PAGE, tell: (footing) => walksRef.current.tell(footing), keep: (road) => walksRef.current.keep(road) }, onWatching: setWatching, onPartOfDay: setPart, onSock: (sock) => onSockRef.current(sock) });
       step(opened);
       caughtUpTo.current = copy?.at ?? 0;
       await Promise.all([catchUp(opened), opened.whenShown]);
@@ -128,7 +133,7 @@ export const useLiveTown = (own: string | undefined) => {
   }, [town, listensTo, isCrowded, convex, hear]);
   useEffect(() => {
     if (!town || isHidden) return;
-    const [known, ask] = [hearsay.current, () => { calls.current++; convex.query(api.town.walkers.all, {}).then((rows) => { known.all(rows); town.meet(known.rows()); }).catch(() => {}); }];
+    const [known, ask] = [hearsay.current, () => { calls.current++; convex.query(api.town.walkers.all, {}).then((rows) => { known.all(rows); town.meet(known.rows()); setKnowsWhoIsWhere(true); }).catch(() => {}); }];
     ask();
     const timer = setInterval(ask, ASK_AFTER_ALL_EVERY);
     return () => { clearInterval(timer); known.lookAway(); };
@@ -178,7 +183,7 @@ export const useLiveTown = (own: string | undefined) => {
     return () => clearTimeout(timer);
   }, [isOld]);
 
-  return { stage, town, looks, failed, progress: stepsDone / STEPS_TO_OPEN, watching, part, viewers, isSparing, isOld, onPressRef };
+  return { stage, town, looks, failed, progress: stepsDone / STEPS_TO_OPEN, watching, part, viewers, isSparing, isOld, knowsWhoIsWhere, onPressRef };
 };
 /** Answers what people press in the picture. Apart from the town itself, because the answer depends on what is going on in it. */
 export const useOnPress = (onPressRef: RefObject<OnPress>, onPress: OnPress) => { useEffect(() => { onPressRef.current = onPress; }, [onPressRef, onPress]); };

@@ -7,8 +7,10 @@ import type { House } from "../src/house.ts";
 import { bondsOf, lifeOf, type BondKind, type Life } from "../src/lives.ts";
 import type { Look } from "../src/look.ts";
 import { housesAt, weatherAt } from "../src/makeovers.ts";
-import { RESIDENTS } from "../src/residents.ts";
+import { RESIDENTS, type Resident } from "../src/residents.ts";
 import type { Weather } from "../src/script.ts";
+import { PICKED_UP_WITHIN, socksLeft, type Sock } from "../src/socks.ts";
+import { ran, recordsIn, TRACK, type Sprint } from "../src/sprint.ts";
 import { RELEASE } from "../src/scenes/index.ts";
 import { eventsFrom, type StoredEvent } from "../src/stored.ts";
 import type { Seeker } from "../src/secrets/needs.ts";
@@ -23,11 +25,13 @@ import type { PartOfDay } from "../world/hours.ts";
 import { onMap, stageFor } from "../world/map.ts";
 import { doing, nameIn, placesIn, type Activity, type Whoabouts } from "../world/staging.ts";
 import type { Point } from "../world/terrain.ts";
-import { createWorld, type Drawn, type Pressed, type Ring } from "../world/world.ts";
+import { createWorld, type Drawn, type Pressed, type Ring, type Take } from "../world/world.ts";
 import { AT, BESIDE, createCompany, type Means, type Practice, type Target } from "./company.ts";
 import { createSound } from "./sound.ts";
 
-export type { Practice };
+export type { Practice, Sprint, Take };
+/** Races are timed by the clock of the page. The town's own jumps a little whenever it is set. */
+const stopwatch = () => performance.now() / 1000;
 export { openFittingRoom, pictureOf, pictureOfHouse, pictureOfThing, type FittingRoom } from "../world/fitting-room.ts";
 export { RELEASE };
 export type { Activity, Covered, PartOfDay, Pressed, Ring, Watching };
@@ -36,7 +40,17 @@ const LEAST_GAP = 9;
 /** Metres: out from the houses in front of a door, before a sign, and off the spot where something is played. */
 const [DOORSTEP, BEFORE_SIGN, ROOM_ENOUGH] = [-1.6, 2.6, 0.6];
 /** As a scene begins, so that nobody turns once more for it. */
-const TO_THE_FRONT = 0;
+const [TO_THE_FRONT, TO_THE_RIGHT] = [0, Math.PI / 2];
+const NO_SOCKS: readonly Sock[] = [];
+/** Metres above the ground up to which somebody can pick something up, and seconds after the answer until a sock that the town knows nothing of lies there again. */
+const [WITHIN_REACH, SEEN_AGAIN_AFTER] = [1.2, 8];
+const RECORDS_SHOWN = 5;
+const RACING: ReadonlySet<Sprint["phase"]> = new Set(["counting", "out", "back"]);
+/** Milliseconds. */
+const [SMILES_AFTER, LOOKS_EVERY] = [750, 100];
+/** So many looks later the picture is taken wherever the camera is. */
+const ARRIVES_WITHIN = 40;
+const rest = (milliseconds: number) => new Promise<void>((over) => { setTimeout(over, milliseconds); });
 const [LISTED, PAIRS, WHISPERS, MOST_EARS] = [6, 5, 4, 3];
 /** Seconds. */
 const [LOOKED_AHEAD, LOOK_AHEAD_EVERY] = [600, 10];
@@ -87,10 +101,12 @@ const momentIn = (town: TownState, { id, title, told, from, until, x, script }: 
 const cardIn = (town: TownState, id: string): Card => ({ id, name: nameIn(town, id) });
 const lifeNow = (town: TownState, id: string): LifeNow => ({ ...lifeOf(town, id), bonds: bondsOf(town, id).map(({ other, kind, since }) => ({ ...cardIn(town, other), kind, since: clockFace(since) })) });
 const NEAREST = 12;
+/** Whoever is walked about by hand is awake, whatever their character usually does at this hour. */
+const isAwake = (resident: Resident, walked: ReadonlySet<string>, time: number) => walked.has(resident.id) || isUp(resident, time);
 const awayFrom = (here: Point, { spot }: Whoabouts) => { const { x, z } = onMap(spot.x, spot.z); return Math.hypot(x - here.x, z - here.z); };
 /** `here` is where that one is to be seen. */
-const aroundOne = (places: readonly Whoabouts[], id: string, here: Point, time: number): Nearby[] =>
-  places.filter(({ resident }) => resident.id !== id && isUp(resident, time)).map((one) => ({ id: one.resident.id, name: one.resident.name, isInside: one.spot.inside, away: awayFrom(here, one) }))
+const aroundOne = (places: readonly Whoabouts[], id: string, here: Point, isAbout: (resident: Resident) => boolean): Nearby[] =>
+  places.filter(({ resident }) => resident.id !== id && isAbout(resident)).map((one) => ({ id: one.resident.id, name: one.resident.name, isInside: one.spot.inside, away: awayFrom(here, one) }))
     .sort((a, b) => Number(a.isInside) - Number(b.isInside) || a.away - b.away).slice(0, NEAREST).map(({ isInside, away, ...card }) => ({ ...card, away: isInside ? Infinity : away }));
 
 const pairsIn = (town: TownState, time: number, sign: 1 | -1): Pair[] => {
@@ -135,9 +151,9 @@ const storyIn = (town: TownState, time: number, own: string | undefined): StoryN
 
 export interface Opening {
   readonly host: HTMLElement; /** The last copy of the town, as text. */ readonly copy?: string; /** The visitor's own character. */ readonly own?: string;
-  readonly onPress: (pressed: Pressed | undefined) => void; /** How everybody else hears where one's own character is. */ readonly walks: Omit<Means, "onLetOff">; readonly onWatching: (watching: Watching) => void; readonly onPartOfDay: (part: PartOfDay) => void;
+  readonly onPress: (pressed: Pressed | undefined) => void; /** How everybody else hears where one's own character is. */ readonly walks: Omit<Means, "onLetOff">; readonly onWatching: (watching: Watching) => void; /** Tells the town that they picked one up. Settles once it has answered. */ readonly onSock: (sock: { readonly day: number; readonly nth: number }) => Promise<void>; readonly onPartOfDay: (part: PartOfDay) => void;
 }
-export const openLive = ({ host, copy, own: ownAtFirst, onPress, walks, onWatching, onPartOfDay }: Opening) => {
+export const openLive = ({ host, copy, own: ownAtFirst, onPress, walks, onWatching, onPartOfDay, onSock }: Opening) => {
   const opening = copy ? readTown(copy) : openTown();
   const already = [...opening.settlers, ...opening.newcomers].map(({ id }) => id);
   const history = createHistory(opening);
@@ -175,6 +191,28 @@ export const openLive = ({ host, copy, own: ownAtFirst, onPress, walks, onWatchi
     return isThere ? stageFor(company.stopsAt()!) : undefined;
   };
 
+  let sprint: Sprint | undefined;
+  /** Those that were picked up a moment ago, which the town has yet to hear of. */
+  const pocketed = new Map<string, number>();
+  const socksToFind = (town: TownState, time: number): readonly Sock[] => {
+    if (own === undefined || past || !town.settlers.some(({ id }) => id === own)) return NO_SOCKS;
+    return socksLeft(lifeOf(town, own), time).filter(({ nth }) => time - (pocketed.get(`${dayOf(time)} ${nth}`) ?? -Infinity) > SEEN_AGAIN_AFTER);
+  };
+  /** Races and socks follow from where one's own character is, in every picture. */
+  const keepTrack = (time: number, socks: readonly Sock[]) => {
+    const at = company.ownSpot();
+    if (!at || past) return;
+    if (sprint) sprint = ran(sprint, { ...at, up: company.ownHeight(), isBusy: company.isBusy() }, stopwatch());
+    const sock = company.ownHeight() < WITHIN_REACH ? socks.find(({ x, z }) => Math.hypot(x - at.x, z - at.z) < PICKED_UP_WITHIN) : undefined;
+    if (!sock) return;
+    const [day, nth] = [dayOf(time), sock.nth];
+    /** It stays in the pocket until the town has answered, however long that takes. */
+    const pocket = (since: number) => { pocketed.set(`${day} ${nth}`, since); };
+    pocket(Infinity);
+    sound.play("found");
+    void onSock({ day, nth }).finally(() => pocket(now()));
+  };
+
   let drawnAt = 0;
   let running = 0;
   let isCovered = false;
@@ -185,7 +223,9 @@ export const openLive = ({ host, copy, own: ownAtFirst, onPress, walks, onWatchi
     if (past && shown() > past.until) goLive();
     const time = shown();
     const town = history.at(time);
-    drawn = world.draw(town, time, { focus: past?.scene ?? attended, own, ...(!past && { walked: company }) });
+    const socks = socksToFind(town, time);
+    drawn = world.draw(town, time, { focus: past?.scene ?? attended, own, socks, isRacing: sprint !== undefined && RACING.has(sprint.phase), ...(!past && { walked: company }) });
+    keepTrack(time, socks);
     lookAhead(now());
     sound.follow(drawn, time, weatherAt(town, time)?.weather);
     const speech = drawn.scene && speakingAt(drawn.scene, time - drawn.scene.from);
@@ -218,6 +258,27 @@ export const openLive = ({ host, copy, own: ownAtFirst, onPress, walks, onWatchi
     getToPlace: (id: PlaceId) => { const { spot, faces } = placeCalled(id)!; return reach({ to: () => spot, near: AT, faces }); },
     getToSign: (choice: number) => { const post = SIGNPOSTS[choice]!; return reach({ to: () => ({ x: post.x, z: post.z + BEFORE_SIGN }), near: BESIDE }); },
     stop: company.stop,
+    /** Goes to the line. They are counted in as soon as they are there, even if somebody walks them the last part by hand. */
+    race: () => {
+      goLive();
+      sprint = { phase: "waiting" };
+      void company.approach({ to: () => ({ x: TRACK.line, z: TRACK.z }), near: AT, faces: TO_THE_RIGHT }, now());
+    },
+    /** Whoever comes by a friend's link starts next to them. Answers whether that friend is anywhere to be found. */
+    startBeside: (id: string) => { goLive(); return company.appearBeside(id, now()); },
+    /** One's own character turns round and cheers, and a moment later the picture is taken. */
+    photo: async (take: Take) => {
+      goLive();
+      if (own !== undefined) world.watch({ kind: "person", who: own });
+      for (let i = 0; i < ARRIVES_WITHIN && world.isOnTheWay(); i++) await rest(LOOKS_EVERY);
+      if (own !== undefined && !company.isBusy()) { company.turnTo(world.seenFrom()); company.gesture("cheer", now()); await rest(SMILES_AFTER); }
+      world.photograph(take);
+    },
+    /** `time` is by the same clock as the race. */
+    sprint: () => sprint && { ...sprint, time: stopwatch() },
+    stopRacing: () => { if (sprint?.phase === "waiting") company.stop(); sprint = undefined; },
+    /** The fastest there have been, the best first. */
+    records: (): readonly (Card & { readonly seconds: number })[] => { const town = present(); return recordsIn(town).slice(0, RECORDS_SHOWN).map(({ who, seconds }) => ({ ...cardIn(town, who), seconds })); },
     /** Seen at once by everybody who is there. */
     gesture: (id: GestureId) => { goLive(); company.gesture(id, now()); },
     /** For whoever has wings. */
@@ -249,8 +310,9 @@ export const openLive = ({ host, copy, own: ownAtFirst, onPress, walks, onWatchi
       const scenes = company.seen()?.scenes ?? scenesAt(town, time);
       const [places, spot] = [placesNow(town, time), company.ownSpot() ?? NOWHERE];
       const others = new Set(company.others(time));
+      const isAbout = (resident: Resident) => isAwake(resident, others, time);
       return {
-        ...(own !== undefined && { ownLife: lifeNow(town, own), seeking: { life: lifeOf(town, own), before: justDid(town, own, time), place: placeAt(spot)?.id, weather: weatherAt(town, time)?.weather } }), isUp: company.isUp(), practice: company.practice(), questions: town.asked.filter(({ to, until }) => to === own && until > time).map(({ id, deed, who }) => ({ id, deed, from: cardIn(town, who) })), around: own === undefined ? [] : aroundOne(places, own, spot, time), here: places.filter(({ resident }) => others.has(resident.id)).map((one) => ({ id: one.resident.id, name: one.resident.name, away: awayFrom(spot, one), told: doing(one).told })).sort((a, b) => a.away - b.away), errands: own === undefined ? [] : errandsNow({ life: lifeOf(town, own), bonds: bondsOf(town, own) }), spot, at: own === undefined ? undefined : placeAt(spot)?.id,
+        ...(own !== undefined && { ownLife: lifeNow(town, own), seeking: { life: lifeOf(town, own), before: justDid(town, own, time), place: placeAt(spot)?.id, weather: weatherAt(town, time)?.weather } }), isUp: company.isUp(), practice: company.practice(), questions: town.asked.filter(({ to, until }) => to === own && until > time).map(({ id, deed, who }) => ({ id, deed, from: cardIn(town, who) })), around: own === undefined ? [] : aroundOne(places, own, spot, isAbout), here: places.filter(({ resident }) => others.has(resident.id)).map((one) => ({ id: one.resident.id, name: one.resident.name, away: awayFrom(spot, one), told: doing(one).told })).sort((a, b) => a.away - b.away), errands: own === undefined ? [] : errandsNow({ life: lifeOf(town, own), bonds: bondsOf(town, own) }), spot, at: own === undefined ? undefined : placeAt(spot)?.id,
         time, clock: clockFace(time), day: dayOf(time) + 1, said, ...(past && { past: { title: past.title, clock: clockFace(past.from) } }), stretch: drawn?.stretch ?? 0,
         population: everybodyIn(town).length, streets: streetsIn(town, time), story: storyIn(town, time, own), sagas: town.sagas, weather: weatherAt(town, time)?.weather, ideasNow: scenes.filter(({ form }) => form === "idea").length, mostIdeas: MOST_IDEAS_AT_ONCE, now: scenes.map((scene) => momentIn(town, scene)),
         next: comingAfter(time).slice(0, LISTED).map((scene) => ({ ...momentIn(town, scene), in: scene.from - time })),
@@ -262,6 +324,12 @@ export const openLive = ({ host, copy, own: ownAtFirst, onPress, walks, onWatchi
           return [{ truth: momentIn(town, truth), now: sentence(twisted ?? truth.told), isTwisted: twisted !== undefined, heardBy: knownTo.length, ears: knownTo.slice(0, MOST_EARS) }];
         }).slice(0, WHISPERS),
       };
+    },
+    /** Whether they are neither behind a door nor asleep, so that something can be done with them. */
+    isOut: (id: string): boolean => {
+      const time = now();
+      const one = placesNow(history.at(time), time).find(({ resident }) => resident.id === id);
+      return one !== undefined && !one.spot.inside && isAwake(one.resident, new Set(company.others(time)), time);
     },
     portrait: (id: string): Portrait | undefined => {
       const time = now();

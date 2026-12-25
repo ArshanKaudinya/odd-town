@@ -12,12 +12,16 @@ const quiet: Now = { life: { ...NEW_LIFE, coins: 20, bonds: [] }, around: [KEVIN
 const labels = (now: Partial<Now>) => offersHere({ ...quiet, ...now }).map(({ label }) => label);
 const letter: Thing = { id: "letter", base: "letter", color: "natural", text: "", pieces: [] };
 
-test("there are always five things to do, none of them twice", () => {
+test("nothing is offered twice", () => {
   for (let turn = 0; turn < 60; turn++) for (const at of [undefined, ...PLACE_IDS]) for (const around of [[], [KEVIN], [KEVIN, NELL]]) {
-    const offered = offersHere({ ...quiet, around, at, turn });
-    expect(offered).toHaveLength(5);
-    expect(new Set(offered.map(({ id }) => id)).size).toBe(5);
+    const offered = offersHere({ ...quiet, around, at, turn }).map(({ id }) => id);
+    expect(new Set(offered).size).toBe(offered.length);
   }
+});
+test("there is as much to do however much of it has been done", () => {
+  const alone = { ...quiet, around: [] };
+  const all = offersHere(alone).map(({ id }) => id);
+  for (let count = 0; count <= all.length; count++) expect(offersHere({ ...alone, life: { ...quiet.life, done: Object.fromEntries(all.slice(0, count).map((id) => [id, 1])) } })).toHaveLength(all.length);
 });
 test("what they stand at comes first, then whoever they stand with", () => {
   expect(labels({ at: "ices" })[0]).toBe(DEEDS.find(({ place }) => place === "ices")!.label);
@@ -27,7 +31,7 @@ test("what they stand at comes first, then whoever they stand with", () => {
 });
 test("what has never been done is offered before what has", () => {
   const untried = offersHere({ ...quiet, around: [] })[0]!;
-  expect(offersHere({ ...quiet, around: [], life: { ...quiet.life, done: { [untried.id]: 1 } } }).map(({ id }) => id)).not.toContain(untried.id);
+  expect(offersHere({ ...quiet, around: [], life: { ...quiet.life, done: { [untried.id]: 1 } } }).at(-1)!.id).toBe(untried.id);
 });
 test("whoever has no money is sent to the bank, unless it has just paid", () => {
   const broke = { ...quiet.life, coins: 0 };

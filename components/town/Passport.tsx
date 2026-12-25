@@ -37,8 +37,9 @@ export const Agreement = ({ name, isSignedIn, isBusy, problem, onAccept, onBack 
   const accept = () => { if (agrees) onAccept(); else setReminded(true); };
   return (
     <>
-      <label className="lv-agree"><input type="checkbox" checked={agrees} disabled={isBusy} aria-describedby={isReminded && !agrees ? reminder : undefined} onChange={(event) => setAgrees(event.target.checked)} /><span>I’ll be {name} for ever{isSignedIn ? ", and my account keeps them for me." : ", and a cookie may remember that on this device."}</span></label>
+      {/* Over the box, so that it does not move under the pointer. */}
       {isReminded && !agrees && <p id={reminder} className="lv-note is-kind" role="alert">Tick the box first. For ever is a long time.</p>}
+      <label className="lv-agree"><input type="checkbox" checked={agrees} disabled={isBusy} aria-describedby={isReminded && !agrees ? reminder : undefined} onChange={(event) => setAgrees(event.target.checked)} /><span>I’ll be {name} for ever{isSignedIn ? ", and my account keeps them for me." : ", and a cookie may remember that on this device."}</span></label>
       {problem && <p className="lv-note" role="alert">{problem}</p>}
       <div className="lv-duo"><button type="button" className="lv-btn is-tall" disabled={isBusy} onClick={onBack}>Change something</button><button type="button" className="lv-btn is-pop is-tall" disabled={isBusy} onClick={accept}>{isBusy ? "Checking the papers" : "Move in"}</button></div>
     </>

@@ -4,6 +4,9 @@ import { HOURS, LONGEST_JOB, LONGEST_WANT, nameProblem as problemWith, plainName
 import { LONGEST_SIGN } from "../../town/src/house.ts";
 import { chatCalled } from "../../town/src/chats.ts";
 import { deedCalled } from "../../town/src/deeds.ts";
+import { dayOf } from "../../town/src/clock.ts";
+import { socksOn } from "../../town/src/socks.ts";
+import { isPossible } from "../../town/src/sprint.ts";
 import { onGround, plotId, plotOf, PLOTS, stretchAt } from "../../town/src/street.ts";
 import { everybodyIn } from "../../town/src/town.ts";
 import { internal } from "../_generated/api";
@@ -173,6 +176,8 @@ const settled = async (ctx: QueryCtx, order: SentOrder): Promise<SentOrder> => {
       if (!Number.isInteger(order.choice) || order.choice < 0 || order.choice >= voting.choices) throw new ConvexError("There is no such sign.");
       return order;
     }
+    case "sprint": if (!isPossible(order.seconds)) throw new ConvexError("Nobody has ever been that fast."); return order;
+    case "sock": if (order.day !== dayOf(timeNow()) || !socksOn(order.day).some(({ nth }) => nth === order.nth)) throw new ConvexError("That sock has gone. There are new ones every day."); return order;
     case "buy": case "rest": return order;
   }
 };

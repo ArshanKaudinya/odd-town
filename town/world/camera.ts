@@ -147,7 +147,7 @@ export const onTheWay = (from: Aim, to: Aim, share: number, { lift }: Trip): Aim
   };
 };
 
-export interface Followed { readonly at: Place & { readonly y?: number }; readonly height: number; readonly isWalking: boolean; readonly isFlying: boolean; /** For whoever is walked by hand: how much the keys go round, from -1 to 1, clockwise. The view only turns along with that, so that straight on stays straight on. */ readonly curves?: number; /** Whoever they are with. The view goes to one side of the two, so that nobody hides the other. */ readonly beside?: Place }
+export interface Followed { readonly at: Place & { readonly y?: number }; readonly height: number; readonly isWalking: boolean; readonly isFlying: boolean; /** For whoever is walked by hand: how much the keys go round, from -1 to 1, clockwise. The view only turns along with that, so that straight on stays straight on. */ readonly curves?: number; /** Whoever they are with. The view goes to one side of the two, so that nobody hides the other. */ readonly beside?: Place; /** In a race, the street stays the same way round: the view turns to this side and is kept there. */ readonly keptAt?: number }
 const [FOLLOWS_FROM, FOLLOWS_YAW] = [0.32, 0.5];
 const [NEAREST, ROOM_TO_WALK, ROOM_TO_FLY] = [0.55, 1.25, 1.8];
 /** Seconds. Whoever walks is seen this much behind the middle, with the way ahead in front of them. */
@@ -158,6 +158,8 @@ const FASTEST_WALK = 16;
 const [SETS_OFF, SETTLES, HANDS_OFF] = [0.7, 1, 2.5];
 /** Radians a second, behind somebody and along with the keys. */
 const [COMES_ROUND, CURVES] = [0.75, 1.25];
+/** How quickly it turns to where it is kept. */
+const KEEPS = 2.2;
 /** Radians off the side of two people from which both are seen well. */
 const SIDEWAYS_ENOUGH = 0.45;
 /** Seconds until a turn is as quick as it gets. */
@@ -177,7 +179,7 @@ export const createFollower = () => {
     /** A hand turns the view. */
     choose: () => { untouchedFor = 0; },
     zoom: (by: number, furthest: number) => { if (room) share = clamp(share * by, Math.max(NEAREST, CLOSEST / room), furthest / room); },
-    next: ({ at: { x, y = 0, z }, height, isWalking, isFlying, curves, beside }: Followed, { frame, yaw, seconds, still, eagerness, isClear = () => true }: { readonly frame: Frame; readonly yaw: number; readonly seconds: number; readonly still: boolean; /** Of the camera that is given this view. It arrives late by one over this. */ readonly eagerness: number; readonly isClear?: (place: Place) => boolean }): Partial<Aim> => {
+    next: ({ at: { x, y = 0, z }, height, isWalking, isFlying, curves, beside, keptAt }: Followed, { frame, yaw, seconds, still, eagerness, isClear = () => true }: { readonly frame: Frame; readonly yaw: number; readonly seconds: number; readonly still: boolean; /** Of the camera that is given this view. It arrives late by one over this. */ readonly eagerness: number; readonly isClear?: (place: Place) => boolean }): Partial<Aim> => {
       const aim = framed({ x, z, width: 3.4, height }, { frame, yaw: 0, pitch: 0.15, closer: 1.65 * (isFlying ? ROOM_TO_FLY : isWalking ? ROOM_TO_WALK : 1) });
       room = room === undefined ? aim.distance : room * (aim.distance / room) ** (1 - Math.exp(-seconds * 2));
       const k = 1 - Math.exp(-seconds * 4);
@@ -192,6 +194,7 @@ export const createFollower = () => {
         const nearest = sides.sort((a, b) => Math.abs(a) - Math.abs(b))[0] ?? 0;
         return Math.abs(nearest) < SIDEWAYS_ENOUGH ? 0 : clamp(nearest * 1.6, -CURVES, CURVES);
       };
+      if (keptAt !== undefined) return { x: x + going.x / eagerness, y: aim.y + y, z, distance, yaw: yaw + Math.atan2(SIN(keptAt - yaw), COS(keptAt - yaw)) * (still ? 1 : 1 - Math.exp(-seconds * KEEPS)) };
       const wish = still || untouchedFor < HANDS_OFF ? 0 : beside && !isWalking && curves === undefined ? toTheSide() : curves !== undefined ? -curves * CURVES : isWalking && walksFor > SETS_OFF ? SIN(Math.atan2(going.x, going.z) + Math.PI - yaw) * COMES_ROUND : 0;
       turning = lerp(turning, wish, 1 - Math.exp(-seconds / TURNS_SOFTLY));
       const next = yaw + turning * seconds;

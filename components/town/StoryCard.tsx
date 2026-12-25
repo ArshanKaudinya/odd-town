@@ -1,22 +1,24 @@
 import type { StoryNow } from "@/town/live/engine";
 import { deedCalled } from "@/town/src/deeds";
 import type { Doing } from "./use-deeds";
+import type { Vote } from "./use-vote";
 import { countdown, roughly } from "./wording";
 
-/** What people can do about the story. Without a character they can only read along. */
-export interface Vote { readonly onVote?: (choice: number) => void; readonly busy: boolean }
 const people = (votes: number) => (votes === 1 ? "1 person" : `${votes} people`);
 
-export const Signs = ({ story: { choices, mine }, vote: { onVote, busy }, isLong }: { story: StoryNow; vote: Vote; /** Also says what each of them means. */ isLong?: boolean }) => (
+export const Signs = ({ story: { choices }, vote: { chosen, onVote, busy }, isLong }: { story: StoryNow; vote: Vote; /** Also says what each of them means. */ isLong?: boolean }) => (
   <ul className={`lv-signs${isLong ? " is-long" : ""}`}>
     {choices.map(({ label, means, votes }, i) => (
       <li key={label}>
-        <button type="button" className={`lv-sign${i === mine ? " is-on" : ""}`} aria-pressed={i === mine} disabled={!onVote || busy} title={means} aria-label={`${i === mine ? "You are here" : "Stand here"}: ${label}. ${means} ${people(votes)}`} onClick={() => onVote?.(i)}><b>{label}</b><i>{votes}</i></button>
+        <button type="button" className={`lv-sign${i === chosen ? " is-on" : ""}`} aria-pressed={i === chosen} disabled={!onVote || busy} title={means} aria-label={`${i === chosen ? "You chose this" : "Stand here"}: ${label}. ${means} ${people(votes)}`} onClick={() => onVote?.(i)}><b>{label}</b><i>{votes}</i></button>
         {isLong && <p className="lv-soft">{means}</p>}
       </li>
     ))}
   </ul>
 );
+
+/** Said as soon as they choose, and until the next chapter. */
+export const YouChose = ({ story: { choices }, vote: { chosen } }: { story: StoryNow; vote: Vote }) => chosen !== undefined && choices[chosen] && <p className="lv-chose" role="status">You chose: <b>{choices[chosen].label}</b></p>;
 
 /** What the whole town is asked to do until the next chapter, and how far along it is. */
 export const TaskNow = ({ task: { label, goal, count, isDone, deeds }, busy, onDeed }: { task: NonNullable<StoryNow["task"]>; busy: boolean; onDeed?: Doing }) => {
@@ -39,11 +41,11 @@ const newsOf = ({ phase, startsIn, nextIn, number, of }: StoryNow) => ({
 
 /** The story everybody is in, and the one thing to do about it right now: go and watch, choose a sign, or lend a hand. */
 export const StoryCard = ({ story, vote, isOpen, onOpen, onGo, onDeed }: { story: StoryNow; vote: Vote; isOpen: boolean; onOpen: () => void; onGo: () => void; onDeed?: Doing }) => {
-  const { phase, task, mine, title, question, choices } = story;
+  const { phase, task, title, question, choices } = story;
   const isShowing = phase === "coming" || phase === "playing";
   /** The panel has all of it. */
   const isFolded = isShowing || isOpen;
-  const hasToChoose = phase === "deciding" && choices.length > 0 && mine === undefined && Boolean(vote.onVote);
+  const hasToChoose = phase === "deciding" && choices.length > 0 && vote.chosen === undefined && Boolean(vote.onVote);
   return (
     <section className={`lv-card lv-story is-${phase}`} aria-label="The town’s story">
       <div className="lv-story__top">
@@ -52,7 +54,7 @@ export const StoryCard = ({ story, vote, isOpen, onOpen, onGo, onDeed }: { story
         {hasToChoose && !isOpen && <button type="button" className="lv-btn is-pop lv-story__vote" onClick={onOpen}>Choose</button>}
       </div>
       {!isFolded && hasToChoose && <div className="lv-story__more"><p>{question}</p><Signs story={story} vote={vote} /></div>}
-      {!isFolded && !hasToChoose && task && <div className="lv-story__more"><TaskNow task={task} busy={vote.busy} onDeed={onDeed} /></div>}
+      {!isFolded && !hasToChoose && (task || vote.chosen !== undefined) && <div className="lv-story__more"><YouChose story={story} vote={vote} />{task && <TaskNow task={task} busy={vote.busy} onDeed={onDeed} />}</div>}
     </section>
   );
 };

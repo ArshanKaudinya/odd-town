@@ -1,4 +1,5 @@
 import { MOST_COINS, POCKET_MONEY } from "../../../town/src/lives.ts";
+import { PAYS_A_SOCK, PAYS_ALL_SOCKS } from "../../../town/src/socks.ts";
 import { deed, open, read, type Written } from "../guide.ts";
 
 export const MONEY: readonly Written[] = [
@@ -8,8 +9,13 @@ export const MONEY: readonly Written[] = [
     asks: ["money", "get money", "earn money", "make money", "get rich", "how do i get money", "where is the money", "i need money", "i am broke", "i have no money", "i have no coins", "coins", "earn coins", "more coins", "gold", "cash", "bank", "cash machine", "atm", "how to be rich", "free coins", "fastest way to get coins", "rob the bank", "steal money"],
   },
   {
+    id: "golden-socks", question: "What are the golden socks?", presses: [open("finds"), read("how-to-walk")],
+    answer: `Five of them lie about town every day, and everybody looks for the same five. Walk over one to pick it up. Each pays ${PAYS_A_SOCK} coins, and whoever has all five gets ${PAYS_ALL_SOCKS} more. Your finds tell you roughly where to look, and at midnight they hide again.`,
+    asks: ["golden sock", "golden socks", "hidden socks", "where are the socks", "how do i find the socks", "daily socks", "socks today", "what is that shiny sock", "collect socks", "treasure hunt", "something new every day", "all five socks"],
+  },
+  {
     id: "what-costs", question: "What can I spend coins on?", presses: [open("shop"), deed("ice"), read("can-i-fly")],
-    answer: "The shop has wings, a jetpack, rocket skates, water toys and more, and whatever you buy there is yours for good. Around town there are ices, pies, lemonade and flowers. The price stands on the button before you press it.",
+    answer: "The shop has wings, a jetpack, rocket skates, water toys, a puppy and more, and whatever you buy there is yours for good. Around town there are ices, pies, lemonade and flowers. The price stands on the button before you press it.",
     asks: ["what are coins for", "what can i buy", "buy something", "spend money", "shop", "shopping", "store", "prices", "how much is an ice", "how much is a pie", "what costs money", "buy a house", "things to buy", "what is money good for", "where can i buy things", "how expensive is it", "open the shop", "buy wings", "buy a jetpack", "water gun", "water pistol", "rocket skates", "jumping boots", "bubble wand", "confetti popper", "pocket fireworks"],
   },
   {

@@ -67,7 +67,8 @@ body { margin: 0; }
 .ot-menu li:last-child { margin-top: 6px; padding-top: 6px; border-top: 1.5px solid var(--line); }
 
 /* no connection */
-.ot-offline { position: sticky; top: 0; z-index: 20; }
+/* over the page, so that nothing jumps when it comes and goes */
+.ot-offline { position: sticky; top: 0; z-index: 30; height: 0; }
 .ot-offline span { display: block; padding: var(--s2) var(--s4); background: var(--ink); color: var(--paper); font-weight: 600; font-size: 15px; line-height: 1.4; text-align: center; animation: ot-fade .3s ease-out; }
 
 /* on its way */

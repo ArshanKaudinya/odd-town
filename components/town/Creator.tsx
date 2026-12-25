@@ -15,7 +15,7 @@ import { LifeTab } from "./LifeTab";
 import { BodyTab, ClothesTab, ColoursTab, FaceTab } from "./LookTabs";
 import { anybody, keptDraft, makingOf, type Draft } from "./making";
 import { Agreement, Passport } from "./Passport";
-import { addressOf, PlotPicker } from "./PlotPicker";
+import { addressOf, placeOf, PlotPicker } from "./PlotPicker";
 import { useRefusals } from "./use-refusals";
 import { useNameProblem, WhoTab } from "./WhoTab";
 import { article, plainName } from "./wording";
@@ -38,7 +38,9 @@ export const Creator = ({ town, visitor, isSignedIn, time, streets = [], plot, o
   const [before, setBefore] = useState<Draft>();
   const [step, setStep] = useState<Step>("who");
   const [isLeaving, setLeaving] = useState(false);
-  const [isStamped, setStamped] = useState(false);
+  /** Where they have moved in. */
+  const [home, setHome] = useState<string>();
+  const isStamped = home !== undefined;
   const [deed, setDeed] = useState<Deed>();
   const heading = useRef<HTMLHeadingElement>(null);
   const body = useRef<HTMLDivElement>(null);
@@ -72,7 +74,7 @@ export const Creator = ({ town, visitor, isSignedIn, time, streets = [], plot, o
     const tidy = { ...draft, name: name.trim(), job: job.trim(), want: draft.want.trim(), house: { ...house, sign: house.sign.trim() } };
     const settled = await refusals.attempt(() => create({ visitor, making: makingOf(tidy), home: address?.id }));
     if (!settled) return;
-    setStamped(true);
+    setHome(settled.done.home);
     setDeed({ action: "cheer", at: performance.now() });
     keptDraft.forget();
     const isKept = isSignedIn || (await keepPass(visitor).catch((error) => { console.error("could not keep the town pass:", error); return false; }));
@@ -107,7 +109,7 @@ export const Creator = ({ town, visitor, isSignedIn, time, streets = [], plot, o
           </div>
         </>}
         {isLeaving && <>
-          <div ref={body} className="lv-body"><Passport draft={draft} place={address?.place ?? "The first free plot"} isSignedIn={isSignedIn} isStamped={isStamped} title={heading} /></div>
+          <div ref={body} className="lv-body"><Passport draft={draft} place={(home === undefined ? address?.place : placeOf(streets, home)) ?? "The first free plot"} isSignedIn={isSignedIn} isStamped={isStamped} title={heading} /></div>
           <div className="lv-base"><Agreement name={shortName(name.trim())} isSignedIn={isSignedIn} isBusy={isBusy} problem={refusals.problem} onAccept={() => void accept()} onBack={() => setLeaving(false)} /></div>
         </>}
       </div>

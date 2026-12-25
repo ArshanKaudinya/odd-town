@@ -20,7 +20,9 @@ import { nameFrom, readResident, shortName, type Resident } from "./residents.ts
 import { lengthOf, readingSeconds, type Script, type Step } from "./script.ts";
 import { writeScene, type Sketch } from "./scenes/index.ts";
 import { play } from "./scenes/play.ts";
-import { wareCalled } from "./shop.ts";
+import { powersOf, wareCalled } from "./shop.ts";
+import { pickedUp, SOCKS_A_DAY } from "./socks.ts";
+import { inSeconds, sprinted } from "./sprint.ts";
 import { chaptersOf, chosenIn, helpedBy, SAGAS_KEPT, taskNow, type Chapter, type Past, type Story } from "./story.ts";
 import { doorOf, isOnSquare, LENGTH, LOTS, onGround, placeNear, plotOf, SIGNPOSTS, SQUARE, stretchAt, stretchName, within, type Spot } from "./street.ts";
 
@@ -237,7 +239,7 @@ const permitted = ({ settlers }: Pick<TownState, "settlers">, { leaves = [], by,
 };
 /** Whoever has left town is nothing to anybody any more. */
 const left = (town: TownState, who: string): TownState => ({ ...forgotten(town, who), feelings: Object.fromEntries(Object.entries(town.feelings).filter(([pair]) => !pair.split(">").includes(who))) });
-const withRewards = (town: TownState, who: string, { id, until }: Scene): TownState => {
+const withRewards = (town: TownState, who: string, { id, until }: Pick<Scene, "id" | "until">): TownState => {
   const { town: paid, finished } = rewarded(town, who);
   const name = everybodyIn(town).find((one) => one.id === who)!.name;
   return finished.length ? { ...paid, notes: [...paid.notes, ...finished.map((one): Note => ({ id: `${id}-${one.id}`, at: until, who: [who], told: `${name} was paid ${one.pays} coins for an errand: ${one.label.toLowerCase()}` }))] } : town;
@@ -528,13 +530,15 @@ const stoodAt = (town: TownState, stood: readonly Stood[]): TownState => stood.r
   const at: Spot = { x, z, inside: false };
   return { ...free, visits: [...free.visits.filter((visit) => visit.who !== who || visit.leaves < time), { who, leaves: time, from: at, arrives: time, at, until: time + STAYS_WHERE_WALKED }] };
 }, town);
+/** What nobody has to stop for. */
+const DONE_IN_PASSING: ReadonlySet<Order["do"]> = new Set(["wear", "build", "buy", "sprint", "sock"]);
 /** Whoever is in the middle of a scene with others finishes it first. Anything the town had planned for them is dropped. */
 const ordered = (before: TownState, id: string, who: string, order: Order): TownState => {
   const resident = before.settlers.find((one) => one.id === who);
   if (!resident) return before;
   /** Something else that others have in mind for them can wait, or else they would never get to do anything themselves. */
   const isInMind = ({ from, by, form, script }: Scene) => from > before.time && by !== who && (form === "deed" || form === "talk") && script.cast.includes(who);
-  const stopped = order.do === "wear" || order.do === "build" || order.do === "buy" ? before : interrupted(before, before.time, (scene) => isOwnTurn(scene, who) || isInMind(scene), () => true);
+  const stopped = DONE_IN_PASSING.has(order.do) ? before : interrupted(before, before.time, (scene) => isOwnTurn(scene, who) || isInMind(scene), () => true);
   const town = interrupted(stopped, before.time, ({ from, script }) => from > before.time && script.cast.includes(who));
   const { time } = town;
   const remade = (change: Partial<Resident>, told: string): TownState => ({ ...town, settlers: town.settlers.map((one) => (one.id === who ? { ...one, ...change } : one)), notes: [...town.notes, { id, at: time, who: [who], told: `${resident.name} ${told}` }] });
@@ -544,6 +548,15 @@ const ordered = (before: TownState, id: string, who: string, order: Order): Town
     const [ware, life] = [wareCalled(order.ware), lifeOf(town, who)];
     if (life.owns?.includes(ware.id) || life.coins < ware.price) return before;
     return bought(remade(ware.wears ? { look: { ...changed(resident.look, ware.wears), species: resident.look.species, madeOf: resident.look.madeOf } } : {}, `bought ${ware.called}`), who, ware);
+  }
+  const recorded = (next: TownState, told: string) => withRewards({ ...next, notes: [...next.notes, { id, at: time, who: [who], told: `${resident.name} ${told}` }] }, who, { id, until: time });
+  if (order.do === "sprint") {
+    const run = sprinted(town, { who, pace: powersOf(lifeOf(town, who).owns, resident.look.garments).pace }, order.seconds, time);
+    return run ? recorded(run.town, `ran to the flag and back in ${inSeconds(order.seconds)}${run.isRecord ? ", faster than anybody before" : ""}`) : town;
+  }
+  if (order.do === "sock") {
+    const picked = pickedUp(town, who, order, time);
+    return picked ? recorded(picked.town, picked.found === SOCKS_A_DAY ? "found the last golden sock of the day" : "found a golden sock") : town;
   }
   const start = Math.max(time, ...town.log.filter(({ until, script }) => until > time && script.cast.includes(who)).map(({ until }) => until));
   const { spot } = whereabouts(town, resident, start);

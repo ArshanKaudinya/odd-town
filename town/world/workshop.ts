@@ -99,7 +99,7 @@ export const createWorkshop = () => {
       const [root, placed] = [new THREE.Group(), new Map<Piece, Placed>()];
       const posters = createPosters();
       const material: Record<Kind, () => THREE.Material> = { paint: () => materials!.paint, ink: () => materials!.ink, shine: () => new THREE.MeshBasicMaterial({ vertexColors: true, map: posters }), glow: glowMaterial };
-      const meshes = (Object.keys(NEEDS) as Kind[]).map((kind) => {
+      const meshes = (Object.keys(NEEDS) as Kind[]).filter((kind) => models.some((one) => one.kind === kind)).map((kind) => {
         const own = models.filter((one) => one.kind === kind);
         const total = (of: (one: Model) => number) => own.reduce((sum, one) => sum + of(one), 0);
         const mesh = new THREE.BatchedMesh(total(({ pieces }) => pieces.length), total(({ geometry }) => geometry.getAttribute("position").count), total(({ geometry }) => geometry.index?.count ?? 0), material[kind]());

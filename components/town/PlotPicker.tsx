@@ -12,9 +12,11 @@ export const Plots = ({ street: { name, plots }, plot, onPlot }: { street: Stree
   </div>
 );
 
+const everyPlot = (streets: readonly Street[]) => streets.flatMap(({ name, plots }) => plots.map(({ id, house }, i) => ({ id, isFree: !house, place: `${i + 1} ${name}` })));
+export const placeOf = (streets: readonly Street[], home: string) => everyPlot(streets).find(({ id }) => id === home)?.place;
 /** Where somebody will live: the plot they picked if it is still free, or else the next one after it. Without one, the first there is. */
 export const addressOf = (streets: readonly Street[], plot: string | undefined) => {
-  const all = streets.flatMap(({ name, plots }) => plots.map(({ id, house }, i) => ({ id, isFree: !house, place: `${i + 1} ${name}` })));
+  const all = everyPlot(streets);
   const from = Math.max(0, all.findIndex(({ id }) => id === plot));
   return all.slice(from).find(({ isFree }) => isFree);
 };

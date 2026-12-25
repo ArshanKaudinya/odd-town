@@ -1,6 +1,7 @@
 import type { Snapshot, StoryNow } from "@/town/live/engine";
-import { Signs, TaskNow, type Vote } from "./StoryCard";
+import { Signs, TaskNow, YouChose } from "./StoryCard";
 import type { Doing } from "./use-deeds";
+import type { Vote } from "./use-vote";
 import { capital, countdown, roughly } from "./wording";
 
 const votesFor = (votes: number | undefined) => (votes ? `, ${votes} ${votes === 1 ? "vote" : "votes"}` : "");
@@ -18,6 +19,7 @@ export const StoryPanel = ({ story, sagas, vote, onDeed, onGo }: Props) => (
     <div className="lv-body">
       <div className="lv-stack"><p className="lv-want">{story.title}</p><p className="lv-soft">One story for the whole town, with a new chapter every hour. Next one in {roughly(story.nextIn)}.</p></div>
       {story.phase === "deciding" && story.choices.length > 0 && <section className="lv-stack"><h3>{story.question}</h3><Signs isLong story={story} vote={vote} /></section>}
+      <YouChose story={story} vote={vote} />
       {story.task && <section className="lv-stack"><h3>Meanwhile, everybody</h3><TaskNow task={story.task} busy={vote.busy} onDeed={onDeed} /></section>}
       <section className="lv-stack"><h3>So far</h3><ol className="lv-chapters">
         {story.before.map(({ number, heading, told, chosen, votes }) => <li key={number}><b>{heading}</b><p>{capital(told)}</p>{chosen && <p className="lv-soft">The town chose: {chosen}{votesFor(votes)}</p>}</li>)}

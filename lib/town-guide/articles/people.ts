@@ -98,7 +98,7 @@ export const PEOPLE: readonly Written[] = [
   },
   {
     id: "play-with-a-friend", question: "Can I play with a friend?", presses: [read("who-is-here"), read("say-in-passing"), read("choose-plot")],
-    answer: "Yes. There is only one town, so whoever opens the page is in it already. Press the green dot at the top, send your friend the link, and once they have made a character they stand in that list. Press “Join” beside their name, and yours runs over to them. You see each other walk, wave and dance as it happens.",
+    answer: "Yes, there is only one town, and everybody is in it. Press the green dot at the top and send your friend the link. As soon as they have made a character, they start right beside yours. Later on, press “Join” beside a name to run over to them. You see each other walk, wave and dance as it happens.",
     asks: ["invite a friend", "play with my brother", "play with my sister", "find my friend", "how do i find my friend", "is my friend here", "my friend is playing too", "join my friend", "share a link", "same server", "send an invite", "play with my family", "private room", "can we play together", "meet my friend in the town"],
   },
   {

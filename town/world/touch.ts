@@ -3,7 +3,7 @@ import * as THREE from "three";
 import type { Place } from "../src/places.ts";
 import { discard } from "./solids.ts";
 
-export type TouchKind = "person" | "house" | "plot" | "tree" | "prop" | "sign" | "place" | "critter";
+export type TouchKind = "person" | "house" | "plot" | "tree" | "prop" | "sign" | "place" | "critter" | "race";
 export interface Touchable {
   readonly kind: TouchKind; /** Who, which plot, whose house, which of the signs, or which place. */ readonly id: string; /** The lot or plot a house stands on. */ readonly place?: string; readonly name: string; readonly note: string; readonly root: THREE.Object3D; readonly box: THREE.Mesh;
   /** Its height above the ground. What flies takes it along. */ restsAt: number; readonly size: number; /** From 0 to 1: raised while pointed at, and out of the way of the camera. */ lift: number; duck: number; /** Seconds since it was pressed or landed. */ since: number; /** Pointed at, or chosen. */ isPicked: boolean;

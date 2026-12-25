@@ -12,6 +12,7 @@ export interface Powers { /** Times as fast on the ground. */ readonly pace: num
 interface Listed {
   readonly label: string; /** Within a sentence. */ readonly called: string; readonly about: string; readonly price: number;
   /** What it looks like on them. */ readonly wears?: LookChange; /** What is in their hand while they use it. */ readonly toy?: Thing;
+  /** It follows them wherever they go. This is its picture. */ readonly pet?: Thing;
   readonly gives?: Partial<Powers>;
 }
 export const WARES = {
@@ -21,6 +22,10 @@ export const WARES = {
   "bubble-wand": { label: "Bubble wand", called: "a bubble wand", about: "Bubbles for the whole street.", price: 15, toy: toy("bubble-wand", [solid("cylinder", "pink", [0.05, 0.5, 0.05]), solid("cylinder", "pink", [0.34, 0.34, 0.05], [0, 0.46, 0], "front"), solid("cylinder", "light-blue", [0.26, 0.26, 0.07], [0, 0.5, 0], "front")]) },
   "jumping-boots": { label: "Jumping boots", called: "jumping boots", about: "You jump three times as high.", price: 30, wears: { on: [{ kind: "springs", color: "#69c94f" }] }, gives: { leap: 3 } },
   "pocket-fireworks": { label: "Pocket fireworks", called: "pocket fireworks", about: "Five rockets at a time. Everybody looks up.", price: 35, toy: toy("pocket-fireworks", [solid("cylinder", "red", [0.12, 0.4, 0.12]), solid("cone", "gold", [0.18, 0.18, 0.18], [0, 0.4, 0]), solid("cylinder", "tan", [0.03, 0.3, 0.03], [0, -0.24, 0])]) },
+  puppy: {
+    label: "Puppy", called: "a puppy", about: "Follows you everywhere, and sits when you stop.", price: 40,
+    pet: toy("puppy", [solid("cylinder", "tan", [0.3, 0.3, 0.3], [0, 0.22, 0]), solid("ball", "tan", [0.42, 0.38, 0.36], [0, 0.56, 0.06]), solid("ball", "cream", [0.2, 0.15, 0.16], [0, 0.5, 0.24]), solid("ball", "black", [0.07, 0.05, 0.05], [0, 0.55, 0.32]), ...[-1, 1].flatMap((side) => [solid("ball", "brown", [0.13, 0.28, 0.12], [side * 0.22, 0.53, 0.04]), solid("ball", "black", [0.05, 0.06, 0.04], [side * 0.09, 0.62, 0.22]), solid("ball", "cream", [0.12, 0.1, 0.18], [side * 0.1, 0.05, 0.12])]), solid("cylinder", "red", [0.27, 0.06, 0.27], [0, 0.37, 0.02])]),
+  },
   skates: { label: "Rocket skates", called: "rocket skates", about: "You go half as fast again.", price: 45, wears: { on: [{ kind: "skates", color: "#ff5f7e" }] }, gives: { pace: 1.45 } },
   jetpack: { label: "Jetpack", called: "a jetpack", about: "You fly, and nobody keeps up with you.", price: 150, wears: { on: [{ kind: "jetpack", color: "#ff8a3c" }] }, gives: { flight: 1.6 } },
 } as const satisfies Readonly<Record<string, Listed>>;
@@ -30,6 +35,8 @@ export interface Ware extends Listed { readonly id: WareId }
 export const isWare = (id: unknown): id is WareId => typeof id === "string" && Object.hasOwn(WARES, id);
 export const wareCalled = (id: WareId): Ware => ({ id, ...WARES[id] });
 
+/** Who has something that follows them. */
+export const hasPet = (owns: readonly WareId[] = []) => owns.some((id) => wareCalled(id).pet);
 /** Whoever wants to wear one of these has to buy it first. */
 export const FOR_SALE: ReadonlyMap<GarmentKind, WareId> = new Map(WARE_IDS.flatMap((id) => (wareCalled(id).wears?.on ?? []).map(({ kind }) => [kind, id] as const)));
 
@@ -41,5 +48,7 @@ export const powersOf = (owns: readonly WareId[] = [], garments: Look["garments"
   const flight = Math.max(all.flight ?? 0, one.flight ?? 0);
   return { pace: Math.max(all.pace, one.pace ?? 1), leap: Math.max(all.leap, one.leap ?? 1), ...(flight && { flight }) };
 }, ON_FOOT);
-/** Times as fast as the fastest run, for whoever has everything. */
+/** Times as fast as the fastest run, for whoever stays on the ground. */
+export const FASTEST_PACE = Math.max(...WARE_IDS.map((id) => wareCalled(id).gives?.pace ?? 1));
+/** The same for whoever has everything. */
 export const FASTEST_OF_ALL = Math.max(...WARE_IDS.map((id) => Math.max(wareCalled(id).gives?.pace ?? 1, wareCalled(id).gives?.flight ?? 1)));

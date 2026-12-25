@@ -27,7 +27,7 @@ export interface StoredEvent {
 /** Where people went before they could choose how far from the houses. */
 const ON_THE_PAVEMENT = -0.9;
 const orderFrom = (value: unknown): Order | undefined => {
-  const { do: what, x, z, action, mood, text, other, change, hat, outfit, top, choice, deed, always, reply, feels, warmth, yes, chat, ware } = record(value);
+  const { do: what, x, z, action, mood, text, other, change, hat, outfit, top, choice, deed, always, reply, feels, warmth, yes, chat, ware, seconds, day, nth } = record(value);
   const felt = oneOf(MOODS, mood, "happy");
   switch (what) {
     case "go": return { do: "go", x: number(x, 0), z: number(z, ON_THE_PAVEMENT) };
@@ -42,6 +42,8 @@ const orderFrom = (value: unknown): Order | undefined => {
     case "wear": return { do: "wear", change: readLookChange(change ?? { hat, paint: { top }, on: [outfit] }) };
     case "build": return { do: "build", change: readHouseChange(change) };
     case "buy": return isWare(ware) ? { do: "buy", ware } : undefined;
+    case "sprint": return { do: "sprint", seconds: number(seconds, Infinity) };
+    case "sock": return { do: "sock", day: number(day, -1), nth: number(nth, -1) };
     case "vote": return { do: "vote", choice: number(choice, 0) };
     case "rest": return { do: "rest" };
     default: return undefined;

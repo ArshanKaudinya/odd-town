@@ -10,10 +10,12 @@ import { placeCalled } from "./places.ts";
 import { RESIDENTS, type Resident } from "./residents.ts";
 import { isSafe } from "./safety.ts";
 import { FINDS } from "./secrets.ts";
+import { SOCK } from "./socks.ts";
+import { SPRINT } from "./sprint.ts";
 import { openTown, runTown } from "./town.ts";
 
 const BEA: Resident = { ...RESIDENTS[1]!, id: "bea", name: "Bea", look: { ...RESIDENTS[1]!.look, id: "bea" }, voice: "optimist", home: "plot-1-3", work: "plot-1-3" };
-const everything = { ...Object.fromEntries([...DEEDS, ...FINDS].map(({ id }) => [id, 2])), chat: 2, story: 2 };
+const everything = { ...Object.fromEntries([...DEEDS, ...FINDS].map(({ id }) => [id, 2])), chat: 2, story: 2, [SPRINT]: 2, [SOCK]: 2 };
 const FRIENDS: Readonly<Record<string, Bond>> = Object.fromEntries(["gus", "kevin", "nell"].map((who) => [`bea>${who}`, { kind: "friends", since: 1 }]));
 
 test("errands are short orders with their own names, and point to what is there", () => {

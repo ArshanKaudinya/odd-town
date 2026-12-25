@@ -29,9 +29,9 @@ interface Model {
 /** Everything is built facing the front, with its feet on y = 0. */
 type Make = (shop: Workshop, body: THREE.Object3D) => Model;
 
-const eyes = (to: Carving, [x, y, z]: Triple, size: number) => { for (const side of SIDES) to.ball(IRON, [size, size * 1.25, size * 0.7], [side * x, y, z], { sides: 6, bare: true }).ball(WHITE, [size * 0.4, size * 0.4, size * 0.3], [side * x + size * 0.18, y + size * 0.3, z + size * 0.32], { sides: 4, bare: true }); };
+export const eyes = (to: Carving, [x, y, z]: Triple, size: number) => { for (const side of SIDES) to.ball(IRON, [size, size * 1.25, size * 0.7], [side * x, y, z], { sides: 6, bare: true }).ball(WHITE, [size * 0.4, size * 0.4, size * 0.3], [side * x + size * 0.18, y + size * 0.3, z + size * 0.32], { sides: 4, bare: true }); };
 /** One leg of two, or of two pairs: how far it is to the front, and how far off the ground. */
-const strideOf = (leg: Piece, at: number, long: number, high: number) => { leg.position.z = Math.sin(at) * long; leg.position.y = Math.max(0, Math.cos(at)) * high; };
+export const strideOf = (leg: Piece, at: number, long: number, high: number) => { leg.position.z = Math.sin(at) * long; leg.position.y = Math.max(0, Math.cos(at)) * high; };
 /** For whoever stays upright and round about the same: turned to those who watch, and only a little to where it goes. */
 const facing = (body: THREE.Object3D, heading: number, towards: number) => { body.rotation.y = Math.sin(heading) * towards - heading; };
 /** For whoever has a front and a back: a little of the face can still be seen from the side. */

@@ -145,7 +145,7 @@ void main() { vAt = position.xy * 2.; float t = seconds * (.25 + home.w * .2) + 
 /** What is out in space has no air in front of it. */
 const withoutAir = (root: THREE.Object3D) => { root.traverse((one) => { if (one instanceof THREE.Mesh && one.material instanceof THREE.MeshToonMaterial) { one.material = one.material.clone(); one.material.fog = false; } }); return root; };
 /** Each comes with a scene's sky, and grows out of nothing with it. */
-interface Visitor { readonly root: THREE.Object3D; readonly move: (time: number, here: number) => void }
+interface Visitor { readonly root: THREE.Object3D; readonly move: (time: number, here: number, /** Nothing flashes. */ still: boolean) => void }
 const planet = (build: (to: Carving) => void, [x, y, z]: Triple, size: number, takes: number, tilt: number): Visitor => {
   const to = Carving.start();
   build(to);
@@ -206,10 +206,10 @@ const lightning = (): Visitor => {
     return to.done(false);
   });
   const root = new THREE.Group().add(...bolts);
-  return { root, move: (time, here) => {
+  return { root, move: (time, here, still) => {
     const [turn, into] = [Math.floor(time / BOLT_EVERY), time % BOLT_EVERY];
     const where = chanceFor("strike", turn);
-    bolts.forEach((bolt, i) => { bolt.visible = here > 0.6 && turn % bolts.length === i && into < BOLT_LASTS && Math.sin(into * 46) > -0.6; });
+    bolts.forEach((bolt, i) => { bolt.visible = !still && here > 0.6 && turn % bolts.length === i && into < BOLT_LASTS && Math.sin(into * 46) > -0.6; });
     root.position.set(where.between(-90, 90), 0, where.between(-170, -95));
   } };
 };
@@ -251,7 +251,7 @@ export const createSky = (scene: THREE.Scene, { isSmall = false }: { readonly is
         const here = own[wonder];
         here.value += (Number(sky === wonder) - here.value) * k;
         if (here.value < 0.004) here.value = 0;
-        if (here.value || visitors.has(wonder)) for (const { root, move } of comeFor(wonder)) { root.visible = here.value > 0; if (root.visible) move(seconds.value, here.value); }
+        if (here.value || visitors.has(wonder)) for (const { root, move } of comeFor(wonder)) { root.visible = here.value > 0; if (root.visible) move(seconds.value, here.value, still); }
       }
       tones.choppy.value = own.storm.value;
       sea.travellers.visible = own.storm.value + own.space.value + own.underwater.value < 0.5;
