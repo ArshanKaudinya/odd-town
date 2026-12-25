@@ -14,7 +14,7 @@ export interface Script { readonly cast: readonly string[]; readonly things: rea
 
 const wordsIn = (text: string) => text.trim().split(/\s+/).length;
 /** Long enough to read a bubble at an easy pace. */
-const readingSeconds = (text: string) => 1.1 + wordsIn(text) * 0.33;
+export const readingSeconds = (text: string) => 1.1 + wordsIn(text) * 0.33;
 const ARRIVING = 1.6;
 
 export const secondsOf = (step: Step): number => {

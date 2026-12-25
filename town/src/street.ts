@@ -1,4 +1,4 @@
-/** The first street: who lives and works where, in metres from its left end. */
+/** The town is one long road, counted in metres from its left end. The first stretch was there from the start; every further one is plots, and there is always a free one at the end. */
 export interface Lot { readonly id: string; readonly name: string; readonly x: number; readonly width: number; readonly height: number; readonly wall: string; readonly roof: string; readonly sign: string }
 export interface Spot { readonly x: number; readonly z: number; /** Behind a door, so out of sight. */ readonly inside: boolean }
 
@@ -23,10 +23,31 @@ let edge = 0;
 export const LOTS: readonly Lot[] = PLANS.map((plan) => { const x = edge + plan.width / 2; edge += plan.width + GAP; return { ...plan, x }; });
 export const LENGTH = edge - GAP;
 
+
+/** From the start of one stretch to the start of the next. */
+export const STRIDE = LENGTH + 7;
+export const PLOTS = 12;
+const PLOT_WIDTH = (STRIDE - 2) / PLOTS;
+export const HOUSE_WIDTH = 4.3;
+export interface Plot { readonly stretch: number; readonly number: number }
+export const plotId = ({ stretch, number }: Plot) => `plot-${stretch}-${number}`;
+export const plotOf = (id: string): Plot | undefined => { const [, stretch, number] = /^plot-([1-9]\d{0,3})-(\d{1,2})$/.exec(id) ?? []; return stretch && Number(number) < PLOTS ? { stretch: Number(stretch), number: Number(number) } : undefined; };
+export const plotX = ({ stretch, number }: Plot) => stretch * STRIDE + 1 + (number + 0.5) * PLOT_WIDTH;
+export const stretchAt = (x: number) => Math.max(0, Math.floor((x + 3.5) / STRIDE));
+/** Keeps somebody on the stretch they are on, clear of its ends. */
+export const within = (stretch: number, x: number, margin: number) => Math.min(stretch * STRIDE + LENGTH - margin, Math.max(stretch * STRIDE + margin, x));
+
+const NAMES = ["Main Street", "Kettle Lane", "Button Row", "Pickle Road", "Left Street", "Spoon Hill", "Tuesday Street", "Biscuit Lane", "Sock Lane", "Other Street", "Marmalade Way", "Ladder Street", "Pigeon Row", "Teapot Lane", "Lost Glove Lane", "Quiet Street", "Wobble Road", "Custard Street", "Umbrella Row", "Nearly Lane"];
+export const stretchName = (stretch: number) => { const round = Math.floor(stretch / NAMES.length); return `${NAMES[stretch % NAMES.length]}${round ? ` ${round + 1}` : ""}`; };
+
 /** Dot's stand has no walls, so it is a place on the pavement. */
 const STAND_X = LOTS.find(({ id }) => id === "cottage")!.x + 2.8;
 const lotOf = (id: string) => { const lot = LOTS.find((one) => one.id === id); if (!lot) throw new Error(`no lot called ${id}`); return lot; };
 /** A shop's door is right of the middle, because its sign needs the room. */
-export const doorOf = (id: string): Spot => { const { x, width, sign } = lotOf(id); return { x: x + (sign ? width / 4 : 0), z: FRONT + 0.05, inside: true }; };
+export const doorOf = (id: string): Spot => { const plot = plotOf(id); if (plot) return { x: plotX(plot) + HOUSE_WIDTH / 4, z: FRONT + 0.05, inside: true }; const { x, width, sign } = lotOf(id); return { x: x + (sign ? width / 4 : 0), z: FRONT + 0.05, inside: true }; };
 export const workspotOf = (id: string): Spot => (id === "stand" ? { x: STAND_X, z: -1.5, inside: false } : doorOf(id));
-export const placeNear = (x: number) => (Math.abs(x - STAND_X) < 1.5 ? "Dot's stand" : LOTS.reduce((best, lot) => (Math.abs(lot.x - x) < Math.abs(best.x - x) ? lot : best)).name);
+export const placeNear = (x: number) => {
+  const stretch = stretchAt(x);
+  if (stretch) return stretchName(stretch);
+  return Math.abs(x - STAND_X) < 1.5 ? "Dot's stand" : LOTS.reduce((best, lot) => (Math.abs(lot.x - x) < Math.abs(best.x - x) ? lot : best)).name;
+};

@@ -1,10 +1,12 @@
 /** The watch page: the street as it is now, a place to send an idea, and everything that has happened so far. */
 import { clockFace, dayOf, townTime } from "../src/clock.ts";
+import { ideaEvent } from "../src/events.ts";
 import { readDraft } from "../src/happening.ts";
 import { createHistory } from "../src/history.ts";
 import { ideasFrom, type StoredIdea } from "../src/ideas.ts";
 import { nameFrom } from "../src/residents.ts";
 import { isSafe } from "../src/safety.ts";
+import { LENGTH } from "../src/street.ts";
 import { isVisit, scoreOf, type Visit } from "../src/score.ts";
 import { everybodyIn, type Scene } from "../src/town.ts";
 import { isRefused, LONGEST_WISH, plainReading, questionFor } from "../src/wish.ts";
@@ -35,7 +37,7 @@ const shownTime = () => pausedAt ?? (elsewhere ? elsewhere.from + (performance.n
 let stored: readonly StoredIdea[] = [];
 let ideasByOthers = 0;
 const mine = new Set<string>();
-const learn = (all: readonly StoredIdea[]) => { stored = all; history.know(ideasFrom(all)); };
+const learn = (all: readonly StoredIdea[]) => { stored = all; history.know(ideasFrom(all).map(ideaEvent)); };
 
 const goLive = () => { elsewhere = pausedAt = undefined; sound.forget(); part("past").hidden = true; part("pause").textContent = "Pause"; };
 const watchAgain = ({ from, until, title }: Scene) => {
@@ -127,12 +129,12 @@ const send = async (wish: string) => {
   const residents = everybodyIn(town).map(({ id }) => id);
   const sample = await writer;
   let answer: unknown;
-  try { answer = await sample?.json(questionFor(wish, town, time), { cache: false }); } catch (problem) {
+  try { answer = await sample?.json(questionFor(wish, town, time, LENGTH / 2), { cache: false }); } catch (problem) {
     if ((problem as { code?: string }).code === "refused") return say(REFUSED);
   }
   if (isRefused(answer)) return say(REFUSED);
   const written = isPlayable(answer, residents);
-  const playable = written ? answer : plainReading(wish, town, now());
+  const playable = written ? answer : plainReading(wish, town, now(), LENGTH / 2);
   if (!playable || !isPlayable(playable, residents)) return say("Claude could not write that one just now, and the street did not know the words. Try again, or put it another way.");
   part<HTMLTextAreaElement>("idea").value = "";
   goLive();

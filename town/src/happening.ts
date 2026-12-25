@@ -2,7 +2,8 @@
 import { COLOR_NAMES, type Color } from "../../render/src/colors.ts";
 import { ACTIONS, EFFECTS, FACE_WEAR, FACINGS, HAIR, HATS, MOODS, MOTIONS, OUTFITS, READY_MADE, SHAPES, SKIES, SPECIES, thingNamed, tidied, type Character, type Piece, type Thing } from "../../render/src/story-spec.ts";
 import { lengthOf, secondsOf, type Script, type Step } from "./script.ts";
-import { isSafe } from "./safety.ts";
+import { hidesAWord, isSafe } from "./safety.ts";
+import { stretchAt } from "./street.ts";
 
 export interface Happening {
   readonly id: string; /** When it starts, in town time. */ readonly from: number;
@@ -17,9 +18,9 @@ export type Draft = Omit<Happening, "id" | "from">;
 export const MOST = { cast: 4, newcomers: 2, things: 3, steps: 16, words: 14, seconds: 55, title: 32, told: 110, whispers: 3 } as const;
 const PAUSE_BETWEEN = 4;
 
-/** Ideas never overlap. One that would start too soon waits for those before it. */
+/** Ideas for the same stretch of road never overlap. One that would start too soon waits for those before it. */
 export const inLine = (ideas: readonly Happening[]): Happening[] => [...ideas].sort((a, b) => a.from - b.from || (a.id < b.id ? -1 : 1)).reduce<Happening[]>((line, idea) => {
-  const last = line.at(-1);
+  const last = line.findLast((one) => stretchAt(one.x ?? 0) === stretchAt(idea.x ?? 0));
   const free = last ? last.from + lengthOf(last.script.steps) + PAUSE_BETWEEN : -Infinity;
   return [...line, { ...idea, from: Math.max(idea.from, free) }];
 }, []);
@@ -105,7 +106,9 @@ export const readDraft = (answer: unknown, residents: readonly string[]): Draft 
     keeps: props.filter(({ id }) => kept.includes(id) && !playable.some((step) => step.kind === "thing" && step.thing === id && (step.motion === "vanish" || step.motion === "fly-away" || step.motion === "break"))).slice(0, 1),
     settles: people.filter(({ id }) => staying.includes(id)).slice(0, 1),
   };
-  const spoken = [draft.title, draft.told, ...draft.whispers, ...people.map(({ id }) => id.replaceAll("-", " ")), ...props.flatMap(({ id, text, pieces }) => [id.replaceAll("-", " "), text, ...pieces.map((piece) => piece.text)]), ...playable.flatMap((step) => (step.kind === "say" ? [step.text] : []))];
-  if (!spoken.every(isSafe)) throw new UnplayableError("this is not for the street");
+  const spoken = [draft.title, draft.told, ...draft.whispers, ...people.map(({ id }) => id.replaceAll("-", " ")), ...[...props, ...materials].flatMap(({ id, text, pieces }) => [id.replaceAll("-", " "), text, ...pieces.map((piece) => piece.text)]), ...playable.flatMap((step) => (step.kind === "say" ? [step.text] : []))];
+  /** Also read in one go, because a word can be cut in pieces. */
+  const run = [spoken.join(" "), playable.flatMap((step) => (step.kind === "say" ? [step.text] : [])).join("").replace(/[^\p{L}\p{N}]/gu, ""), ...[...props, ...materials].map(({ pieces }) => pieces.map(({ text }) => text).join(""))];
+  if (![...spoken, ...run].every((text) => text === run[1] ? !hidesAWord(text) : isSafe(text))) throw new UnplayableError("this is not for the street");
   return draft;
 };

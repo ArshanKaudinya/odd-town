@@ -1,5 +1,6 @@
 /** Stories that go on: each instalment happens once, and the next one knows about it. */
 import type { Thing } from "../../../render/src/story-spec.ts";
+import { hourOf } from "../clock.ts";
 import type { Feeling } from "../town.ts";
 import { timesPlayed, type Form } from "./form.ts";
 import { play } from "./play.ts";
@@ -11,13 +12,16 @@ export const feel = (who: string, about: string, by: number): Feeling => ({ who,
 export const cross = (a: string, b: string): Feeling[] => [feel(a, b, -1), feel(b, a, -1)];
 export const warm = (a: string, b: string): Feeling[] => [feel(a, b, 1), feel(b, a, 1)];
 
+/** A story that plays at night waits for one. */
+const isDark = (time: number) => hourOf(time) > 19.5 || hourOf(time) < 5;
 /** The next instalment is played as soon as the people in it have time. */
 export const formOf = ({ id, rests, instalments }: Arc): Form => ({
   id, rests, weight: 5,
-  write: ({ town, free }) => {
+  write: ({ town, free, time }) => {
     const next = instalments[timesPlayed(town, id)];
     const before = town.log.filter(({ form }) => form === id);
     if (!next || !next.cast.every((who) => free.some((one) => one.id === who))) return undefined;
+    if (next.play.includes("^ night") && !isDark(time)) return undefined;
     const { title, cast, told, whispers = [], things = [], keeps = [], feelings = [] } = next;
     return { title, told, whispers, feelings, settles: [], because: before.slice(-1).map((scene) => scene.id), keeps: things.filter((one) => keeps.includes(one.id)), script: { cast, things, newcomers: [], steps: play(next.play) } };
   },

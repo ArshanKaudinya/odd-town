@@ -1,9 +1,13 @@
 import type { Color } from "../../render/src/colors.ts";
 import type { Character } from "../../render/src/story-spec.ts";
 
+export interface House { readonly wall: Color; readonly roof: Color; readonly sign: string }
+
 export interface Resident {
   readonly id: string; readonly name: string; readonly look: Character;
   /** What they do all day, as it follows "the". */ readonly job: string;
+  /** How they take things. See `voices.ts`. */ readonly voice?: string;
+  /** What their house looks like, for those who built one. */ readonly house?: House;
   readonly home: string; readonly work: string;
   /** What they want more than anything, as it follows "wants". */ readonly want: string;
   /** What everybody knows them for, as a whole sentence. */ readonly known: string;

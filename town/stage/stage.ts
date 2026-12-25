@@ -9,13 +9,13 @@ import { washOf } from "../../render/src/styles/flat-storybook/dusk.ts";
 import { createPagePainter } from "../../render/src/styles/flat-storybook/renderer.ts";
 import { HEIGHT, WIDTH } from "../../render/src/timing.ts";
 import { nameFrom } from "../src/residents.ts";
-import type { Spot } from "../src/street.ts";
+import { stretchAt, stretchName, type Spot } from "../src/street.ts";
 import { chanceFor } from "../src/chance.ts";
-import { everybodyIn, sceneAt, whereabouts, type TownState } from "../src/town.ts";
+import { everybodyIn, scenesAt, whereabouts, type Scene, type TownState } from "../src/town.ts";
 import { passing, playing, setOf, speakingAt, topOf } from "./acting.ts";
-import { filming, lookAt, startOfLook, strolling, watching } from "./camera.ts";
+import { filming, lookAt, LOOKS_STILL, roaming, startOfLook, strolling, watching } from "./camera.ts";
 import { lightAt } from "./light.ts";
-import { STREET } from "./set.ts";
+import { roadAround } from "./set.ts";
 
 const INK = "#2b1628";
 const CREAM = "#fff6e2";
@@ -28,8 +28,8 @@ const linesOf = (pen: CanvasRenderingContext2D, text: string, widest: number) =>
   return lines;
 };
 /** Words above a head, with the tail pointing at it. */
-const drawBubble = (pen: CanvasRenderingContext2D, name: string, text: string, [headX, headY]: readonly [number, number], since: number) => {
-  const size = Math.round(HEIGHT * 0.05);
+const drawBubble = (pen: CanvasRenderingContext2D, name: string, text: string, [headX, headY]: readonly [number, number], since: number, scale: number) => {
+  const size = Math.round(HEIGHT * 0.05 * scale);
   pen.save();
   pen.font = `${size}px "${PAPER_FONT}"`;
   const lines = linesOf(pen, text, Math.min(WIDTH * 0.8, size * 15));
@@ -67,45 +67,73 @@ const drawCaption = (pen: CanvasRenderingContext2D, text: string, byViewer: bool
   pen.restore();
 };
 
+/** Where to look. Without one, the camera goes wherever something is happening. */
+export type View = { readonly x: number; /** How many metres of road fit in the picture. */ readonly wide: number } | { readonly follow: string };
+/** Somebody in the picture, in shares of its width and height, so that they can be picked. */
+export interface Seen { readonly id: string; readonly left: number; readonly right: number; readonly top: number; readonly bottom: number }
+export interface Drawn { readonly scene?: Scene; readonly caption?: string; /** The middle of the picture, in metres along the road. */ readonly x: number; readonly wide: number; readonly seen: readonly Seen[] }
+
+const worthWatching = (scenes: readonly Scene[]) => [...scenes].sort((a, b) => Number(b.byViewer) - Number(a.byViewer) || a.from - b.from)[0];
+const CLOSE_BY = 14;
+
 export const createStage = (canvas: Parameters<typeof createPagePainter>[0]) => {
   const paint = createPagePainter(canvas);
   const pen = canvas.getContext("2d") as unknown as CanvasRenderingContext2D;
-  return (town: TownState, time: number) => {
+  return (town: TownState, time: number, view?: View): Drawn => {
     /** Movement needs fine time, and the town's clock has grown too large for that. */
     const t = time % 3600;
     const residents = everybodyIn(town);
-    const scene = sceneAt(town, time);
     const places = residents.map((resident) => ({ resident, ...whereabouts(town, resident, time) }));
     const out = places.filter(({ spot }) => !spot.inside);
-    const inScene = new Set(scene?.script.cast);
-    const locals = new Map<string, Spot>(places.filter(({ resident }) => inScene.has(resident.id)).map(({ resident, spot }) => [resident.id, spot]));
-    const into = scene ? time - scene.from : 0;
-    const played = scene ? playing(scene, residents, locals, into, t) : { performers: [], things: [] };
-    const relics = town.relics.filter(({ scene: from }) => from !== scene?.id).map(({ thing, x }): StagedThing => { const design = designOf(thing); return { design, broken: 0, at: translate(x, 0, design.width > 1.5 || design.height > 1.9 ? Math.max(-1.5, -2.9 + design.depth / 2) : -1.7) }; });
     const { turn, since: looked } = lookAt(time);
-    const idle = scene ? [] : residents.filter((resident) => { const { spot, walking } = whereabouts(town, resident, startOfLook(turn)); return !spot.inside && !walking; });
-    const watched = turn % 4 && idle.length ? out.find(({ resident }) => resident === chanceFor("look", turn).pick(idle)) : undefined;
-    const camera = watched ? watching([watched.spot.x, 0, watched.spot.z], looked, turn) : scene ? filming(scene, played.performers, played.things, into) : strolling(time);
+    const scenes = scenesAt(town, time);
+    const followed = view && "follow" in view ? places.find(({ resident }) => resident.id === view.follow) : undefined;
+    const main = view ? (followed ? scenes.find(({ script }) => script.cast.includes(followed.resident.id)) : scenes.filter((scene) => "x" in view && Math.abs(scene.x - view.x) < view.wide / 2 + 2).sort((a, b) => Math.abs(a.x - ("x" in view ? view.x : 0)) - Math.abs(b.x - ("x" in view ? view.x : 0)))[0]) : worthWatching(scenes);
+    const idle = main || view ? [] : residents.filter((resident) => { const { spot, walking } = whereabouts(town, resident, startOfLook(turn)); return !spot.inside && !walking; });
+    const watched = followed ?? (turn % 4 && idle.length ? out.find(({ resident }) => resident === chanceFor("look", turn).pick(idle)) : undefined);
+    const near = view && "x" in view ? view.x : main?.x ?? watched?.spot.x ?? strolling(time).target[0];
+    const cast = new Map(scenes.filter((scene) => scene === main || Math.abs(scene.x - near) < CLOSE_BY * 2).map((scene) => {
+      const locals = new Map<string, Spot>(places.filter(({ resident }) => scene.script.cast.includes(resident.id)).map(({ resident, spot }) => [resident.id, spot]));
+      return [scene, playing(scene, residents, locals, time - scene.from, t)] as const;
+    }));
+    const played = main && cast.get(main)!;
+    const into = main ? time - main.from : 0;
+    const camera = view && "x" in view ? roaming(view.x, view.wide) : main && played ? filming(main, played.performers, played.things, into) : watched ? watching([watched.spot.x, 0, watched.spot.inside ? -1.4 : watched.spot.z], followed ? LOOKS_STILL : looked, turn) : strolling(time);
     const middle = camera.target[0];
     const reach = Math.abs(camera.eye[2] - camera.target[2]) * 0.55 * (WIDTH / HEIGHT) + 3;
-    const around = out.filter(({ resident, spot }) => !inScene.has(resident.id) && Math.abs(spot.x - middle) < reach)
-      .map(({ resident, spot, pastime, since, walking }) => passing(resident, scene && Math.abs(spot.x - scene.x) < 3.4 && spot.z > -1.4 ? { ...spot, z: -1.9 } : spot, { t, action: pastime.action, mood: pastime.mood, since, going: walking && (Math.sign(walking.to.x - spot.x) || 1), hurried: walking?.hurried, holds: walking ? undefined : pastime.holds }));
-    const cue = scene && setOf(scene).cues.findLast(({ step, from }) => step.kind === "sky" && from <= into)?.step;
+    const inScene = new Set([...cast.keys()].flatMap(({ script }) => script.cast));
+    const relics = town.relics.filter(({ scene: from, x }) => !scenes.some(({ id }) => id === from) && Math.abs(x - middle) < reach).map(({ thing, x }): StagedThing => { const design = designOf(thing); return { design, broken: 0, at: translate(x, 0, design.width > 1.5 || design.height > 1.9 ? Math.max(-1.5, -2.9 + design.depth / 2) : -1.7) }; });
+    const around = out.filter(({ resident, spot }) => !inScene.has(resident.id) && Math.abs(spot.x - middle) < reach).map(({ resident, spot, pastime, since, walking, says }) => ({
+      resident, says, since,
+      ...passing(resident, main && Math.abs(spot.x - main.x) < 3.4 && spot.z > -1.4 ? { ...spot, z: -1.9 } : spot, { t, action: pastime.action, mood: pastime.mood, since, going: walking && (Math.sign(walking.to.x - spot.x) || 1), hurried: walking?.hurried, holds: walking ? undefined : pastime.holds }),
+    }));
+    const cue = main && setOf(main).cues.findLast(({ step, from }) => step.kind === "sky" && from <= into)?.step;
     const { light, palettes, sky } = lightAt(time, cue?.kind === "sky" ? cue.sky : undefined);
-    const mood = played.performers.find(({ role }) => role.character.id === (scene && speakingAt(scene, into)?.who))?.mood ?? "calm";
+    const mood = played?.performers.find(({ role }) => role.character.id === (main && speakingAt(main, into)?.who))?.mood ?? "calm";
+    const companies = [...cast.values()];
+    const performers = [...around.flatMap((one) => one.performers), ...companies.flatMap((one) => one.performers)];
     paint({
-      t, camera, place: STREET, setting: { indoors: false, sky, ground: "stone", backdrop: "hills" }, light, palettes, wash: { ...washOf(mood, mood, 1), closing: 0 },
-      performers: [...around.flatMap(({ performers }) => performers), ...played.performers], things: [...relics, ...around.flatMap(({ things }) => things), ...played.things],
+      t, camera, place: roadAround(middle, reach, town.settlers), setting: { indoors: false, sky, ground: "stone", backdrop: "hills" }, light, palettes, wash: { ...washOf(mood, mood, 1), closing: 0 },
+      performers, things: [...relics, ...around.flatMap(({ things }) => things), ...companies.flatMap((one) => one.things)],
     });
-    const speech = scene && speakingAt(scene, into);
-    const speaker = speech && played.performers.find(({ role }) => role.character.id === speech.who);
-    if (speech && speaker) {
-      const head = projectPoint(camera, topOf(speaker));
-      const known = residents.find(({ id }) => id === speech.who)?.name ?? nameFrom(speech.who);
-      if (head) drawBubble(pen, known, speech.text, head, speech.since);
-    }
-    const caption = scene?.title ?? (watched && `${watched.resident.name} ${watched.walking ? "is off somewhere" : watched.pastime.told}`);
-    if (caption) drawCaption(pen, caption, scene?.byViewer ?? false);
-    return { scene, caption };
+    const wide = Math.abs(camera.eye[2] - camera.target[2]) * 2 * Math.tan((camera.fovDegrees * Math.PI) / 360) * (WIDTH / HEIGHT);
+    const nameOf = (id: string) => residents.find((one) => one.id === id)?.name ?? nameFrom(id);
+    const bubble = (id: string, text: string, since: number) => {
+      const speaker = performers.find(({ role }) => role.character.id === id);
+      const head = speaker && projectPoint(camera, topOf(speaker));
+      if (head && head[0] > 0 && head[0] < WIDTH) drawBubble(pen, nameOf(id), text, head, since, Math.min(1, Math.max(0.62, 13 / wide)));
+    };
+    for (const scene of cast.keys()) { const speech = speakingAt(scene, time - scene.from); if (speech) bubble(speech.who, speech.text, speech.since); }
+    for (const { resident, says, since } of around) if (says) bubble(resident.id, says, since);
+    const caption = main?.title ?? (watched && `${watched.resident.name} ${watched.spot.inside ? "is indoors" : watched.walking ? "is off somewhere" : watched.pastime.told}`) ?? (view ? stretchName(stretchAt(middle)) : undefined);
+    if (caption) drawCaption(pen, caption, main?.form === "idea");
+    const seen = performers.flatMap((performer): Seen[] => {
+      const { pose, role } = performer;
+      const [head, foot] = [projectPoint(camera, topOf(performer)), projectPoint(camera, [pose.x, pose.y, pose.z])];
+      if (!head || !foot) return [];
+      const half = Math.max(30, Math.abs(foot[1] - head[1]) * 0.22);
+      return [{ id: role.character.id, left: (head[0] - half) / WIDTH, right: (head[0] + half) / WIDTH, top: head[1] / HEIGHT, bottom: foot[1] / HEIGHT }];
+    });
+    return { scene: main, caption, x: middle, wide, seen };
   };
 };

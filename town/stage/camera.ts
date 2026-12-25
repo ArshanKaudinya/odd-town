@@ -37,6 +37,11 @@ export const watching = ([x, , z]: Vec3, since: number, turn: number): Camera =>
   return framed({ left: x + slide - 3.4, right: x + slide + 3.4, top: 3.1, bottom: -0.75, z }, side * 0.07, since / LOOK_SECONDS);
 };
 
+/** How far into a look the camera has stopped sliding. */
+export const LOOKS_STILL = LOOK_SECONDS / 2;
+/** Wherever somebody drags it, as wide as they like. */
+export const roaming = (x: number, wide: number): Camera => framed({ left: x - wide / 2, right: x + wide / 2, top: Math.max(3.2, wide * 0.44), bottom: -Math.max(0.75, wide * 0.12), z: -0.6 }, 0, 0);
+
 const ANGLES = [0.1, -0.13, 0.16, -0.08];
 export const filming = (scene: Scene, performers: readonly Performer[], things: readonly StagedThing[], into: number): Camera => {
   const { cues } = setOf(scene);
