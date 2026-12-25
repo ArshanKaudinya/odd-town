@@ -97,7 +97,8 @@ const RING_AT = 1.3;
 const LANDS_AT = 26;
 const LOOK_SECONDS = 12;
 const FORGOTTEN_AFTER = 20;
-const POKED_FOR = 0.7;
+/** Seconds and metres of the little hop with which somebody answers a press. */
+const [HOPS_FOR, HOPS] = [0.35, 0.25];
 const PIXELS = [2, 1.5, 1.25, 1, 0.8] as const;
 const SHADOW = { near: 14, far: 78 } as const;
 /** How much of the picture things can hide when they stand in front of the camera. */
@@ -334,8 +335,8 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
       body.touch.duck += (Number(isInTheWay) - body.touch.duck) * Math.min(1, seconds * 5);
       body.figure.root.position.y -= amusements.givesAt(pose.x, pose.z) + body.touch.duck * SINKS;
       body.figure.seenFrom(camera.lens.position.distanceTo(body.figure.root.position));
-      const poked = body.pokedAt === undefined ? 1 : (now - body.pokedAt) / POKED_FOR;
-      if (poked < 1 && !still) { body.figure.root.position.y += Math.sin(poked * Math.PI) * 0.7; body.figure.root.rotation.y += poked * Math.PI * 2; }
+      const poked = body.pokedAt === undefined ? 1 : (now - body.pokedAt) / HOPS_FOR;
+      if (poked < 1 && !still) body.figure.root.position.y += Math.sin(poked * Math.PI) * HOPS;
     }
     for (const [key, { figure: { root }, lastSeen }] of bodies) {
       root.visible = lastSeen === now;
