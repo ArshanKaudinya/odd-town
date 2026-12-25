@@ -3,7 +3,7 @@ import { moved, type Block, type Panel } from "../../design/block.ts";
 import type { PlaceDesign } from "../../design/place.ts";
 import type { ThingDesign } from "../../design/thing.ts";
 import { COVER } from "../../cover.ts";
-import { createDirector, type Performer, type Staged } from "../../director.ts";
+import { createDirector, type Performer } from "../../director.ts";
 import { apply, applyInverse, clamp, smooth, translate, type Transform, type Vec2, type Vec3 } from "../../geometry.ts";
 import { fragmentAt } from "../../motion.ts";
 import { createOverlay, PAPER_FONT } from "../../overlay.ts";
@@ -13,7 +13,7 @@ import { FPS, HEIGHT, WIDTH } from "../../timing.ts";
 import { STORYBOOK_PHYSIQUE } from "./body.ts";
 import { createBrush, open, type Brush, type Part } from "./brush.ts";
 import { clustered, cutOutAll, inkFor, type Cutout, type Print } from "./cutouts.ts";
-import { createPalettes, lightIn, washOf, type Light, type Palette, type Palettes, type Wash } from "./dusk.ts";
+import { createPalettes, lightIn, washOf, type Light, type Palette, type Palettes } from "./dusk.ts";
 import { contourAt, figure, type CutPiece, type Drawn, type Studio } from "./figure.ts";
 import { createLens, type Lens } from "./lens.ts";
 import { STORYBOOK_MANNER } from "./manner.ts";
@@ -71,17 +71,14 @@ const isBar = ({ width, depth }: Block, at: Transform) => Math.max(width, depth)
 /** A picture being made. */
 interface Exposed { readonly lens: Lens; readonly light: Light; readonly palettes: Palettes; readonly t: number }
 
-/** One moment of anything this look can draw, whether it comes from a finished reel or from a town that never stops. */
-export interface Page extends Pick<Staged, "t" | "camera" | "place" | "performers" | "things"> {
-  readonly setting: Pick<Place, "indoors" | "sky" | "ground" | "backdrop">;
-  readonly light: Light; readonly palettes: Palettes;
-  readonly wash: Wash;
-}
-
-export const createPagePainter = (canvas: Canvas) => {
+export const createStorybookRenderer = (production: Production) => {
+  const director = createDirector(production, STORYBOOK_PHYSIQUE, STORYBOOK_MANNER);
+  const drawOverlay = createOverlay(production, "storybook");
+  const canvas = createCanvas(WIDTH, HEIGHT);
   const pen = canvas.getContext("2d");
-  const scenery = new WeakMap<PlaceDesign, Scenery>();
-  const sceneryIn = (design: PlaceDesign, { indoors }: Page["setting"]) => { let made = scenery.get(design); if (!made) scenery.set(design, (made = sceneryOf(design, indoors))); return made; };
+  const settings = new Map(production.story.places.map((place) => [place.id, { place, light: lightIn(place), palettes: createPalettes(lightIn(place)) }]));
+  const scenery = new Map<string, Scenery>();
+  const sceneryIn = (design: PlaceDesign, { indoors }: Place) => { let made = scenery.get(design.id); if (!made) scenery.set(design.id, (made = sceneryOf(design, indoors))); return made; };
   const drifting = new WeakMap<readonly Block[], Card>();
   const driftingCard = (blocks: readonly Block[]) => { let card = drifting.get(blocks); if (!card) drifting.set(blocks, (card = cardOf(blocks))); return card; };
 
@@ -227,7 +224,13 @@ export const createPagePainter = (canvas: Canvas) => {
     pen.fill();
   };
 
-  return ({ t, camera, place, performers, things, setting, light, palettes, wash }: Page): void => {
+  return (index: number): Canvas => {
+    const isCover = index === COVER;
+    const t = (isCover ? director.coverFrame() : index) / FPS;
+    const timed = director.shots.findLast(({ from }) => t >= from) ?? director.shots[0]!;
+    const staged = director.stageAt(t);
+    const { place, camera, performers, things } = staged;
+    const { place: setting, light, palettes } = settings.get(place.id)!;
     const lens = createLens(camera);
     const exposed: Exposed = { lens, light, palettes, t };
     const { cards, lying, wall } = sceneryIn(place, setting);
@@ -297,6 +300,9 @@ export const createPagePainter = (canvas: Canvas) => {
       ...things.flatMap(({ design, at, broken }, i) => thingPieces(design, at, broken, FIRST_THING + i, 0, exposed)),
       ...performers.flatMap((performer: Performer, i) => figure(performer, FIRST_PERFORMER + i, studio)),
     ];
+    const lead = timed.shot.cast[0];
+    const mood = lead?.mood ?? "calm";
+    const wash = washOf(mood, lead?.moodAfter ?? mood, smooth((t - timed.hitAt) / 0.3));
     let washed = false;
     const order = layered<Drawn | CutPiece>(pieces);
     for (let i = 0; i < order.length;) {
@@ -314,25 +320,6 @@ export const createPagePainter = (canvas: Canvas) => {
     paintWeather(pen, light, { sky: setting.sky, indoors: setting.indoors, ground: setting.ground }, t);
     pen.restore();
     paintClosing(pen, light.ink, wash.closing);
-  };
-};
-
-export const createStorybookRenderer = (production: Production, canvas: Canvas = createCanvas(WIDTH, HEIGHT)) => {
-  const director = createDirector(production, STORYBOOK_PHYSIQUE, STORYBOOK_MANNER);
-  const drawOverlay = createOverlay(production, "storybook");
-  const paint = createPagePainter(canvas);
-  const pen = canvas.getContext("2d");
-  const settings = new Map(production.story.places.map((place) => [place.id, { setting: place, light: lightIn(place), palettes: createPalettes(lightIn(place)) }]));
-
-  return (index: number): Canvas => {
-    const isCover = index === COVER;
-    const t = (isCover ? director.coverFrame() : index) / FPS;
-    const timed = director.shots.findLast(({ from }) => t >= from) ?? director.shots[0]!;
-    const staged = director.stageAt(t);
-    const lead = timed.shot.cast[0];
-    const mood = lead?.mood ?? "calm";
-    const wash = washOf(mood, lead?.moodAfter ?? mood, smooth((t - timed.hitAt) / 0.3));
-    paint({ ...staged, ...settings.get(staged.place.id)!, t, wash });
     drawOverlay(pen as unknown as CanvasRenderingContext2D, staged, isCover);
     return canvas;
   };

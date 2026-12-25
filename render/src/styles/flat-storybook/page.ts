@@ -166,7 +166,7 @@ const MARKS: Record<GroundDesign["pattern"], readonly Mark[]> = {
   ripples: strewn(80, (i, x, z) => ({ x, z, width: 0.4 + noise(i + 5) * 1.4, depth: 0.06, kind: "dash" })),
 };
 
-export const paintGround = (pen: Pen, lens: Lens, light: Light, palettes: Palettes, { color, detail, pattern, repeats }: GroundDesign, edge: number, t: number) => {
+export const paintGround = (pen: Pen, lens: Lens, light: Light, palettes: Palettes, { color, detail, pattern }: GroundDesign, edge: number, t: number) => {
   const [near, far] = [palettes.setAt(0), palettes.setAt(light.reach * 1.2)];
   const wash = pen.createLinearGradient(0, edge, 0, Math.max(edge + 500, HEIGHT));
   wash.addColorStop(0, far.tone(color));
@@ -181,9 +181,7 @@ export const paintGround = (pen: Pen, lens: Lens, light: Light, palettes: Palett
   pen.beginPath();
   pen.rect(LEFT, edge, ACROSS, BELOW - edge);
   pen.clip();
-  const here = repeats ? Math.round(lens.eye[0] / repeats) : 0;
-  const marks = repeats ? [here - 1, here, here + 1].flatMap((turn) => MARKS[pattern].map((mark) => ({ ...mark, x: mark.x + turn * repeats }))) : MARKS[pattern];
-  for (const { x, z, width, depth, kind } of marks) {
+  for (const { x, z, width, depth, kind } of MARKS[pattern]) {
     const drift = pattern === "ripples" ? Math.sin(t * 1.1 + x * 3) * 0.12 : 0;
     const metres = lens.depthOf([x + drift, 0, z]);
     if (metres < NEAREST_MARK || metres > 26) continue;

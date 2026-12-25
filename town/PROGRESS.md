@@ -9,6 +9,12 @@ minutes and just before a release, so new stories never change the past. The pag
 
 **Waiting on the owner:** a paid model key with a daily cap, the word to release.
 
+**Release:** the branch sits on top of `main`, so `git push origin oddtown-live:main` releases it. Do it while no reel is being made.
+Rehearsed on 2026-12-25 from a clean copy: installs, tests, backend types and the site's build, all but the deploy itself.
+The render machines stay as they are, and the database only gains tables. Afterwards, look at `/live`, send an idea, and check that
+`townCopies` has a row within half an hour. To undo it, put the previous deployment back on Vercel; the old site ignores the new tables.
+To take something down: `npx convex run --prod town/copies:takeDown '{"eventId":"…"}'` for an idea, `town/residents:evict '{"id":"…"}'` for a resident.
+
 **Next:** a real phone; three days running untouched on the real server; first real viewers and the honest
 score (`town/viewers:visitsOn`); blind comparison; the public stream.
 
