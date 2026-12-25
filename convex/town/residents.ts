@@ -10,6 +10,8 @@ import { recordDone } from "./record";
 import { makingValidator, orderValidator } from "./shapes";
 
 const EACH = 3;
+/** Scripts of ideas name people by their id, and models copy short ones better. */
+const ID_LENGTH = 12;
 const [SHORTEST, TALLEST] = [0.6, 1.2];
 
 const ownedBy = (ctx: QueryCtx, owner: string) => ctx.db.query("townResidents").withIndex("by_owner", (q) => q.eq("owner", owner)).take(EACH);
@@ -40,9 +42,8 @@ export const moveIn = mutation({
     if (wanted && (await isTaken(ctx, wanted))) throw new ConvexError("Somebody just took that plot. Pick another.");
     const home = wanted ?? free;
     const { name, job, want, voice, rhythm, wall, roof, sign, ...looks } = making;
-    const rowId = await ctx.db.insert("townResidents", { owner, resident: "", name, home, stretch: plotOf(home)!.stretch });
-    const id = `r-${rowId}`;
-    await ctx.db.patch("townResidents", rowId, { resident: id });
+    const id = `r-${crypto.randomUUID().replaceAll("-", "").slice(0, ID_LENGTH)}`;
+    await ctx.db.insert("townResidents", { owner, resident: id, name, home, stretch: plotOf(home)!.stretch });
     const [wakes, sleeps] = HOURS[rhythm];
     await recordDone(ctx, { kind: "arrival", resident: { id, name, job, voice, want, known: `They are new and they are the ${job}.`, house: { wall, roof, sign }, home, work: home, wakes, sleeps, look: { ...looks, id, madeOf: "", height: Math.min(TALLEST, Math.max(SHORTEST, looks.height)) } } });
     return { id, home };

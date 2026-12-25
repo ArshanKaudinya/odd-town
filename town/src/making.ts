@@ -33,3 +33,5 @@ export const nameProblem = (name: string): string | undefined => {
   return undefined;
 };
 export const signProblem = (sign: string): string | undefined => (/^[A-Z]{1,9}( [A-Z]{1,9})?$/.test(sign) && sign.length <= 10 && isSafe(sign) && isSafe(sign.replace(" ", "")) ? undefined : "A sign is up to 10 capital letters.");
+
+export const LONGEST_WISH = 200;

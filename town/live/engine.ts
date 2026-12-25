@@ -1,5 +1,5 @@
 /** The live town for a page: works out what is going on, draws it, and answers what the page wants to know. The page only passes on what the server sent and what people press. */
-import { clockFace, dayOf, HOUR, townTime } from "../src/clock.ts";
+import { clockFace, dayOf, townTime } from "../src/clock.ts";
 import { createHistory } from "../src/history.ts";
 import { nameFrom, type Resident } from "../src/residents.ts";
 import { RELEASE } from "../src/scenes/index.ts";
@@ -28,6 +28,7 @@ export interface Snapshot {
   readonly feuds: readonly { readonly pair: readonly [Card, Card]; readonly strength: number }[]; readonly friends: readonly { readonly pair: readonly [Card, Card]; readonly strength: number }[];
   readonly gossip: readonly { readonly truth: Moment; readonly now: string; readonly heardBy: number }[];
 }
+export interface LogEntry { readonly id: string; readonly at: number; readonly title?: string; readonly told: string; readonly kind: "scene" | "idea" | "note"; readonly scene?: string }
 export interface Portrait {
   readonly id: string; readonly name: string; readonly job: string; readonly want: string; readonly place: string; readonly home: string; readonly doing: string; readonly settled: boolean;
   readonly feelings: readonly { readonly about: Card; readonly by: number }[]; readonly lately: readonly { readonly id: string; readonly clock: string; readonly told: string; readonly scene?: Moment }[];
@@ -147,8 +148,6 @@ export const openLive = ({ canvas, copy, onPick }: Opening) => {
       history.know(eventsFrom([...stored.values()], already));
     },
     knows: (id: string) => stored.has(id),
-    /** The last thing known, or the moment of the copy. */
-    knownUntil: () => opening.time,
     setClock: (serverNow: number) => { skew = serverNow - Date.now(); },
     now,
     direct: () => { view = undefined; },
@@ -159,8 +158,7 @@ export const openLive = ({ canvas, copy, onPick }: Opening) => {
     goLive,
     /** Shows something again, wherever it was. */
     replay: ({ from, until, x, title }: Pick<Moment, "from" | "until" | "x" | "title">) => { goLive(); past = { from: from - 1, since: performance.now(), until: Math.min(until, now()), title }; view = { x, wide: 15 }; },
-    /** Whether the page can still show a moment. Older ones are only in the written log. */
-    canReplay: (from: number) => now() - from < 12 * HOUR,
+    /** Something that can still be shown again. Older ones are only in the written log. */
     sceneOf: (id: string): Moment | undefined => { const scene = history.at(now()).log.find((one) => one.id === id); return scene && momentOf(scene); },
     sound,
     snapshot: (): Snapshot => {
@@ -197,6 +195,14 @@ export const openLive = ({ canvas, copy, onPick }: Opening) => {
         feelings: Object.entries(town.feelings).filter(([key, by]) => key.startsWith(`${id}>`) && Math.abs(by) >= 1).sort(([, a], [, b]) => Math.abs(b) - Math.abs(a)).slice(0, 5).map(([key, by]) => ({ about: cardOf(town, key.split(">")[1]!), by })),
         lately: lately.map(({ at, ...one }) => ({ ...one, clock: clockFace(at) })),
       };
+    },
+    /** What has happened after a moment, latest first, for everybody or one of them. */
+    since: (at: number, who?: string): readonly LogEntry[] => {
+      const [time, town] = [now(), history.at(now())];
+      return [
+        ...town.log.filter(({ from, until, script }) => from > at && until <= time && (!who || script.cast.includes(who))).map(({ id, from, title, told, form }): LogEntry => ({ id, at: from, title, told, kind: form === "idea" ? "idea" : "scene", scene: id })),
+        ...town.notes.filter((note) => note.at > at && note.at <= time && (!who || note.who.includes(who))).map((note): LogEntry => ({ id: note.id, at: note.at, told: note.told, kind: "note" })),
+      ].sort((a, b) => b.at - a.at);
     },
     neighbours: (): readonly Card[] => everybodyIn(history.at(now())).map(({ id, name }) => ({ id, name })),
     plotAt: (plot: string) => { const place = plotOf(plot); return place && plotX(place); },

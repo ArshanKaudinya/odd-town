@@ -31,16 +31,18 @@ export const VisitorProvider = ({ children }: { children: ReactNode }) => {
   const claimedBefore = useSyncExternalStore(never, readClaimed, () => false);
   const { isLoading, isAuthenticated } = useConvexAuth();
   const claim = useMutation(api.reels.claim);
+  const claimResidents = useMutation(api.town.residents.claim);
   const [settled, setSettled] = useState(false);
   useEffect(() => {
     if (isLoading || !token) return;
     if (!isAuthenticated) return browserStorage.remove(CLAIMED);
     const claimAll = async () => {
       while (await claim({ visitor: token }));
+      await claimResidents({ visitor: token });
       browserStorage.write(CLAIMED, "yes");
     };
     claimAll().catch((error) => console.error("could not move this browser's reels:", error)).finally(() => setSettled(true));
-  }, [isLoading, isAuthenticated, token, claim]);
+  }, [isLoading, isAuthenticated, token, claim, claimResidents]);
   const mayMissReels = isAuthenticated && !claimedBefore && !settled;
   return <Visitor value={isLoading || mayMissReels ? null : token}>{children}</Visitor>;
 };

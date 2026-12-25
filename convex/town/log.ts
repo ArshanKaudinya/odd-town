@@ -7,7 +7,7 @@ export const all = query({
   args: { paginationOpts: paginationOptsValidator },
   handler: async (ctx, { paginationOpts }) => {
     const { page, ...rest } = await ctx.db.query("townLog").withIndex("by_at").order("desc").paginate(paginationOpts);
-    return { ...rest, page: page.map(({ _id, _creationTime, ...entry }) => ({ id: _id, ...entry })) };
+    return { ...rest, page: page.map(({ _id, at, who, title, told, kind, scene }) => ({ id: _id, at, who, title, told, kind, scene })) };
   },
 });
 export const of = query({

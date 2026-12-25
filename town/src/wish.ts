@@ -8,7 +8,6 @@ import type { Resident } from "./residents.ts";
 import { placeNear, stretchAt } from "./street.ts";
 import { everybodyIn, isUp, whereabouts, type TownState } from "./town.ts";
 
-export const LONGEST_WISH = 200;
 
 /** An idea is played by whoever is close enough to come running. */
 const REACH = 30;
@@ -71,7 +70,7 @@ const SPECIES_WORDS: Partial<Record<string, Species>> = { dragon: "dinosaur", li
 const THING_WORDS: Partial<Record<string, ReadyMade>> = { spaceship: "rocket", egg: "egg", money: "money-bag", gold: "money-bag", present: "gift", cheese: "cake", pie: "cake", flower: "flowers", light: "lamp", telly: "tv", bike: "bicycle", ship: "ship", stone: "rock", boulder: "rock", mic: "microphone", bath: "bathtub", castle: "tower", fire: "campfire", couch: "sofa" };
 const SKY_WORDS: Partial<Record<string, Sky>> = { rain: "storm", rains: "storm", raining: "storm", storm: "storm", thunder: "storm", night: "night", dark: "night", space: "space", stars: "space", moon: "space", underwater: "underwater", sea: "underwater", ocean: "underwater", flood: "underwater", sunset: "sunset" };
 const ACTION_WORDS: Partial<Record<string, Action>> = { party: "dance", sing: "dance", scared: "panic", afraid: "panic", happy: "cheer", sleep: "sleep", asleep: "sleep", fight: "refuse", argue: "refuse", applaud: "clap", fall: "fall-over", falls: "fall-over", faint: "fall-over", swims: "swim" };
-const COATS: Partial<Record<Species, Color>> = { shark: "light-blue", bird: "yellow", rabbit: "white", mouse: "grey", cat: "orange", dog: "tan", monkey: "brown", cow: "white", bear: "brown", robot: "grey", pig: "pink" };
+const COATS: Partial<Record<string, Color>> = { penguin: "dark-grey", ghost: "white", duck: "yellow", goat: "white", horse: "brown", gorilla: "dark-grey",  shark: "light-blue", bird: "yellow", rabbit: "white", mouse: "grey", cat: "orange", dog: "tan", monkey: "brown", cow: "white", bear: "brown", robot: "grey", pig: "pink" };
 const stemmed = (word: string) => [word, word.replace(/s$/, ""), word.replace(/es$/, ""), word.replace(/(ing|ed)$/, ""), word.replace(/(ing|ed)$/, "e")];
 const found = <T extends string>(words: readonly string[], known: readonly T[], others: Partial<Record<string, T>>): { readonly kind: T; /** The word for it that was used, which is always one of ours. */ readonly word: string } | undefined => {
   for (const word of words) for (const form of stemmed(word)) { const kind = known.includes(form as T) ? (form as T) : Object.hasOwn(others, form) ? others[form] : undefined; if (kind) return { kind, word: form.replaceAll("-", " ") }; }
@@ -102,7 +101,7 @@ export const plainReading = (wish: string, town: TownState, time: number, x: num
     title: species ? `The ${visitor!.word}` : base ? `The ${what}` : "All of a sudden",
     told: species ? `a ${visitor!.word} turned up and ${lead.name} was the first to meet it` : base ? `a ${what} turned up in front of ${lead.name}` : `something came over ${lead.name}`,
     whispers: species ? [`the ${visitor!.word} is a relative of ${lead.name}`, `the ${visitor!.word} owns the street now`] : base ? [`the ${what} belongs to ${other.name}`, `the ${what} moves at night`] : [`it runs in ${lead.name}'s family`],
-    newcomers: guest ? [{ id: guest, species, skin: color ?? COATS[species!] ?? (species === "person" ? "skin-tan" : "green"), top: "purple", legs: "navy", hat: words.some((word) => /^(king|queen)s?$/.test(word)) ? "crown" : words.some((word) => /^wizards?$/.test(word)) ? "wizard" : words.some((word) => /^pirates?$/.test(word)) ? "pirate" : "none", height: 1.2 }] : [],
+    newcomers: guest ? [{ id: guest, species, skin: color ?? COATS[visitor!.word] ?? COATS[species!] ?? (species === "person" ? "skin-tan" : "green"), top: "purple", legs: "navy", hat: words.some((word) => /^(king|queen)s?$/.test(word)) ? "crown" : words.some((word) => /^wizards?$/.test(word)) ? "wizard" : words.some((word) => /^pirates?$/.test(word)) ? "pirate" : "none", height: 1.2 }] : [],
     things: base ? [{ id: base, base, color: color ?? "natural" }] : [], cast: cast.map(({ id }) => id),
     steps: [
       ...(sky ? [{ kind: "sky", sky }, { kind: "all", action: "look-up", mood: "shocked" }] : []),

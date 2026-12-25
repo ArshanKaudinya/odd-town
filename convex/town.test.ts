@@ -73,6 +73,18 @@ test("an idea still happens when no model can be reached, and its words are forg
   expect(town.log.find(({ id }) => id === wish!.eventId)?.title).toBe("The dragon");
 });
 
+test("an idea on a street with one person on it is played by them", async () => {
+  const site = setUp();
+  const { id } = await site.mutation(api.town.residents.moveIn, { visitor: ada, making: PIP });
+  later(20);
+  await site.mutation(api.town.wishes.send, { visitor: ada, text: "a giant penguin brings a piano", x: 78 });
+  await site.finishAllScheduledFunctions(vi.runAllTimers);
+  const wish = await site.query(api.town.wishes.mine, { visitor: ada });
+  expect(wish).toMatchObject({ stage: "ready" });
+  const town = runTown(openTown(), wish!.startsAt! + 1, eventsFrom(await site.query(api.town.record.latest, {})));
+  expect(town.log.find((scene) => scene.id === wish!.eventId)?.script.cast).toContain(id);
+});
+
 test("an unsafe idea never gets in, and one the town cannot read says so", async () => {
   const site = setUp();
   await expect(site.mutation(api.town.wishes.send, { visitor: ada, text: "b o m b the bakery", x: 30 })).rejects.toThrow("not for the street");
@@ -122,7 +134,7 @@ test("minutes count only while somebody is there", async () => {
   const beat = () => site.mutation(api.town.viewers.watching, { visitor: ada });
   await beat(); later(60); await beat(); later(3600); await beat(); later(60); await beat();
   await site.mutation(internal.town.viewers.count, {});
-  expect(await site.query(api.town.viewers.pulse, {})).toEqual({ watching: 1 });
+  expect(await site.query(api.town.viewers.pulse, {})).toMatchObject({ watching: 1 });
   const [visit] = await site.query(internal.town.viewers.visitsOn, { day: 0 });
   expect(visit!.seconds).toBeCloseTo(120);
 });

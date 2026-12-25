@@ -1,6 +1,5 @@
 /** Copies of the town, so that a page need not work it out from its first day, and the past stays as it was when new stories are added. Writes the public log on the way. */
 import { v } from "convex/values";
-import { RELEASE } from "../../town/src/scenes/index.ts";
 import { ledTo, without, type TownState } from "../../town/src/town.ts";
 import { internal } from "../_generated/api";
 import { internalMutation, query } from "../_generated/server";
@@ -13,10 +12,10 @@ const LONGEST_STEP = 3600;
 const KEPT = 4;
 
 export const latest = query({
-  args: {}, returns: v.union(v.null(), v.object({ at: v.number(), state: v.string(), release: v.string() })),
+  args: {}, returns: v.union(v.null(), v.object({ at: v.number(), state: v.string() })),
   handler: async (ctx) => {
     const copy = await ctx.db.query("townCopies").withIndex("by_at").order("desc").first();
-    return copy && { at: copy.at, state: copy.state, release: copy.release };
+    return copy && { at: copy.at, state: copy.state };
   },
 });
 
@@ -34,7 +33,7 @@ export const save = internalMutation({
       const logId = await ctx.db.insert("townLog", entry);
       for (const who of new Set(entry.who)) await ctx.db.insert("townLogPeople", { who, at: entry.at, logId });
     }
-    await ctx.db.insert("townCopies", { at, state: JSON.stringify(town), release: RELEASE });
+    await ctx.db.insert("townCopies", { at, state: JSON.stringify(town) });
     const old = await ctx.db.query("townCopies").withIndex("by_at").order("desc").take(KEPT + 4);
     for (const { _id } of old.slice(KEPT)) await ctx.db.delete("townCopies", _id);
     if (at < until) await ctx.scheduler.runAfter(0, internal.town.copies.save, {});

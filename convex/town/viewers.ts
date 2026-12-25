@@ -1,6 +1,7 @@
 /** Who is watching, counted without names. It is the only score there is. */
 import { v } from "convex/values";
 import { DAY } from "../../town/src/clock.ts";
+import { RELEASE } from "../../town/src/scenes/index.ts";
 import { internalMutation, internalQuery, mutation, query } from "../_generated/server";
 import { currentOwner } from "../owners";
 import { timeNow } from "./record";
@@ -24,7 +25,7 @@ export const watching = mutation({
   },
 });
 
-export const pulse = query({ args: {}, returns: v.object({ watching: v.number() }), handler: async (ctx) => ({ watching: (await ctx.db.query("townPulse").first())?.watching ?? 0 }) });
+export const pulse = query({ args: {}, returns: v.object({ watching: v.number(), /** The stories the server knows. A page that knows others is from before a release. */ release: v.string() }), handler: async (ctx) => ({ watching: (await ctx.db.query("townPulse").first())?.watching ?? 0, release: RELEASE }) });
 export const count = internalMutation({
   args: {},
   handler: async (ctx) => {

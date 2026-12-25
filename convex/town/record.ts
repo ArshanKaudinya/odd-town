@@ -9,7 +9,7 @@ import { doneValidator } from "./shapes";
 
 /** Long enough for every open page to hear of something before it happens. */
 const NOTICE = 1.5;
-const LATEST = 12;
+const LATEST = 6;
 const AT_ONCE = 400;
 /** More than this between two copies would mean that copying has stopped. */
 const MOST_BETWEEN_COPIES = 4000;

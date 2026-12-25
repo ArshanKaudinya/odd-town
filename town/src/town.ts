@@ -68,8 +68,8 @@ export const NEWCOMERS_KEPT = 5;
 const RUMOURS_KEPT = 8;
 const LOG_KEPT = 12 * HOUR;
 /** A busy town fills its log faster than time does. The whole of it is kept elsewhere. */
-const SCENES_KEPT = 240;
-const NOTES_KEPT = 400;
+const SCENES_KEPT = 110;
+const NOTES_KEPT = 200;
 const IDEAS_KEPT = 40;
 
 export interface Whereabouts { readonly spot: Spot; readonly pastime: Pastime; /** Seconds they have been at it. */ readonly since: number; readonly walking?: { readonly to: Spot; readonly hurried: boolean }; readonly says?: string }

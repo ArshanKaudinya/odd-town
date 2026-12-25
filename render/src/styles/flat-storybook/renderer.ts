@@ -80,8 +80,8 @@ export interface Page extends Pick<Staged, "t" | "camera" | "place" | "performer
 
 export const createPagePainter = (canvas: Canvas) => {
   const pen = canvas.getContext("2d");
-  const scenery = new Map<string, Scenery>();
-  const sceneryIn = (design: PlaceDesign, { indoors }: Page["setting"]) => { let made = scenery.get(design.id); if (!made) scenery.set(design.id, (made = sceneryOf(design, indoors))); return made; };
+  const scenery = new WeakMap<PlaceDesign, Scenery>();
+  const sceneryIn = (design: PlaceDesign, { indoors }: Page["setting"]) => { let made = scenery.get(design); if (!made) scenery.set(design, (made = sceneryOf(design, indoors))); return made; };
   const drifting = new WeakMap<readonly Block[], Card>();
   const driftingCard = (blocks: readonly Block[]) => { let card = drifting.get(blocks); if (!card) drifting.set(blocks, (card = cardOf(blocks))); return card; };
 
