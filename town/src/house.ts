@@ -1,5 +1,5 @@
 /** What a house looks like: the twelve on Main Street, and everything people build. */
-import { COLORS } from "../../render/src/colors.ts";
+import { COLORS } from "../drawing/colors.ts";
 import { hexFrom, type Hex } from "./paint.ts";
 import { oneOf, record, shortened } from "./reading.ts";
 import type { Lot } from "./street.ts";

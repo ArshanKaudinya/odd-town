@@ -1,5 +1,5 @@
 /** What lasts of somebody's life apart from their looks: what is in their hands, what they keep doing, what they own, what they did, and what they are to each other. */
-import type { Action, Mood, Thing } from "../../render/src/story-spec.ts";
+import type { Action, Mood, Thing } from "../drawing/vocabulary.ts";
 import type { AnyMove } from "./moves.ts";
 import type { Gait } from "./script.ts";
 import type { WareId } from "./shop.ts";

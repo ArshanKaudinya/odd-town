@@ -1,6 +1,6 @@
 /** The words over the picture: what people say, who somebody is and what is going on, and from high up the markers of the map. */
 import * as THREE from "three";
-import { clamp } from "../../render/src/geometry.ts";
+import { clamp } from "../drawing/geometry.ts";
 import type { Covered } from "./camera.ts";
 
 export type Spot3 = readonly [x: number, y: number, z: number];

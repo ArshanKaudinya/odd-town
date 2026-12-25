@@ -1,5 +1,5 @@
 /** What everybody would do with a day if nothing happened to them. */
-import type { Action, Mood, Thing } from "../../render/src/story-spec.ts";
+import type { Action, Mood, Thing } from "../drawing/vocabulary.ts";
 import { chanceFor, type Chance } from "./chance.ts";
 import { DAY, HOUR, MINUTE } from "./clock.ts";
 import type { AnyMove, MoveName } from "./moves.ts";

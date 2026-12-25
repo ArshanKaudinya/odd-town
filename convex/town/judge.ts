@@ -6,7 +6,7 @@ import { isSafe } from "../../town/src/safety.ts";
 import { internal } from "../_generated/api";
 import { internalMutation, type ActionCtx } from "../_generated/server";
 import { accountFor } from "../spending";
-import { ask } from "../writer/ask";
+import { ask } from "./ask";
 import { allow } from "./limits";
 
 const NOT_FOR_THE_STREET = "That is not for the street. It has to suit any age and leave out real people and links.";
@@ -69,7 +69,7 @@ const areFit = async (ctx: ActionCtx, owner: string, words: readonly Words[]): P
   const key = await keyOf(asked);
   const known = await ctx.runMutation(internal.town.judge.recall, { key, owner });
   if (known !== null) return known;
-  const { fine, reason } = await ask(accountFor(ctx, "words"), { job: "judge", system: WORDS_JUDGE, content: `<words>\n${asked}\n</words>`, answer: verdict, until, mostTokens: LONGEST_VERDICT_TOKENS });
+  const { fine, reason } = await ask(accountFor(ctx), { system: WORDS_JUDGE, content: `<words>\n${asked}\n</words>`, answer: verdict, until, mostTokens: LONGEST_VERDICT_TOKENS });
   if (!fine) console.info("words were turned down:", reason);
   await ctx.runMutation(internal.town.judge.remember, { key, fine });
   return fine;

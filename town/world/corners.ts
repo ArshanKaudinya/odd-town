@@ -1,7 +1,7 @@
 /** What stands between two houses or at the kerb and has a mind of its own: the bendy mirror, the telephone box and the street piano. */
 import * as THREE from "three";
-import { shade } from "../../render/src/colors.ts";
-import { clamp, lerp, noise, smooth } from "../../render/src/geometry.ts";
+import { shade } from "../drawing/colors.ts";
+import { clamp, lerp, noise, smooth } from "../drawing/geometry.ts";
 import { bulb, CREAM, lit, PINK, RED, SIDES, TAU, TEAL, unlit, YELLOW, type Make } from "./amusement.ts";
 import { roundsOf } from "./ambience.ts";
 import type { Pair, Triple } from "./carving.ts";

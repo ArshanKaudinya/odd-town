@@ -1,8 +1,8 @@
 /** Builds things out of simple solids: one mesh for the colours, one for the ink line around it. */
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import type { Block } from "../../render/src/design/block.ts";
-import { clamp } from "../../render/src/geometry.ts";
+import type { Block } from "../drawing/block.ts";
+import { clamp } from "../drawing/geometry.ts";
 
 export const INK = "#2b1628";
 export const CREAM = "#fbeed8";
@@ -312,7 +312,7 @@ const sign = (text: string, width: number, height: number, color: string) => {
   board.receiveShadow = true;
   return board;
 };
-/** Adds the blocks that reels are drawn from. Answers with their signs, which are pictures and therefore no solids. */
+/** Adds the blocks that things are made of. Answers with their signs, which are pictures and therefore no solids. */
 export const layBlocks = (solids: Solids, blocks: readonly Block[]) => {
   const signs: THREE.Mesh[] = [];
   for (const { shape, color, width, height, depth, x, y, z, facing, tilt, matter, glow, panels, text } of blocks) {

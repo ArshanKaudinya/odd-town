@@ -1,6 +1,6 @@
 /** Everything overhead: the dome with sun, moon and stars, the clouds, what a scene's own sky brings with it, and the sea below. */
 import * as THREE from "three";
-import type { Sky } from "../../render/src/story-spec.ts";
+import type { Sky } from "../drawing/vocabulary.ts";
 import { chanceFor } from "../src/chance.ts";
 import { AN_HOUR, dusk, roundsOf, seconds } from "./ambience.ts";
 import { Carving, type Triple } from "./carving.ts";

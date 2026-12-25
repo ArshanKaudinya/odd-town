@@ -1,6 +1,6 @@
 /** Every kind of house. It stands on y = 0 with its front wall at z = 1.5, and nothing but the doorstep comes nearer to the street than what is in the yard. */
 import * as THREE from "three";
-import { shade } from "../../render/src/colors.ts";
+import { shade } from "../drawing/colors.ts";
 import { chanceFor, type Chance } from "../src/chance.ts";
 import type { House, HouseStyle } from "../src/house.ts";
 import { archOutline, Carving, crateShape, turnedShape, type Pair, type Triple } from "./carving.ts";

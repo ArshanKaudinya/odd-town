@@ -1,1 +1,6 @@
-export const PRODUCT = { name: "Oddtown", promise: "Turn an idea into a cartoon reel", description: "Type an idea, choose a look, and get a narrated 1080p cartoon reel.", address: "https://oddtown.arshankaudinya.com" } as const;
+export const PRODUCT = {
+  name: "Oddtown",
+  promise: "The town that never stops",
+  description: "A cartoon town that everybody is in at once. Make a character, move in, and walk about with whoever is there.",
+  address: "https://oddtown.arshankaudinya.com",
+} as const;

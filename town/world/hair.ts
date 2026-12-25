@@ -1,5 +1,5 @@
 /** Every way to wear hair. Under a hat only what comes out from beneath it is drawn. */
-import { noise, type Vec3 } from "../../render/src/geometry.ts";
+import { noise, type Vec3 } from "../drawing/geometry.ts";
 import type { Hair, Look } from "../src/look.ts";
 import { onSkull, skullcap, type Skull } from "./anatomy.ts";
 import { SIDES, type Wearer } from "./body.ts";

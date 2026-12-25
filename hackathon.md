@@ -2,30 +2,28 @@
 
 - **Project:** Oddtown
 - **Event:** Build Break
-- **What it does:** Turns an idea into a short vertical cartoon reel, with a script, narration and a choice of art styles. Also runs one live cartoon town that everybody shares, where each person has a character of their own.
+- **What it does:** One live cartoon town that everybody shares. Each person makes a character, moves into a house and walks about with whoever else is there, in a story that goes on every hour.
 - **Live app:** https://oddtown.arshankaudinya.com
 - **Repo:** https://github.com/ArshanKaudinya/odd-town
 - **Frontend:** Vercel
 - **Convex deployment:** production (`exuberant-herring-976`) and development (`glad-fox-274`)
-- **Components:** @convex-dev/rate-limiter, @convex-dev/workpool, @convex-dev/r2
-- **Partner stack:** convex, daytona, assemblyai, workos
-- **Convex features:** schema, indexes, queries, mutations, actions, scheduler, cron jobs, file storage, components, HTTP actions, typed environment variables
+- **Components:** @convex-dev/rate-limiter
+- **Partner stack:** convex, workos
+- **Convex features:** schema, indexes, queries, mutations, actions, scheduler, cron jobs, components, typed environment variables, live subscriptions
 - **Auth:** WorkOS AuthKit (development environment)
-- **AI models:** Kimi K2.5, Mistral Large 3, Gemma 4 and Qwen3 on Amazon Bedrock (scripts, shot plans, reviews and the live town), Deepgram Flux and AssemblyAI (voices), Deepgram nova-3 (word times)
+- **AI models:** Gemma 4 and Qwen3 on Amazon Bedrock, only to judge whether words that people type are fit for everybody
 - **Started:** 2026-12-22T06:04:03Z
-- **Last updated:** 2026-12-25T16:56:23Z
+- **Last updated:** 2026-12-25T18:51:25Z
 
 ## Partner evidence
 
-Convex, Daytona and AssemblyAI made a complete reel together in the cloud: a dog-walking
-promo narrated by an AssemblyAI voice, with all seven checks passed.
-
-- **Convex:** reel queue, live progress, script writing and storage of previews (`convex/schema.ts`, `convex/reels.ts`, `convex/writer/`)
-- **Daytona:** render machines that draw and join each reel (`convex/production.ts`, `scripts/publish-machines.ts`)
-- **AssemblyAI:** four narrators, with a time for every word (`convex/voice/assemblyai.ts`, `public/voices/`)
-- **WorkOS:** AuthKit sign-in, required to make a reel (`convex/auth.config.ts`, `proxy.ts`, `components/ConvexClientProvider.tsx`)
+- **Convex:** everything that happens in the town is an event in Convex, and every page works out the same town from it (`convex/town/record.ts`, `convex/town/copies.ts`). People see each other walk through live queries (`convex/town/walkers.ts`). Cron jobs and the scheduler open a chapter of the story every hour (`convex/crons.ts`, `convex/town/story.ts`). The rate limiter protects the town and the budget (`convex/town/limits.ts`, `convex/spending.ts`).
+- **WorkOS:** AuthKit sign-in ties a character to a person instead of to one browser (`convex/auth.config.ts`, `convex/town/characters.ts`, `proxy.ts`, `components/ConvexClientProvider.tsx`).
 
 ## Log
+
+Until the last entry, Oddtown also made cartoon reels. That part is gone, so the files named in entries about reels are only in the
+Git history, up to commit `55029c7`.
 
 ### 2026-12-22
 Built a reel renderer that splits a video across one-CPU machines and joins the
@@ -379,3 +377,15 @@ picture when the camera ran into it. The 839 page and server tests and the 195 t
 version still open, and a production build held 60 frames a second on an M2 Max with the processor slowed down six times. Played by
 scripts as two people and at phone size. The choice between two houses was only seen with stand-in data, because sign-in does not run
 locally. Not tried on a real phone or in Safari.
+
+Removed the reel maker, so that Oddtown is only the town. The two shared a site but not an audience, and the town is what people
+stay for. The town is now the front page, and old links to `/live` lead there (`app/page.tsx`, `next.config.ts`). Gone are the
+script writer, voices, render machines, video storage, the connector for Claude, and with them Daytona, AssemblyAI, Deepgram and
+Cloudflare R2. The town had borrowed its drawing code from the reels. It has its own now, cut from about 3,800 lines to 900
+(`town/drawing/`). For three simulated stretches of 25 minutes, every pose, thing and effect came out the same as in the released
+version. Settings and contact are reached from the help in the town (`components/town/GuideSearch.tsx`), and links to the site show
+a new picture (`app/opengraph-image.jpg`).
+
+Checked with a clean install: 701 page and server tests and 195 town tests pass. A production build held 60 frames a second on an
+M2 Max with the processor slowed down six times. Played by scripts as two people and at phone size, and sent a message through the
+contact page. Deleting an account is covered by tests only, because sign-in does not run locally.

@@ -1,5 +1,5 @@
 /** What can be played on the street: a short list of steps, one after another. The town's own scenes, viewers' ideas and the chapters of its story are written in the same form. */
-import type { Action, Effect, Mood, Motion, Sky, Thing } from "../../render/src/story-spec.ts";
+import type { Action, Effect, Mood, Motion, Sky, Thing } from "../drawing/vocabulary.ts";
 import type { HouseChange } from "./house.ts";
 import type { Look, LookChange } from "./look.ts";
 import { moveSeconds } from "./movements.ts";

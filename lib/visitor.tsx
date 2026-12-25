@@ -44,30 +44,25 @@ const readClaimed = () => browserStorage.read(CLAIMED) !== null;
 
 const never = () => () => {};
 const Visitor = createContext<string | null>(null);
-/** The private token of this browser. Null until it is known whose reels to show. */
+/** The private token of this browser. Null until it is known whose character to show. */
 export const useVisitor = () => useContext(Visitor);
 
 /**
- * Settles who is visiting. After a sign-in, that includes moving this browser's reels and its character into the account.
- * They are moved on every visit; `CLAIMED` only decides whether the page waits for that, so a wrong one can't lose a reel.
+ * Settles who is visiting. After a sign-in, that includes moving this browser's character into the account.
+ * That is done on every visit; `CLAIMED` only decides whether the page waits for it, so a wrong one can't lose anybody.
  */
 export const VisitorProvider = ({ children }: { children: ReactNode }) => {
   const token = useSyncExternalStore(browserToken.subscribe, browserToken.read, () => null);
   const claimedBefore = useSyncExternalStore(never, readClaimed, () => false);
   const { isLoading, isAuthenticated } = useConvexAuth();
-  const claim = useMutation(api.reels.claim);
-  const claimCharacter = useMutation(api.town.characters.claim);
+  const claim = useMutation(api.town.characters.claim);
   const [settled, setSettled] = useState(false);
   useEffect(() => {
     if (isLoading || !token) return;
     if (!isAuthenticated) return browserStorage.remove(CLAIMED);
-    const claimAll = async () => {
-      while (await claim({ visitor: token }));
-      await claimCharacter({ visitor: token });
-      browserStorage.write(CLAIMED, "yes");
-    };
-    claimAll().catch((error) => console.error("could not move this browser's reels:", error)).finally(() => setSettled(true));
-  }, [isLoading, isAuthenticated, token, claim, claimCharacter]);
-  const mayMissReels = isAuthenticated && !claimedBefore && !settled;
-  return <Visitor value={isLoading || mayMissReels ? null : token}>{children}</Visitor>;
+    claim({ visitor: token }).then(() => browserStorage.write(CLAIMED, "yes"))
+      .catch((error) => console.error("could not move this browser's character:", error)).finally(() => setSettled(true));
+  }, [isLoading, isAuthenticated, token, claim]);
+  const mayMissCharacter = isAuthenticated && !claimedBefore && !settled;
+  return <Visitor value={isLoading || mayMissCharacter ? null : token}>{children}</Visitor>;
 };

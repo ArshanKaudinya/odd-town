@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { hasPicture } from "../components/town/deed-pictures";
-import type { Thing } from "../render/src/story-spec";
+import type { Thing } from "../town/drawing/vocabulary";
 import { DEEDS } from "../town/src/deeds";
 import { NEW_LIFE } from "../town/src/lives";
 import { PLACE_IDS } from "../town/src/places";

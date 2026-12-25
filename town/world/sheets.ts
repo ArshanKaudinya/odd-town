@@ -1,5 +1,5 @@
 /** Curved surfaces with a thickness: cloth, shells, brims and everything else that is not a simple solid. */
-import type { Vec3 } from "../../render/src/geometry.ts";
+import type { Vec3 } from "../drawing/geometry.ts";
 import { fewer, more, sidesFor, type Shape, type Surface } from "./solids.ts";
 
 interface Grid {

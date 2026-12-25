@@ -1,5 +1,5 @@
 /** What takes two. */
-import type { Thing } from "../../../render/src/story-spec.ts";
+import type { Thing } from "../../drawing/vocabulary.ts";
 import type { MoveName } from "../moves.ts";
 import { keepsake, keepsakeName } from "../keepsakes.ts";
 import { areFreeToPromise, bondBetween, lifeOf, promisedTo } from "../lives.ts";

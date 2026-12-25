@@ -149,7 +149,7 @@ export const LiveTown = () => {
   const close = () => setPanel(undefined);
   const closeOnPhone = () => { if (isPhone() && !isAtFoot(panel)) close(); };
   /** Whoever has a character whose account is signed out gets no second one. */
-  const make = () => { close(); if (other && mine === null) location.assign(signInLink("/live")); else setMaking(true); };
+  const make = () => { close(); if (other && mine === null) location.assign(signInLink("/")); else setMaking(true); };
   const buildOn = (id: string) => { setPlot(id); make(); };
   const justWatch = () => { tabStorage.write(JUST_WATCHING, "yes"); setWatchesNow(true); };
   const follow = (who: string) => { town?.goLive(); town?.watch({ kind: "person", who }); closeOnPhone(); };
@@ -302,7 +302,7 @@ export const LiveTown = () => {
   const question = questions[0];
 
   const toast = isOld ? <><span>A newer town is about to load. You will not lose anything.</span><button type="button" className="lv-btn" onClick={() => location.reload()}>Load it now</button></>
-    : arrival ? <><span><b>{shortName(arrival.name)} lives here now.</b> {arrival.isKept ? <><span className="lv-keys">Walk with W A S D or the arrow keys. Shift runs, and the space bar jumps.</span><span className="lv-touch">Walk with the stick, or press the ground.</span> Press anything you see to play with it.</> : <>This browser keeps no cookies, so it will forget you. <a href={signInLink("/live")}>Sign in</a> to keep them.</>}</span><button type="button" className="lv-ico" aria-label="Close" onClick={() => setArrival(undefined)}><CloseIcon /></button></>
+    : arrival ? <><span><b>{shortName(arrival.name)} lives here now.</b> {arrival.isKept ? <><span className="lv-keys">Walk with W A S D or the arrow keys. Shift runs, and the space bar jumps.</span><span className="lv-touch">Walk with the stick, or press the ground.</span> Press anything you see to play with it.</> : <>This browser keeps no cookies, so it will forget you. <a href={signInLink("/")}>Sign in</a> to keep them.</>}</span><button type="button" className="lv-ico" aria-label="Close" onClick={() => setArrival(undefined)}><CloseIcon /></button></>
     : news?.kind === "find" ? <><span><b>You found it: {news.find.title}.</b> That is {news.count} in your book.</span><button type="button" className="lv-btn" onClick={() => { dismissNews(); setPanel({ kind: "finds" }); }}>Open the book</button><button type="button" className="lv-ico" aria-label="Close" onClick={dismissNews}><CloseIcon /></button></>
     : news ? <><span><b>Done: {news.errand.label}.</b> {coinsText(news.errand.pays)} for you.</span><button type="button" className="lv-ico" aria-label="Close" onClick={dismissNews}><CloseIcon /></button></>
     : missedOut ? <><span><b>Somebody would remember that.</b> Move in, and it goes into your book.</span><button type="button" className="lv-btn is-pop" onClick={() => { setMissedOut(false); make(); }}>Move in</button><button type="button" className="lv-ico" aria-label="Close" onClick={() => setMissedOut(false)}><CloseIcon /></button></>

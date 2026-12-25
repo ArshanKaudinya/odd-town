@@ -1,6 +1,6 @@
 /** Makes sense of loosely written answers. Models and old rows get names and numbers slightly wrong, and nothing they say is taken on trust. */
-import { COLOR_NAMES, type Color } from "../../render/src/colors.ts";
-import { FACINGS, READY_MADE, SHAPES, tidied, type Piece, type Thing } from "../../render/src/story-spec.ts";
+import { COLOR_NAMES, type Color } from "../drawing/colors.ts";
+import { FACINGS, READY_MADE, SHAPES, type Piece, type Thing } from "../drawing/vocabulary.ts";
 
 export type Loose = Record<string, unknown>;
 export const record = (value: unknown): Loose => (value && typeof value === "object" && !Array.isArray(value) ? (value as Loose) : {});
@@ -25,5 +25,3 @@ export const thingFrom = (value: unknown): Thing => {
   const made = oneOf([...READY_MADE, "custom"], base, list(pieces).length ? "custom" : READY_MADE.find((name) => name === asId(id)) ?? "gift");
   return { id: asId(id ?? base), base: made, color: oneOf<Color | "natural">([...COLOR_NAMES, "natural"], color, "natural"), text: String(text ?? ""), pieces: made === "custom" ? list(pieces).slice(0, MOST_PIECES).map(pieceFrom) : [] };
 };
-/** Its solids are of a sensible size, stand on the ground and touch each other. */
-export const settledThing = (thing: Thing): Thing => tidied({ title: "", places: [], lines: [], characters: [], things: [thing] }).things[0]!;

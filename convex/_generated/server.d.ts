@@ -30,17 +30,7 @@ import type { DataModel } from "./dataModel.js";
 type Env = {
   readonly CONVEX_CLOUD_URL: string;
   readonly CONVEX_SITE_URL: string;
-  readonly ASSEMBLYAI_API_KEY: string;
   readonly AWS_BEARER_TOKEN_BEDROCK: string;
-  readonly CONNECTOR_ADDRESS: string;
-  readonly CONNECTOR_ISSUER: string;
-  readonly DAYTONA_API_KEY: string;
-  readonly DEEPGRAM_API_KEY: string;
-  readonly R2_ACCESS_KEY_ID: string;
-  readonly R2_BUCKET: string;
-  readonly R2_ENDPOINT: string;
-  readonly R2_SECRET_ACCESS_KEY: string;
-  readonly RENDER_IMAGE: string;
   readonly WORKOS_CLIENT_ID: string;
 };
 

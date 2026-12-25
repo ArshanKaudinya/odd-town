@@ -46,8 +46,8 @@ export const STORY: readonly Written[] = [
     asks: ["star in the story", "be the hero", "main character", "take part in the story", "join the story", "can i be in it", "why am i not in the story", "how do i take part", "get a role", "play a part"],
   },
   {
-    id: "own-story", question: "Can I write a chapter?", presses: [read("how-to-vote"), read("other-things-here")],
-    answer: "No, the stories are written already, with a few ways through each. You decide which way the town takes. If you have a whole story in you, the front page of Oddtown turns ideas into cartoon reels.",
+    id: "own-story", question: "Can I write a chapter?", presses: [read("how-to-vote")],
+    answer: "No, the stories are written already, with a few ways through each. You decide which way the town takes.",
     asks: ["write a story", "suggest a story", "my own story", "send a story idea", "write the next chapter", "i have an idea for the story", "who writes the story", "make up a story", "add my idea", "propose a chapter"],
   },
 ];

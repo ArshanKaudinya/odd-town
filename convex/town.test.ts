@@ -12,13 +12,13 @@ import { DEEDS } from "../town/src/deeds.ts";
 import { FINALE, SAGAS } from "../town/src/sagas/index.ts";
 import { api, internal } from "./_generated/api";
 import schema from "./schema";
-import { accountFor, type Purse } from "./spending";
+import { accountFor } from "./spending";
 import { GONE_AFTER, HEARD_WITHIN } from "../town/src/footing.ts";
 import { READ_AT_ONCE } from "./town/record";
 import { CALLS_A_MONTH, MOST_CALLS } from "./town/viewers";
 import type { Making } from "./town/shapes";
 import { PUT_UP_BEFORE } from "./town/story";
-import { modelSaid } from "./writer/model.fixture";
+import { modelSaid } from "./town/model.fixture";
 
 const [ada, bo] = ["11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"];
 const NOON = 14 * 3600;
@@ -44,7 +44,7 @@ const putUpSign = (site: Caller, sign: string, visitor = ada) => site.action(api
 
 beforeEach(() => {
   vi.useFakeTimers(); vi.setSystemTime(realTime(NOON));
-  vi.stubEnv("AWS_BEARER_TOKEN_BEDROCK", "none"); vi.stubEnv("WORKOS_CLIENT_ID", "client_test"); vi.stubEnv("R2_SECRET_ACCESS_KEY", "test");
+  vi.stubEnv("AWS_BEARER_TOKEN_BEDROCK", "none"); vi.stubEnv("WORKOS_CLIENT_ID", "client_test");
   vi.stubGlobal("fetch", () => Promise.reject(new Error("no network")));
   for (const level of ["info", "warn"] as const) vi.spyOn(console, level).mockImplementation(() => {});
 });
@@ -64,7 +64,7 @@ const modelsAnswer = (...answers: object[]) => {
 const [FINE, UNFIT] = [{ reason: "because", fine: true }, { reason: "because", fine: false }];
 const signedIn = (site: Site, subject = "user_ada") => site.withIdentity({ subject, tokenIdentifier: `https://api.workos.com/|${subject}` });
 const mine = (site: Caller, visitor = ada) => site.query(api.town.characters.mine, { visitor });
-const spend = (site: Site, purse: Purse, dollars: number) => site.run((ctx) => accountFor(ctx, purse).pay(dollars));
+const spend = (site: Site, dollars: number) => site.run((ctx) => accountFor(ctx).pay(dollars));
 
 test("somebody makes their character, and every page can work out where it is and what it looks like", async () => {
   const site = setUp();
@@ -240,7 +240,7 @@ test("without a judge, only words on the lists are let through", async () => {
   await putUpSign(site, "SOUP"); await putUpSign(site, "");
   await expect(putUpSign(site, "MY OWN")).rejects.toThrow(unjudged);
   const asked = modelsAnswer(FINE);
-  await spend(site, "words", 0.3);
+  await spend(site, 0.3);
   await expect(putUpSign(site, "MY OWN")).rejects.toThrow(unjudged);
   expect(asked).toHaveLength(0);
 });
@@ -378,20 +378,18 @@ test("once the money for all time is spent, no model is ever asked again, and wh
   const site = setUp();
   await create(site);
   const asked = modelsAnswer(FINE);
-  await site.run(async (ctx) => { for (const [purse, dollars] of [["town", 20], ["story", 15]] as const) await ctx.db.insert("spent", { purse, dollars }); });
-  await spend(site, "reels", 39);
-  expect((await site.query(internal.spending.leftToday, {})).ever).toBeCloseTo(1);
-  await spend(site, "words", 1);
-  expect((await site.query(internal.spending.leftToday, {})).ever).toBeCloseTo(0);
+  await site.run(async (ctx) => { for (const [purse, dollars] of [["town", 20], ["story", 15], ["reels", 39]] as const) await ctx.db.insert("spent", { purse, dollars }); });
+  expect((await site.query(internal.spending.left, {})).ever).toBeCloseTo(1);
+  await spend(site, 1);
+  expect((await site.query(internal.spending.left, {})).ever).toBeCloseTo(0);
   later(400 * 24 * 3600);
-  expect(await site.run((ctx) => Promise.all((["words", "reels"] as const).map((purse) => accountFor(ctx, purse).hasMoneyLeft())))).toEqual([false, false]);
+  expect(await site.run((ctx) => accountFor(ctx).hasMoneyLeft())).toBe(false);
   await expect(putUpSign(site, "MY OWN")).rejects.toThrow("Nobody can look over");
   expect(asked).toHaveLength(0);
 });
 
-test("a day costs two and a half dollars at the most", async () => {
-  const { words, reels } = await setUp().query(internal.spending.leftToday, {});
-  expect(words + reels).toBeLessThanOrEqual(2.5);
+test("a day costs thirty cents at the most", async () => {
+  expect((await setUp().query(internal.spending.left, {})).today).toBeCloseTo(0.3);
 });
 
 const OLD_PERSON = {

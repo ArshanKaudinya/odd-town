@@ -1,5 +1,5 @@
 /** Where somebody can walk, in metres on the map: every street, the ground at both ends of them, the square, and the lawn down to the beach and the pier. Whoever walks into something slides along it. */
-import { clamp, lerp } from "../../render/src/geometry.ts";
+import { clamp, lerp } from "../drawing/geometry.ts";
 import { placeCalled, type PlaceId } from "../src/places.ts";
 import { LENGTH, SQUARE, WALKABLE } from "../src/street.ts";
 import { beachHeight, coastOf, onBeach, PALMS, PARASOLS, PIER } from "./island.ts";

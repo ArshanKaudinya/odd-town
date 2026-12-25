@@ -1,6 +1,6 @@
 /** What happens on any day: small events that turn into something, because of who they happen to. */
-import type { Action, Mood, Motion, ReadyMade, Thing } from "../../../render/src/story-spec.ts";
-import type { Color } from "../../../render/src/colors.ts";
+import type { Action, Mood, Motion, ReadyMade, Thing } from "../../drawing/vocabulary.ts";
+import type { Color } from "../../drawing/colors.ts";
 import type { Chance } from "../chance.ts";
 import type { Resident } from "../residents.ts";
 import type { Feeling } from "../town.ts";

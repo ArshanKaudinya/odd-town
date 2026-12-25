@@ -1,5 +1,5 @@
 /** How somebody who is walked about by hand is told to everybody else: where they were at a moment, and which way they were going. In metres on the map. */
-import type { Action, Mood } from "../../render/src/story-spec.ts";
+import type { Action, Mood } from "../drawing/vocabulary.ts";
 import type { MoveName } from "./moves.ts";
 import { FASTEST_OF_ALL, type WareId } from "./shop.ts";
 

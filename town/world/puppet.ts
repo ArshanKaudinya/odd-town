@@ -1,7 +1,7 @@
 /** A body as one surface that joints bend, and the way its loose parts swing along. */
 import * as THREE from "three";
-import { clamp, smooth, type Vec3 } from "../../render/src/geometry.ts";
-import type { Pose } from "../../render/src/pose.ts";
+import { clamp, smooth, type Vec3 } from "../drawing/geometry.ts";
+import type { Pose } from "../drawing/pose.ts";
 import { Solids, type Tie } from "./solids.ts";
 
 export type Joint = THREE.Bone;

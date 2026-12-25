@@ -1,5 +1,5 @@
 /** Stories about business, contests, committees, the paper, the bank, the post and the police getting out of hand. */
-import type { Piece, Thing } from "../../../../render/src/story-spec.ts";
+import type { Piece, Thing } from "../../../drawing/vocabulary.ts";
 import { cross, feel, MINUTES, warm, type Arc } from "../arc.ts";
 import { thing } from "../form.ts";
 

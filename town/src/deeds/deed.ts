@@ -1,5 +1,5 @@
 /** What a deed is, and the few things most of them leave behind. */
-import type { Thing } from "../../../render/src/story-spec.ts";
+import type { Thing } from "../../drawing/vocabulary.ts";
 import type { Chance } from "../chance.ts";
 import type { Habit, Lasting, Lives } from "../lives.ts";
 import type { PlaceId } from "../places.ts";

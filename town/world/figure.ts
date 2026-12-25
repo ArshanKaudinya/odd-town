@@ -1,7 +1,7 @@
 /** Somebody made of solids, dressed as their look says, with joints that take any pose. */
 import { Group } from "three";
-import { aliveDesign, type ThingDesign, type Things } from "../../render/src/design/thing.ts";
-import type { Physique, Pose } from "../../render/src/pose.ts";
+import { aliveDesign, type ThingDesign, type Things } from "../drawing/thing.ts";
+import type { Physique, Pose } from "../drawing/pose.ts";
 import type { Look, Species } from "../src/look.ts";
 import { anatomyOf, armsOf, FOREARM, HEAD, headSizeOf, HIP, hipOf, NECK, shoulderOf, UPPER_ARM, type Anatomy } from "./anatomy.ts";
 import { bodyFor, place } from "./body.ts";

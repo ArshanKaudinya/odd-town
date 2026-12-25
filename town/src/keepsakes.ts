@@ -1,6 +1,6 @@
 /** Things that fit in a hand. Some are ready made, and the others are put together here. */
-import type { Color } from "../../render/src/colors.ts";
-import type { Piece, ReadyMade, Shape, Thing } from "../../render/src/story-spec.ts";
+import type { Color } from "../drawing/colors.ts";
+import type { Piece, ReadyMade, Shape, Thing } from "../drawing/vocabulary.ts";
 import { HOLDS } from "./making.ts";
 
 type Trio = readonly [number, number, number];

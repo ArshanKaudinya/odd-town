@@ -1,7 +1,7 @@
 /** Finer solids than the plain ones: bevelled, turned on a lathe, sawn out of a plank, glazed, and lettered. */
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { box } from "../../render/src/design/block.ts";
+import { box } from "../drawing/block.ts";
 import { dusk } from "./ambience.ts";
 import { outdoors } from "./outdoors.ts";
 import { fromBlocks, Solids, type Placing, type Shape } from "./solids.ts";

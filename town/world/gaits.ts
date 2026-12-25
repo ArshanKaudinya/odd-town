@@ -1,6 +1,6 @@
 /** How a body gets from one place to another. Feet follow the ground: the pose comes from how far somebody has gone, never from the clock alone, so nobody slides. */
-import { clamp, lerp, smooth } from "../../render/src/geometry.ts";
-import type { Expression, Pose } from "../../render/src/pose.ts";
+import { clamp, lerp, smooth } from "../drawing/geometry.ts";
+import type { Expression, Pose } from "../drawing/pose.ts";
 import { DROPS_FROM, type Manner } from "./blocking.ts";
 import { bump } from "./layers.ts";
 

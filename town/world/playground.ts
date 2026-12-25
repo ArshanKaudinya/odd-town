@@ -1,6 +1,6 @@
 /** What children of any age play with at the side of Main Street: the swings, the sandpit, the seesaw and the hopscotch. */
 import * as THREE from "three";
-import { clamp, lerp, noise, smooth } from "../../render/src/geometry.ts";
+import { clamp, lerp, noise, smooth } from "../drawing/geometry.ts";
 import { CREAM, hop, NAVY, PINK, RED, SIDES, stopwatch, TAU, TEAL, unlit, YELLOW, type Make } from "./amusement.ts";
 import { roundsOf } from "./ambience.ts";
 import type { Carving, Pair, Triple } from "./carving.ts";

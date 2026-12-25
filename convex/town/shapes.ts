@@ -1,12 +1,12 @@
 import { v, type GenericValidator, type Infer, type Validator, type VOptional } from "convex/values";
-import { COLOR_NAMES } from "../../render/src/colors.ts";
-import * as reels from "../../render/src/story-spec.ts";
+import { COLOR_NAMES } from "../../town/drawing/colors.ts";
+import * as words from "../../town/drawing/vocabulary.ts";
 import { HOUSE_STYLES, YARDS } from "../../town/src/house.ts";
 import { EYES, FACE_WEAR, GARMENTS, HAIR, HATS, PARTS, PATTERNS, SHAPES_OF_BODY, SPECIES } from "../../town/src/look.ts";
 import { HOLDS, HOURS, VOICES, type Rhythm } from "../../town/src/making.ts";
 import { WARE_IDS } from "../../town/src/shop.ts";
 
-const { ACTIONS, MOODS, OUTFITS } = reels;
+const { ACTIONS, MOODS, OUTFITS } = words;
 const oneOf = <T extends string>(values: readonly T[]) => v.union(...values.map((value) => v.literal(value)));
 /** The same kind of value under every one of these keys. */
 const each = <Key extends string, Value extends GenericValidator>(keys: readonly Key[], value: Value) => v.object(Object.fromEntries(keys.map((key) => [key, value])) as Record<Key, Value>);
@@ -64,21 +64,21 @@ export const footingFields = {
 };
 
 const mood = oneOf(MOODS);
-const reelColor = oneOf(COLOR_NAMES);
-/** Rows from earlier releases: people looked like characters of a reel, houses had two named colours, and people typed ideas and lines of their own. Nothing writes them any more, but they stay as they are, and `town/src/stored.ts` reads them. */
+const namedColor = oneOf(COLOR_NAMES);
+/** Rows from earlier releases: people looked like characters, houses had two named colours, and people typed ideas and lines of their own. Nothing writes them any more, but they stay as they are, and `town/src/stored.ts` reads them. */
 const LEGACY = {
   resident: v.object({
-    id: v.string(), name: v.string(), job: v.string(), voice: v.string(), house: v.object({ wall: reelColor, roof: reelColor, sign: v.string() }),
+    id: v.string(), name: v.string(), job: v.string(), voice: v.string(), house: v.object({ wall: namedColor, roof: namedColor, sign: v.string() }),
     home: v.string(), work: v.string(), want: v.string(), known: v.string(), wakes: v.number(), sleeps: v.number(),
     look: v.object({
-      id: v.string(), species: oneOf(reels.SPECIES), madeOf: v.string(), skin: reelColor, top: reelColor, legs: reelColor, hair: oneOf(reels.HAIR), hairColor: reelColor,
-      hat: oneOf(reels.HATS), face: oneOf(reels.FACE_WEAR), outfit: oneOf(OUTFITS), accent: reelColor, height: v.number(),
+      id: v.string(), species: oneOf(words.SPECIES), madeOf: v.string(), skin: namedColor, top: namedColor, legs: namedColor, hair: oneOf(words.HAIR), hairColor: namedColor,
+      hat: oneOf(words.HATS), face: oneOf(words.FACE_WEAR), outfit: oneOf(OUTFITS), accent: namedColor, height: v.number(),
     }),
   }),
   order: v.union(
     v.object({ do: v.literal("go"), x: v.number() }),
     v.object({ do: v.literal("act"), action: oneOf(ACTIONS), mood, holds: v.optional(oneOf(HOLDS)) }),
-    v.object({ do: v.literal("wear"), hat: oneOf(reels.HATS), outfit: oneOf(OUTFITS), top: reelColor }),
+    v.object({ do: v.literal("wear"), hat: oneOf(words.HATS), outfit: oneOf(OUTFITS), top: namedColor }),
     v.object({ do: v.literal("meet"), other: v.string() }),
     v.object({ do: v.literal("say"), text: v.string(), mood }),
     v.object({ do: v.literal("talk"), other: v.string(), text: v.string(), mood, reply: v.string(), feels: mood, warmth: v.number() }),

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { Action } from "@/render/src/story-spec";
+import type { Action } from "@/town/drawing/vocabulary";
 import type { House } from "@/town/src/house";
 import type { Look } from "@/town/src/look";
 import type { FittingRoom as Room } from "@/town/world/fitting-room";

@@ -1,7 +1,7 @@
 /** Things made of solids that somebody wears, carries or is followed by. */
 import { Matrix4, Vector3, type Object3D } from "three";
-import { createThings, faceSpotOf, type ThingDesign } from "../../render/src/design/thing.ts";
-import { clamp, type Vec3 } from "../../render/src/geometry.ts";
+import { createThings, faceSpotOf, type ThingDesign } from "../drawing/thing.ts";
+import { clamp, type Vec3 } from "../drawing/geometry.ts";
 import type { Look, Pin, Trinket } from "../src/look.ts";
 import type { Wearer } from "./body.ts";
 import type { Joint, Motion } from "./puppet.ts";
@@ -14,7 +14,7 @@ const pinned = new WeakMap<Look, readonly Pinned[]>();
 const trinketsOf = (look: Look): readonly Pinned[] => {
   let all = pinned.get(look);
   if (!all) {
-    const things = createThings({ things: look.trinkets.map(({ thing }) => thing) });
+    const things = createThings(look.trinkets.map(({ thing }) => thing));
     pinned.set(look, (all = look.trinkets.map((trinket) => { const design = things(trinket.thing.id); return { trinket, design, scale: trinket.size / Math.max(design.width, design.height, design.depth, 0.01) / (trinket.at === "beside" ? look.height : 1) }; })));
   }
   return all;

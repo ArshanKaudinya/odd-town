@@ -1,7 +1,7 @@
 /** What stands in the corners of the square: the lucky wheel, the cannon, the weather machine, the empty pedestal and the town bell. */
 import * as THREE from "three";
-import { shade } from "../../render/src/colors.ts";
-import { clamp, lerp, noise, smooth } from "../../render/src/geometry.ts";
+import { shade } from "../drawing/colors.ts";
+import { clamp, lerp, noise, smooth } from "../drawing/geometry.ts";
 import { bulb, CREAM, hop, lit, NAVY, PINK, popped, RED, SIDES, stopwatch, TAU, TEAL, unlit, YELLOW, type Make } from "./amusement.ts";
 import { roundsOf } from "./ambience.ts";
 import type { Pair } from "./carving.ts";

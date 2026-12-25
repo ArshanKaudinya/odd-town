@@ -6,7 +6,6 @@ import { useMenu } from "@/lib/use-menu";
 
 const PAGES = [
   { href: "/settings", name: "Settings" },
-  { href: "/reels", name: "Your reels" },
   { href: "/contact", name: "Contact" },
 ];
 

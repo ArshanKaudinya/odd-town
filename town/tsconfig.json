@@ -1,8 +1,8 @@
 {
   "compilerOptions": {
     "target": "ES2023", "module": "NodeNext", "moduleResolution": "NodeNext",
-    "types": ["node"], "typeRoots": ["../render/node_modules/@types"], "lib": ["ES2023", "DOM", "DOM.Iterable"], "strict": true, "noEmit": true, "skipLibCheck": true,
+    "types": ["node"], "typeRoots": ["../node_modules/@types"], "lib": ["ES2023", "DOM", "DOM.Iterable"], "strict": true, "noEmit": true, "skipLibCheck": true,
     "allowImportingTsExtensions": true, "erasableSyntaxOnly": true, "noUnusedLocals": true, "noUnusedParameters": true
   },
-  "include": ["src", "world", "live"]
+  "include": ["src", "drawing", "world", "live"]
 }

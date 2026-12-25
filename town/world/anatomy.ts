@@ -1,7 +1,7 @@
 /** The proportions of a body, and the surfaces that clothes are cut to: the skull and the torso. Metres, for somebody of height 1. */
-import { boundsOf } from "../../render/src/design/block.ts";
-import { faceSpotOf, type ThingDesign } from "../../render/src/design/thing.ts";
-import { clamp, lerp, type Vec2, type Vec3 } from "../../render/src/geometry.ts";
+import { boundsOf } from "../drawing/block.ts";
+import { faceSpotOf, type ThingDesign } from "../drawing/thing.ts";
+import { clamp, lerp, type Vec2, type Vec3 } from "../drawing/geometry.ts";
 import { bellyFor, type Look, type Species } from "../src/look.ts";
 import { sheet } from "./sheets.ts";
 import { CREAM } from "./solids.ts";

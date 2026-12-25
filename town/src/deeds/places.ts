@@ -1,5 +1,5 @@
 /** What there is to do at the things that stand about in town. */
-import type { Piece, Thing } from "../../../render/src/story-spec.ts";
+import type { Piece, Thing } from "../../drawing/vocabulary.ts";
 import { keepsake, type Keepsake } from "../keepsakes.ts";
 import type { PlaceId } from "../places.ts";
 import { coins, fact, holds, warmly, type Deed } from "./deed.ts";

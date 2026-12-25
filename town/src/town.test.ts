@@ -5,7 +5,7 @@ import { chronicleOf } from "./chronicle.ts";
 import { DAY, HOUR, MINUTE } from "./clock.ts";
 import { chanceFor } from "./chance.ts";
 import { problemsIn } from "./audit.ts";
-import { ACTIONS } from "../../render/src/story-spec.ts";
+import { ACTIONS } from "../drawing/vocabulary.ts";
 import { CHATS } from "./chats.ts";
 import { DEEDS } from "./deeds.ts";
 import { ideaEvent, inTurn, type Order, type TownEvent } from "./events.ts";

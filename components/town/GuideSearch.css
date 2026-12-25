@@ -15,7 +15,7 @@
 .lv-help__body li > div { padding: 0 10px 12px; font-size: 16px; line-height: 1.45; } .lv-help__body li > div:not([hidden]) { display: grid; gap: 12px; }
 .lv-help__do { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; } .lv-help__do .lv-btn { min-height: 44px; padding: 5px 14px; font-size: 15px; white-space: normal; text-align: left; } .lv-help__do .deed-picture { width: 32px; height: 32px; margin: -4px 0 -4px -6px; } .lv-help__do .lv-link { min-height: 44px; text-align: left; }
 .lv.is-night .lv-help__do .lv-btn:not(.is-pop) { border-color: var(--edge); }
-.lv-help__body .lv-chips { padding: 0 10px; } .lv-help__body a.lv-link { margin-top: 4px; font: 600 16px/1.3 var(--text); text-decoration: underline; text-decoration-thickness: 2px; text-decoration-color: var(--edge); }
+.lv-help__body .lv-chips { padding: 0 10px; } .lv-help__pages { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 4px; } .lv-help__body a.lv-link { font: 600 16px/1.3 var(--text); text-decoration: underline; text-decoration-thickness: 2px; text-decoration-color: var(--edge); }
 .lv-help__ask:focus-visible { outline-offset: -3px; }
 @container lv (max-width: 1240px) { .lv-help__open { width: 44px; justify-content: center; padding: 0; } .lv-help__open :is(span, kbd) { display: none; } }
 /* a sheet from the top, because the keyboard comes from below */

@@ -1,5 +1,5 @@
 /** Everything people outside the town do to it. The town is worked out from these and nothing else, so they are all that is ever stored or sent. */
-import type { Action, Mood } from "../../render/src/story-spec.ts";
+import type { Action, Mood } from "../drawing/vocabulary.ts";
 import type { Happening } from "./happening.ts";
 import type { HouseChange } from "./house.ts";
 import type { LookChange } from "./look.ts";

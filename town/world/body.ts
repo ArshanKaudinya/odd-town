@@ -1,7 +1,7 @@
 /** The joints that every body has, and how poses move them. */
 import { Vector3 } from "three";
-import { clamp, lerp, smooth, type Vec2 } from "../../render/src/geometry.ts";
-import type { Pose } from "../../render/src/pose.ts";
+import { clamp, lerp, smooth, type Vec2 } from "../drawing/geometry.ts";
+import type { Pose } from "../drawing/pose.ts";
 import type { Look } from "../src/look.ts";
 import { ANKLE, type Anatomy } from "./anatomy.ts";
 import { legsOf } from "./legs.ts";

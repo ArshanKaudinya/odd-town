@@ -1,11 +1,11 @@
 import { NextRequest } from "next/server";
 import { expect, test } from "vitest";
-import { GET, POST } from "../app/live/pass/route";
+import { GET, POST } from "../app/town/pass/route";
 
 const TOKEN = "0b6c1c1e-7a52-4d0e-9a51-2f3f6f6a1c11";
 const HERE = "https://oddtown.example";
 const request = (init: { readonly method?: string; readonly body?: string; readonly headers?: Record<string, string> } = {}) =>
-  new NextRequest(`${HERE}/live/pass`, { ...init, headers: { host: "oddtown.example", ...init.headers } });
+  new NextRequest(`${HERE}/town/pass`, { ...init, headers: { host: "oddtown.example", ...init.headers } });
 const cookiesOf = (response: Response) => response.headers.getSetCookie();
 
 test("a pass is kept out of the reach of scripts, with a mark beside it that says it is there", async () => {

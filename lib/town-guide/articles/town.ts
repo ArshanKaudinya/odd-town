@@ -48,14 +48,9 @@ export const TOWN: readonly Written[] = [
     asks: ["do others see me", "can other people see what i do", "is it the same for everybody", "same town", "different servers", "is this live", "is it live or a video", "does everyone see this", "is it a recording", "shared world", "can my friend see me"],
   },
   {
-    id: "who-made-this", question: "Who made this?", presses: [read("other-things-here"), read("contact")],
-    answer: "Oddtown, a small place on the internet that also turns ideas into cartoon reels. The town was opened on 25 December 2026, which is why its first day is a holiday. Every town has to begin somewhere.",
+    id: "who-made-this", question: "Who made this?", presses: [read("contact")],
+    answer: "Somebody who thinks towns should be stranger than they are. Oddtown was opened on 25 December 2026, which is why its first day is a holiday. Every town has to begin somewhere.",
     asks: ["who created this", "who made the game", "who made the town", "who built this", "developer", "who is behind this", "which company", "made by", "who owns this", "creator", "credits", "how old is the town", "when did it open", "who are you", "the team"],
-  },
-  {
-    id: "other-things-here", question: "What else is there at Oddtown?", presses: [read("who-made-this")],
-    answer: "Cartoon reels. Type an idea on the front page, choose a look, and you get a short film with a narrator in it. Press “Oddtown” at the top left to get there. The town will manage without you for a while.",
-    asks: ["reels", "make a reel", "cartoon reel", "make a cartoon", "make a video", "front page", "home page", "go to the main page", "where do i make a film", "what is a reel", "make a movie", "other pages", "oddtown website"],
   },
   {
     id: "is-there-ai", question: "Is there AI in it?", presses: [read("who-checks-words"), read("person-or-town")],

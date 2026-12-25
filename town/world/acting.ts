@@ -1,13 +1,12 @@
 /** Who is where in a scene, and what they are doing, at one moment. Worked out from the clock alone, so any moment can be shown again. */
-import { act, chatter, SEATED } from "../../render/src/acting.ts";
-import type { StagedThing } from "../../render/src/director.ts";
-import { createThings, type Things } from "../../render/src/design/thing.ts";
-import { bodyUnder, copiesOf, pileCount, pileSway } from "../../render/src/effect.ts";
-import { clamp, compose, lerp, noise, rotateY, rotateZ, scale, smooth, translate, type Vec3 } from "../../render/src/geometry.ts";
-import { move } from "../../render/src/motion.ts";
-import { castRole, headTop, headTransform, STANDING, type Pose, type Role } from "../../render/src/pose.ts";
-import { thingNamed, type Action, type CastMember, type Mood, type Shot, type Thing } from "../../render/src/story-spec.ts";
-import { STORYBOOK_MANNER } from "../../render/src/styles/flat-storybook/manner.ts";
+import { act, chatter, SEATED } from "../drawing/acting.ts";
+import { createThings, type StagedThing, type Things } from "../drawing/thing.ts";
+import { bodyUnder, copiesOf, pileCount, pileSway } from "../drawing/effect.ts";
+import { clamp, compose, lerp, noise, rotateY, rotateZ, scale, smooth, translate, type Vec3 } from "../drawing/geometry.ts";
+import { move } from "../drawing/motion.ts";
+import { castRole, headTop, headTransform, STANDING, type Pose, type Role } from "../drawing/pose.ts";
+import { thingNamed, type Action, type Mood, type Thing } from "../drawing/vocabulary.ts";
+import { withManner } from "../drawing/manner.ts";
 import { characterOf, type Look } from "../src/look.ts";
 import { asPlayed } from "../src/makeovers.ts";
 import { nameFrom, type Resident } from "../src/residents.ts";
@@ -32,11 +31,9 @@ import { partOf, type Beat, type Part, type Sight, type Standing } from "./react
 export interface Performer { readonly role: Role; readonly pose: Pose; readonly mood: Mood; readonly look: Look; readonly things: Things; readonly held?: Held; /** What they are at, and since when. */ readonly doing: { readonly action: Action; readonly since: number; readonly speaking: boolean; /** What they do with their body meanwhile, and since when. */ readonly move?: { readonly id: string; readonly since: number } }; readonly going?: Going }
 interface Speaking { readonly who: string; readonly text: string; readonly since: number }
 
-const SHOT: Shot = { startWord: 0, place: "street", framing: "medium", cast: [], exhibits: [], hitWord: 0, sticker: "", crowd: false };
-
 /** Whatever nobody has a design for any more is wrapped up. */
 const WRAPPED = "gift";
-const thingsFrom = (known: readonly Thing[]): Things => { const story = { things: [...known] }; const made = createThings(story); return (name) => made(thingNamed(story, name) ? name : WRAPPED); };
+const thingsFrom = (known: readonly Thing[]): Things => { const made = createThings(known); return (name) => made(thingNamed(known, name) ? name : WRAPPED); };
 const plainThings = thingsFrom([]);
 
 const roles = new WeakMap<Look, Role>();
@@ -55,7 +52,7 @@ const performed = ({ character, build, seed, alive }: Role, t: number, doing: Do
   const poseFor = (time: number, { beat: { action, mood, side, speaksUntil = -Infinity, from }, since }: Pick<Now, "beat" | "since">): Pose => {
     const passed = Math.min(since, LONG_AGO);
     const isSpeaking = from + since < speaksUntil;
-    const { x: drift = 0, y: hop = 0, ...acted } = act(action, mood, { t: time, since: passed, sinceHit: passed, narrating: isSpeaking, seed, partner: side });
+    const { x: drift = 0, y: hop = 0, ...acted } = act(action, mood, { t: time, since: passed, sinceHit: passed, isSpeaking, seed, partner: side });
     const lowered = SEATED.has(action) ? build.hip * 0.78 * character.height : 0;
     const expression = isSpeaking && !acted.expression.mouthOpen ? { ...acted.expression, mouthOpen: chatter(time, seed) } : acted.expression;
     return { ...STANDING, ...acted, expression, yaw: 0, x: TRAVELS.has(action) ? 0 : drift, y: hop - lowered, size: character.height };
@@ -68,9 +65,7 @@ const performed = ({ character, build, seed, alive }: Role, t: number, doing: Do
   };
   const now = doing(0);
   const { action, mood } = now.beat;
-  const since = Math.min(now.since, LONG_AGO);
-  const member: CastMember = { who: character.id, action, mood, holds: "", effect: "none", pileOf: "", level: 0, levelAfter: 0 };
-  const pose = STORYBOOK_MANNER.pose(poseIn(0), { t, since, sinceHit: since, progress: 0.5, shot: SHOT, shotIndex: 0, role: { character, build, seed, alive }, mood, member, poseIn });
+  const pose = withManner({ t, role: { character, build, seed, alive }, action, mood, poseIn });
   /** Whoever has nothing to do has habits. */
   const idles = ({ beat, since: passed }: Pick<Now, "beat" | "since">) => (beat.action === "stand" ? smooth((passed - 0.7) / 0.6) : 0);
   const idle = idles(now) + (now.last ? idles(now.last) * (1 - smooth(now.since / FLOWS)) : 0);

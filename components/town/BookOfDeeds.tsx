@@ -22,7 +22,7 @@ export const BookOfDeeds = ({ life: { done }, busy, onDeed }: { life: LifeNow; b
   };
   return (
     <div className="lv-body">
-      <div className="lv-stack"><p className="lv-want">{count} of {ACHIEVEMENTS.length} done</p><div className="lv-meter" aria-hidden><i style={{ width: `${(100 * count) / ACHIEVEMENTS.length}%` }} /></div><p className="lv-soft">Press one, and off they go. <Link href="/live/things-to-do" target="_blank">Read it as a page</Link></p></div>
+      <div className="lv-stack"><p className="lv-want">{count} of {ACHIEVEMENTS.length} done</p><div className="lv-meter" aria-hidden><i style={{ width: `${(100 * count) / ACHIEVEMENTS.length}%` }} /></div><p className="lv-soft">Press one, and off they go. <Link href="/things-to-do" target="_blank">Read it as a page</Link></p></div>
       {(Object.keys(GROUPS) as Group[]).map((group) => <section key={group} className="lv-stack"><h3>{GROUPS[group]}</h3><ul className="lv-entries">{DEEDS.filter((deed) => deed.group === group).map(row)}</ul></section>)}
     </div>
   );

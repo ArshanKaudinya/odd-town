@@ -1,5 +1,5 @@
 /** Reads what is stored about the town. Every device does this for itself and trusts none of it. */
-import { ACTIONS, MOODS } from "../../render/src/story-spec.ts";
+import { ACTIONS, MOODS } from "../drawing/vocabulary.ts";
 import { deedCalled } from "./deeds.ts";
 import { HURRY, ideaEvent, inTurn, type Order, type Stood, type TownEvent } from "./events.ts";
 import { readWritten, type Happening } from "./happening.ts";

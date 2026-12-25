@@ -1,5 +1,5 @@
 /** Stories that go on: each instalment happens once, and the next one knows about it. */
-import type { Thing } from "../../../render/src/story-spec.ts";
+import type { Thing } from "../../drawing/vocabulary.ts";
 import { hourOf } from "../clock.ts";
 import type { Feeling } from "../town.ts";
 import { timesPlayed, type Form } from "./form.ts";

@@ -1,6 +1,6 @@
 /** Small movements that are laid over whatever somebody is doing: habits while nothing happens, starts at a bang, and turning towards whatever is worth looking at. */
-import { clamp, lerp, noise, smooth, type Vec2 } from "../../render/src/geometry.ts";
-import type { Expression, Pose } from "../../render/src/pose.ts";
+import { clamp, lerp, noise, smooth, type Vec2 } from "../drawing/geometry.ts";
+import type { Expression, Pose } from "../drawing/pose.ts";
 
 const NUMBERS = ["x", "y", "z", "yaw", "lean", "roll", "size", "headScale", "headYaw", "headRoll", "headPitch", "crouch", "stretch"] as const;
 const PAIRS = ["leftArm", "rightArm", "elbows", "legs"] as const;

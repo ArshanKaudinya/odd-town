@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/convex/schemas/convex.schema.json",
-  "node": { "nodeVersion": "24", "externalPackages": ["@daytona/sdk"] },
+  "node": { "nodeVersion": "24" },
   "authKit": {
     "dev": {
       "configure": {

@@ -1,5 +1,5 @@
 /** What a way of writing scenes gets to work with, and what it hands back. */
-import type { Thing } from "../../../render/src/story-spec.ts";
+import type { Thing } from "../../drawing/vocabulary.ts";
 import type { Chance } from "../chance.ts";
 import type { Resident } from "../residents.ts";
 import type { Scene, TownState } from "../town.ts";

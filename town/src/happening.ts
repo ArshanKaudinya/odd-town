@@ -1,12 +1,13 @@
 /** A viewer's idea once it can be played: read from whatever a model answered, with every name checked and every slip that has one sensible reading put right. */
-import { ACTIONS, EFFECTS, MOODS, MOTIONS, SKIES, thingNamed, type Thing } from "../../render/src/story-spec.ts";
+import { ACTIONS, EFFECTS, MOODS, MOTIONS, SKIES, thingNamed, type Thing } from "../drawing/vocabulary.ts";
 import { FACE_WEAR, GARMENTS, HATS, isEmptyChange, readLook, readLookChange, wordsOn, type Look, type Pin } from "./look.ts";
 import { readHouseChange } from "./house.ts";
 import { keepsake, HOLDABLE } from "./keepsakes.ts";
 import { BONDS, type Habit, type Lasting } from "./lives.ts";
 import { moveNamed, readMove, type Move } from "./moves.ts";
 import { placeCalled } from "./places.ts";
-import { asId, firstWords, list, number, oneOf, record, settledThing, shortened, thingFrom } from "./reading.ts";
+import { asId, firstWords, list, number, oneOf, record, shortened, thingFrom } from "./reading.ts";
+import { settledThing } from "../drawing/settling.ts";
 import { RESIDENTS } from "./residents.ts";
 import { BURSTS, GAITS, secondsOf, WAYS, WEATHERS, type Script, type Step } from "./script.ts";
 import { hidesAWord, isSafe } from "./safety.ts";
@@ -56,7 +57,7 @@ export const readDraft = (answer: unknown, residents: readonly string[]): Draft 
   const { title, told, whispers, newcomers, things, cast, steps, feelings, keeps, settles, moves, leaves, where } = record(answer);
   const brought = list(things).map(thingFrom).filter(({ id, base, pieces }) => id && (base !== "custom" || pieces.length)).slice(0, MOST.things).map(settledThing);
   const inHands = new Set([...list(steps), ...list(leaves)].map((one) => asId(record(one).thing)));
-  const known = { things: [...brought, ...HOLDABLE.filter((one) => inHands.has(one) && !brought.some(({ id }) => id === one)).map(keepsake)] };
+  const known = [...brought, ...HOLDABLE.filter((one) => inHands.has(one) && !brought.some(({ id }) => id === one)).map(keepsake)];
   const made: Move[] = list(moves).slice(0, MOST.moves).flatMap((one) => readMove(one) ?? []);
   const isThing = (name: string) => thingNamed(known, name) !== undefined;
   const people = list(newcomers).map(readLook).filter(({ id }, i, all) => id && !residents.includes(id) && all.findIndex((one) => one.id === id) === i).slice(0, MOST.newcomers)

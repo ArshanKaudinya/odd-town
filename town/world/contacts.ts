@@ -1,6 +1,6 @@
 /** Where two people touch: hands are pulled to a face, a back or each other, whatever the sizes of the two. */
-import { apply, applyInverse, clamp, compose, lerp, lerpVec, rotateX, rotateY, rotateZ, scale, translate, type Transform, type Vec3 } from "../../render/src/geometry.ts";
-import type { Build, Pose } from "../../render/src/pose.ts";
+import { apply, applyInverse, clamp, compose, lerp, lerpVec, rotateX, rotateY, rotateZ, scale, translate, type Transform, type Vec3 } from "../drawing/geometry.ts";
+import type { Build, Pose } from "../drawing/pose.ts";
 import type { MoveName } from "../src/moves.ts";
 import { FOREARM, UPPER_ARM } from "./anatomy.ts";
 import { armTo } from "./grips.ts";

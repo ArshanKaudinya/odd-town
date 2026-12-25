@@ -87,7 +87,7 @@ export const useLiveTown = (own: string | undefined) => {
     let left = false;
     const step = <Done,>(done: Done) => { if (!left) setStepsDone((steps) => steps + 1); return done; };
     const open = async () => {
-      const [engine, copy] = await Promise.all([import("@/town/live/engine").then(step), fetch("/live/town").then((answer) => { if (!answer.ok) throw new Error(`no copy of the town: ${answer.status}`); return answer.json() as Promise<{ at: number; state: string; takenDown: number } | null>; }).then(step), document.fonts.load(SIGN_FONT).then(step)]);
+      const [engine, copy] = await Promise.all([import("@/town/live/engine").then(step), fetch("/town/copy").then((answer) => { if (!answer.ok) throw new Error(`no copy of the town: ${answer.status}`); return answer.json() as Promise<{ at: number; state: string; takenDown: number } | null>; }).then(step), document.fonts.load(SIGN_FONT).then(step)]);
       if (left || !stage.current) return;
       opened = engine.openLive({ host: stage.current, copy: copy?.state, onPress: (pressed) => onPressRef.current(pressed), walks: { page: PAGE, tell: (footing) => walksRef.current.tell(footing), keep: (road) => walksRef.current.keep(road) }, onWatching: setWatching, onPartOfDay: setPart });
       step(opened);

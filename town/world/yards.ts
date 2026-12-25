@@ -1,6 +1,6 @@
 /** What people keep in front of their house: between the wall and the pavement, left of the door. */
 import * as THREE from "three";
-import { shade } from "../../render/src/colors.ts";
+import { shade } from "../drawing/colors.ts";
 import { chanceFor, type Chance } from "../src/chance.ts";
 import type { Yard } from "../src/house.ts";
 import { roundsOf, whenDrawn } from "./ambience.ts";

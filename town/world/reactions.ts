@@ -1,6 +1,6 @@
 /** What everybody in and around a scene does about each of its steps: what they were told to do, and how they take what the others do. */
-import { noise } from "../../render/src/geometry.ts";
-import type { Action, Mood, Motion } from "../../render/src/story-spec.ts";
+import { noise } from "../drawing/geometry.ts";
+import type { Action, Mood, Motion } from "../drawing/vocabulary.ts";
 import { moveOf } from "../src/movements.ts";
 import type { MoveName } from "../src/moves.ts";
 import { GETS_THERE, MOUNTS, type Burst, type Cue, type Weather } from "../src/script.ts";

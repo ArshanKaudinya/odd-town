@@ -1,6 +1,6 @@
 /** Plays movements that are given as key frames: any moment of one, on any body. Nothing is remembered from one picture to the next. */
-import { clamp, lerp, smooth, type Vec2 } from "../../render/src/geometry.ts";
-import type { Build, Expression, Mouth, Pose } from "../../render/src/pose.ts";
+import { clamp, lerp, smooth, type Vec2 } from "../drawing/geometry.ts";
+import type { Build, Expression, Mouth, Pose } from "../drawing/pose.ts";
 import type { Frame, Move } from "../src/moves.ts";
 import { tumbled } from "./gaits.ts";
 import { flowing } from "./layers.ts";

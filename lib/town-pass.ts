@@ -4,7 +4,7 @@
  */
 export const PASS = "town-pass";
 export const PASS_MARK = "has-town-pass";
-const ADDRESS = "/live/pass";
+const ADDRESS = "/town/pass";
 const TOKEN = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 export const isVisitorToken = (value: unknown): value is string => typeof value === "string" && TOKEN.test(value);
 

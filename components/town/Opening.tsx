@@ -2,7 +2,7 @@
 import NextImage from "next/image";
 import { useEffect, useEffectEvent, useState } from "react";
 import { PRODUCT } from "@/lib/product";
-import "@/app/live/opening.css";
+import "./Opening.css";
 
 interface Poster { readonly id: string; readonly who: string; readonly boast: readonly [string, string]; readonly truth: string }
 const POSTERS: readonly Poster[] = [
@@ -14,7 +14,7 @@ const POSTERS: readonly Poster[] = [
   { id: "odile", who: "Odile, baker", boast: ["Every loaf", "has a name"], truth: "Say goodbye to Gerald." },
 ];
 const posterAt = (turn: number) => POSTERS[turn % POSTERS.length]!;
-const picturesOf = ({ id }: Poster) => [`/live/${id}-back.avif`, `/live/${id}-hero.avif`] as const;
+const picturesOf = ({ id }: Poster) => [`/posters/${id}-back.avif`, `/posters/${id}-hero.avif`] as const;
 const fetched = (address: string) => { const picture = new Image(); picture.fetchPriority = "low"; picture.src = address; return picture.decode(); };
 
 /** Milliseconds. The last two are the same as in opening.css. */

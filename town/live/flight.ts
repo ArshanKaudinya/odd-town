@@ -1,5 +1,5 @@
 /** Up and down for whoever has wings. */
-import { clamp } from "../../render/src/geometry.ts";
+import { clamp } from "../drawing/geometry.ts";
 import { FASTEST, LEVELS } from "../src/footing.ts";
 import type { Powers } from "../src/shop.ts";
 import { ON_FOOT, type Paces } from "./walker.ts";

@@ -1,5 +1,5 @@
 /** Where the town has somebody can change from one picture to the next, when they make way for others. They are seen to go there. */
-import type { Pose } from "../../render/src/pose.ts";
+import type { Pose } from "../drawing/pose.ts";
 
 /** What nobody covers between two pictures: this many metres, and this many more a second. */
 const [LEAPS, AT_MOST] = [0.35, 16];

@@ -1,7 +1,7 @@
 /** Sitting on somebody or something that goes somewhere. */
-import { clamp, compose, lerp, smooth, translate } from "../../render/src/geometry.ts";
-import { headTransform, type Pose, type Role } from "../../render/src/pose.ts";
-import type { ThingDesign } from "../../render/src/design/thing.ts";
+import { clamp, compose, lerp, smooth, translate } from "../drawing/geometry.ts";
+import { headTransform, type Pose, type Role } from "../drawing/pose.ts";
+import type { ThingDesign } from "../drawing/thing.ts";
 import { MOUNTS, type Cue, type Step } from "../src/script.ts";
 import type { Place } from "./blocking.ts";
 

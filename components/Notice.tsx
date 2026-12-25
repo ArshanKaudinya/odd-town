@@ -1,12 +1,10 @@
+import Image from "next/image";
 import type { ReactNode } from "react";
-import { STYLES } from "../render/src/style-names.ts";
-import { ReelFrame } from "./ReelFrame";
-import { StyleStill } from "./StyleExample";
 
-/** A page with one thing to say and one thing to do next. */
+/** A page with one thing to say and one thing to do next. The town's policeman looks into it. */
 export const Notice = ({ title, children }: { title: string; children: ReactNode }) => (
   <main className="ot-wrap ot-lost">
-    <div><ReelFrame><StyleStill style={STYLES[0]} /></ReelFrame></div>
+    <Image src="/posters/stoop-hero.avif" width={900} height={1125} alt="" unoptimized />
     <div>
       <h1 tabIndex={-1}>{title}</h1>
       {children}

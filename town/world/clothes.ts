@@ -1,5 +1,5 @@
 /** Everything people wear from the neck down. Clothes are put on from the inside out, each cut to what is already there, so that any of them can be worn together. */
-import { clamp, lerp, smooth, type Vec3 } from "../../render/src/geometry.ts";
+import { clamp, lerp, smooth, type Vec3 } from "../drawing/geometry.ts";
 import type { GarmentKind } from "../src/look.ts";
 import { ANKLE, reachOf, type Torso } from "./anatomy.ts";
 import { SIDES, type Wearer } from "./body.ts";

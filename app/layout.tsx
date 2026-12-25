@@ -2,8 +2,6 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { ConnectionStrip } from "@/components/ConnectionStrip";
 import { ConvexClientProvider } from "@/components/ConvexClientProvider";
-import { FinishNotices } from "@/components/FinishNotices";
-import { Optional } from "@/components/Optional";
 import { TopBar } from "@/components/TopBar";
 import { PRODUCT } from "@/lib/product";
 import { fonts } from "./fonts";
@@ -25,7 +23,6 @@ const RootLayout = ({ children }: { children: ReactNode }) => (
         <ConnectionStrip />
         <TopBar />
         {children}
-        <Optional><FinishNotices /></Optional>
       </ConvexClientProvider>
     </body>
   </html>

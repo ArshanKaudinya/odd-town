@@ -23,7 +23,7 @@ export const SAFETY: readonly Written[] = [
   },
   {
     id: "contact", question: "How do I reach you?", presses: [read("report-somebody"), read("black-screen")],
-    answer: "On the contact page of Oddtown. Press “Oddtown” at the top left and add /contact to the address, or find it in the menu there once you are signed in. Leave an email address if you would like an answer.",
+    answer: "Press the magnifying glass and choose “Write to us” at the bottom, or add /contact to the address of the town. Leave an email address if you would like an answer.",
     asks: ["contact", "contact us", "support", "customer service", "email you", "write to you", "talk to a human", "send feedback", "feedback", "i have an idea", "suggest something", "request a feature", "ask you something", "this did not help", "my question is not here", "speak to somebody real", "get in touch", "thank you"],
   },
   {
@@ -43,7 +43,7 @@ export const SAFETY: readonly Written[] = [
   },
   {
     id: "delete-account", question: "How do I delete everything?", presses: [read("what-signing-in-does"), read("contact")],
-    answer: "Sign in, go to the front page of Oddtown, open the settings in the menu there and choose “Delete everything I’ve made”. It removes your character, your reels and your messages to us, for good, and nobody can bring them back. What the town remembers of your character is cleared away soon after, and only the sign-in itself stays. If you never signed in, do it once first, so that the character is yours to delete.",
+    answer: "Sign in, press the magnifying glass, choose “Your account” at the bottom and there “Delete everything I’ve made”. It removes your character and your messages to us, for good, and nobody can bring them back. What the town remembers of your character is cleared away soon after, and only the sign-in itself stays. If you never signed in, do it once first, so that the character is yours to delete.",
     asks: ["delete my account", "delete my character", "remove my character", "delete my data", "close my account", "erase everything", "how do i delete it", "get rid of my character", "leave for good", "right to be forgotten", "remove me from the town", "unregister", "kill my character", "move out", "delete account"],
   },
   {

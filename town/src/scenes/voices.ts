@@ -1,5 +1,5 @@
 /** How everybody in town talks: what each voice says about the few things that happen to everyone. */
-import type { Mood } from "../../../render/src/story-spec.ts";
+import type { Mood } from "../../drawing/vocabulary.ts";
 import { chanceFor } from "../chance.ts";
 import type { Resident } from "../residents.ts";
 

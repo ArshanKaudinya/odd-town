@@ -1,5 +1,5 @@
 /** What makes a cat a cat: ears, snouts, crests and tails. */
-import type { Vec3 } from "../../render/src/geometry.ts";
+import type { Vec3 } from "../drawing/geometry.ts";
 import type { Species } from "../src/look.ts";
 import { frontOf, onSkull, skullcap, type Anatomy } from "./anatomy.ts";
 import { SIDES, type Wearer } from "./body.ts";

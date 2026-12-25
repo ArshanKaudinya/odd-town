@@ -1,6 +1,6 @@
 /** What stands about in the streets and on the square. Each piece stands on y = 0 and faces the front. */
 import * as THREE from "three";
-import { shade } from "../../render/src/colors.ts";
+import { shade } from "../drawing/colors.ts";
 import type { Chance } from "../src/chance.ts";
 import { dusk } from "./ambience.ts";
 import { Carving, type Pair, type Triple } from "./carving.ts";

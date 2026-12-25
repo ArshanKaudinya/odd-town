@@ -1,5 +1,5 @@
 /** What people can say to each other with one press, and what everybody has to say to it. All of it is written, so an answer comes at once. */
-import type { Mood } from "../../render/src/story-spec.ts";
+import type { Mood } from "../drawing/vocabulary.ts";
 import type { Chance } from "./chance.ts";
 import type { Answers } from "./chats/answers.ts";
 import { RESIDENTS_ANSWERS } from "./chats/residents.ts";

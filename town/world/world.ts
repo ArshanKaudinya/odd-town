@@ -1,8 +1,8 @@
 /** The town in three dimensions, at any moment and from anywhere. */
 import * as THREE from "three";
-import { clamp } from "../../render/src/geometry.ts";
-import { fragmentAt } from "../../render/src/motion.ts";
-import type { ThingDesign } from "../../render/src/design/thing.ts";
+import { clamp } from "../drawing/geometry.ts";
+import { fragmentAt } from "../drawing/motion.ts";
+import type { ThingDesign } from "../drawing/thing.ts";
 import { chanceFor } from "../src/chance.ts";
 import type { Look } from "../src/look.ts";
 import { housesAt, weatherAt } from "../src/makeovers.ts";

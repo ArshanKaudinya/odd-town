@@ -1,7 +1,7 @@
 /** The land the town stands on. It reaches as far back as there are streets, and ends in beaches, cliffs and hills. */
 import * as THREE from "three";
-import { shade } from "../../render/src/colors.ts";
-import { clamp, lerp, smooth } from "../../render/src/geometry.ts";
+import { shade } from "../drawing/colors.ts";
+import { clamp, lerp, smooth } from "../drawing/geometry.ts";
 import { chanceFor } from "../src/chance.ts";
 import { isTurned, LENGTH, SQUARE } from "../src/street.ts";
 import { dusk, roundsOf, whenDrawn } from "./ambience.ts";

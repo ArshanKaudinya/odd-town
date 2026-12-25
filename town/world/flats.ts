@@ -1,6 +1,6 @@
 /** What lies flat on the ground: paths, stones and patches of colour. */
 import * as THREE from "three";
-import { lerp, smooth } from "../../render/src/geometry.ts";
+import { lerp, smooth } from "../drawing/geometry.ts";
 import type { Pair, Triple } from "./carving.ts";
 import type { Solids } from "./solids.ts";
 

@@ -1,7 +1,7 @@
 /** What everybody has in their hands during a scene, and what is in the air between them. */
-import { createThings, type ThingDesign } from "../../render/src/design/thing.ts";
-import { clamp, compose, lerp, rotateX, rotateY, scale, translate, type Transform, type Vec3 } from "../../render/src/geometry.ts";
-import type { Piece, Thing } from "../../render/src/story-spec.ts";
+import { createThings, type ThingDesign } from "../drawing/thing.ts";
+import { clamp, compose, lerp, rotateX, rotateY, scale, translate, type Transform, type Vec3 } from "../drawing/geometry.ts";
+import type { Piece, Thing } from "../drawing/vocabulary.ts";
 import { keepsake } from "../src/keepsakes.ts";
 import type { MoveName } from "../src/moves.ts";
 import type { Cue } from "../src/script.ts";
@@ -9,7 +9,7 @@ import type { Side } from "./contacts.ts";
 import { FLIES_FOR, HANDS_OVER, HITS, isCaught, letsGo, playedIn, RELEASES } from "./performing.ts";
 
 const designs = new WeakMap<Thing, ThingDesign>();
-export const designOf = (thing: Thing) => { let made = designs.get(thing); if (!made) designs.set(thing, (made = createThings({ things: [thing] })(thing.id))); return made; };
+export const designOf = (thing: Thing) => { let made = designs.get(thing); if (!made) designs.set(thing, (made = createThings([thing])(thing.id))); return made; };
 
 export interface InHand { readonly design: ThingDesign; readonly side: Side; /** From 0 to 1 while it appears. */ readonly grown: number }
 interface Grasp { readonly from: number; readonly design?: ThingDesign; /** It was not there before. */ readonly appears: boolean }

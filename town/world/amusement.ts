@@ -1,6 +1,6 @@
 /** What everything that can be used in town has in common: what it is told of the moment, its colours, and the little ways in which it moves. */
 import * as THREE from "three";
-import { clamp, smooth } from "../../render/src/geometry.ts";
+import { clamp, smooth } from "../drawing/geometry.ts";
 import type { Place } from "../src/places.ts";
 import { dusk } from "./ambience.ts";
 import type { Carving, Pair, Triple } from "./carving.ts";

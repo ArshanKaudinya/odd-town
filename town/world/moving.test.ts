@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { STANDING, type Pose } from "../../render/src/pose.ts";
+import { STANDING, type Pose } from "../drawing/pose.ts";
 import { HOUR } from "../src/clock.ts";
 import { keepsake } from "../src/keepsakes.ts";
 import { MOVEMENTS } from "../src/movements.ts";

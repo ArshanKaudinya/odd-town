@@ -14,7 +14,7 @@ const STILL_HERE = EVERY * 1.6;
 const COUNTED = 2000;
 const DAYS_KEPT = 60;
 const FORGOTTEN_AT_ONCE = 100;
-/** Calls a month until pages have to be sparing. The free plan has a million for everything, and the reels and a sparing town need the rest. */
+/** Calls a month until pages have to be sparing. The free plan has a million for everything, and a sparing town needs the rest. */
 export const CALLS_A_MONTH = 600_000;
 /** More than any page needs between two reports. */
 export const MOST_CALLS = 3000;

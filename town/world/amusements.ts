@@ -1,7 +1,7 @@
 /** What stands about in town and can be used: each thing is a few pieces, and moves with whoever uses it. */
 import * as THREE from "three";
-import { shade } from "../../render/src/colors.ts";
-import { clamp, lerp, noise, smooth } from "../../render/src/geometry.ts";
+import { shade } from "../drawing/colors.ts";
+import { clamp, lerp, noise, smooth } from "../drawing/geometry.ts";
 import { chanceFor } from "../src/chance.ts";
 import { type Place, PLACES, type PlaceId } from "../src/places.ts";
 import { bulb, CREAM, hop, lit, NAVY, PINK, popped, RED, SIDES, starOutline, TAU, TEAL, TREAD, unlit, YELLOW, type Feet, type Make } from "./amusement.ts";

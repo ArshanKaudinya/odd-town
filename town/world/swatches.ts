@@ -1,6 +1,6 @@
 /** A small piece of everything the town may have to draw later. It takes a while to get a graphics card ready for a new kind of material, and it forgets those that nothing is made of any more. */
 import * as THREE from "three";
-import { box } from "../../render/src/design/block.ts";
+import { box } from "../drawing/block.ts";
 import { manyOf } from "./many.ts";
 import { Puppet } from "./puppet.ts";
 import { fromBlocks, highlight } from "./solids.ts";

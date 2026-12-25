@@ -1,7 +1,7 @@
 /** The light of every hour, and of the skies a scene can bring. */
 import * as THREE from "three";
-import type { Sky } from "../../render/src/story-spec.ts";
-import { lerp } from "../../render/src/geometry.ts";
+import type { Sky } from "../drawing/vocabulary.ts";
+import { lerp } from "../drawing/geometry.ts";
 import { hourOf } from "../src/clock.ts";
 
 const PAINTS = ["high", "mid", "low", "sun", "shade", "sea", "shallows", "cloud", "cloudShade"] as const;

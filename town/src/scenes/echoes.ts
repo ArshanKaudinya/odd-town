@@ -1,5 +1,5 @@
 /** Scenes about what has already happened: gossip that drifts from the truth, and things that are still lying around. */
-import type { Mood } from "../../../render/src/story-spec.ts";
+import type { Mood } from "../../drawing/vocabulary.ts";
 import { HOUR, MINUTE } from "../clock.ts";
 import type { Resident } from "../residents.ts";
 import type { Step } from "../script.ts";

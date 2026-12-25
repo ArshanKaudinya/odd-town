@@ -17,7 +17,7 @@
  *   # gus odile                                  a fight in a cloud of dust
  *   | gus odile run                              somebody gets on somebody or something, for a lap at that gait
  */
-import { ACTIONS, EFFECTS, MOODS, MOTIONS, SKIES } from "../../../render/src/story-spec.ts";
+import { ACTIONS, EFFECTS, MOODS, MOTIONS, SKIES } from "../../drawing/vocabulary.ts";
 import { MOVE_NAMES } from "../moves.ts";
 import { BURSTS, GAITS, WEATHERS, type Step } from "../script.ts";
 

@@ -1,70 +1,8 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import { doneValidator, footingFields } from "./town/shapes";
-import { chargesValidator, factValidator, narratorValidator, notesValidator, optionsValidator, recordingValidator, reviewValidator, stageValidator, storyValidator, styleValidator, writingStepValidator } from "./validators";
 
 export default defineSchema({
-  reels: defineTable({
-    /** An account or a browser, as named by `owners.ts`. */
-    owner: v.string(),
-    idea: v.string(),
-    style: styleValidator,
-    narrator: narratorValidator,
-    /** Missing on reels made before there was a choice. */
-    options: v.optional(optionsValidator),
-    stage: stageValidator,
-    /** Which try at writing or making this is. See `tries.ts`. */
-    run: v.optional(v.number()),
-    /** What was charged for it and not made good yet. See `allowance.ts`. */
-    charges: v.optional(chargesValidator),
-    /** When `upkeep.ts` has to step in. See `due.ts`. */
-    dueAt: v.optional(v.number()),
-    /** Why the last step failed, in words for the owner. */
-    problem: v.optional(v.string()),
-    story: v.optional(storyValidator),
-    /** The steps this script goes through, and the one it is at. */
-    writing: v.optional(v.object({ plan: v.array(writingStepValidator), step: writingStepValidator })),
-    /** The step the writing failed at and what was worked out before it, so that trying again goes on from there. */
-    unfinished: v.optional(v.object({ step: writingStepValidator, notes: notesValidator })),
-    /** What was looked up for this script. */
-    facts: v.optional(v.array(factValidator)),
-    /** Whether the owner's own script was too long to fit. */
-    shortened: v.optional(v.boolean()),
-    review: v.optional(reviewValidator),
-    /** One picture of every shot, only while a reviewer looks at them. */
-    testPictures: v.optional(v.array(v.id("_storage"))),
-    queuedAt: v.optional(v.number()),
-    /** What the machines work from: files kept with the videos until the reel is finished, also when making it fails. */
-    recording: v.optional(recordingValidator),
-    /** The round of drawing the machines are at. */
-    drawingRound: v.optional(v.number()),
-    /** Whether this try went on from work that an earlier one left behind. */
-    resumed: v.optional(v.boolean()),
-    /** Length in frames, known once the voice is recorded. */
-    frames: v.optional(v.number()),
-    /** When each line starts to be spoken, in seconds. */
-    lineStarts: v.optional(v.array(v.number())),
-    videoKey: v.optional(v.string()),
-    posterKey: v.optional(v.string()),
-  })
-    .index("by_owner", ["owner"])
-    .index("by_stage_and_queuedAt", ["stage", "queuedAt"])
-    .index("by_dueAt", ["dueAt"]),
-
-  /** One small row for every reel in the queue, so that counting them never reads the reels. */
-  waiting: defineTable({ reelId: v.id("reels") }).index("by_reel", ["reelId"]),
-
-  /** The stretches a reel is drawn in, how far each has got, and its piece of video once it is drawn. One of them brings the cover along. */
-  chunks: defineTable({ reelId: v.id("reels"), index: v.number(), from: v.number(), frames: v.number(), framesDone: v.number(), video: v.optional(v.string()), cover: v.optional(v.string()) })
-    .index("by_reel_and_index", ["reelId", "index"]),
-
-  /** Small pictures of a reel in the making, deleted once the video exists. */
-  previews: defineTable({ reelId: v.id("reels"), frame: v.number(), picture: v.id("_storage") })
-    .index("by_reel_and_frame", ["reelId", "frame"]),
-
-  /** What an account wants each new reel to start with. */
-  settings: defineTable({ owner: v.string(), style: styleValidator, narrator: narratorValidator }).index("by_owner", ["owner"]),
-
   /** Everything that was done to the live town. `at` is in the town's own seconds. `who` is the character that did it, unless it is an older one. */
   townEvents: defineTable({ at: v.number(), done: doneValidator, who: v.optional(v.string()) }).index("by_at", ["at"]).index("by_who", ["who"]),
   /** The town as it was at a moment, as text. */

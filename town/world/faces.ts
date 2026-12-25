@@ -1,6 +1,6 @@
 /** Eyes, brows and mouths, how they move, and what people wear on their faces. */
-import { clamp, type Vec3 } from "../../render/src/geometry.ts";
-import type { Mouth } from "../../render/src/pose.ts";
+import { clamp, type Vec3 } from "../drawing/geometry.ts";
+import type { Mouth } from "../drawing/pose.ts";
 import type { EyeStyle, FaceWear, Look } from "../src/look.ts";
 import { frontOf, onSkull } from "./anatomy.ts";
 import { SIDES, type Wearer } from "./body.ts";

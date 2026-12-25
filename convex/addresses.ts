@@ -13,13 +13,13 @@ export const networkOf = (ip: string) => {
 
 /**
  * A name for the visitor's network that nobody can turn back into an address: there are too few addresses for a plain hash to hide one.
- * The storage secret is only borrowed as the key, so that no other secret has to be set. Null when the request came without an address.
+ * The key for the models is only borrowed to hash with, so that no other secret has to be set. Null when the request came without an address.
  */
 export const networkName = async (ctx: MutationCtx) => {
   const { ip } = await ctx.meta.getRequestMetadata();
   if (!ip) return null;
   const text = new TextEncoder();
-  const key = await crypto.subtle.importKey("raw", text.encode(`visitor networks ${env.R2_SECRET_ACCESS_KEY}`), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const key = await crypto.subtle.importKey("raw", text.encode(`visitor networks ${env.AWS_BEARER_TOKEN_BEDROCK}`), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const signature = new Uint8Array(await crypto.subtle.sign("HMAC", key, text.encode(networkOf(ip))));
   return Array.from(signature.slice(0, 16), (byte) => byte.toString(16).padStart(2, "0")).join("");
 };

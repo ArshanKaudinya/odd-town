@@ -1,7 +1,7 @@
 /** Somebody in front of their house, for choosing how they look, and small pictures of people and houses. */
 import * as THREE from "three";
-import { clamp, lerp, smooth } from "../../render/src/geometry.ts";
-import type { Action, Mood, Thing } from "../../render/src/story-spec.ts";
+import { clamp, lerp, smooth } from "../drawing/geometry.ts";
+import type { Action, Mood, Thing } from "../drawing/vocabulary.ts";
 import { chanceFor } from "../src/chance.ts";
 import type { House } from "../src/house.ts";
 import type { Look } from "../src/look.ts";

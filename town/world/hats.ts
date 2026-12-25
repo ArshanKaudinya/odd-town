@@ -1,5 +1,5 @@
 /** Every hat there is. Each is cut to the head it sits on, whatever shape that has. */
-import type { Vec3 } from "../../render/src/geometry.ts";
+import type { Vec3 } from "../drawing/geometry.ts";
 import type { Hat, Look } from "../src/look.ts";
 import { HEAD, onSkull, seatOf, skullcap, type Anatomy, type Skull } from "./anatomy.ts";
 import { SIDES, type Wearer } from "./body.ts";

@@ -25,8 +25,8 @@ export const Welcome = ({ town, unfinished, isSignedIn, livesHere, onMake, onWat
       <h2 id="lv-hello">{livesHere ? `${shortName(livesHere)} is waiting for you.` : "This town never stops. Move in."}</h2>
       <p>{livesHere ? "Everybody has one character here. Sign in, and you are yours again." : "Make a character and walk about. Whatever you see, press it and see what happens."}</p>
       <ul key={turn} className="lv-examples">{EXAMPLES[turn]!.map(([id, group, label]) => <li key={id}><DeedPicture deed={{ id, group }} /><span>{label}</span></li>)}</ul>
-      {livesHere ? <a className="lv-btn is-pop is-wide is-huge" href={signInLink("/live")}>Sign in as {shortName(livesHere)}</a> : <button type="button" className="lv-btn is-pop is-wide is-huge" onClick={onMake}>{unfinished ? `Carry on with ${shortName(unfinished)}` : "Make your character"}</button>}
-      <div className="lv-row is-centred"><button type="button" className="lv-link" onClick={onWatch}>Just watch</button>{!isSignedIn && !livesHere && <a className="lv-link" href={signInLink("/live")}>I live here already</a>}<Link className="lv-link" href="/live/things-to-do">Things to do</Link></div>
+      {livesHere ? <a className="lv-btn is-pop is-wide is-huge" href={signInLink("/")}>Sign in as {shortName(livesHere)}</a> : <button type="button" className="lv-btn is-pop is-wide is-huge" onClick={onMake}>{unfinished ? `Carry on with ${shortName(unfinished)}` : "Make your character"}</button>}
+      <div className="lv-row is-centred"><button type="button" className="lv-link" onClick={onWatch}>Just watch</button>{!isSignedIn && !livesHere && <a className="lv-link" href={signInLink("/")}>I live here already</a>}<Link className="lv-link" href="/things-to-do">Things to do</Link></div>
     </section>
   );
 };

@@ -1,5 +1,5 @@
 /** Everything there is to hear, made on the spot: voices that babble in time with the bubbles, a small band, and the noises of the street. */
-import type { Mood } from "../../render/src/story-spec.ts";
+import type { Mood } from "../drawing/vocabulary.ts";
 import { chanceFor } from "../src/chance.ts";
 import { hourOf } from "../src/clock.ts";
 import type { MoveName } from "../src/moves.ts";

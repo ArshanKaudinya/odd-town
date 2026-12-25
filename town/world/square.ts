@@ -1,6 +1,6 @@
 /** The square at the left end of Main Street: the fountain, the clock, the bandstand, and the signs that people choose from. The middle is kept free. */
 import * as THREE from "three";
-import { shade } from "../../render/src/colors.ts";
+import { shade } from "../drawing/colors.ts";
 import { chanceFor } from "../src/chance.ts";
 import { hourOf } from "../src/clock.ts";
 import { placeCalled, type PlaceId } from "../src/places.ts";

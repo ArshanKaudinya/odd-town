@@ -1,6 +1,6 @@
 /** Everything that flies about: hearts, smoke, fireworks, tears. Each particle is worked out from how long ago its effect began, so any moment can be shown again. */
 import * as THREE from "three";
-import { clamp, lerp, noise, smooth } from "../../render/src/geometry.ts";
+import { clamp, lerp, noise, smooth } from "../drawing/geometry.ts";
 import type { Burst } from "../src/script.ts";
 
 /** What people and things give off by themselves. */

@@ -3,7 +3,7 @@
  * same ideas sees the same street, and no pictures have to be sent. Everything that happens goes into a log, and nothing is
  * remembered that is not in it.
  */
-import type { Thing } from "../../render/src/story-spec.ts";
+import type { Thing } from "../drawing/vocabulary.ts";
 import { chanceFor } from "./chance.ts";
 import { chatCalled, chatted, saidBetween } from "./chats.ts";
 import { DAY, dayOf, HOUR, MINUTE } from "./clock.ts";

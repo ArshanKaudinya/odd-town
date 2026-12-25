@@ -1,5 +1,5 @@
 /** What people start from when they make their character and have it do things. Whatever is on these lists is known to be fit for the street; anything else that is typed has to be judged first. */
-import type { ReadyMade } from "../../render/src/story-spec.ts";
+import type { ReadyMade } from "../drawing/vocabulary.ts";
 import { RESIDENTS } from "./residents.ts";
 import { isSafe, plain } from "./safety.ts";
 

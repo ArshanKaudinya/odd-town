@@ -1,7 +1,7 @@
 /** How things are held: how large they are in a hand, where it takes them, and how arms carry them. */
-import type { ThingDesign } from "../../render/src/design/thing.ts";
-import { clamp, type Vec2, type Vec3 } from "../../render/src/geometry.ts";
-import type { Build, Pose } from "../../render/src/pose.ts";
+import type { ThingDesign } from "../drawing/thing.ts";
+import { clamp, type Vec2, type Vec3 } from "../drawing/geometry.ts";
+import type { Build, Pose } from "../drawing/pose.ts";
 import { foldedTo, type Fold } from "../src/arm.ts";
 import { FOREARM, UPPER_ARM } from "./anatomy.ts";
 

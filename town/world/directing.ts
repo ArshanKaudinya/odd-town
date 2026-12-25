@@ -1,5 +1,5 @@
 /** Chooses which scene to show and how to film it: closer to whoever speaks, wide when everybody does something, low for giants, round a burst, and right up to a punch as it lands. */
-import { clamp, noise } from "../../render/src/geometry.ts";
+import { clamp, noise } from "../drawing/geometry.ts";
 import { moveOf } from "../src/movements.ts";
 import type { MoveName } from "../src/moves.ts";
 import { placeCalled } from "../src/places.ts";

@@ -1,8 +1,8 @@
 /** Builds the town a street at a time. The streets nearest to the camera stand there in full: the houses people live in, the plots nobody has taken, and what stands in between. Of all others there are silhouettes. */
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { COLORS } from "../../render/src/colors.ts";
-import { box } from "../../render/src/design/block.ts";
+import { COLORS } from "../drawing/colors.ts";
+import { box } from "../drawing/block.ts";
 import { chanceFor } from "../src/chance.ts";
 import type { House } from "../src/house.ts";
 import { RESIDENTS, type Resident } from "../src/residents.ts";

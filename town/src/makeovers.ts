@@ -1,5 +1,5 @@
 /** Who looks how, and which house is painted what, at any moment. Changes that came with a scene show while it plays, and what lasts of them is written into the town when it ends. */
-import type { Thing } from "../../render/src/story-spec.ts";
+import type { Thing } from "../drawing/vocabulary.ts";
 import { houseOn, type House } from "./house.ts";
 import { changed, type Look } from "./look.ts";
 import { RESIDENTS, type Resident } from "./residents.ts";

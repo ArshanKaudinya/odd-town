@@ -1,5 +1,5 @@
-import type { Color } from "../../render/src/colors.ts";
-import type { Character } from "../../render/src/story-spec.ts";
+import type { Color } from "../drawing/colors.ts";
+import type { Character } from "../drawing/vocabulary.ts";
 import { readHouse, type House } from "./house.ts";
 import { lookFrom, readLook, type Look } from "./look.ts";
 import { number, record } from "./reading.ts";

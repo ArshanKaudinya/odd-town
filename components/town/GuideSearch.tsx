@@ -14,7 +14,8 @@ const loadGuide = () => import("@/lib/town-guide");
 type Guide = Awaited<ReturnType<typeof loadGuide>>;
 
 const TYPING = "input, textarea, select, [contenteditable], dialog, [inert]";
-const EVERYTHING = "/live/things-to-do";
+/** The pages of the site around the town. */
+const PAGES = [["/things-to-do", "All of it on one page"], ["/settings", "Your account"], ["/contact", "Write to us"]] as const;
 
 /** What is looked at instead of what was typed. */
 type Page = { readonly topic: Topic } | { readonly article: string };
@@ -147,7 +148,7 @@ export const GuideSearch = ({ onDeed, onPlace, onOpen, found, people, now }: Pro
             {guide && !page && !text.trim() && <>
               <h2>Or by topic</h2>
               <div className="lv-chips">{(Object.keys(guide.TOPICS) as Topic[]).map((topic) => <button key={topic} type="button" className="lv-chip" onClick={() => turnTo({ topic })}>{guide.TOPICS[topic]}</button>)}</div>
-              <Link className="lv-link" href={EVERYTHING}>All of it on one page</Link>
+              <nav className="lv-help__pages" aria-label="More pages">{PAGES.map(([href, label]) => <Link key={href} className="lv-link" href={href}>{label}</Link>)}</nav>
             </>}
           </div>
         </section>

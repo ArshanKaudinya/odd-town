@@ -29,9 +29,9 @@ export const DeleteEverything = () => {
   return (
     <section className="ot-erase" aria-labelledby="erase">
       <h2 id="erase" className="ot-head">Delete everything I’ve made</h2>
-      <p className="ot-soft">Every reel in your account goes, whatever stage it is at, with its idea, script and video. Links to them stop working. Your settings here and the messages you sent us go too. If this account keeps a character in the live town, they move out for good, with their house and all they have found.</p>
-      <p className="ot-soft">Your sign-in account stays, and so does what you’ve used of today’s reels. Videos somebody downloaded stay with them.</p>
-      <div role="status">{step === "sent" && <p><b>Everything is being deleted. With many reels, that takes a few minutes. You can leave this page.</b></p>}</div>
+      <p className="ot-soft">Your character moves out of the town for good, with their house, their coins and all they have found. The messages you sent us go too.</p>
+      <p className="ot-soft">Your sign-in account stays.</p>
+      <div role="status">{step === "sent" && <p><b>Everything is being deleted. You can leave this page.</b></p>}</div>
       {(step === "offered" || step === "declined") && <button type="button" className="ot-btn" autoFocus={step === "declined"} onClick={() => setStep("asking")}>Delete everything</button>}
       {step === "asking" && (
         <form className="ot-erase__sure" onSubmit={send}>

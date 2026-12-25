@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { Pose } from "../../render/src/pose.ts";
-import type { Thing } from "../../render/src/story-spec.ts";
+import type { Pose } from "../drawing/pose.ts";
+import type { Thing } from "../drawing/vocabulary.ts";
 import { HOUR } from "../src/clock.ts";
 import { DEEDS } from "../src/deeds.ts";
 import { createHistory } from "../src/history.ts";

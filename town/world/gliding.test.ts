@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { STANDING } from "../../render/src/pose.ts";
+import { STANDING } from "../drawing/pose.ts";
 import { createGliding } from "./gliding.ts";
 
 const FRAME = 1 / 60;

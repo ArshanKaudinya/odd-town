@@ -1,7 +1,7 @@
 /** Which effects go with what happens: puffs under running feet, notes round a dancer, a poof when somebody changes. All of it on the road, not yet on the map. */
-import { lerp, noise } from "../../render/src/geometry.ts";
-import type { Pose } from "../../render/src/pose.ts";
-import type { Motion } from "../../render/src/story-spec.ts";
+import { lerp, noise } from "../drawing/geometry.ts";
+import type { Pose } from "../drawing/pose.ts";
+import type { Motion } from "../drawing/vocabulary.ts";
 import type { MoveName } from "../src/moves.ts";
 import type { Burst } from "../src/script.ts";
 import type { Scene } from "../src/town.ts";

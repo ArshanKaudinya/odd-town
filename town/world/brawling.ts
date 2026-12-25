@@ -1,7 +1,7 @@
 /** Two people in one cloud of dust. */
-import { clamp, compose, noise, rotateX, rotateZ, scale, smooth, translate, type Transform } from "../../render/src/geometry.ts";
-import type { Pose } from "../../render/src/pose.ts";
-import type { Piece, Thing } from "../../render/src/story-spec.ts";
+import { clamp, compose, noise, rotateX, rotateZ, scale, smooth, translate, type Transform } from "../drawing/geometry.ts";
+import type { Pose } from "../drawing/pose.ts";
+import type { Piece, Thing } from "../drawing/vocabulary.ts";
 import type { Move } from "../src/moves.ts";
 import type { Place } from "./blocking.ts";
 

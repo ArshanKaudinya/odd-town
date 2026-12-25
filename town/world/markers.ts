@@ -1,5 +1,5 @@
 /** What the map tells from high up: where one's own character and house are, the square, the streets, and a few things that are going on. */
-import { smooth } from "../../render/src/geometry.ts";
+import { smooth } from "../drawing/geometry.ts";
 import { LENGTH, SQUARE, stretchName } from "../src/street.ts";
 import type { Scene, TownState } from "../src/town.ts";
 import type { Marker } from "./labels.ts";

@@ -16,7 +16,7 @@ export const Company = ({ town, here, viewers, isSparing, onGo, canWalk }: Props
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEscape(isOpen, () => setOpen(false));
   const invite = async () => {
-    const answer = await navigator.clipboard.writeText(new URL("/live", location.href).href).then(() => "copied" as const, () => "failed" as const);
+    const answer = await navigator.clipboard.writeText(new URL("/", location.href).href).then(() => "copied" as const, () => "failed" as const);
     setInvited(answer);
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setInvited(undefined), INVITED_FOR);

@@ -1,7 +1,7 @@
 /** Those who only pass by, and what flies out of a tree that is pressed. All of it is drawn in one go, and nothing at all while none of them is about. */
 import * as THREE from "three";
-import { shade } from "../../render/src/colors.ts";
-import { clamp, lerp, noise, smooth } from "../../render/src/geometry.ts";
+import { shade } from "../drawing/colors.ts";
+import { clamp, lerp, noise, smooth } from "../drawing/geometry.ts";
 import { CRITTERS, LOOP, MOLE_STAYS, STAR_FALLS, type Critter, type Sighting } from "../src/critters.ts";
 import { whenDrawn } from "./ambience.ts";
 import type { Carving, Pair, Triple } from "./carving.ts";

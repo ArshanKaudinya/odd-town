@@ -1,6 +1,6 @@
 /** Houses as they are seen from far away: every kind in few and simple solids, of the same size and in the same place as the real one. */
 import * as THREE from "three";
-import { shade } from "../../render/src/colors.ts";
+import { shade } from "../drawing/colors.ts";
 import type { House, HouseStyle } from "../src/house.ts";
 import type { Hex } from "../src/paint.ts";
 import type { Carving, Pair, Triple } from "./carving.ts";

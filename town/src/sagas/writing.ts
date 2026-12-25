@@ -1,6 +1,6 @@
 /** The words the sagas are written in. Every one makes a piece of a draft, and knows which moods, hats and motions there are. */
-import type { Color } from "../../../render/src/colors.ts";
-import type { Action, Effect, Mood, Motion, Piece, ReadyMade, Shape, Sky, Thing } from "../../../render/src/story-spec.ts";
+import type { Color } from "../../drawing/colors.ts";
+import type { Action, Effect, Mood, Motion, Piece, ReadyMade, Shape, Sky, Thing } from "../../drawing/vocabulary.ts";
 import type { HouseChange } from "../house.ts";
 import type { BodyShape, EyeStyle, FaceWear, GarmentKind, Hair, Hat, Part, PatternKind, Species } from "../look.ts";
 import type { Burst, Gait, Weather } from "../script.ts";

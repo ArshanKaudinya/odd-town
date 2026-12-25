@@ -11,6 +11,6 @@ export const TownPanel = ({ looks: { population, awake }, viewers, tab, onTab, c
   <>
     <div className="lv-railed"><Tabs tabs={TOWN_TABS} value={tab} onChoose={onTab} /></div>
     {children}
-    {tab === "now" && <div className="lv-base"><p className="lv-soft">{population} live here, {awake} {awake === 1 ? "is" : "are"} up, and {viewers > 1 ? `${viewers} are watching` : "only you are watching"}. <Link href="/live/things-to-do" target="_blank">Things to do in town</Link></p></div>}
+    {tab === "now" && <div className="lv-base"><p className="lv-soft">{population} live here, {awake} {awake === 1 ? "is" : "are"} up, and {viewers > 1 ? `${viewers} are watching` : "only you are watching"}. <Link href="/things-to-do" target="_blank">Things to do in town</Link></p></div>}
   </>
 );

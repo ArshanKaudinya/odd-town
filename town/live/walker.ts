@@ -1,5 +1,5 @@
 /** One's own character on foot. It gets going and slows down, and turns through a curve, whatever the keys do. */
-import { clamp } from "../../render/src/geometry.ts";
+import { clamp } from "../drawing/geometry.ts";
 import { FASTEST } from "../src/footing.ts";
 import type { Point, Terrain } from "../world/terrain.ts";
 import type { Wish } from "../world/world.ts";

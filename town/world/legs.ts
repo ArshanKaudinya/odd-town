@@ -1,6 +1,6 @@
 /** How legs fold under a body, worked out without drawing anything. */
-import { clamp, lerp, smooth, type Vec2 } from "../../render/src/geometry.ts";
-import { CROUCH_DEPTH, type Pose } from "../../render/src/pose.ts";
+import { clamp, lerp, smooth, type Vec2 } from "../drawing/geometry.ts";
+import { CROUCH_DEPTH, type Pose } from "../drawing/pose.ts";
 import { ANKLE } from "./anatomy.ts";
 
 /** Turned about the hip and about the knee, in radians to the back. `reach` is how far below the hips its foot is. */

@@ -1,6 +1,6 @@
 /** What coins are for. Whatever somebody buys is theirs for good, and lets them do something nobody else can. */
-import type { Color } from "../../render/src/colors.ts";
-import type { Piece, Shape, Thing } from "../../render/src/story-spec.ts";
+import type { Color } from "../drawing/colors.ts";
+import type { Piece, Shape, Thing } from "../drawing/vocabulary.ts";
 import type { GarmentKind, Look, LookChange } from "./look.ts";
 
 type Trio = readonly [number, number, number];

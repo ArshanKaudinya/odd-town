@@ -1,13 +1,14 @@
 /** What somebody looks like, down to every colour, and how that can be changed. Whatever a look does not have a word for can be pinned on as a trinket. */
-import { COLORS, type Color } from "../../render/src/colors.ts";
-import { FACE_WEAR as REEL_FACE_WEAR, HAIR as REEL_HAIR, HATS as REEL_HATS, OUTFITS, SPECIES, type Character, type Species, type Thing } from "../../render/src/story-spec.ts";
+import { COLORS, type Color } from "../drawing/colors.ts";
+import { FACE_WEAR as PLAIN_FACE_WEAR, HAIR as PLAIN_HAIR, HATS as PLAIN_HATS, OUTFITS, SPECIES, type Character, type Species, type Thing } from "../drawing/vocabulary.ts";
 import { hexFrom, type Hex } from "./paint.ts";
-import { asId, list, number, oneOf, record, settledThing, thingFrom } from "./reading.ts";
+import { asId, list, number, oneOf, record, thingFrom } from "./reading.ts";
+import { settledThing } from "../drawing/settling.ts";
 
 export { SPECIES, type Species };
-export const HAIR = [...REEL_HAIR, "afro", "braids", "pigtails", "spiky", "quiff", "bowl", "locs"] as const;
-export const HATS = [...REEL_HATS, "beret", "sombrero", "bowler", "flower-crown", "propeller", "viking", "santa", "jester", "mushroom", "antlers", "bunny-ears", "bow", "fez", "bucket", "horns", "graduation"] as const;
-export const FACE_WEAR = [...REEL_FACE_WEAR, "monocle", "heart-glasses", "3d-glasses", "clown-nose", "goatee", "freckles", "blush", "face-paint"] as const;
+export const HAIR = [...PLAIN_HAIR, "afro", "braids", "pigtails", "spiky", "quiff", "bowl", "locs"] as const;
+export const HATS = [...PLAIN_HATS, "beret", "sombrero", "bowler", "flower-crown", "propeller", "viking", "santa", "jester", "mushroom", "antlers", "bunny-ears", "bow", "fez", "bucket", "horns", "graduation"] as const;
+export const FACE_WEAR = [...PLAIN_FACE_WEAR, "monocle", "heart-glasses", "3d-glasses", "clown-nose", "goatee", "freckles", "blush", "face-paint"] as const;
 export const GARMENTS = ["apron", "tie", "bow-tie", "suit", "coat", "dress", "overalls", "belt", "sash", "cape", "backpack", "armour", "scarf", "necklace", "medal", "hoodie", "skirt", "tutu", "gloves", "boots", "wings", "jetpack", "poncho", "robe", "suspenders", "swim-ring", "skates", "springs"] as const;
 export const EYES = ["round", "sleepy", "sparkly", "cat", "button", "angry", "big"] as const;
 export const PATTERNS = ["none", "stripes", "spots", "checks", "hearts", "stars", "zigzag", "halves"] as const;
@@ -64,7 +65,7 @@ const mixed = (a: Hex, b: Hex, k: number): Hex => `#${[1, 3, 5].map((i) => Math.
 export const bellyFor = (skin: Hex) => mixed(skin, "#fff4e0", 0.5);
 const shoesFor = (legs: Hex) => mixed(legs, "#2b1628", 0.45);
 
-/** Reels dress people in one outfit that shares its colour with the hat. */
+/** A character wears one outfit that shares its colour with the hat. */
 export const lookFrom = (character: Character): Look => {
   const hex = (color: Color) => COLORS[color] as Hex;
   const { id, species, madeOf, height, hair, hat, face, outfit } = character;
@@ -77,10 +78,10 @@ export const lookFrom = (character: Character): Look => {
     trinkets: [],
   };
 };
-/** What the reels' acting needs to know of somebody. It never draws them, so whatever it has no word for is left out. */
+/** What the acting needs to know of somebody. It never draws them, so whatever it has no word for is left out. */
 export const characterOf = ({ id, species, madeOf, height, hair, hat, face }: Look): Character => ({
   id, species, madeOf, height, skin: "grey", top: "grey", legs: "grey", hairColor: "grey", accent: "grey", outfit: "plain",
-  hair: oneOf(REEL_HAIR, hair, "short"), hat: oneOf(REEL_HATS, hat, "none"), face: oneOf(REEL_FACE_WEAR, face, "none"),
+  hair: oneOf(PLAIN_HAIR, hair, "short"), hat: oneOf(PLAIN_HATS, hat, "none"), face: oneOf(PLAIN_FACE_WEAR, face, "none"),
 });
 
 /** Sleeves and shoes go along with what they belong to, unless they are painted themselves. */
@@ -142,10 +143,10 @@ const characterFrom = (value: Record<string, unknown>): Character => {
   const color = (given: unknown, otherwise: Color): Color => (typeof given === "string" && Object.hasOwn(COLORS, given) ? (given as Color) : otherwise);
   return {
     id: asId(value.id), species: oneOf(SPECIES, value.species, "monster"), madeOf: asId(value.madeOf), height: held(number(value.height, 1), HEIGHTS), skin: color(value.skin, "green"), top: color(value.top, "blue"), legs: color(value.legs, "navy"),
-    hair: oneOf(REEL_HAIR, value.hair, "none"), hairColor: color(value.hairColor, "brown"), hat: oneOf(REEL_HATS, value.hat, "none"), face: oneOf(REEL_FACE_WEAR, value.face, "none"), outfit: oneOf(OUTFITS, value.outfit, "plain"), accent: color(value.accent, "red"),
+    hair: oneOf(PLAIN_HAIR, value.hair, "none"), hairColor: color(value.hairColor, "brown"), hat: oneOf(PLAIN_HATS, value.hat, "none"), face: oneOf(PLAIN_FACE_WEAR, value.face, "none"), outfit: oneOf(OUTFITS, value.outfit, "plain"), accent: color(value.accent, "red"),
   };
 };
-/** Reads a look, whether it was stored as one, as a reel's character from before there were looks, or as whatever a model made of it. */
+/** Reads a look, whether it was stored as one, as a character from before there were looks, or as whatever a model made of it. */
 export const readLook = (value: unknown): Look => {
   const loose = record(value);
   const base = isCharacter(loose) ? lookFrom(characterFrom(loose)) : { ...PLAIN, id: asId(loose.id) };

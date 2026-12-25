@@ -1,5 +1,5 @@
 /** What people do by themselves, wherever they are. */
-import type { Action, Mood } from "../../../render/src/story-spec.ts";
+import type { Action, Mood } from "../../drawing/vocabulary.ts";
 import type { MoveName } from "../moves.ts";
 import { ACTS } from "./acts.ts";
 import type { Deed } from "./deed.ts";

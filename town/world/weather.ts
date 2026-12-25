@@ -1,7 +1,7 @@
 /** What falls from the sky. Everything goes by the time alone, and only falls round the camera. */
 import * as THREE from "three";
-import type { ThingDesign } from "../../render/src/design/thing.ts";
-import { clamp } from "../../render/src/geometry.ts";
+import type { ThingDesign } from "../drawing/thing.ts";
+import { clamp } from "../drawing/geometry.ts";
 import { chanceFor } from "../src/chance.ts";
 import type { Falling } from "../src/makeovers.ts";
 import type { Weather } from "../src/script.ts";

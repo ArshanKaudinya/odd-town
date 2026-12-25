@@ -25,7 +25,7 @@ export const Passport = ({ draft: { name, look, job, want }, place, isSignedIn, 
       <li><b>Changes whenever you like</b>Clothes, colours, hair, size and the whole house.</li>
       <li><b>One each</b>So make sure you like {shortName(name)}.</li>
     </ul>
-    {!isSignedIn && <p className="lv-soft">Clear your cookies and this device forgets you. <a href={signInLink("/live")}>Sign in</a> and {shortName(name)} is there on your other devices too.</p>}
+    {!isSignedIn && <p className="lv-soft">Clear your cookies and this device forgets you. <a href={signInLink("/")}>Sign in</a> and {shortName(name)} is there on your other devices too.</p>}
   </>
 );
 

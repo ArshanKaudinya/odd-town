@@ -1,6 +1,6 @@
 /** Rivalries, alliances and petty wars. */
-import type { Color } from "../../../../render/src/colors.ts";
-import type { Piece, Thing } from "../../../../render/src/story-spec.ts";
+import type { Color } from "../../../drawing/colors.ts";
+import type { Piece, Thing } from "../../../drawing/vocabulary.ts";
 import { cross, feel, MINUTES, warm, type Arc } from "../arc.ts";
 import { thing } from "../form.ts";
 

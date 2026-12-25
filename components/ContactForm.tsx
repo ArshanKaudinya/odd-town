@@ -20,7 +20,7 @@ export const ContactForm = () => {
   const [sent, setSent] = useState(false);
   const email = typedEmail ?? user?.email ?? "";
 
-  if (sent) return <Notice title="Your message is in."><p>If it needs an answer, it will go to {email}.</p><Link href="/" className="ot-btn ot-btn--pop">Make a reel</Link></Notice>;
+  if (sent) return <Notice title="Your message is in."><p>If it needs an answer, it will go to {email}.</p><Link href="/" className="ot-btn ot-btn--pop">Back to the town</Link></Notice>;
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const fields = event.currentTarget.elements as HTMLFormControlsCollection & { email: HTMLInputElement; message: HTMLTextAreaElement };

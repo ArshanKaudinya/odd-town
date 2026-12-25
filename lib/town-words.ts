@@ -1,7 +1,7 @@
 /** How a deed is put once it is known who it is done with. */
 import type { Deed } from "../town/src/deeds.ts";
 import { keepsakeName } from "../town/src/keepsakes.ts";
-import type { Thing } from "../render/src/story-spec.ts";
+import type { Thing } from "../town/drawing/vocabulary.ts";
 
 export interface Neighbour { readonly id: string; readonly name: string }
 

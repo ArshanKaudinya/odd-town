@@ -1,6 +1,6 @@
 /** Small pictures of characters and houses. Each takes a few thousandths of a second, so they are drawn one after another whenever the browser has nothing better to do. */
 import { useEffect, useEffectEvent, useState } from "react";
-import type { Thing } from "@/render/src/story-spec";
+import type { Thing } from "@/town/drawing/vocabulary";
 import type { House } from "@/town/src/house";
 import type { Look } from "@/town/src/look";
 import type { Framing } from "@/town/world/fitting-room";

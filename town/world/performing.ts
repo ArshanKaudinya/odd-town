@@ -1,5 +1,5 @@
 /** Which movements everybody in a scene goes through, and when: their own, and those that are the answer to somebody else's. */
-import { clamp } from "../../render/src/geometry.ts";
+import { clamp } from "../drawing/geometry.ts";
 import { moveOf } from "../src/movements.ts";
 import type { AnyMove, MoveName, Move } from "../src/moves.ts";
 import { GETS_THERE, type Cue } from "../src/script.ts";

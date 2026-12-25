@@ -1,5 +1,5 @@
 /** The stories the street opened with. */
-import type { Thing } from "../../../../render/src/story-spec.ts";
+import type { Thing } from "../../../drawing/vocabulary.ts";
 import { cross, feel, MINUTES, warm, type Arc } from "../arc.ts";
 import { thing } from "../form.ts";
 

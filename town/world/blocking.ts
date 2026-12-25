@@ -1,6 +1,6 @@
 /** Who goes where in a scene, and by which way. Planned once for the whole scene, so that any moment of it can be looked up. */
-import { clamp, lerp, noise } from "../../render/src/geometry.ts";
-import type { Motion } from "../../render/src/story-spec.ts";
+import { clamp, lerp, noise } from "../drawing/geometry.ts";
+import type { Motion } from "../drawing/vocabulary.ts";
 import { GETS_THERE, MOUNTS, OPENING, type Cue, type Gait } from "../src/script.ts";
 import { isTurned, onGround, stretchAt } from "../src/street.ts";
 import { getsOff } from "./riding.ts";

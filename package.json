@@ -8,27 +8,19 @@
   },
   "scripts": {
     "dev": "convex dev --start 'next dev --turbopack'",
-    "machines": "node scripts/publish-machines.ts",
-    "typecheck": "tsc --noEmit && npm run typecheck --prefix render && render/node_modules/.bin/tsc --noEmit -p town",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p town",
     "lint": "eslint .",
-    "test": "node --test render/src/*.test.ts town/src/*.test.ts town/src/*/*.test.ts town/world/*.test.ts town/live/*.test.ts && vitest run",
+    "test": "node --test town/src/*.test.ts town/src/*/*.test.ts town/world/*.test.ts town/live/*.test.ts && vitest run",
     "build": "tsc --noEmit && next build",
     "start": "next start"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "^3.0.112",
-    "@aws-sdk/client-s3": "^3.1195.0",
-    "@aws-sdk/s3-request-presigner": "^3.1195.0",
-    "@convex-dev/r2": "^0.11.1",
     "@convex-dev/rate-limiter": "^0.5.0",
-    "@convex-dev/workpool": "^0.5.1",
-    "@daytona/sdk": "^2.18.0",
-    "@modelcontextprotocol/server": "^2.6.0",
     "@workos-inc/authkit-nextjs": "^4.7.0",
     "@workos-inc/node": "^12.6.0",
     "ai": "^7.1.17",
     "convex": "^1.52.0",
-    "jose": "^6.3.1",
     "next": "^16.5.3",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
@@ -36,7 +28,6 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@convex-dev/action-retrier": "^0.3.2",
     "@edge-runtime/vm": "^5.0.0",
     "@types/node": "^24.0.0",
     "@types/react": "^19",

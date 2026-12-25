@@ -1,10 +1,10 @@
 /** Any colour there is, whatever somebody calls it. */
-import { COLOR_NAMES, COLORS } from "../../render/src/colors.ts";
+import { COLOR_NAMES, COLORS } from "../drawing/colors.ts";
 
 export type Hex = `#${string}`;
 export const isHex = (value: unknown): value is Hex => typeof value === "string" && /^#[0-9a-f]{6}$/.test(value);
 
-/** Names beyond those the reels use. */
+/** Names beyond those in `colors.ts`. */
 const MORE: Readonly<Record<string, Hex>> = {
   silver: "#c0c5ce", bronze: "#b0763a", copper: "#c06a3c", turquoise: "#3cc2bd", cyan: "#35c8dc", aqua: "#5ad1d8", mint: "#9fe0bd", olive: "#7d8038", magenta: "#d43c9c", violet: "#8a4fc7", indigo: "#45389c", maroon: "#7a2434", crimson: "#c22443", scarlet: "#e0362c",
   coral: "#f5785f", salmon: "#f39480", rose: "#ea6f92", fuchsia: "#e044a7", lilac: "#c9a6e4", plum: "#7d3c78", mustard: "#dba726", amber: "#f0a02c", lemon: "#f8e04c", beige: "#e6d6b4", ivory: "#f7f0dc", khaki: "#b8a873", chocolate: "#59331f", sand: "#dfc58f", rust: "#a94f28",

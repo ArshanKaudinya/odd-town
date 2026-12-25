@@ -1,6 +1,6 @@
 /** Where the picture is taken from: how to frame people, how the ground follows a hand, and how to get from one view to another. */
 import * as THREE from "three";
-import { clamp, lerp, smooth } from "../../render/src/geometry.ts";
+import { clamp, lerp, smooth } from "../drawing/geometry.ts";
 import { LENGTH, SQUARE } from "../src/street.ts";
 import type { Spot } from "./controls.ts";
 import { streetNear, streetZ } from "./map.ts";

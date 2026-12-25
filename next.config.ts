@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 import { PRODUCT } from "./lib/product";
 
-/** The policy leaves scripts, styles and connections alone: sign-in, the backend and the videos each live on other addresses. */
+/** The policy leaves scripts, styles and connections alone: sign-in, and the backend each live on other addresses. */
 const SECURITY = Object.entries({
   "Content-Security-Policy": "frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
   "X-Content-Type-Options": "nosniff",
@@ -9,20 +9,21 @@ const SECURITY = Object.entries({
   "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
 }).map(([key, value]) => ({ key, value }));
 
-/** A file here can be replaced under the same name, so browsers look again after a day. */
-const SAMPLES = [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }];
+/** A picture can be replaced under the same name, so browsers look again after a day. */
+const PICTURES = [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }];
 
 const nextConfig: NextConfig = {
-  // Sign-in only works on the address it returns to, so visitors to Vercel's own address are sent there.
-  redirects: async () => [{
-    source: "/:path*",
-    has: [{ type: "host", value: "oddtown.vercel.app" }],
-    destination: `${PRODUCT.address}/:path*`,
-    permanent: false,
-  }],
+  redirects: async () => [
+    // Sign-in only works on the address it returns to, so visitors to Vercel's own address are sent there.
+    { source: "/:path*", has: [{ type: "host", value: "oddtown.vercel.app" }], destination: `${PRODUCT.address}/:path*`, permanent: false },
+    // The town lived at /live before it had the front page, and people have passed that link on.
+    { source: "/live", destination: "/", permanent: true },
+    { source: "/live/pass", destination: "/town/pass", permanent: true },
+    { source: "/live/things-to-do", destination: "/things-to-do", permanent: true },
+  ],
   headers: async () => [
     { source: "/:path*", headers: SECURITY },
-    { source: "/:folder(examples|voices|live)/:file*.:kind(avif|jpg|mp3|mp4)", headers: SAMPLES },
+    { source: "/posters/:file*.avif", headers: PICTURES },
   ],
   // The build script runs TypeScript 7 before Next.js. Next still needs the
   // older TypeScript compiler API for configuration and editor tooling.

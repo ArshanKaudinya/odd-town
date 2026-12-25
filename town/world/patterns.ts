@@ -1,5 +1,5 @@
 /** Prints on cloth: thin shapes that follow whatever they lie on, so that they stay crisp from near and far. */
-import type { Vec2, Vec3 } from "../../render/src/geometry.ts";
+import type { Vec2, Vec3 } from "../drawing/geometry.ts";
 import type { PatternKind } from "../src/look.ts";
 import { sheet } from "./sheets.ts";
 import type { Shape, Solids } from "./solids.ts";

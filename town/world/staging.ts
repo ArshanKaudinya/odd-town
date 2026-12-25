@@ -1,8 +1,8 @@
 /** Who can be seen at one moment, where they are on the map and what they are doing. */
-import { shattered, type ThingDesign, type Things } from "../../render/src/design/thing.ts";
-import { clamp, lerp, noise, smooth, type Transform } from "../../render/src/geometry.ts";
-import type { Pose, Role } from "../../render/src/pose.ts";
-import type { Piece, Sky, Thing } from "../../render/src/story-spec.ts";
+import { shattered, type ThingDesign, type Things } from "../drawing/thing.ts";
+import { clamp, lerp, noise, smooth, type Transform } from "../drawing/geometry.ts";
+import type { Pose, Role } from "../drawing/pose.ts";
+import type { Piece, Sky, Thing } from "../drawing/vocabulary.ts";
 import { alongTheWay, isAsleep } from "../src/day.ts";
 import type { Gesture } from "../src/footing.ts";
 import type { Look } from "../src/look.ts";
