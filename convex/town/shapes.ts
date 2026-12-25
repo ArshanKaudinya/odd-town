@@ -1,7 +1,7 @@
 import { v, type Infer } from "convex/values";
 import { COLOR_NAMES } from "../../render/src/colors.ts";
-import { ACTIONS, FACE_WEAR, HAIR, HATS, MOODS, OUTFITS, READY_MADE, SPECIES } from "../../render/src/story-spec.ts";
-import { HOURS, JOBS, VOICES, WANTS, type Rhythm } from "../../town/src/making.ts";
+import { ACTIONS, FACE_WEAR, HAIR, HATS, MOODS, OUTFITS, SPECIES } from "../../render/src/story-spec.ts";
+import { HOLDS, HOURS, JOBS, VOICES, WANTS, type Rhythm } from "../../town/src/making.ts";
 
 const oneOf = <T extends string>(values: readonly T[]) => v.union(...values.map((value) => v.literal(value)));
 const color = oneOf(COLOR_NAMES);
@@ -25,7 +25,7 @@ export const residentValidator = v.object({
 });
 export const orderValidator = v.union(
   v.object({ do: v.literal("go"), x: v.number() }),
-  v.object({ do: v.literal("act"), action: oneOf(ACTIONS), mood: oneOf(MOODS), holds: v.optional(oneOf(READY_MADE)) }),
+  v.object({ do: v.literal("act"), action: oneOf(ACTIONS), mood: oneOf(MOODS), holds: v.optional(oneOf(HOLDS)) }),
   v.object({ do: v.literal("say"), text: v.string(), mood: oneOf(MOODS) }),
   v.object({ do: v.literal("meet"), other: v.string() }),
   v.object({ do: v.literal("wear"), hat: oneOf(HATS), outfit: oneOf(OUTFITS), top: color }),

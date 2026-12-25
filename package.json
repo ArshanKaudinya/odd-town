@@ -11,9 +11,8 @@
     "machines": "node scripts/publish-machines.ts",
     "typecheck": "tsc --noEmit && npm run typecheck --prefix render && render/node_modules/.bin/tsc --noEmit -p town",
     "lint": "eslint .",
-    "test": "node --test render/src/*.test.ts town/src/*.test.ts && vitest run",
-    "town": "node town/build/live.ts",
-    "build": "npm run town && tsc --noEmit && next build",
+    "test": "node --test render/src/*.test.ts town/src/*.test.ts town/world/*.test.ts && vitest run",
+    "build": "tsc --noEmit && next build",
     "start": "next start"
   },
   "dependencies": {
@@ -33,6 +32,7 @@
     "next": "^16.5.3",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
+    "three": "0.170.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -41,6 +41,7 @@
     "@types/node": "^24.0.0",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/three": "0.170.0",
     "@typescript/native": "npm:typescript@^7.0.2",
     "convex-test": "^0.0.76",
     "eslint": "^9",

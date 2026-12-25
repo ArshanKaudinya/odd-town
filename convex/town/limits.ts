@@ -12,8 +12,10 @@ import { isBrowser } from "../owners";
  */
 export const WRITTEN_A_DAY = 12;
 const each = (rate: number, period: number, capacity = rate): RateLimitConfig => ({ kind: "token bucket", rate, period, capacity });
+/** Says when to try again, so that a page can count down to it. */
+export type Refusal = { problem: string; waitMs: number };
 const RULES = {
-  wish: { person: each(20, HOUR, 4), network: each(200, HOUR, 40), everyone: each(12, MINUTE, 24), refusal: "That’s a lot of ideas in a row. Give the town a minute." },
+  wish: { person: each(20, HOUR, 4), network: each(200, HOUR, 40), everyone: each(12, MINUTE, 24), refusal: "The street needs to catch its breath." },
   order: { person: each(20, MINUTE, 10), network: each(300, MINUTE, 100), everyone: each(900, MINUTE), refusal: "Your resident needs to catch their breath." },
   moveIn: { person: each(3, DAY), network: each(100, DAY), everyone: each(500, DAY), refusal: "That’s enough new residents for today." },
 } satisfies Record<string, { person: RateLimitConfig; network: RateLimitConfig; everyone: RateLimitConfig; refusal: string }>;
@@ -21,7 +23,10 @@ const RULES = {
 const limiter = new RateLimiter(components.rateLimiter);
 export const allow = async (ctx: MutationCtx, owner: string, kind: keyof typeof RULES) => {
   const { person, network, everyone, refusal } = RULES[kind];
-  const within = async (scope: string, config: RateLimitConfig, key?: string) => { if (!(await limiter.limit(ctx, `town-${kind}-${scope}`, { key, config })).ok) throw new ConvexError(refusal); };
+  const within = async (scope: string, config: RateLimitConfig, key?: string) => {
+    const { ok, retryAfter } = await limiter.limit(ctx, `town-${kind}-${scope}`, { key, config });
+    if (!ok) throw new ConvexError({ problem: refusal, waitMs: retryAfter } satisfies Refusal);
+  };
   await within("person", person, owner);
   const place = isBrowser(owner) ? await networkName(ctx) : null;
   if (place) await within("network", network, place);

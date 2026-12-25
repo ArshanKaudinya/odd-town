@@ -21,7 +21,7 @@ import { scoreOf } from "./score.ts";
 import { everybodyIn, openTown, runTown, scenesAt, whereabouts, type Scene, type TownState } from "./town.ts";
 import { plainReading } from "./wish.ts";
 
-const PIANO = JSON.parse(readFileSync(new URL("../build/idea.sample.json", import.meta.url), "utf8"));
+const PIANO = JSON.parse(readFileSync(new URL("./idea.sample.json", import.meta.url), "utf8"));
 const pianoIdea = (id: string, from: number): Happening => ({ ...readDraft(PIANO, ["kevin", "odile"]), id, from });
 const piano = (id: string, from: number) => ideaEvent(pianoIdea(id, from));
 
@@ -102,7 +102,7 @@ test("what is not for the street never gets a say", () => {
 });
 
 test("stored ideas are checked again, and rubbish in the store does no harm", () => {
-  const good = JSON.parse(readFileSync(new URL("../build/idea.sample.json", import.meta.url), "utf8"));
+  const good = JSON.parse(readFileSync(new URL("./idea.sample.json", import.meta.url), "utf8"));
   const from = 15 * HOUR;
   const ideas = ideasFrom([{ id: "a", from, answer: good }, { id: "b", from: "soon", answer: good }, { id: "c", from, answer: "<script>" }, { id: "d", from: Number.NaN, answer: null }, { id: "e", from, answer: { ...good, title: "buy at www.example.com" } }]);
   assert.deepEqual(ideas.map(({ id }) => id), ["a"]);

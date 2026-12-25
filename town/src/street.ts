@@ -23,17 +23,18 @@ let edge = 0;
 export const LOTS: readonly Lot[] = PLANS.map((plan) => { const x = edge + plan.width / 2; edge += plan.width + GAP; return { ...plan, x }; });
 export const LENGTH = edge - GAP;
 
-
 /** From the start of one stretch to the start of the next. */
 export const STRIDE = LENGTH + 7;
 export const PLOTS = 12;
-const PLOT_WIDTH = (STRIDE - 2) / PLOTS;
+const PLOT_WIDTH = LENGTH / PLOTS;
 export const HOUSE_WIDTH = 4.3;
 export interface Plot { readonly stretch: number; readonly number: number }
 export const plotId = ({ stretch, number }: Plot) => `plot-${stretch}-${number}`;
 export const plotOf = (id: string): Plot | undefined => { const [, stretch, number] = /^plot-([1-9]\d{0,3})-(\d{1,2})$/.exec(id) ?? []; return stretch && Number(number) < PLOTS ? { stretch: Number(stretch), number: Number(number) } : undefined; };
-export const plotX = ({ stretch, number }: Plot) => stretch * STRIDE + 1 + (number + 0.5) * PLOT_WIDTH;
+export const plotX = ({ stretch, number }: Plot) => stretch * STRIDE + (number + 0.5) * PLOT_WIDTH;
 export const stretchAt = (x: number) => Math.max(0, Math.floor((x + 3.5) / STRIDE));
+/** Every other stretch is seen from its far end, so its left is its right. */
+export const isTurned = (stretch: number) => stretch % 2 === 1;
 /** Keeps somebody on the stretch they are on, clear of its ends. */
 export const within = (stretch: number, x: number, margin: number) => Math.min(stretch * STRIDE + LENGTH - margin, Math.max(stretch * STRIDE + margin, x));
 
@@ -44,7 +45,7 @@ export const stretchName = (stretch: number) => { const round = Math.floor(stret
 const STAND_X = LOTS.find(({ id }) => id === "cottage")!.x + 2.8;
 const lotOf = (id: string) => { const lot = LOTS.find((one) => one.id === id); if (!lot) throw new Error(`no lot called ${id}`); return lot; };
 /** A shop's door is right of the middle, because its sign needs the room. */
-export const doorOf = (id: string): Spot => { const plot = plotOf(id); if (plot) return { x: plotX(plot) + HOUSE_WIDTH / 4, z: FRONT + 0.05, inside: true }; const { x, width, sign } = lotOf(id); return { x: x + (sign ? width / 4 : 0), z: FRONT + 0.05, inside: true }; };
+export const doorOf = (id: string): Spot => { const plot = plotOf(id); if (plot) return { x: plotX(plot) + (isTurned(plot.stretch) ? -1 : 1) * (HOUSE_WIDTH / 4), z: FRONT + 0.05, inside: true }; const { x, width, sign } = lotOf(id); return { x: x + (sign ? width / 4 : 0), z: FRONT + 0.05, inside: true }; };
 export const workspotOf = (id: string): Spot => (id === "stand" ? { x: STAND_X, z: -1.5, inside: false } : doorOf(id));
 export const placeNear = (x: number) => {
   const stretch = stretchAt(x);

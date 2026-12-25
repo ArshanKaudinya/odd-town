@@ -252,3 +252,11 @@ Convex backend found one fault, somebody cast in two ideas at once, now fixed. A
 unsafe ideas showed that a word filter stops fewer than half, so names, signs and orders are
 picked from lists, and an idea is judged a second time by a model before it is shown. No real
 viewer has used it, and the writing and judging model has only been tried with a stand-in.
+
+Rebuilt the live town in three dimensions from a design made in Claude Design (`town/world/`, with
+three.js), and every panel with it: map, what is on now and next, gossip, history, resident cards,
+orders and moving in (`components/town/`). It has a camera that follows the action, one person, or
+whoever drags it, and day, dusk and night. The home page now leads to it. Checked in a browser on a
+wide screen and at phone size, not on a real phone. That turned up the last house of every street
+standing on the bend of the road, and people standing inside each other, both now fixed and tested.
+One frame takes about 8 ms on an M2 Max. Not released.

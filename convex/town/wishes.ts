@@ -23,8 +23,8 @@ const PATIENCE_MS = 45_000;
 const LONGEST_LINE = 240;
 const MOST_RECENT = 500;
 const LONGEST_DRAFT = 24_000;
-const NOT_FOR_THE_STREET = "That one is not for the street. Try another.";
-const NO_WORDS_FOR_IT = "The town could not make sense of that one. Try naming a person, an animal or a thing.";
+const NOT_FOR_THE_STREET = "That one is not for the street. It has to suit any age and leave out real people and links.";
+const NO_WORDS_FOR_IT = "Nobody could work out how to act that. Say who is there and what happens to them.";
 
 const residentsIn = (town: TownState) => everybodyIn(town).map(({ id }) => id);
 /** Nobody new may go by the name of somebody who lives here. */
@@ -53,7 +53,7 @@ export const send = mutation({
   handler: async (ctx, { visitor, text: typed, x }) => {
     const text = typed.trim().slice(0, LONGEST_WISH);
     if (!text) throw new ConvexError("Write what should happen first.");
-    if (!isSafe(text)) throw new ConvexError(`${NOT_FOR_THE_STREET} It has to suit any age, and leave out real people and links.`);
+    if (!isSafe(text)) throw new ConvexError(NOT_FOR_THE_STREET);
     const owner = await currentOwner(ctx, visitor);
     await allow(ctx, owner, "wish");
     const time = timeNow();

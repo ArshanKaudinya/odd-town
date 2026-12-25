@@ -1,6 +1,6 @@
 /** The residents people make, and what they have them do. */
 import { ConvexError, v } from "convex/values";
-import { HOURS, nameProblem, SAYINGS, signProblem } from "../../town/src/making.ts";
+import { HOURS, MOST_RESIDENTS, nameProblem, SAYINGS, signProblem } from "../../town/src/making.ts";
 import { plotId, plotOf, PLOTS } from "../../town/src/street.ts";
 import type { Doc } from "../_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "../_generated/server";
@@ -9,12 +9,11 @@ import { allow } from "./limits";
 import { recordDone } from "./record";
 import { makingValidator, orderValidator } from "./shapes";
 
-const EACH = 3;
 /** Scripts of ideas name people by their id, and models copy short ones better. */
 const ID_LENGTH = 12;
 const [SHORTEST, TALLEST] = [0.6, 1.2];
 
-const ownedBy = (ctx: QueryCtx, owner: string) => ctx.db.query("townResidents").withIndex("by_owner", (q) => q.eq("owner", owner)).take(EACH);
+const ownedBy = (ctx: QueryCtx, owner: string) => ctx.db.query("townResidents").withIndex("by_owner", (q) => q.eq("owner", owner)).take(MOST_RESIDENTS);
 export const mine = query({
   args: { visitor: v.string() }, returns: v.array(v.object({ id: v.string(), name: v.string(), home: v.string() })),
   handler: async (ctx, { visitor }) => (await ownedBy(ctx, await currentOwner(ctx, visitor))).map(({ resident, name, home }) => ({ id: resident, name, home })),
@@ -34,7 +33,7 @@ export const moveIn = mutation({
     const owner = await currentOwner(ctx, visitor);
     const problem = nameProblem(making.name) ?? signProblem(making.sign);
     if (problem) throw new ConvexError(problem);
-    if ((await ownedBy(ctx, owner)).length >= EACH) throw new ConvexError(`You can have ${EACH} residents. Let one move out first.`);
+    if ((await ownedBy(ctx, owner)).length >= MOST_RESIDENTS) throw new ConvexError(`You can have ${MOST_RESIDENTS} residents. Let one move out first.`);
     if (await ctx.db.query("townResidents").withIndex("by_name", (q) => q.eq("name", making.name)).first()) throw new ConvexError("Somebody in town has that name already.");
     await allow(ctx, owner, "moveIn");
     const free = await nextPlot(ctx);

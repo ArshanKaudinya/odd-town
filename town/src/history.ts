@@ -24,6 +24,8 @@ export const createHistory = (opening: TownState = openTown()) => {
   };
   return {
     at,
+    /** How it goes on from `now` until `time` if nobody does anything else. */
+    ahead: (now: number, time: number) => runTown(at(now), time, events),
     /** Tells the town about everything that was done to it, in the order in which it happened. */
     know: (all: readonly TownEvent[]) => {
       const changed = all.find((event, i) => events[i]?.id !== event.id || events[i]?.at !== event.at);

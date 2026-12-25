@@ -63,7 +63,7 @@ export const routineOf = (resident: Resident, day: number): readonly Stay[] => {
   if (sleeps <= 24) stays.push({ from: bed, spot: indoors, pastime: ASLEEP });
   return stays;
 };
-export const isAsleep = ({ pastime }: Stay) => pastime === ASLEEP;
+export const isAsleep = ({ pastime }: Pick<Stay, "pastime">) => pastime === ASLEEP;
 
 const WALKING = 1.35;
 const HURRYING = 3.4;

@@ -1,5 +1,5 @@
 /** What people can choose from when they make a resident or have it do something. Closed lists, because a word filter alone cannot keep a public street safe. */
-import type { Mood } from "../../render/src/story-spec.ts";
+import type { Mood, ReadyMade } from "../../render/src/story-spec.ts";
 import { RESIDENTS } from "./residents.ts";
 
 export const JOBS = ["beekeeper", "umbrella salesman", "piano tuner", "ghost hunter", "plumber", "moon expert", "hat maker", "snail racer", "retired spy", "cheese judge", "librarian", "inventor", "goalkeeper", "cloud painter", "sandwich artist", "clock mender", "opera singer", "weather guesser", "button collector", "gardener", "magician", "professional napper", "lighthouse keeper", "dentist", "map maker", "pigeon trainer", "astronaut on holiday", "soup critic", "bus driver", "dragon dentist"] as const;
@@ -21,6 +21,9 @@ export const SAYINGS: readonly Saying[] = [
   ...sayings("sad", "I miss my old house.", "Nobody came.", "It was a good sandwich.", "Can somebody help?", "Goodbye, then."),
   ...sayings("proud", "I meant to do that.", "I am very good at this.", "You are welcome.", "Mine is bigger.", "I was here first."),
 ];
+
+/** What fits in a hand. */
+export const HOLDS = ["cake", "letter", "umbrella", "trophy", "heart", "gift", "coin", "key", "hammer", "broom", "book", "phone", "cup", "egg", "microphone", "pizza", "bottle"] as const satisfies readonly ReadyMade[];
 
 const listed = (words: string) => words.trim().split(/\s+/);
 /** Names and signs are the only words that go straight from a person to the street, so they are picked and not typed. */
@@ -45,3 +48,5 @@ export const nameProblem = (name: string): string | undefined => {
 export const signProblem = (sign: string): string | undefined => (SIGNS.includes(sign) ? undefined : "Pick a sign from the list.");
 
 export const LONGEST_WISH = 200;
+/** How many residents one person can have. */
+export const MOST_RESIDENTS = 3;

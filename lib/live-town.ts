@@ -2,13 +2,12 @@
 import { useConvex, useMutation } from "convex/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/convex/_generated/api";
-import type { LiveTown, Snapshot } from "@/town/live/engine";
+import type { LiveTown, PartOfDay, Pressed, Snapshot, Watching } from "@/town/live/engine";
 import { useQueryOr } from "./use-query-or";
 import { useVisitor } from "./visitor";
 
-/** Made by `npm run town`, because the drawing engine needs its own picture size built in. */
-const ENGINE = "/town/engine.js";
-const FONT = "/town/font.ttf";
+/** What signs in the town are written in. They are painted once, so it has to be there first. */
+const SIGN_FONT = '40px "Lilita One"';
 const LOOK_EVERY = 500;
 const BEAT_EVERY = 60_000;
 /** Events can be written a little out of order. */
@@ -16,28 +15,25 @@ const OVERLAP = 60;
 const RELOADED = "town-reloaded";
 const RELOAD_AT_MOST_EVERY = 120_000;
 
-type Engine = typeof import("@/town/live/engine");
-const loadEngine = async (): Promise<Engine> => {
-  const font = new FontFace("Lilita One", `url(${FONT})`);
-  const [engine] = await Promise.all([import(/* webpackIgnore: true */ /* turbopackIgnore: true */ ENGINE) as Promise<Engine>, font.load().then((loaded) => document.fonts.add(loaded)).catch(() => {})]);
-  return engine;
-};
+export const loadEngine = () => import("@/town/live/engine");
 
-/** The town in a canvas, kept up to date with the server. `looks` is what is going on, twice a second. */
-export const useLiveTown = (onPick: (who: string | undefined) => void) => {
-  const canvas = useRef<HTMLCanvasElement>(null);
+/** The town in the element `stage`, kept up to date with the server. `looks` is what is going on, twice a second. */
+export const useLiveTown = (onPress: (pressed: Pressed | undefined) => void) => {
+  const stage = useRef<HTMLDivElement>(null);
   const convex = useConvex();
   const visitor = useVisitor();
   const latest = useQueryOr(api.town.record.latest, {}, undefined);
   const pulse = useQueryOr(api.town.viewers.pulse, {}, undefined);
-  const watching = useMutation(api.town.viewers.watching);
+  const reportWatching = useMutation(api.town.viewers.watching);
   const [town, setTown] = useState<LiveTown | null>(null);
   const [release, setRelease] = useState<string>();
   const [looks, setLooks] = useState<Snapshot | null>(null);
   const [failed, setFailed] = useState(false);
+  const [watching, setWatching] = useState<Watching>({ kind: "action" });
+  const [part, setPart] = useState<PartOfDay>("day");
   const caughtUpTo = useRef(0);
-  const pick = useRef(onPick);
-  useEffect(() => { pick.current = onPick; }, [onPick]);
+  const press = useRef(onPress);
+  useEffect(() => { press.current = onPress; }, [onPress]);
 
   const catchUp = useCallback(async (into: LiveTown) => {
     for (let isAll = false; !isAll; ) {
@@ -52,9 +48,9 @@ export const useLiveTown = (onPick: (who: string | undefined) => void) => {
     let opened: LiveTown | undefined;
     let left = false;
     const open = async () => {
-      const [engine, copy] = await Promise.all([loadEngine(), fetch("/live/town").then((answer) => { if (!answer.ok) throw new Error(`no copy of the town: ${answer.status}`); return answer.json() as Promise<{ at: number; state: string } | null>; })]);
-      if (left || !canvas.current) return;
-      opened = engine.openLive({ canvas: canvas.current, copy: copy?.state, onPick: (who) => pick.current(who) });
+      const [engine, copy] = await Promise.all([loadEngine(), fetch("/live/town").then((answer) => { if (!answer.ok) throw new Error(`no copy of the town: ${answer.status}`); return answer.json() as Promise<{ at: number; state: string } | null>; }), document.fonts.load(SIGN_FONT)]);
+      if (left || !stage.current) return;
+      opened = engine.openLive({ host: stage.current, copy: copy?.state, onPress: (pressed) => press.current(pressed), onWatching: setWatching, onPartOfDay: setPart });
       caughtUpTo.current = copy?.at ?? 0;
       await catchUp(opened);
       if (left) return;
@@ -83,12 +79,12 @@ export const useLiveTown = (onPick: (who: string | undefined) => void) => {
 
   useEffect(() => {
     if (!town || !visitor) return;
-    const beat = () => { if (!document.hidden) watching({ visitor }).then(({ now }) => town.setClock(now)).catch(() => {}); };
+    const beat = () => { if (!document.hidden) reportWatching({ visitor }).then(({ now }) => town.setClock(now)).catch(() => {}); };
     beat();
     const timer = setInterval(beat, BEAT_EVERY);
     document.addEventListener("visibilitychange", beat);
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", beat); };
-  }, [town, visitor, watching]);
+  }, [town, visitor, reportWatching]);
 
   const isOld = Boolean(release && pulse && pulse.release !== release);
   useEffect(() => {
@@ -99,5 +95,5 @@ export const useLiveTown = (onPick: (who: string | undefined) => void) => {
     return () => clearTimeout(timer);
   }, [isOld]);
 
-  return { canvas, town, looks, failed, watching: pulse?.watching ?? 0, isOld };
+  return { stage, town, looks, failed, watching, part, viewers: pulse?.watching ?? 0, isOld };
 };

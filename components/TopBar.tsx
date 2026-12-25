@@ -9,6 +9,7 @@ import { signInLink } from "@/lib/sign-in";
 import { isBeingMade, shortStageNote } from "@/lib/stages";
 import { AccountMenu } from "./AccountMenu";
 import { Optional } from "./Optional";
+import { TownPill } from "./town/TownPill";
 
 const LiveReel = ({ reel }: { reel: ReelSummary }) => <Link href={`/reels/${reel.id}`} className="ot-live">{shortStageNote({ ...reel, framesDone: useFramesDone(reel) })}</Link>;
 
@@ -23,11 +24,13 @@ const ReelsShortcut = ({ path, hasMenu }: { path: string; hasMenu: boolean }) =>
 export const TopBar = () => {
   const path = usePathname();
   const { user, loading, signOut } = useAuth();
+  if (path === "/live") return null;
   return (
     <header className="ot-wrap ot-top">
       <Link href="/" className="ot-mark" aria-label={`${PRODUCT.name}, home`}>{PRODUCT.name}</Link>
       <div className="ot-top__right">
         <Optional><ReelsShortcut path={path} hasMenu={loading || Boolean(user)} /></Optional>
+        {path === "/" && <TownPill />}
         {user && <AccountMenu user={user} path={path} onSignOut={() => signOut()} />}
         {/* A plain link, because signing in leaves the site and Next.js would otherwise prefetch it. */}
         {!user && !loading && <a className="ot-link" href={signInLink(path)}>Sign in</a>}

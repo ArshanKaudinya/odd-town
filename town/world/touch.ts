@@ -1,0 +1,41 @@
+/** Whatever can be pressed in the town. An invisible box round each thing makes it easy to hit. */
+import * as THREE from "three";
+import { discard } from "./solids.ts";
+
+export type TouchKind = "person" | "house" | "plot" | "tree" | "prop";
+export interface Touchable {
+  readonly kind: TouchKind; /** Who, which plot, or whose house. */ readonly id: string; readonly name: string; readonly note: string; readonly root: THREE.Object3D; readonly box: THREE.Mesh;
+  readonly restsAt: number; /** From 0 to 1: raised while pointed at, and out of the way of the camera. */ lift: number; duck: number; /** Seconds since it was pressed or landed. */ since: number;
+}
+const LONG_AGO = 99;
+export const FALLS_FOR = 0.9;
+const unseen = new THREE.MeshBasicMaterial({ visible: false });
+
+export const touchable = (kind: TouchKind, id: string, root: THREE.Object3D, [width, height, depth]: readonly [number, number, number], { name = "", note = "", falls = false } = {}): Touchable => {
+  const box = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), unseen);
+  box.position.y = height / 2;
+  root.add(box);
+  const one: Touchable = { kind, id, name, note, root, box, restsAt: root.position.y, lift: 0, duck: 0, since: falls ? -FALLS_FOR : LONG_AGO };
+  box.userData.touchable = one;
+  return one;
+};
+export const touchedBy = (ray: THREE.Raycaster, all: readonly Touchable[]): Touchable | undefined => {
+  const hits = ray.intersectObjects(all.filter(({ root }) => root.visible).map(({ box }) => box), false);
+  /** People are small, so they win from whatever stands just in front of them. */
+  const hit = hits.find(({ object, distance }) => (object.userData.touchable as Touchable).kind === "person" && distance < hits[0]!.distance + 2) ?? hits[0];
+  return hit?.object.userData.touchable as Touchable | undefined;
+};
+/** Sways, squashes when pressed, drops in when new, and sinks out of the way of the camera. */
+export const settle = (one: Touchable, { seconds, time, isPointedAt, isInTheWay, still }: { readonly seconds: number; readonly time: number; readonly isPointedAt: boolean; readonly isInTheWay: boolean; readonly still: boolean }) => {
+  const [quickly, softly] = [Math.min(1, seconds * 14), Math.min(1, seconds * 5)];
+  one.lift += (Number(isPointedAt && !still) - one.lift) * quickly;
+  one.duck += (Number(isInTheWay) - one.duck) * softly;
+  one.since += seconds;
+  const { kind, root, since, duck, lift } = one;
+  const squash = since >= 0 && since < 1.4 && !still ? Math.exp(-since * 4) * Math.cos(since * 19) : 0;
+  root.visible = duck < 0.97;
+  root.position.y = one.restsAt - duck * 8 + lift * (kind === "house" ? 0.3 : 0.16) + (since < 0 && !still ? since * since * 26 : 0);
+  root.scale.set(1 + squash * 0.1, 1 - squash * 0.16, 1 + squash * 0.1);
+  if (kind === "tree") root.rotation.z = squash * 0.14 + (still ? 0 : Math.sin(time * 0.9 + root.position.x) * 0.012);
+};
+export const remove = ({ root }: Touchable) => discard(root);
