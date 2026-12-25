@@ -245,6 +245,8 @@ export const keep = mutation({
 
 /** By then, a copy has been made in which they are gone. */
 const FORGOTTEN_AFTER_MS = 40 * 60_000;
+/** By then, every page that is still open has heard that somebody left. */
+const HEARD_BY_ALL_AFTER_MS = 24 * 3600 * 1000;
 const FORGOTTEN_AT_ONCE = 100;
 export const removeCharacter = async (ctx: MutationCtx, { _id, resident }: Doc<"townResidents">) => {
   await ctx.db.delete("townResidents", _id);
@@ -260,12 +262,18 @@ export const forget = internalMutation({
     const copy = await ctx.db.query("townCopies").withIndex("by_at").order("desc").first();
     if (!copy || copy.at < left) { await again(FORGOTTEN_AFTER_MS); return null; }
     const events = await ctx.db.query("townEvents").withIndex("by_who", (q) => q.eq("who", who)).take(FORGOTTEN_AT_ONCE);
-    for (const { _id } of events) await ctx.db.delete("townEvents", _id);
+    /** Pages that open with an older copy, or that nobody has looked at for hours, have yet to hear that they left. */
+    for (const { _id, done } of events) if (done.kind !== "departure") await ctx.db.delete("townEvents", _id);
     const entries = await ctx.db.query("townLogPeople").withIndex("by_who_and_at", (q) => q.eq("who", who)).take(FORGOTTEN_AT_ONCE);
     for (const { logId } of entries) await removeEntry(ctx, logId);
     if (events.length === FORGOTTEN_AT_ONCE || entries.length === FORGOTTEN_AT_ONCE) await again(0);
+    else await ctx.scheduler.runAfter(HEARD_BY_ALL_AFTER_MS, internal.town.characters.forgetDeparture, { who });
     return null;
   },
+});
+export const forgetDeparture = internalMutation({
+  args: { who: v.string() }, returns: v.null(),
+  handler: async (ctx, { who }) => { for (const { _id } of await ctx.db.query("townEvents").withIndex("by_who", (q) => q.eq("who", who)).collect()) await ctx.db.delete("townEvents", _id); return null; },
 });
 /** For whoever runs the town, from the dashboard. */
 export const evict = internalMutation({

@@ -729,6 +729,10 @@ test("deleting an account takes its character along, and then everything it said
   later(2000);
   await site.mutation(internal.town.copies.save, {});
   await site.mutation(internal.town.characters.forget, { who: id, left: townTime(Date.now()) - 1000 });
+  /** Whoever opened the town before that still hears that they left, for a day. */
+  const events = await site.run(async (ctx) => await ctx.db.query("townEvents").withIndex("by_who", (q) => q.eq("who", id)).collect());
+  expect(events.map(({ done }) => done)).toEqual([{ kind: "departure", who: id }]);
+  await site.mutation(internal.town.characters.forgetDeparture, { who: id });
   const left = await site.run(async (ctx) => JSON.stringify([await ctx.db.query("townResidents").collect(), await ctx.db.query("townEvents").collect(), await ctx.db.query("townLogPeople").collect(), await ctx.db.query("townVisits").collect()]));
   expect(left).not.toMatch(new RegExp(`${id}|Pip|user_ada`));
   expect(left).toContain("Milo");

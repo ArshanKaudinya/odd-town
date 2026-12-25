@@ -10,9 +10,10 @@ import { UNPLAYABLE, type Done } from "./shapes";
 
 /** What was done in the last moments may still be on its way in. */
 const SETTLED_AFTER = 20;
-const LONGEST_STEP = 7200;
+/** A little more than from one copy to the next. In a large town, twice as much would take longer than a function may. */
+const LONGEST_STEP = 3660;
 /** The town lets go of notes and scenes when there are many, so they are written down after every few seconds of it. */
-const [WRITTEN_EVERY, MOST_ROUNDS] = [20, 360];
+const [WRITTEN_EVERY, MOST_ROUNDS] = [20, 183];
 /** Seconds. Older copies are of no use to anybody. */
 const KEPT_FOR = 4 * 3600;
 const DROPPED_AT_ONCE = 4;

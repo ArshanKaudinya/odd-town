@@ -500,7 +500,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
       amusements.update(seconds, time, still, inUse, staging.people.map(({ pose }) => pose));
       const poked = pokes.current(performance.now() / 1000);
       critters.update(seconds, time, still, poked.flights);
-      drawPeople(staging.people, t, seconds, given.kind === "person" ? new Set([given.who, ...(main ? castOf(main) : [])]) : kind === "action" && main ? new Set(castOf(main)) : undefined);
+      drawPeople(staging.people, t, seconds, given.kind === "person" ? new Set([given.who, ...(met && given.who === own ? [met] : []), ...(main ? castOf(main) : [])]) : kind === "action" && main ? new Set(castOf(main)) : undefined);
       drawThings(staging.things, seconds, main);
       const height = heightOf(camera.now().distance);
       effects.show(height < 1 ? [...staging.effects, ...letOff, ...poked.effects] : [], camera.lens);

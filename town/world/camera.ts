@@ -13,9 +13,9 @@ export interface Covered { readonly right: number; readonly bottom: number; read
 /** What can be seen past what lies over the picture: how far up and across from the middle, for each metre away. */
 export interface Frame { readonly up: number; readonly across: number }
 interface Place { readonly x: number; readonly z: number }
-/** Whether the way from one place to another goes through something so many metres wide and deep on each side of its middle. It does not count for whoever is inside. */
+/** Whether the way from one place to another goes through something so many metres wide and deep on each side of its middle. It does not count for whoever is as far back as it is, inside or beside it. */
 const goesThrough = (from: Place, to: Place, { x, z }: Place, wide: number, deep: number) => {
-  if (Math.abs(from.x - x) < wide && Math.abs(from.z - z) < deep) return false;
+  if (Math.abs(from.z - z) < deep) return false;
   let [enters, leaves] = [0, 1];
   for (const [start, step, middle, half] of [[from.x, to.x - from.x, x, wide], [from.z, to.z - from.z, z, deep]] as const) {
     if (Math.abs(step) < 1e-6) { if (Math.abs(start - middle) > half) return false; continue; }

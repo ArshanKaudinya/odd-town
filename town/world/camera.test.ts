@@ -209,3 +209,11 @@ test("the house that somebody stands in front of is out of the way when they are
   assert.equal(seenFrom(Math.PI / 2).isBlockedBy({ x: 0.9, z: -2.9 }, house), false, "seen along the street");
   assert.equal(seenFrom(Math.PI).isBlockedBy({ x: 0, z: 0.4 }, { radius: 0.6, height: 2.4 }), false, "they are using it");
 });
+test("no house sinks because the view passes along the row with nobody to look at", () => {
+  const camera = createCamera();
+  for (let x = 0; x < 11; x += 0.25) for (const yaw of [-0.3, 0, 0.3]) {
+    camera.aim({ x, y: 1.5, z: -3, yaw, pitch: 0.35, distance: 22 });
+    camera.move(0, 1);
+    for (const left of [0, 5.5, 11]) assert.equal(camera.isBlockedBy({ x: left, z: -4.5 }, { radius: 3, height: 9, deep: 2.2 }), false, `the house at ${left}, seen from ${x}`);
+  }
+});
