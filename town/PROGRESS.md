@@ -3,7 +3,7 @@
 **Done:** the town and its growing road, people's own residents and orders, ideas, full log, saved copies,
 trackers, map, replays, sound, plain page at `/live`, design brief (`town/DESIGN-BRIEF.md`), tests.
 
-**Decided:** Convex, not Supabase. No generated residents. People pick names, signs and orders from lists;
+**Decided:** Convex, not Supabase. The twelve on Main Street stay, and no others are generated. People pick names, signs and orders from lists;
 only ideas are typed. Without a model, an idea is read with words the town knows. Copies are saved every 30
 minutes and just before a release, so new stories never change the past.
 

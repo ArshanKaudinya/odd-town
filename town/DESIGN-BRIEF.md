@@ -62,9 +62,10 @@ That is a lot for one form. Steps, or "Surprise me" first and changes after, wou
 People pick from lists for orders, names and signs, and do not type, so that nothing unsafe
 reaches the street. The only place to type is "Make something happen".
 
+The twelve original residents of Main Street stay. Nobody can control them, but anybody can visit them.
+
 ## Decisions I need from you
 
-1. Do the twelve original residents of Main Street stay? They keep the town from being empty.
-2. How do people get to the town from the home page?
-3. Phones: picture on top with sheets that slide over it, or a page that scrolls?
-4. Does a visitor see everything at once, or only the picture and two buttons, "Make something happen" and "Move in"?
+1. How do people get to the town from the home page?
+2. Phones: picture on top with sheets that slide over it, or a page that scrolls?
+3. Does a visitor see everything at once, or only the picture and two buttons, "Make something happen" and "Move in"?
