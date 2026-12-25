@@ -17,6 +17,8 @@ interface Place { readonly x: number; readonly z: number }
 export interface View { readonly width: number; readonly height: number; readonly covered: Covered; readonly streets: number }
 
 const CLOSEST = 3.6;
+/** Metres behind the lens where something is out of the way already, because the camera may be on its way there. */
+const BACKS_INTO = 4;
 const [LOWEST, HIGHEST] = [0.015, 1.5];
 /** The lens never sinks into the ground. */
 const KNEE_HEIGHT = 0.55;
@@ -140,7 +142,7 @@ const [NEAREST, ROOM_TO_WALK, ROOM_TO_FLY] = [0.55, 1.25, 1.8];
 /** Seconds. Whoever walks is seen this much behind the middle, with the way ahead in front of them. */
 const LOOKS_AHEAD = 0.12;
 /** Metres a second. Whoever goes faster has been put somewhere else. */
-const FASTEST_WALK = 12;
+const FASTEST_WALK = 16;
 /** Seconds: a few steps do not count as a walk, and a hand that has just let go may come back. */
 const [SETS_OFF, SETTLES, HANDS_OFF] = [0.7, 1, 2.5];
 /** Radians a second, behind somebody and along with the keys. */
@@ -311,7 +313,7 @@ export const createCamera = () => {
       const out = Math.hypot(dx, dz);
       if (out < 0.1) return false;
       const along = ((x - now.x) * dx + (z - now.z) * dz) / out;
-      if (along < deep + 1 || along > out + radius) return false;
+      if (along < deep + 1 || along > out + radius + BACKS_INTO) return false;
       const aside = Math.abs((x - now.x) * dz - (z - now.z) * dx) / out;
       /** From the lens. */
       const away = Math.max(0, out - along);

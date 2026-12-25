@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { HOUR } from "../src/clock.ts";
 import { openTown, runTown, scenesAt } from "../src/town.ts";
-import { placed, type Room } from "./labels.ts";
+import { laidOut, placed, type Room } from "./labels.ts";
 import { heightOf, markersIn } from "./markers.ts";
 
 const AREA = { left: 12, right: 988, top: 60, bottom: 700 };
@@ -33,4 +33,11 @@ test("the street makes way for the map on the way up", () => {
   assert.equal(heightOf(20), 0);
   assert.equal(heightOf(120), 1);
   assert.ok(heightOf(54) > 0.3 && heightOf(54) < 0.7);
+});
+
+test("what somebody says is never under a card of the page", () => {
+  const story = { left: 700, right: 988, top: 16, bottom: 216 };
+  const said = { x: 860, y: 180, width: 220, height: 60 };
+  const { x, y } = laidOut([said], { left: 12, right: 988, top: 72 }, [], [story])[0]!;
+  assert.ok(x + said.width / 2 <= story.left || y - said.height >= story.bottom, `it is at ${x}, ${y}`);
 });

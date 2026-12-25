@@ -5,9 +5,10 @@ import type { Point, Terrain } from "../world/terrain.ts";
 import type { Wish } from "../world/world.ts";
 
 /** Metres a second. */
-const STROLLS = 3.3;
+export interface Paces { readonly strolls: number; readonly runs: number }
+export const ON_FOOT: Paces = { strolls: 3.6, runs: FASTEST * 0.95 };
 /** Metres a second, each second. */
-const [GETS_GOING, SLOWS_DOWN] = [13, 17];
+const [GETS_GOING, SLOWS_DOWN] = [16, 17.5];
 /** Radians a second, and how eagerly the last bit is turned. */
 const [TURNS_AT_MOST, TURNS] = [8.5, 11];
 /** Whoever turns right round is nearly standing in between. */
@@ -19,7 +20,7 @@ const [ROUNDS_CORNERS, ARRIVED] = [0.45, 0.06];
 /** Seconds without getting any nearer. */
 const GIVES_UP_AFTER = 0.8;
 /** Further than this they run. */
-const RUNS_FROM = 14;
+const RUNS_FROM = 9;
 
 export const turnedTo = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
@@ -41,7 +42,7 @@ export const createWalker = (start: Point, facing = 0) => {
     /** Steps aside without turning. */
     shift: (dx: number, dz: number, terrain: Pick<Terrain, "settle">) => { ({ x, z } = terrain.settle({ x: x + dx, z: z + dz })); },
     /** Goes on for so many seconds, and answers how many metres that was. */
-    step: (wish: Wish | undefined, seconds: number, terrain: Pick<Terrain, "settle">): number => {
+    step: (wish: Wish | undefined, seconds: number, terrain: Pick<Terrain, "settle">, { strolls, runs }: Paces = ON_FOOT): number => {
       if (wish) halt();
       const next = way[0];
       const ahead = next && Math.hypot(next.x - x, next.z - z);
@@ -55,7 +56,7 @@ export const createWalker = (start: Point, facing = 0) => {
       const [dx, dz] = to ? [to.x - x, to.z - z] : [wish?.x ?? 0, wish?.z ?? 0];
       const long = Math.hypot(dx, dz);
       const isGoing = long > 0.02;
-      const top = to ? Math.min(left > RUNS_FROM || speed > STROLLS + 0.4 ? FASTEST * 0.95 : STROLLS, Math.sqrt(2 * SLOWS_DOWN * 0.45 * left)) : (wish?.runs ? FASTEST * 0.95 : STROLLS) * Math.min(1, long);
+      const top = to ? Math.min(left > RUNS_FROM || speed > strolls + 0.4 ? runs : strolls, Math.sqrt(2 * SLOWS_DOWN * 0.45 * left)) : (wish?.runs ? runs : strolls) * Math.min(1, long);
       const turn = isGoing ? turnedTo(heading, Math.atan2(dx, dz)) : 0;
       if (isGoing) heading += clamp(turn * (1 - Math.exp(-TURNS * seconds)), -TURNS_AT_MOST * seconds, TURNS_AT_MOST * seconds);
       const off = Math.abs(turn);

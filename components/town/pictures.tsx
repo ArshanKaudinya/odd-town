@@ -1,10 +1,11 @@
 /** Small pictures of characters and houses. Each takes a few thousandths of a second, so they are drawn one after another whenever the browser has nothing better to do. */
 import { useEffect, useEffectEvent, useState } from "react";
+import type { Thing } from "@/render/src/story-spec";
 import type { House } from "@/town/src/house";
 import type { Look } from "@/town/src/look";
 import type { Framing } from "@/town/world/fitting-room";
 
-type Studio = Pick<typeof import("@/town/world/fitting-room"), "pictureOf" | "pictureOfHouse">;
+type Studio = Pick<typeof import("@/town/world/fitting-room"), "pictureOf" | "pictureOfHouse" | "pictureOfThing">;
 interface Sitting { readonly draw: (studio: Studio) => string; readonly show: (picture: string) => void }
 const waiting = new Set<Sitting>();
 let isDrawing = false;
@@ -36,3 +37,4 @@ const usePicture = (key: string, draw: (studio: Studio) => string) => {
 const Shot = ({ picture }: { picture?: string }) => <i className={`lv-shot${picture ? "" : " is-coming"}`} style={picture ? { backgroundImage: `url(${picture})` } : undefined} aria-hidden />;
 export const LookPicture = ({ look, framing }: { look: Look; framing: Framing }) => <Shot picture={usePicture(framing + JSON.stringify(look), ({ pictureOf }) => pictureOf(look, framing))} />;
 export const HousePicture = ({ house }: { house: House }) => <Shot picture={usePicture(JSON.stringify(house), ({ pictureOfHouse }) => pictureOfHouse(house))} />;
+export const ThingPicture = ({ thing }: { thing: Thing }) => <Shot picture={usePicture(thing.id, ({ pictureOfThing }) => pictureOfThing(thing))} />;

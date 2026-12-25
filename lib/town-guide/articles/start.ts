@@ -8,8 +8,8 @@ export const START: readonly Written[] = [
     asks: ["what is this", "what is oddtown", "what is the live town", "what am i looking at", "what is this game", "is this a game", "explain this", "what is going on", "i am confused", "i do not get it", "what is this website", "about oddtown", "how does this work", "tell me about the town"],
   },
   {
-    id: "first-steps", question: "How do I start?", presses: [read("how-to-walk"), read("make-character"), open("errands")],
-    answer: "Make a character first. Then walk about with W, A, S and D, with the arrow keys or by pressing the ground. Press anybody or anything to see what you can do with it, and look at the bar at the bottom for what can be done right where you stand. Three small errands show you round, and they pay.",
+    id: "first-steps", question: "How do I start?", presses: [open("lessons"), read("how-to-walk"), read("make-character")],
+    answer: "Make a character first. Then walk about with W, A, S and D, with the arrow keys or by pressing the ground. Press anybody or anything to see what you can do with it, and look at the bar at the bottom for what can be done right where you stand. When you have just moved in, a few short lessons show you round.",
     asks: ["how to play", "how do you play", "how do i play this", "how do i begin", "start playing", "getting started", "first steps", "tutorial", "instructions", "rules", "how does it work", "i am new here", "beginner", "what do i do first", "where do i start", "guide", "manual", "help", "help me"],
   },
   {

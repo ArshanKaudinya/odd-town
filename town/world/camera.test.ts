@@ -177,7 +177,7 @@ test("the camera comes closer for what two people do to each other", () => {
   };
   for (const step of [
     { kind: "perform", who: "kevin", with: "odile", move: "punch", times: 1 }, { kind: "perform", who: "kevin", with: "odile", move: "kneel", times: 1 }, { kind: "give", who: "kevin", thing: "cake", to: "odile" },
-  ] as const satisfies readonly Step[]) { const [opening, during] = [filmed(step, 0), filmed(step, 2)]; assert.ok(during < opening, `${step.kind} is seen from ${during}, and everybody from ${opening}`); }
+  ] as const satisfies readonly Step[]) { const [opening, during] = [filmed(step, 0), filmed(step, 1.1)]; assert.ok(during < opening, `${step.kind} is seen from ${during}, and everybody from ${opening}`); }
 });
 test("whoever is followed is never left behind by the camera, however long they walk", () => {
   const [follower, eagerness, speed] = [createFollower(), 4, 3.2];
@@ -189,4 +189,15 @@ test("whoever is followed is never left behind by the camera, however long they 
     seen += (aim.x! - seen) * (1 - Math.exp(-eagerness / 60));
   }
   assert.ok(seen > x && seen < x + 1, `${seen - x}`);
+});
+
+test("what the camera is about to back into is out of the way before it gets there", () => {
+  const camera = createCamera();
+  camera.aim({ x: 0, y: 1, z: 0, yaw: 0, pitch: 0.3, distance: 14 });
+  camera.move(0, 1);
+  const lens = camera.lens.position;
+  const house = { radius: 3, height: 9 };
+  assert.equal(camera.isBlockedBy({ x: lens.x, z: lens.z + 5 }, house), true);
+  assert.equal(camera.isBlockedBy({ x: lens.x, z: lens.z + 9 }, house), false);
+  assert.equal(camera.isBlockedBy({ x: lens.x + 9, z: lens.z + 5 }, house), false);
 });

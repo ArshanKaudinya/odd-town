@@ -37,7 +37,7 @@ test("nothing is done before it has been done, and one press helps with whatever
 });
 
 test("all of them can be done, three at a time, and each is paid once", () => {
-  let town: Lives = { lives: { bea: { ...NEW_LIFE, coins: 200, done: everything } }, bonds: FRIENDS, asked: [] };
+  let town: Lives = { lives: { bea: { ...NEW_LIFE, coins: 200, done: everything, owns: ["confetti-popper"] } }, bonds: FRIENDS, asked: [] };
   const paid: string[] = [];
   for (let i = 0; i < ERRANDS.length; i++) {
     const { town: next, finished } = rewarded(town, "bea");

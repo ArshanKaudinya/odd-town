@@ -22,7 +22,7 @@ export const CardPanel = ({ town, id, isOwn, actions, onPerson, onReplay }: { to
         <p className={doingClass(who)}>{doingLine(who)}</p>
         <LifeLines town={town} life={who.life} isOwn={isOwn} onPerson={onPerson} />
         <div><p className="lv-soft">Wants most</p><p className="lv-want">{capital(who.want)}</p></div>
-        {who.house && <div className="lv-home"><HousePicture house={who.house} /><div><h3>Lives on {who.home}</h3>{who.house.sign && <p className="lv-soft">The sign says {who.house.sign}</p>}</div></div>}
+        {who.house && <div className="lv-home"><HousePicture house={who.house} /><div><h3>Lives on {who.street}</h3>{who.house.sign && <p className="lv-soft">The sign says {who.house.sign}</p>}</div></div>}
         {isNew && <p className="lv-soft">Just moved in. No friends, no enemies and no past. Give it an hour.</p>}
         {!isNew && <div className="lv-two">{liked("Likes", who.likes)}{liked("Cannot stand", who.hates)}</div>}
         {who.lately.length > 0 && <section className="lv-stack"><h3>Lately</h3><ul className="lv-list lv-log">{who.lately.map(({ id: key, clock, told, scene }) => (

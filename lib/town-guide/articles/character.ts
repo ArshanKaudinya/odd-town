@@ -1,4 +1,5 @@
 import { GARMENTS, HATS, MOST_GARMENTS, SPECIES } from "../../../town/src/look.ts";
+import { FOR_SALE } from "../../../town/src/shop.ts";
 import { HOUSE_STYLES, LONGEST_SIGN, YARDS } from "../../../town/src/house.ts";
 import { HOURS, LONGEST_NAME } from "../../../town/src/making.ts";
 import { open, read, type Written } from "../guide.ts";
@@ -21,7 +22,7 @@ export const CHARACTER: readonly Written[] = [
   },
   {
     id: "what-to-wear", question: "What is there to wear?", presses: [open("clothes")],
-    answer: `${HATS.length - 1} kinds of hat, ${GARMENTS.length} kinds of clothes and up to ${MOST_GARMENTS} of those at once. Each thing takes any colour you like, and shirts come with patterns. A tutu goes with a jetpack. Nobody here will tell you otherwise.`,
+    answer: `${HATS.length - 1} kinds of hat, ${GARMENTS.length - FOR_SALE.size} kinds of clothes and up to ${MOST_GARMENTS} of those at once. Each thing takes any colour you like, and shirts come with patterns. A tutu goes with a jetpack. Nobody here will tell you otherwise.`,
     asks: ["how many hats", "hats", "which clothes are there", "cape", "crown", "wings", "jetpack", "dress", "sunglasses", "do clothes cost money", "buy clothes", "clothes shop", "unlock clothes", "how many things can i wear", "tutu", "patterns", "armour", "wizard hat"],
   },
   {
@@ -46,8 +47,8 @@ export const CHARACTER: readonly Written[] = [
   },
   {
     id: "second-character", question: "Can I have a second character?", presses: [read("change-clothes"), read("delete-account")],
-    answer: "No. Everybody has one, for good. It is what makes the neighbours worth knowing: whoever threw that pie will still be here tomorrow. If you are tired of how yours looks, change nearly everything about them.",
-    asks: ["two characters", "another character", "more than one character", "new character instead", "start over", "restart", "reset my character", "begin again", "swap character", "delete and make a new one", "multiple characters", "can i make another one", "how many characters can i have", "alt account", "remake my character"],
+    answer: "No. Everybody has one character and one house, for good. If you made one before you signed in and your account had one already, the town asks you which of them stays. If you are tired of how yours looks, change nearly everything about them.",
+    asks: ["two characters", "another character", "more than one character", "new character instead", "start over", "restart", "reset my character", "begin again", "swap character", "delete and make a new one", "multiple characters", "can i make another one", "how many characters can i have", "alt account", "remake my character", "two houses", "2 houses", "can i have two houses", "a second house", "which one stays", "you live here already"],
   },
   {
     id: "name-refused", question: "Why can I not have that name?", presses: [read("who-checks-words"), read("make-character")],
@@ -56,12 +57,12 @@ export const CHARACTER: readonly Written[] = [
   },
   {
     id: "forgot-my-character", question: "Why has the town forgotten my character?", presses: [read("what-signing-in-does"), read("on-another-device")],
-    answer: "Without an account, it is a cookie in this browser that knows who you are. Another browser, a private window or cleared cookies, and nobody recognises you. If you had signed in, sign in again and they are there. If not, the character still lives in town, but nobody can prove they are yours.",
+    answer: "Without an account, it is a cookie in this browser that knows who you are. In another browser or a private window, nobody recognises you. If you had signed in, sign in again and they are there. If not, the character still lives in town, but nobody can prove they are yours.",
     asks: ["my character is gone", "my character disappeared", "i lost my character", "it asks me to make a character again", "character deleted", "get my character back", "restore my character", "recover my character", "i cleared my cookies", "private window", "incognito", "it does not remember me", "logged out", "my progress is gone", "my account is gone"],
   },
   {
     id: "on-another-device", question: "Can I use my character on another device?", presses: [read("what-signing-in-does")],
-    answer: "Yes, once you have signed in. Sign in where the character was made, so that your account takes them along, and then sign in on the other device. Do not make a second one there first, because an account keeps the one it has.",
+    answer: "Yes, once you have signed in. Sign in where the character was made, so that your account takes them along, and then sign in on the other device. If you made a second one there already, you choose which of them stays.",
     asks: ["other device", "on my phone and computer", "another computer", "new phone", "transfer my character", "move my character to my phone", "same character on two devices", "play on my ipad too", "sync", "share between devices", "switch device", "use it at school and at home"],
   },
   {

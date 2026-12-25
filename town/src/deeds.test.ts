@@ -4,7 +4,7 @@ import { DAY, HOUR } from "./clock.ts";
 import { ACHIEVEMENTS, DEEDS } from "./deeds.ts";
 import { ideaEvent, inTurn, type Order, type TownEvent } from "./events.ts";
 import { readDraft } from "./happening.ts";
-import { afterwards, bondBetween, lifeOf } from "./lives.ts";
+import { afterwards, bondBetween, lifeOf, POCKET_MONEY } from "./lives.ts";
 import { PLACE_IDS, PLACES } from "./places.ts";
 import { RESIDENTS, type Resident } from "./residents.ts";
 import { isSafe } from "./safety.ts";
@@ -130,7 +130,7 @@ test("a scene can bring movements of its own, happen at a place and change a lif
   assert.equal(town.log.find(({ id }) => id === "i")?.place, "pond");
   assert.equal(whereabouts(town, BEA, town.time).pastime.told, "is walking sideways");
   assert.equal(lifeOf(town, "bea").holds?.id, "ice-cream");
-  assert.equal(lifeOf(town, "bea").coins, 30);
+  assert.equal(lifeOf(town, "bea").coins, POCKET_MONEY + 20);
   assert.equal(lifeOf(town, "sid").habit, undefined, "somebody else's character was given a habit");
 });
 

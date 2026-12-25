@@ -109,7 +109,7 @@ const GESTURES: readonly Gesture[] = [
 ];
 const gestured = ({ action, mood, label, about, did, is, words }: Gesture): Deed => ({
   id: action, group: "moves", label, about, words, needs: "nobody", habit: { told: is, action, mood },
-  enact: ({ me }) => ({ title: label, told: `${me.name} ${did}`, play: `* ${me.id} ${action} ${mood}\n* ${me.id} ${action} ${mood}` }),
+  enact: ({ me }) => ({ title: label, told: `${me.name} ${did}`, play: `* ${me.id} ${action} ${mood}` }),
 });
 
 export const STOP: Deed = { id: "stop", group: "moves", label: "Stop that", about: "Ends whatever they were told to do always.", words: ["stop", "stop it", "stop that", "stop dancing", "be normal", "act normal", "calm down"], needs: "nobody", enact: ({ me }) => ({ title: "As you were", told: `${me.name} went back to normal, or close to it`, leaves: [{ kind: "habit", who: me.id }], play: `* ${me.id} nod calm` }) };

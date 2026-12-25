@@ -11,7 +11,7 @@ import { alongTheWay, isAsleep, paceOf, routineOf, walkingSeconds, type Pastime,
 import { HURRY, type Order, type Stood, type TownEvent } from "./events.ts";
 import { deedCalled, enactedBy, enoughForNow, type Deed, type Enacted } from "./deeds.ts";
 import { rewarded } from "./errands.ts";
-import { afterwards, bondsOf, countedDeed, forgotten, lifeOf, unsaid, type Lasting, type Life, type Lives } from "./lives.ts";
+import { afterwards, bondsOf, bought, countedDeed, forgotten, lifeOf, unsaid, type Lasting, type Life, type Lives } from "./lives.ts";
 import { changed, readLook, type Look } from "./look.ts";
 import { asPlayed, firstTwelve, repaintedIn, weatherAt, weatherOf, type Falling, type Makeover, type Repainting } from "./makeovers.ts";
 import { list, record } from "./reading.ts";
@@ -20,6 +20,7 @@ import { nameFrom, readResident, shortName, type Resident } from "./residents.ts
 import { lengthOf, readingSeconds, type Script, type Step } from "./script.ts";
 import { writeScene, type Sketch } from "./scenes/index.ts";
 import { play } from "./scenes/play.ts";
+import { wareCalled } from "./shop.ts";
 import { chaptersOf, chosenIn, helpedBy, SAGAS_KEPT, taskNow, type Chapter, type Past, type Story } from "./story.ts";
 import { doorOf, isOnSquare, LENGTH, LOTS, onGround, placeNear, plotOf, SIGNPOSTS, SQUARE, stretchAt, stretchName, within, type Spot } from "./street.ts";
 
@@ -498,7 +499,8 @@ const alone = (before: TownState, id: string, resident: Resident, start: number,
 const acted = ({ play: written, ...made }: Enacted): Written => ({ ...made, form: "deed", steps: play(written) });
 /** Seconds. Deeds that follow each other this closely belong together. */
 const ONE_AFTER_ANOTHER = 90;
-const justDid = ({ log }: TownState, who: string, start: number) => log.flatMap(({ by, deed, until }) => (by === who && deed && until <= start + 0.5 && start - until < ONE_AFTER_ANOTHER ? [deed] : []));
+/** The deeds somebody asked for that have only just ended, the latest last. */
+export const justDid = ({ log }: Pick<TownState, "log">, who: string, start: number) => log.flatMap(({ by, deed, until }) => (by === who && deed && until <= start + 0.5 && start - until < ONE_AFTER_ANOTHER ? [deed] : []));
 const enacted = (town: TownState, id: string, resident: Resident, start: number, deed: Deed, { other, always = false }: { readonly other?: string; readonly always?: boolean }): TownState | undefined => {
   const them = deed.needs === "somebody" ? partnerFor(town, resident, other, Boolean(deed.isFeast), whereabouts(town, resident, start).spot.x) : undefined;
   const isSomebodys = town.settlers.some((one) => one.id === them?.id);
@@ -527,12 +529,17 @@ const ordered = (before: TownState, id: string, who: string, order: Order): Town
   if (!resident) return before;
   /** Something else that others have in mind for them can wait, or else they would never get to do anything themselves. */
   const isInMind = ({ from, by, form, script }: Scene) => from > before.time && by !== who && (form === "deed" || form === "talk") && script.cast.includes(who);
-  const stopped = order.do === "wear" || order.do === "build" ? before : interrupted(before, before.time, (scene) => isOwnTurn(scene, who) || isInMind(scene), () => true);
+  const stopped = order.do === "wear" || order.do === "build" || order.do === "buy" ? before : interrupted(before, before.time, (scene) => isOwnTurn(scene, who) || isInMind(scene), () => true);
   const town = interrupted(stopped, before.time, ({ from, script }) => from > before.time && script.cast.includes(who));
   const { time } = town;
   const remade = (change: Partial<Resident>, told: string): TownState => ({ ...town, settlers: town.settlers.map((one) => (one.id === who ? { ...one, ...change } : one)), notes: [...town.notes, { id, at: time, who: [who], told: `${resident.name} ${told}` }] });
   if (order.do === "wear") return remade({ look: { ...changed(resident.look, order.change), species: resident.look.species, madeOf: resident.look.madeOf } }, "changed clothes");
   if (order.do === "build") return resident.house ? remade({ house: { ...resident.house, ...order.change } }, "did up the house") : town;
+  if (order.do === "buy") {
+    const [ware, life] = [wareCalled(order.ware), lifeOf(town, who)];
+    if (life.owns?.includes(ware.id) || life.coins < ware.price) return before;
+    return bought(remade(ware.wears ? { look: { ...changed(resident.look, ware.wears), species: resident.look.species, madeOf: resident.look.madeOf } } : {}, `bought ${ware.called}`), who, ware);
+  }
   const start = Math.max(time, ...town.log.filter(({ until, script }) => until > time && script.cast.includes(who)).map(({ until }) => until));
   const { spot } = whereabouts(town, resident, start);
   const noted = (told: string, others: readonly string[] = []) => [...town.notes, { id, at: start, who: [who, ...others], told: `${resident.name} ${told}` }];

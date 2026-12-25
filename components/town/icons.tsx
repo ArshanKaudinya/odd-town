@@ -28,5 +28,9 @@ export const DeedsIcon = () => <Drawing size={24}><circle cx="7.5" cy="7.5" r="3
 export const CoinIcon = () => <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden><circle cx="9" cy="9" r="7.8" fill="#ffc53f" stroke="#2b1628" strokeWidth="1.8" /><path d="M11 6.700a3.200 3.200 0 1 0 0 4.600" fill="none" stroke="#2b1628" strokeWidth="1.8" strokeLinecap="round" /></svg>;
 export const OthersIcon = () => <Drawing size={22}><path d="M18 9A7.500 7.500 0 0 0 4.500 7M4 3v4.500h4.500M4 13a7.500 7.500 0 0 0 13.500 2M18 19v-4.500h-4.5" /></Drawing>;
 export const WalkIcon = () => <Drawing size={24}><circle cx="13" cy="4.500" r="2" /><path d="m7 21 3-6 .500-6L14 12l3 1M10 15l4 2 1 4M10.500 9 7 10.500 6 14" /></Drawing>;
+export const SecretIcon = () => <Drawing size={24}><path d="M12 3l2 6.500L20.500 12 14 14.500 12 21l-2-6.500L3.500 12 10 9.500zM19 3v4M17 5h4M5 17v3M3.500 18.500h3" /></Drawing>;
 export const FindsIcon = () => <Drawing size={24}><path d="M4 5.500A2.500 2.500 0 0 1 6.500 3H20v15H6.500A2.500 2.500 0 0 0 4 20.500zM4 20.500A2.500 2.500 0 0 0 6.500 21H20v-3M12 6.500l1.200 2.500 2.700.300-2 1.900.500 2.700-2.400-1.300-2.400 1.300.500-2.700-2-1.900 2.700-.300z" /></Drawing>;
+export const ShopIcon = () => <Drawing size={24}><path d="M4 9.500 5.500 4h13L20 9.500M5.500 11v9.500h13V11M4 9.500a2.700 2.700 0 0 0 5.300 0 2.700 2.700 0 0 0 5.400 0 2.700 2.700 0 0 0 5.300 0zM10 20.500V15h4v5.500" /></Drawing>;
+export const UpIcon = () => <Drawing size={22}><path d="M11 18V4M5 10l6-6 6 6" /></Drawing>;
+export const DownIcon = () => <Drawing size={22}><path d="M11 4v14M5 12l6 6 6-6" /></Drawing>;
 export const TickIcon = () => <Drawing size={20}><path d="m4 10.500 4 4 8-9" /></Drawing>;

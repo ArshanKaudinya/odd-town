@@ -129,7 +129,7 @@ test("clothes change in the middle of the turn, and stay changed until the scene
   assert.notEqual(usual, "crown");
   assert.equal(hatAt(from - 0.05), usual);
   let changes = 0;
-  for (let into = from; into < until; into += FRAME) if (hatAt(into) !== hatAt(into + FRAME)) { changes++; assert.ok(seen(town, scene.from + into + FRAME).effects.some(({ burst }) => burst === "poof"), "it changed without a cloud to hide it"); }
+  for (let into = from - FRAME / 2; into < until; into += FRAME) if (hatAt(into) !== hatAt(into + FRAME)) { changes++; assert.ok(seen(town, scene.from + into + FRAME).effects.some(({ burst }) => burst === "poof"), "it changed without a cloud to hide it"); }
   assert.equal(changes, 1);
   for (let into = until; into < scene.until - scene.from; into += 0.1) assert.equal(hatAt(into), "crown");
 });

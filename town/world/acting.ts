@@ -460,12 +460,21 @@ export const chatting = (who: string, other: string, at: Point, t: number, weigh
 };
 
 export interface About { readonly t: number; readonly action: Action; readonly mood: Mood; readonly since: number; readonly holds?: string | Thing; /** Done over and over instead of `action`. */ readonly move?: AnyMove; /** Which way they look while they are at it. */ readonly faces?: number; readonly says?: boolean; /** The last one goes before the others. */ readonly drawn?: readonly Drawn[]; readonly walking?: { readonly heading: number; readonly gone: number; readonly far: number; readonly speed: number; readonly share: number; readonly seconds: number }; /** Walked about by hand, so nobody knows where to. */ readonly stride?: Stride }
-export interface Stride { readonly heading: number; /** Metres a second. */ readonly speed: number; /** Pairs of steps so far, long ones or short ones. */ readonly steps: number; /** Into a curve, in radians. */ readonly leans: number }
+export interface Stride { readonly heading: number; /** Metres a second. */ readonly speed: number; /** Pairs of steps so far, long ones or short ones. */ readonly steps: number; /** Into a curve, in radians. */ readonly leans: number; /** Metres above the ground. */ readonly up: number }
 /** Metres a second from which steps turn into running, and at which they have. */
 const [HURRIES, RUNS] = [1.7, 2.9];
 const runningAt = (speed: number) => smooth((speed - HURRIES) / (RUNS - HURRIES));
 /** Metres that one pair of steps covers. */
 export const pairOfSteps = (speed: number, size: number) => lerp(CYCLES.walk, CYCLES.run, runningAt(speed)) * size;
+/** On wings that beat, or on a jet that does not, further forward the faster they go. */
+const flying = (pose: Pose, { speed, leans }: Stride, t: number, isBeating: boolean): Pose => {
+  const [fast, beat] = [smooth(speed / 9), Math.sin(t * (isBeating ? 9 : 2.3))];
+  const arm = isBeating ? [0.15 + 0.3 * fast, 1.35 + beat * 0.4] as const : [-0.35 - 0.3 * fast, 0.35 + beat * 0.05] as const;
+  return {
+    ...pose, lean: pose.lean + 0.12 + 0.75 * fast, headPitch: pose.headPitch - 0.35 * fast, roll: pose.roll + leans * 2, y: pose.y + (isBeating ? beat * -0.07 : Math.sin(t * 3.1) * 0.05), crouch: 0,
+    leftArm: arm, rightArm: arm, legs: [-0.25 - 0.3 * fast + Math.sin(t * 2.6) * 0.12, -0.1 - 0.4 * fast - Math.sin(t * 2.6) * 0.12],
+  };
+};
 /** Carried by their feet, by as much as they are under way. */
 const striding = (pose: Pose, { speed, steps, leans }: Stride, size: number): Pose => {
   const under = smooth(speed / 1.1);
@@ -505,7 +514,9 @@ export const passing = ({ look }: Pick<Resident, "look">, spot: Place, { t, acti
   const busy = again ? weightOf(again.playing, again.into) * (1 - attention) : 0;
   const at = again ? moving(looks, role.build, again.playing, again.into, { ...how, facing: stride?.heading ?? (faces === undefined ? 0.3 * Math.sin(seed) : inHalves(faces)), floor: groundAt(spot) }) : looks;
   const worked = flowing(looks, at, 1 - attention);
-  const working = stride ? striding(worked, stride, look.height) : worked;
+  const air = stride ? smooth(stride.up / 1.2) : 0;
+  const walked = stride && air < 1 ? striding(worked, stride, look.height) : worked;
+  const working = stride && air > 0 ? flowing(walked, flying(worked, stride, t, look.garments.some(({ kind }) => kind === "wings")), air) : walked;
   const isJuggler = again && isJuggling(again.playing.move.id);
   const held = isJuggler ? undefined : own ? { design: own, side: 1 as const } : again && toolFor(again.playing.move.id, busy);
   const carried = own && !isJuggler ? holding(working, own, role.build, lerp(1, firmly, busy)) : working;

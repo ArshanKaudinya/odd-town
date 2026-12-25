@@ -20,7 +20,9 @@ const bent = (by: number): Pick<Frame, "lean" | "legs" | "ahead"> => ({ lean: by
 const seated = (by: number): Pick<Frame, "lean" | "legs" | "ahead"> => ({ lean: by, legs: [1.45, 1.45], ahead: -HIP * Math.sin(by) });
 /** With both hands on the ground, seen from the side. */
 const onHands = (lean: number): Pick<Frame, "lean" | "turn" | "side" | "leftArm" | "rightArm" | "elbows"> => { const high = SHOULDER_UP * Math.cos(lean); return { lean, turn: 1.25, side: -0.8, ...both(hand([0.27, SHOULDER_UP - high * Math.cos(lean), high * Math.sin(lean)], "side")) }; };
-const drawn = (seconds: number, frames: readonly Frame[], more: Pick<Move, "near" | "answer"> = {}): Omit<Move, "id"> => ({ seconds, frames, ...more });
+/** Movements are drawn at an easy pace and played at this share of it. */
+const BRISK = 0.72;
+const drawn = (seconds: number, frames: readonly Frame[], more: Pick<Move, "near" | "answer"> = {}): Omit<Move, "id"> => ({ seconds: seconds * BRISK, frames, ...more });
 /** Between two moments, with nothing else changed. */
 const held = (from: number, to: number, frame: Omit<Frame, "at">): Frame[] => [{ ...frame, at: from }, { ...frame, at: to }];
 const again = (at: number, frame: Frame): Frame => ({ ...frame, at });

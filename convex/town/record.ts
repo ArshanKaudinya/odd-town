@@ -8,8 +8,8 @@ import type { Doc } from "../_generated/dataModel";
 import { query, type MutationCtx, type QueryCtx } from "../_generated/server";
 import { doneValidator, type Done } from "./shapes";
 
-/** Long enough for every open page to hear of something before it happens. */
-export const NOTICE = 1.5;
+/** Most open pages hear of something before it happens. The others go back and catch up. */
+export const NOTICE = 0.35;
 const LATEST = 6;
 const AT_ONCE = 400;
 export const READ_AT_ONCE = 1000;

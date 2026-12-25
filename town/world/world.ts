@@ -21,11 +21,11 @@ import { createPokes, type PokeSound } from "./pokes.ts";
 import { createCamera, type Aim, type Covered, type Watching } from "./camera.ts";
 import { listen, type Held, type Spot } from "./controls.ts";
 import { createDirector, type Shot } from "./directing.ts";
-import { createEffects } from "./effects.ts";
+import { createEffects, type Effect3 } from "./effects.ts";
 import { buildFigure, createFigure, type Figure } from "./figure.ts";
 import { lightAt, type PartOfDay } from "./hours.ts";
 import { createLand } from "./island.ts";
-import { createLabels, type Bubble, type Destination, type Labels, type Named, type Pin, type Spot3, type Tag } from "./labels.ts";
+import { createLabels, type Box, type Bubble, type Destination, type Labels, type Named, type Pin, type Spot3, type Tag } from "./labels.ts";
 import { designOf } from "./handling.ts";
 import { groundUnder, onMap, onRoad, streetZ } from "./map.ts";
 import { heightOf, markersIn } from "./markers.ts";
@@ -52,6 +52,7 @@ export interface Seen {
   readonly town: TownState; readonly scenes: readonly Scene[]; readonly places: readonly Whoabouts[]; readonly strollers: ReadonlyMap<string, Stroller>;
   /** Everybody whose person is here just now. */ readonly players: ReadonlySet<string>;
   /** Where one's own character was sent, on the map. */ readonly goal?: Point; /** Whom they have walked up to. */ readonly met?: string; readonly terrain: Pick<Terrain, "isUnderSky" | "heightAt">;
+  /** What they have let off. */ readonly effects: readonly Effect3[];
 }
 /** By a thumb: how far to the right and to the bottom of the picture, up to 1. */
 export interface Pushed { readonly across: number; readonly back: number; readonly runs: boolean }
@@ -85,6 +86,8 @@ const BUBBLES_AT_ONCE = 5;
 /** Metres from one's own character to the places that are pointed out, and to those that are named. */
 /** Metres. What they stand at is named at the bottom of the page already. */
 const PINS_FROM = 2.6;
+/** Metres above the ground from which the camera follows somebody as it follows whoever flies. */
+const FLIES_FROM = 1;
 /** A name this close to one's own character, as seen, would lie across their face. */
 const CLEAR_OF_FACE = 2.2;
 const [PINS_WITHIN, NAMED_WITHIN, MOST_PINS, TALLEST_PINNED] = [16, 5, 7, 2.3];
@@ -100,7 +103,8 @@ const SHADOW = { near: 14, far: 78 } as const;
 /** How much of the picture things can hide when they stand in front of the camera. */
 /** Metres from the middle of a creature to its side. */
 const FILLS_PICTURE = 1.2;
-const HIDES = { house: { radius: 3, height: 6 }, tree: { radius: 1.1, height: 4 }, prop: { radius: 0.4, height: 2.6 }, sign: { radius: 2.5, height: 5.6, deep: 0.3 } } as const;
+/** The highest there are, a tower for example. */
+const HIDES = { house: { radius: 3, height: 9 }, tree: { radius: 1.1, height: 4 }, prop: { radius: 0.4, height: 2.6 }, sign: { radius: 2.5, height: 5.6, deep: 0.3 } } as const;
 const CALM = 2.2;
 /** Bubbles stay clear of the heads this near to whoever speaks, as a share of how far away the camera is. */
 const BUBBLE_REACH = 0.1;
@@ -134,7 +138,7 @@ const middleOfOthers = (cast: readonly string[], who: string, people: readonly S
   return others.length ? { x: others.reduce((sum, { pose }) => sum + pose.x, 0) / others.length, z: others.reduce((sum, { pose }) => sum + pose.z, 0) / others.length } : undefined;
 };
 /** Without anybody who is walked by hand. */
-const asItIs = (town: TownState, time: number): Partial<Seen> & Omit<Seen, "terrain"> => { const scenes = scenesAt(town, time); return { town, scenes, places: placesIn(town, time, scenes), strollers: new Map(), players: new Set() }; };
+const asItIs = (town: TownState, time: number): Partial<Seen> & Omit<Seen, "terrain"> => { const scenes = scenesAt(town, time); return { town, scenes, places: placesIn(town, time, scenes), strollers: new Map(), players: new Set(), effects: [] }; };
 
 export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, onPartOfDay }: Listeners) => {
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -445,7 +449,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
       const before = watching();
       if (wish && !(before.kind === "person" && before.who === own)) watch({ kind: "person", who: own! });
       steering.byKeys(wish ? { ...held, across: 0, back: 0 } : held, seconds);
-      const { town, scenes, places, strollers, players, goal, met, terrain } = walked?.next({ town: known, time, seconds, wish }) ?? asItIs(known, time);
+      const { town, scenes, places, strollers, players, goal, met, terrain, effects: letOff } = walked?.next({ town: known, time, seconds, wish }) ?? asItIs(known, time);
       const given = watching();
       const followed = given.kind === "person" ? places.find(({ resident }) => resident.id === given.who) : undefined;
       /** Somebody can be missing for a moment, while the page hears of them. */
@@ -475,11 +479,11 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
         steering.film(shot, seconds);
       } else if (followed) {
         const body = staging.people.find(({ id }) => id === followed.resident.id);
-        const isFlying = Boolean(followed.walking?.flying);
+        const stroller = strollers.get(followed.resident.id);
+        const isFlying = Boolean(followed.walking?.flying) || (stroller?.up ?? 0) > FLIES_FROM;
         const at = body?.pose ?? { ...spotOf(followed), y: 0 };
         /** Whoever sits up on something is seen along with it. */
         const under = isFlying ? 0 : Math.max(0, at.y);
-        const stroller = strollers.get(followed.resident.id);
         /** Somebody who is told to go straight on, to one side or back is seen from where they were. */
         const curves = wish ? -Math.min(0, held.back) * held.across : undefined;
         const beside = middleOfOthers(followed.scene ? castOf(followed.scene) : met && followed.resident.id === own ? [met] : [], followed.resident.id, staging.people);
@@ -497,7 +501,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
       drawPeople(staging.people, t, seconds, given.kind === "person" ? new Set([given.who, ...(main ? castOf(main) : [])]) : kind === "action" && main ? new Set(castOf(main)) : undefined);
       drawThings(staging.things, seconds, main);
       const height = heightOf(camera.now().distance);
-      effects.show(height < 1 ? [...staging.effects, ...poked.effects] : [], camera.lens);
+      effects.show(height < 1 ? [...staging.effects, ...letOff, ...poked.effects] : [], camera.lens);
       const ownBody = own === undefined ? undefined : staging.people.find(({ id, key }) => id === own && bodies.has(key));
       showOwn(ownBody, goal && { ...goal, y: terrain?.heightAt(goal) ?? 0 }, t);
 
@@ -567,7 +571,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
     lookAtPlot: goToPlot,
     zoom: (by: number) => steering.zoom(by),
     push: (by: Pushed) => { stick = by; },
-    cover: (covered: Covered) => camera.cover(covered),
+    /** What lies over the picture, and where its cards are. */ cover: (covered: Covered, cards: readonly Box[]) => { camera.cover(covered); labels.keepClearOf(cards); },
     /** Keeps something of the page's around somebody or something. */
     hold: (next: Ring | undefined) => { ring = next; },
     /** They have heard what they are to do. */

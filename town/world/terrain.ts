@@ -37,6 +37,8 @@ const outOf = ({ left, right, back, front }: Box, { x, z }: Point): Point => {
 };
 const grown = ({ left, right, back, front }: Box, by: number): Box => ({ left: left - by, right: right + by, back: back - by, front: front + by });
 
+/** How far out somebody can fly. */
+const AIR = (last: number): Box => ({ left: SQUARE.left - 22, right: LENGTH + 34, back: last - 30, front: SHORE + 30 });
 /** Metres between two spots that a way is looked for on. */
 const GRID = 0.7;
 const STEP = 0.3;
@@ -80,6 +82,8 @@ export const createTerrain = (streets: number) => {
     }
     return at;
   };
+  /** Over the roofs nothing is in the way, but nobody flies off the picture. */
+  const inTheAir = (at: Point): Point => nearestIn(AIR(last), at);
   const isOpen = (at: Point) => apart(settle(at), at) < 0.02;
   const isStraight = (from: Point, to: Point) => { const steps = Math.ceil(apart(from, to) / STEP); for (let i = 1; i < steps; i++) if (!isOpen({ x: lerp(from.x, to.x, i / steps), z: lerp(from.z, to.z, i / steps) })) return false; return true; };
 
@@ -128,7 +132,7 @@ export const createTerrain = (streets: number) => {
   };
 
   return {
-    settle, isOpen,
+    settle, isOpen, inTheAir,
     /** The corners of the shortest way there, without where it begins. It ends as near as one can get. */
     wayTo: (from: Point, wanted: Point): readonly Point[] => {
       const to = settle(wanted);

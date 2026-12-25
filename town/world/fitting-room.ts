@@ -1,7 +1,7 @@
 /** Somebody in front of their house, for choosing how they look, and small pictures of people and houses. */
 import * as THREE from "three";
 import { clamp, lerp, smooth } from "../../render/src/geometry.ts";
-import type { Action, Mood } from "../../render/src/story-spec.ts";
+import type { Action, Mood, Thing } from "../../render/src/story-spec.ts";
 import { chanceFor } from "../src/chance.ts";
 import type { House } from "../src/house.ts";
 import type { Look } from "../src/look.ts";
@@ -9,8 +9,9 @@ import { HOUSE_WIDTH } from "../src/street.ts";
 import { passing } from "./acting.ts";
 import { createFigure, type Figure } from "./figure.ts";
 import { houseModel } from "./houses.ts";
+import { designOf } from "./handling.ts";
 import { flowing } from "./layers.ts";
-import { discard, setLineScale, Solids } from "./solids.ts";
+import { discard, fromBlocks, setLineScale, Solids } from "./solids.ts";
 import { GOLD, PINK, SNOW } from "./tints.ts";
 import { yardModel } from "./yards.ts";
 
@@ -217,8 +218,8 @@ export type FittingRoom = ReturnType<typeof openFittingRoom>;
 
 export type Framing = "face" | "head" | "body";
 type Size = readonly [width: number, height: number];
-const PICTURES: Readonly<Record<Framing | "house", { readonly size: Size; readonly line: number }>> = {
-  face: { size: [176, 176], line: 2.6 }, head: { size: [208, 208], line: 2.6 }, body: { size: [300, 380], line: 3 }, house: { size: [256, 232], line: 2 },
+const PICTURES: Readonly<Record<Framing | "house" | "thing", { readonly size: Size; readonly line: number }>> = {
+  face: { size: [176, 176], line: 2.6 }, head: { size: [208, 208], line: 2.6 }, body: { size: [300, 380], line: 3 }, house: { size: [256, 232], line: 2 }, thing: { size: [208, 208], line: 2.6 },
 };
 const MOST_PICTURES = 400;
 const pictures = new Map<string, string>();
@@ -275,6 +276,14 @@ export const pictureOf = (look: Look, framing: Framing): string => kept(framing 
   const edges = edgesOf(figure.root, framing, build.neck, build.headHeight);
   figure.pose({ ...pose, yaw: TURNED, headYaw: 0, headPitch: 0, headRoll: 0, size: 1 }, { time: 3.1 });
   return photographed(figure.root, framing, edges, { above: 0.05, front: 0.3 });
+});
+export const pictureOfThing = (thing: Thing): string => kept(`thing ${thing.id}`, () => {
+  const root = new THREE.Group().add(fromBlocks(designOf(thing).blocks));
+  root.rotation.set(0, 0.7, 0);
+  const { left, right, bottom, top } = extentOf(root);
+  const half = Math.max(right - left, top - bottom) / 2 + 0.05;
+  const [x, y] = [(left + right) / 2, (bottom + top) / 2];
+  return photographed(root, "thing", { left: x - half, right: x + half, bottom: y - half, top: y + half }, { above: 0.12, front: half });
 });
 export const pictureOfHouse = (house: House): string => kept(JSON.stringify(house), () => {
   const root = homeOf(house);

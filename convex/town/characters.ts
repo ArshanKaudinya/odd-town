@@ -1,5 +1,5 @@
 /** People's own characters: one for each person, for good, and only that person says what it does. */
-import { ConvexError, v } from "convex/values";
+import { ConvexError, v, type Infer } from "convex/values";
 import { HOURS, LONGEST_JOB, LONGEST_WANT, nameProblem as problemWith, plainName } from "../../town/src/making.ts";
 import { LONGEST_SIGN } from "../../town/src/house.ts";
 import { chatCalled } from "../../town/src/chats.ts";
@@ -9,12 +9,12 @@ import { everybodyIn } from "../../town/src/town.ts";
 import { internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
 import { action, internalMutation, internalQuery, mutation, query, type MutationCtx, type QueryCtx } from "../_generated/server";
-import { browserOwner, currentOwner, signedInOwner } from "../owners";
+import { browserOwner, currentOwner, isBrowser, signedInOwner } from "../owners";
 import { judgeWords } from "./judge";
 import { allow } from "./limits";
 import { removeEntry } from "./log";
 import { houseChangeOf, houseOf, lookChangeOf, lookOf } from "./looks";
-import { characterOf, NO_CHARACTER, ownCharacter, ownedBy } from "./own";
+import { characterOf, madeIn, NO_CHARACTER, ownCharacter, ownedBy } from "./own";
 import { NOTICE, recordDone, timeNow, townAt } from "./record";
 import { makingValidator, orderValidator, spotValidator, type Making, type SentOrder } from "./shapes";
 import { forgetWalker, stoodOf } from "./walkers";
@@ -30,12 +30,25 @@ const MOST_TRIES = 8;
 const MOST_CHARACTERS = 400;
 const NOBODY_CALLED_THAT = "Nobody here goes by that name.";
 
+const cardValidator = v.object({ id: v.string(), name: v.string(), home: v.string() });
 export const mine = query({
-  args: { visitor: v.string() }, returns: v.union(v.null(), v.object({ id: v.string(), name: v.string(), home: v.string() })),
+  args: { visitor: v.string() }, returns: v.union(v.null(), cardValidator),
   handler: async (ctx, { visitor }) => {
     const character = await characterOf(ctx, await currentOwner(ctx, visitor));
-    return character && { id: character.resident, name: character.name, home: character.home };
+    return character && cardOf(character);
   },
+});
+
+const cardOf = ({ resident, name, home }: Doc<"townResidents">) => ({ id: resident, name, home });
+/** The character of this browser that they do not play just now: it went into an account that is signed out, or their account has one as well. */
+const otherOne = async (ctx: QueryCtx, visitor: string) => {
+  const [owner, browser] = [await currentOwner(ctx, visitor), browserOwner(visitor)];
+  if (!isBrowser(owner)) return (await characterOf(ctx, owner)) && characterOf(ctx, browser);
+  return (await characterOf(ctx, browser)) ? null : madeIn(ctx, browser);
+};
+export const other = query({
+  args: { visitor: v.string() }, returns: v.union(v.null(), cardValidator),
+  handler: async (ctx, { visitor }) => { const found = await otherOne(ctx, visitor); return found && cardOf(found); },
 });
 
 const tidy = (text: string) => text.replace(/\s+/g, " ").trim();
@@ -59,17 +72,22 @@ const freePlot = async (ctx: QueryCtx) => {
     for (let i = 0; i < PLOTS; i++) { const home = plotId({ stretch, number: (first + i) % PLOTS }); if (!(await isBuiltOn(ctx, home))) return home; }
   }
 };
-const mayLiveHere = async (ctx: QueryCtx, owner: string, name: string) => {
+const mayLiveHere = async (ctx: QueryCtx, { owner, browser }: Newcomer, name: string) => {
   if (await characterOf(ctx, owner)) throw new ConvexError("You live here already. Everybody has one character, for good.");
+  if (isBrowser(owner) && (await madeIn(ctx, browser))) throw new ConvexError("You live here already. Sign in to be yourself again.");
   if (await isTaken(ctx, name)) throw new ConvexError(NAME_TAKEN);
 };
+/** Whoever makes a character, and in which browser. Without an account the two are the same. */
+const newcomerFields = { owner: v.string(), browser: v.string() };
+type Newcomer = Infer<typeof newcomerValidator>;
+const newcomerValidator = v.object(newcomerFields);
 /** Where a new character will live, if there can be one. */
 export const findRoom = internalQuery({
-  args: { owner: v.string(), name: v.string(), wanted: v.optional(v.string()) }, returns: v.string(),
-  handler: async (ctx, { owner, name, wanted }) => {
+  args: { ...newcomerFields, name: v.string(), wanted: v.optional(v.string()) }, returns: v.string(),
+  handler: async (ctx, { owner, browser, name, wanted }) => {
     const problem = problemWith(name);
     if (problem) throw new ConvexError(problem);
-    await mayLiveHere(ctx, owner, name);
+    await mayLiveHere(ctx, { owner, browser }, name);
     /** Somebody on Main Street may go by that name by now. */
     const town = await townAt(ctx, timeNow());
     if (town.settlers.length >= MOST_CHARACTERS) throw new ConvexError("Every house in town is taken. You can still watch.");
@@ -96,13 +114,13 @@ export const create = action({
   returns: v.object({ id: v.string(), home: v.string() }),
   handler: async (ctx, { visitor, making, home: wanted }): Promise<{ id: string; home: string }> => {
     const read: Making = { ...making, name: tidy(making.name), job: wordsOf("The job", making.job, LONGEST_JOB), want: wordsOf("What they want", making.want, LONGEST_WANT), house: { ...making.house, sign: signOf(making.house.sign) } };
-    const owner = await ctx.runMutation(internal.town.characters.admit, { visitor });
-    const findRoom = () => ctx.runQuery(internal.town.characters.findRoom, { owner, name: read.name, wanted });
+    const newcomer = await ctx.runMutation(internal.town.characters.admit, { visitor });
+    const findRoom = () => ctx.runQuery(internal.town.characters.findRoom, { ...newcomer, name: read.name, wanted });
     let home = await findRoom();
-    await judgeWords(ctx, owner, [{ use: "name", text: read.name }, { use: "job", text: read.job }, { use: "want", text: read.want }, { use: "sign", text: read.house.sign }]);
+    await judgeWords(ctx, newcomer.owner, [{ use: "name", text: read.name }, { use: "job", text: read.job }, { use: "want", text: read.want }, { use: "sign", text: read.house.sign }]);
     /** The judge takes seconds, and somebody else may have built there meanwhile. */
     for (let tries = 0; tries < MOST_TRIES; tries++) {
-      const id = await ctx.runMutation(internal.town.characters.moveIn, { owner, making: read, home });
+      const id = await ctx.runMutation(internal.town.characters.moveIn, { ...newcomer, making: read, home });
       if (id) return { id, home };
       home = await findRoom();
     }
@@ -110,21 +128,21 @@ export const create = action({
   },
 });
 export const admit = internalMutation({
-  args: { visitor: v.string() }, returns: v.string(),
+  args: { visitor: v.string() }, returns: newcomerValidator,
   handler: async (ctx, { visitor }) => {
     const owner = await currentOwner(ctx, visitor);
     await allow(ctx, owner, "create");
-    return owner;
+    return { owner, browser: browserOwner(visitor) };
   },
 });
 /** Returns nothing if the plot has just been taken. It reads as little as it can, because many may move in at once. */
 export const moveIn = internalMutation({
-  args: { owner: v.string(), making: makingValidator, home: v.string() }, returns: v.union(v.string(), v.null()),
-  handler: async (ctx, { owner, making: { name, job, want, voice, rhythm, look, house }, home }) => {
-    await mayLiveHere(ctx, owner, name);
+  args: { ...newcomerFields, making: makingValidator, home: v.string() }, returns: v.union(v.string(), v.null()),
+  handler: async (ctx, { owner, browser, making: { name, job, want, voice, rhythm, look, house }, home }) => {
+    await mayLiveHere(ctx, { owner, browser }, name);
     if (await isBuiltOn(ctx, home)) return null;
     const id = `r-${crypto.randomUUID().replaceAll("-", "").slice(0, ID_LENGTH)}`;
-    await ctx.db.insert("townResidents", { owner, resident: id, name, plainName: plainName(name), home, stretch: plotOf(home)!.stretch });
+    await ctx.db.insert("townResidents", { owner, browser, resident: id, name, plainName: plainName(name), home, stretch: plotOf(home)!.stretch });
     const [wakes, sleeps] = HOURS[rhythm];
     await recordDone(ctx, { kind: "arrival", resident: { id, name, job, voice, want, known: `They are new and they are the ${job}.`, house: houseOf(house), home, work: home, wakes, sleeps, look: lookOf(id, look) } });
     return id;
@@ -155,7 +173,7 @@ const settled = async (ctx: QueryCtx, order: SentOrder): Promise<SentOrder> => {
       if (!Number.isInteger(order.choice) || order.choice < 0 || order.choice >= voting.choices) throw new ConvexError("There is no such sign.");
       return order;
     }
-    case "rest": return order;
+    case "buy": case "rest": return order;
   }
 };
 const recordedAt = v.object({ at: v.number() });
@@ -200,13 +218,27 @@ export const changeSign = internalMutation({
   },
 });
 
-/** The character made in this browser goes along when somebody signs in, unless their account has one. Then this browser keeps its own. */
+/** The character made in this browser goes along when somebody signs in, unless their account has one. Then they say who stays, with `keep`. */
 export const claim = mutation({
   args: { visitor: v.string() }, returns: v.null(),
   handler: async (ctx, { visitor }) => {
     const owner = await signedInOwner(ctx, "Sign in to keep your character.");
-    if (await characterOf(ctx, owner)) return null;
-    for (const { _id } of await ownedBy(ctx, browserOwner(visitor)).take(MOST_FROM_BEFORE)) await ctx.db.patch("townResidents", _id, { owner });
+    const [own, browser] = [await characterOf(ctx, owner), browserOwner(visitor)];
+    if (own) { if (!own.browser) await ctx.db.patch("townResidents", own._id, { browser }); return null; }
+    for (const { _id } of await ownedBy(ctx, browser).take(MOST_FROM_BEFORE)) await ctx.db.patch("townResidents", _id, { owner, browser });
+    return null;
+  },
+});
+/** Nobody has two houses: of the one in their account and the one of this browser, the other moves out for good. */
+export const keep = mutation({
+  args: { visitor: v.string(), id: v.string() }, returns: v.null(),
+  handler: async (ctx, { visitor, id }) => {
+    const owner = await signedInOwner(ctx, "Sign in to choose who stays.");
+    const both = [await characterOf(ctx, owner), await characterOf(ctx, browserOwner(visitor))];
+    const [stays, leaves] = both[0]?.resident === id ? both : both.toReversed();
+    if (!stays || !leaves || stays.resident !== id) throw new ConvexError("Only one of them lives here.");
+    await removeCharacter(ctx, leaves);
+    await ctx.db.patch("townResidents", stays._id, { owner, browser: browserOwner(visitor) });
     return null;
   },
 });

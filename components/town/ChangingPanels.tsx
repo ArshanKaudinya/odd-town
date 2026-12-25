@@ -2,6 +2,7 @@
 import { useState } from "react";
 import type { House } from "@/town/src/house";
 import { changed, type Look, type LookChange } from "@/town/src/look";
+import type { WareId } from "@/town/src/shop";
 import { FittingRoom } from "./FittingRoom";
 import { HouseTab } from "./HouseTab";
 import { BodyTab, ClothesTab, ColoursTab, FaceTab } from "./LookTabs";
@@ -18,7 +19,7 @@ const Base = ({ character, isSame, save, label, onReset }: { character: OwnChara
   </div>
 );
 
-export const ClothesPanel = ({ look: lookNow, house, character, onDone }: { look: Look; house: House; character: OwnCharacter; onDone: () => void }) => {
+export const ClothesPanel = ({ look: lookNow, house, owns, character, onDone }: { look: Look; house: House; owns?: readonly WareId[]; character: OwnCharacter; onDone: () => void }) => {
   const [worn] = useState(lookNow);
   const [look, setLook] = useState(worn);
   const [rail, setRail] = useState<keyof typeof RAILS>("clothes");
@@ -28,7 +29,7 @@ export const ClothesPanel = ({ look: lookNow, house, character, onDone }: { look
     <>
       <div className="lv-model"><FittingRoom look={look} house={house} /></div>
       <div className="lv-railed"><Tabs tabs={RAILS} value={rail} onChoose={setRail} /></div>
-      <div className="lv-body"><Rail look={look} onChange={(by: LookChange) => setLook((now) => changed(now, by))} /></div>
+      <div className="lv-body"><Rail look={look} owns={owns} onChange={(by: LookChange) => setLook((now) => changed(now, by))} /></div>
       <Base character={character} isSame={look === worn} save={() => void save()} label="Put it on" onReset={() => setLook(worn)} />
     </>
   );

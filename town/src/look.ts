@@ -8,7 +8,7 @@ export { SPECIES, type Species };
 export const HAIR = [...REEL_HAIR, "afro", "braids", "pigtails", "spiky", "quiff", "bowl", "locs"] as const;
 export const HATS = [...REEL_HATS, "beret", "sombrero", "bowler", "flower-crown", "propeller", "viking", "santa", "jester", "mushroom", "antlers", "bunny-ears", "bow", "fez", "bucket", "horns", "graduation"] as const;
 export const FACE_WEAR = [...REEL_FACE_WEAR, "monocle", "heart-glasses", "3d-glasses", "clown-nose", "goatee", "freckles", "blush", "face-paint"] as const;
-export const GARMENTS = ["apron", "tie", "bow-tie", "suit", "coat", "dress", "overalls", "belt", "sash", "cape", "backpack", "armour", "scarf", "necklace", "medal", "hoodie", "skirt", "tutu", "gloves", "boots", "wings", "jetpack", "poncho", "robe", "suspenders", "swim-ring"] as const;
+export const GARMENTS = ["apron", "tie", "bow-tie", "suit", "coat", "dress", "overalls", "belt", "sash", "cape", "backpack", "armour", "scarf", "necklace", "medal", "hoodie", "skirt", "tutu", "gloves", "boots", "wings", "jetpack", "poncho", "robe", "suspenders", "swim-ring", "skates", "springs"] as const;
 export const EYES = ["round", "sleepy", "sparkly", "cat", "button", "angry", "big"] as const;
 export const PATTERNS = ["none", "stripes", "spots", "checks", "hearts", "stars", "zigzag", "halves"] as const;
 /** Everything on a body that has a colour of its own. "belly" is also the muzzle and the inside of the ears. */

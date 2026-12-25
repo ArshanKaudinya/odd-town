@@ -4,27 +4,27 @@ import { deed, open, read, type Written } from "../guide.ts";
 export const SECRETS_AND_VISITORS: readonly Written[] = [
   {
     id: "what-are-finds", question: "What is the book of finds?", presses: [open("finds"), read("find-secrets")],
-    answer: "Your own collection of what most people walk past. Each page starts with a question mark and a hint. When you find what it is about, the page fills itself in and your character knows something the others do not.",
+    answer: "Your own collection of everything there is to discover. For each secret it lists the steps, and a button has your character do them. Each one you find pays coins, the first time.",
     asks: ["finds", "what are finds", "book", "the book", "what is in the book", "collection", "what are the question marks", "question mark pages", "secret book", "what does finds mean", "how many finds are there", "how many secrets are there", "collectibles", "the finds button"],
   },
   {
     id: "find-secrets", question: "How do I find a secret?", presses: [open("finds"), read("cannot-find-it"), open("things")],
-    answer: "Do something ordinary somewhere odd. The place matters, and so can the hour, the weather, who is with you and what you have in your hand. The hints in the book are fair, if you take them at their word.",
+    answer: "Press the golden button at the bottom, “Find a secret”. Your character does everything it takes, one step after another. Anything else with a golden edge turns into a secret if you press it right now. The book of finds shows all of them with their steps.",
     asks: ["secrets", "secret", "easter eggs", "easter egg", "hidden things", "find a secret", "are there secrets", "how do secrets work", "discover something", "unlock a secret", "hidden", "mystery", "how do i find easter eggs", "where are the secrets", "hints"],
   },
   {
-    id: "cannot-find-it", question: "I cannot work out a hint.", presses: [open("finds"), read("what-time-is-it"), read("who-passes-by")],
-    answer: "Read it once more and look for three things: a place, a time and something to do. If it names somebody, go and stand by them. If it names no place at all, it may be something that passes by, and then waiting is most of the work.",
-    asks: ["i can not find the secret", "help with a hint", "the hint is too hard", "i do not understand the hint", "stuck on a secret", "another hint", "what does the hint mean", "more hints", "i give up", "hint does not make sense", "this secret is impossible", "stuck in the book"],
+    id: "cannot-find-it", question: "A secret did not work. What now?", presses: [open("finds"), read("get-money"), read("who-passes-by")],
+    answer: "Press “Do it” next to it in the book, and your character does the steps in the right order. If you do them by hand, do nothing else in between, or it starts over. A few need a coin or two, so have some in your purse.",
+    asks: ["i can not find the secret", "help with a hint", "the hint is too hard", "i do not understand the hint", "stuck on a secret", "another hint", "what does the hint mean", "more hints", "i give up", "hint does not make sense", "this secret is impossible", "stuck in the book", "the secret did not work", "do it does not work", "it did not count as a secret"],
   },
   {
     id: "just-tell-me", question: "Can you just tell me the secrets?", presses: [open("finds"), read("cannot-find-it")],
-    answer: "We could, and by this evening you would wish we had not. One thing, though: bowing is polite, and not only people notice. That is all you get.",
+    answer: "Yes. The book of finds lists every secret with its steps, and “Do it” has your character do them for you. Doing them by hand is more fun, and it counts just as much.",
     asks: ["tell me a secret", "tell me the secrets", "spoiler", "spoilers", "list of all secrets", "solution", "solutions", "cheat", "cheats", "cheat codes", "walkthrough", "the answer to the hint", "all easter eggs", "give me the answer", "hack"],
   },
   {
     id: "who-passes-by", question: "What are the creatures that pass by?", presses: [open("finds"), read("press-in-time"), read("missed-visitor")],
-    answer: `There are ${CRITTERS.length} of them, from a line of ducks to a hat with nobody in it. Each keeps its own times, and some only come out in the dark. Press one while it is there, and it goes into your book.`,
+    answer: `There are ${CRITTERS.length} of them, from a line of ducks to a hat with nobody in it. They come by all day and all night. Press one while it is there, and it goes into your book and pays coins.`,
     asks: ["creatures", "animals in the town", "what was that", "i saw something strange", "something moved", "ducks", "what is that animal", "who is that small thing", "ghost", "ufo", "where are the ducks", "visitors", "critters", "monsters", "a cat on the flags", "a hat rolled past", "wild animals"],
   },
   {
@@ -34,7 +34,7 @@ export const SECRETS_AND_VISITORS: readonly Written[] = [
   },
   {
     id: "missed-visitor", question: "I missed it. Will it come back?", presses: [open("finds"), read("what-time-is-it")],
-    answer: "Yes. They all come back, most of them several times an hour, and a very few only once or twice a day. They come at the same time for everybody, so somebody who has seen one can tell you when.",
+    answer: "Yes, and it does not take long. They all come back again and again, and the book of finds says in how many minutes. They come at the same time for everybody, so you can wait for one together.",
     asks: ["when does it come back", "when do the ducks come", "when does the ghost come", "how often do they come", "i missed the ducks", "timetable", "schedule of the animals", "what time does the saucer come", "will it be here again", "when can i see it", "it is gone", "waiting for the whale"],
   },
   {

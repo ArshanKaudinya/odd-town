@@ -8,6 +8,7 @@ import type { Gesture } from "../src/footing.ts";
 import type { Look } from "../src/look.ts";
 import { PLACES } from "../src/places.ts";
 import { nameFrom, type Resident } from "../src/residents.ts";
+import { wareCalled } from "../src/shop.ts";
 import { FRONT, isOnSquare, LOTS, plotOf, plotX, WALKABLE } from "../src/street.ts";
 import { everybodyIn, scenesAt, whereabouts, type Scene, type TownState, type Whereabouts } from "../src/town.ts";
 import { CANNON_LEANS, chatting, cuesIn, passing, personIn, playing, setOf, shotThrough, speakingAt, watching, type Drawn, type HouseAt, type Performer, type Stride } from "./acting.ts";
@@ -22,7 +23,7 @@ import { ridesOf } from "./riding.ts";
 
 export interface Somebody { /** One for every body, because a story can bring copies of somebody. */ readonly key: string; readonly id: string; readonly role: Role; readonly look: Look; /** What living things and trinkets are made from. */ readonly things: Things; readonly pose: Pose; readonly held?: Held; /** By hand, and not by the town. */ readonly isWalked?: boolean }
 /** Somebody who is walked about by hand, in metres on the map. */
-export interface Stroller extends Stride { readonly x: number; readonly z: number; /** Of the ground under them. */ readonly y: number; /** Seconds since they last stood still, or since they began what they do. */ readonly since: number; readonly gesture?: Gesture }
+export interface Stroller extends Stride { readonly x: number; readonly z: number; /** Of the ground under them. */ readonly y: number; /** How far above it they are. */ readonly up: number; /** Seconds since they last stood still, or since they began what they do. */ readonly since: number; readonly gesture?: Gesture }
 export interface Spoken { readonly who: string; readonly name: string; readonly text: string }
 /** Somebody who has just been given another name or another job. */
 export interface Titled { readonly who: string; readonly name: string; readonly job: string }
@@ -283,9 +284,9 @@ export const stage = (town: TownState, time: number, places: readonly Whoabouts[
   const strolling = places.flatMap(({ resident, pastime: { holds }, scene }): Somebody[] => {
     const one = strollers.get(resident.id);
     if (!one || scene) return [];
-    const [performer] = passing(resident, one, { t, since: one.since, action: one.gesture?.action ?? "stand", mood: one.gesture?.mood ?? "happy", move: one.gesture?.move, says: Boolean(one.gesture?.says), holds, stride: one }).performers;
+    const [performer] = passing(resident, one, { t, since: one.since, action: one.gesture?.action ?? "stand", mood: one.gesture?.mood ?? "happy", move: one.gesture?.move, says: Boolean(one.gesture?.says), holds: one.gesture?.toy ? wareCalled(one.gesture.toy).toy : holds, stride: one }).performers;
     const leapt = one.gesture?.leaps ? one.since / one.gesture.seconds : 0;
-    return [{ ...somebody(performer, { ...performer.pose, y: performer.pose.y + one.y + 4 * leapt * (1 - leapt) * (one.gesture?.leaps ?? 0) }, 1), isWalked: true }];
+    return [{ ...somebody(performer, { ...performer.pose, y: performer.pose.y + one.y + one.up + 4 * leapt * (1 - leapt) * (one.gesture?.leaps ?? 0) }, 1), isWalked: true }];
   });
   const passersBy = new Set(passers.map(({ performer }) => performer.look.id));
   const people = stepAside([

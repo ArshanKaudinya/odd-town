@@ -360,3 +360,22 @@ part of town in its picture, asks for everybody else every 15 seconds, and stops
 stand still for long, that is 308,000 calls an hour instead of 734,000; two people close together cost the same as before and
 look the same. Pages also count their calls and report them, and once the month reaches 600,000 the town updates others only
 every 10 to 15 seconds until the next month (`convex/town/viewers.ts`).
+
+Gave coins something to be for. A shop sells a water pistol, wings, a confetti popper, a bubble wand, jumping boots, pocket
+fireworks, rocket skates and a jetpack (`town/src/shop.ts`, `components/town/ShopPanel.tsx`). Whatever somebody buys is theirs for
+good. With wings they fly over the roofs (`town/live/flight.ts`), and the water pistol soaks whoever stands in front of it, which
+everybody nearby sees (`town/live/toys.ts`). Coins are only earned in the town and cannot be bought.
+
+Made the town quicker and easier to get into. A new player is shown six small things, each ticked off by doing it
+(`components/town/use-lessons.ts`). A golden button finds a secret and has the character do every step of it. Actions such as a
+salute take less time, and running is faster. A separate agent tidied the small things on the page: panels open faster, nothing
+overlaps, and phones have room for everything.
+
+Everybody has one house. A signed-out browser can no longer make a second character, and somebody whose account already had one
+chooses which of the two stays (`convex/town/characters.ts`, `components/town/OneHouse.tsx`).
+
+Playing it turned up two older faults, both fixed: pressing “To the door” at a house did nothing, and a high roof could fill the
+picture when the camera ran into it. The 839 page and server tests and the 195 town tests pass, copies saved by the released
+version still open, and a production build held 60 frames a second on an M2 Max with the processor slowed down six times. Played by
+scripts as two people and at phone size. The choice between two houses was only seen with stand-in data, because sign-in does not run
+locally. Not tried on a real phone or in Safari.

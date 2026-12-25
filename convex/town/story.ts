@@ -12,7 +12,7 @@ import { NOTICE, recordDone, timeNow, townAt, withDone } from "./record";
 /** The story waits while nobody looks at the town. */
 const GOES_ON_FOR = 3 * HOUR;
 /** A chapter goes on the record this long before it begins, because people have to walk to the square first. */
-const PUT_UP_BEFORE = GATHERING + NOTICE;
+export const PUT_UP_BEFORE = GATHERING + NOTICE;
 /** More of them make no difference to what a task takes. */
 const MOST_SEEN = 40;
 

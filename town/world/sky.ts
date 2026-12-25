@@ -134,7 +134,7 @@ const fireflies = (count: number) => {
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { seconds, dusk, around },
     vertexShader: `attribute vec4 home; uniform float seconds, dusk; uniform vec2 around; varying vec2 vAt; varying float vGlow;
 void main() { vAt = position.xy * 2.; float t = seconds * (.25 + home.w * .2) + home.w * 40.; vGlow = smoothstep(.1, .8, sin(t * 4.)) * smoothstep(.5, .9, dusk);
-  vec2 spot = around + mod(home.xz + vec2(sin(t) * 2., cos(t * .8) * 2.) - around, 60.) - 30.; vec4 at = viewMatrix * vec4(spot.x, home.y + sin(t * 1.7) * .4, spot.y, 1.); at.xy += position.xy * .5 * vGlow; gl_Position = projectionMatrix * at; }`,
+  vec2 spot = around + mod(home.xz + vec2(sin(t) * 2., cos(t * .8) * 2.) - around, 60.) - 30.; vec4 at = viewMatrix * vec4(spot.x, home.y + sin(t * 1.7) * .4, spot.y, 1.); at.xy += position.xy * min(.5, .018 * -at.z) * vGlow; gl_Position = projectionMatrix * at; }`,
     fragmentShader: "varying vec2 vAt; varying float vGlow; void main() { float far = length(vAt); gl_FragColor = vec4(vec3(1., .9, .42) * (smoothstep(1., 0., far) * .55 + step(far, .26)) * vGlow, 1.);\n#include <colorspace_fragment>\n}",
   }));
   mesh.frustumCulled = false;

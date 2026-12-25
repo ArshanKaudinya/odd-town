@@ -1,29 +1,46 @@
-import { useEffect, useEffectEvent, useState } from "react";
+import { memo, useEffect, useEffectEvent, useState } from "react";
 import type { LiveTown } from "@/town/live/engine";
-import { GESTURES, GESTURE_IDS, type GestureId } from "@/town/src/footing";
-import { TalkIcon } from "./icons";
+import { gestureCalled, GESTURES, GESTURE_IDS, type GestureId } from "@/town/src/footing";
+import type { WareId } from "@/town/src/shop";
+import { DownIcon, TalkIcon, UpIcon } from "./icons";
 import { isTyping } from "./typing";
 
 /** Pressed at any time, wherever the character is. */
-const KEYS: Readonly<Record<string, GestureId>> = { Space: "jump", KeyH: "hello", KeyF: "follow-me", KeyG: "dance", KeyL: "laugh" };
-const AT_HAND: readonly GestureId[] = ["hello", "follow-me", "dance", "laugh", "jump"];
+const KEYS: Readonly<Record<string, GestureId>> = { Space: "jump", KeyH: "hello", KeyF: "follow-me", KeyG: "dance", KeyL: "laugh", KeyX: "squirt", KeyB: "bubbles", KeyP: "pop", KeyK: "rockets" };
+const [RISES, LANDS] = ["KeyR", "KeyC"];
+const AT_HAND: readonly GestureId[] = ["hello", "dance", "jump", "follow-me", "laugh"];
+/** So many buttons are in the row before the others wait under More, and so many of those greetings on a narrow page. */
+const [ROW, NARROW_ROW] = [5, 3];
 const keyFor = (id: GestureId) => { const code = Object.keys(KEYS).find((one) => KEYS[one] === id); return code?.replace("Key", ""); };
+const toyFor = (id: GestureId) => gestureCalled(id)?.toy;
 
+interface Props { readonly town: LiveTown; readonly owns?: readonly WareId[]; readonly canFly: boolean; readonly isUp: boolean }
 /** What can be done or said in passing. Everybody who is there sees it at once. */
-export const Greetings = ({ town }: { town: LiveTown }) => {
+export const Greetings = memo(function Greetings({ town, owns = [], canFly, isUp }: Props) {
   const [isOpen, setOpen] = useState(false);
+  const isTheirs = (id: GestureId) => { const toy = toyFor(id); return !toy || owns.includes(toy); };
   const pressed = useEffectEvent((event: KeyboardEvent) => {
+    if (event.metaKey || event.ctrlKey || event.altKey || isTyping(event)) return;
     const id = Object.hasOwn(KEYS, event.code) ? KEYS[event.code] : undefined;
-    if (!id || event.metaKey || event.ctrlKey || event.altKey || isTyping(event) || (id === "jump" && event.target instanceof Element && event.target.closest("button, a"))) return;
+    const isRising = canFly && (event.code === RISES || (isUp && id === "jump"));
+    const isLanding = isUp && event.code === LANDS;
+    if (!isRising && !isLanding && (!id || !isTheirs(id))) return;
+    if (event.code === "Space" && event.target instanceof Element && event.target.closest("button, a")) return;
     event.preventDefault();
-    if (!event.repeat) town.gesture(id);
+    if (event.repeat) return;
+    if (isRising) town.rise(); else if (isLanding) town.land(); else town.gesture(id!);
   });
   useEffect(() => { document.addEventListener("keydown", pressed); return () => document.removeEventListener("keydown", pressed); }, []);
-  const button = (id: GestureId) => { const key = keyFor(id); return <button key={id} type="button" className="lv-greeting" onClick={() => { town.gesture(id); setOpen(false); }}>{GESTURES[id].label}{key && <kbd>{key}</kbd>}</button>; };
+  const button = (id: GestureId, isSpare = false) => { const key = keyFor(id); return <button key={id} type="button" className={`lv-greeting${toyFor(id) ? " is-toy" : isSpare ? " is-spare" : ""}${id === "jump" ? " is-jump" : ""}`} onClick={() => { town.gesture(id); setOpen(false); }}>{GESTURES[id].label}{key && <kbd>{key}</kbd>}</button>; };
+  const mine = GESTURE_IDS.filter((id) => toyFor(id) && isTheirs(id));
+  const room = ROW - mine.length - Number(canFly) - Number(isUp);
   return (
     <div className={`lv-greetings${isOpen ? " is-open" : ""}`} role="group" aria-label="Say or do in passing">
-      {(isOpen ? GESTURE_IDS : AT_HAND).map(button)}
+      {canFly && <button type="button" className="lv-greeting is-toy" onClick={() => town.rise()}><UpIcon />{isUp ? "Higher" : "Fly"}<kbd>R</kbd></button>}
+      {isUp && <button type="button" className="lv-greeting is-toy" onClick={() => town.land()}><DownIcon />Land<kbd>C</kbd></button>}
+      {mine.map((id) => button(id))}
+      {isOpen ? GESTURE_IDS.filter((id) => !toyFor(id)).map((id) => button(id)) : AT_HAND.slice(0, Math.max(0, room)).map((id, i) => button(id, i + ROW - room >= NARROW_ROW))}
       <button type="button" className="lv-greeting is-more" aria-expanded={isOpen} onClick={() => setOpen(!isOpen)}><TalkIcon />{isOpen ? "Less" : "More"}</button>
     </div>
   );
-};
+});

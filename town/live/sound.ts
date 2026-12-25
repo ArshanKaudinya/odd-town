@@ -11,9 +11,10 @@ import { isOnSquare } from "../src/street.ts";
 import { cuesIn } from "../world/acting.ts";
 import type { PokeSound } from "../world/pokes.ts";
 import type { Drawn } from "../world/world.ts";
+import type { LetOff } from "./toys.ts";
 
 /** What the page itself can ask for, next to whatever is poked. */
-export type SoundName = PokeSound | "found" | "paid" | "press";
+export type SoundName = PokeSound | LetOff | "found" | "paid" | "press";
 
 const SYLLABLE = 0.115;
 const BEAT = 0.42;
@@ -152,6 +153,8 @@ export const createSound = () => {
   const quack = (at: number, loudness: number, pitch = 1) => nasal(at, 0.13, 300 * pitch, 210 * pitch, loudness, [900 * pitch, 1700 * pitch]);
   const hum = (at: number, seconds: number, from: number, to: number, loudness: number, type: OscillatorType = "sine") => tone(out, at, seconds, from, to, loudness, type, seconds * 0.4);
   const SOUNDS: Record<SoundName, (at: number) => void> = {
+    confetti: NOISES["burst-confetti"]!, fireworks: NOISES["burst-fireworks"]!, splash, jet: (at) => { breath(at, 0.55, 0.3, 2600); breath(at + 0.05, 0.4, 0.2, 4800); },
+    bubbles: (at) => { for (let i = 0; i < 9; i++) tone(out, at + i * 0.21, 0.07, 480 + (i % 4) * 130, 900 + (i % 3) * 190, 0.07); },
     found: (at) => { chime(at, [523, 659, 784], 0.09, page, 0.09); chime(at + 0.33, [1047, 1319], 0.02, page, 0.08); },
     paid: (at) => chime(at, [1568, 2093, 1760, 2349], 0.06, page, 0.06), press: (at) => tone(page, at, 0.035, 720, 520, 0.05),
     rustle: (at) => { for (const [after, pitch] of [[0, 2600], [0.09, 3400], [0.2, 2200]] as const) breath(at + after, 0.16, 0.12, pitch); },

@@ -116,7 +116,8 @@ const drawArms = (wearer: Wearer) => {
 
 const drawLegs = (wearer: Wearer) => {
   const { look: { paint, garments }, anatomy: { hip, stance, girth }, puppet, feet, onLeg } = wearer;
-  const [overalls, boots] = (["overalls", "boots"] as const).map((kind) => garments.find((one) => one.kind === kind)?.color);
+  const [overalls, plainBoots, skates, springs] = (["overalls", "boots", "skates", "springs"] as const).map((kind) => garments.find((one) => one.kind === kind)?.color);
+  const boots = skates ?? springs ?? plainBoots;
   const color = overalls ?? paint.legs;
   const wide = 0.1 * (1 + girth * (girth > 0 ? 0.2 : 0.22));
   SIDES.forEach((side, i) => {
@@ -131,7 +132,13 @@ const drawLegs = (wearer: Wearer) => {
     foot.ball(against(shoe, 0.42), [0.222, 0.075, 0.352], [0, -0.05, 0.052], { sides: 10, rows: 3 }).ball(shoe, [0.205, 0.165, 0.325], [0, -0.005, 0.045], { sides: 8 });
     if (boots) {
       s.add(cord((v) => [side * stance, lerp(top, ANKLE - 0.01, v), 0], (v) => wide + 0.016 - 0.008 * v, { along: 3, closed: "neither" }), boots, NOWHERE).tube(lighter(boots, 0.3), [wide + 0.03, wide + 0.026, 0.055], [side * stance, top, 0], { isOpen: true });
-      foot.box(GOLD, [0.05, 0.042, 0.02], [0, 0.055, wide + 0.012], { radius: 0.008, ...BARE });
+      if (!skates && !springs) foot.box(GOLD, [0.05, 0.042, 0.02], [0, 0.055, wide + 0.012], { radius: 0.008, ...BARE });
+    }
+    if (springs) for (const k of [0.2, 0.5, 0.8]) s.tube(GOLD, [wide + 0.05, wide + 0.05, 0.03], [side * stance, lerp(ANKLE, top, k), 0], { isOpen: true });
+    if (skates) {
+      foot.box(lighter(skates, 0.3), [0.1, 0.05, 0.36], [0, -0.075, 0.05], { radius: 0.01 });
+      for (const z of [-0.08, 0.18]) for (const x of SIDES) foot.ball(GOLD, [0.05, 0.1, 0.1], [x * 0.085, -0.08, z], { sides: 7 });
+      foot.box(GOLD, [0.09, 0.09, 0.14], [0, 0.04, -0.15], { radius: 0.02 }).ball("#ffb02e", [0.08, 0.08, 0.16], [0, 0.03, -0.25], { sides: 6, ...BARE });
     }
   });
 };
@@ -159,7 +166,7 @@ const dangling = ({ puppet, chest, seed }: Wearer, at: Vec3, sway = 1) => {
 /** Behind somebody: hung on their chest, right outside of all they wear. */
 const behind = ({ wearer: { puppet, chest }, torso }: Fitting, y: number) => { const [, base] = puppet.restOf(chest); return puppet.joint(chest, [0, y - base, torso.back(y)]); };
 
-const GARMENTS: Record<Exclude<GarmentKind, "gloves" | "boots">, (fitting: Fitting) => void> = {
+const GARMENTS: Record<Exclude<GarmentKind, "gloves" | "boots" | "skates" | "springs">, (fitting: Fitting) => void> = {
   dress: (fitting) => {
     const { torso, color, s, printOn, wears } = fitting;
     const [from, to] = [torso.below(0.5), torso.at(0.95)];

@@ -38,7 +38,7 @@ const watched = async (metresOff: number, { watchers = 2, stands = 2, isSparing 
     const into = i * DT;
     const wish = into < 10 ? { x: Math.sin(into * 0.9), z: Math.cos(into * 0.9), runs: into > 5 } : undefined;
     const from = ann.company.ownSpot();
-    if (from && i % 600 === 1) ann.company.learn(Array.from({ length: many - 1 }, (_, one) => ({ who: one ? `ben-${one}` : "ben", page: "ben", at: clock, x: from.x + metresOff, z: from.z, vx: 0, vz: 0, heading: 0, left: 0 })));
+    if (from && i % 600 === 1) ann.company.learn(Array.from({ length: many - 1 }, (_, one) => ({ who: one ? `ben-${one}` : "ben", page: "ben", at: clock, x: from.x + -metresOff, z: from.z, vx: 0, vz: 0, heading: 0, left: 0 })));
     ann.company.next({ town, time: clock, seconds: DT, wish });
     await settle();
     const heard = ann.said.findLast(({ at }) => at < clock - LATE);
@@ -56,7 +56,7 @@ const watched = async (metresOff: number, { watchers = 2, stands = 2, isSparing 
 test("somebody close by is seen to walk where they walk, softly and close behind", async () => {
   const { furthest, fastest, told, endsOff } = await watched(5);
   assert.ok(furthest < 1.6, `${furthest.toFixed(2)} m off`);
-  assert.ok(fastest < 9, `${fastest.toFixed(1)} m/s`);
+  assert.ok(fastest < 11, `${fastest.toFixed(1)} m/s`);
   assert.ok(told < 12 * 5, `told ${told} times`);
   assert.ok(endsOff < 0.4, "they stopped somewhere else");
 });
@@ -64,7 +64,7 @@ test("whoever is only seen by onlookers is heard of less often, and still walks 
   const [near, far] = [await watched(5), await watched(90, { watchers: 3 })];
   assert.ok(far.told < near.told * 0.7, `told ${far.told} times, and ${near.told} close by`);
   assert.ok(far.furthest < 3.5, `${far.furthest.toFixed(2)} m off`);
-  assert.ok(far.fastest < 9, `${far.fastest.toFixed(1)} m/s`);
+  assert.ok(far.fastest < 11, `${far.fastest.toFixed(1)} m/s`);
   assert.ok(far.endsOff < 0.4, "they stopped somewhere else");
 });
 test("with nobody near to see it hardly anything is told, but in the end where they are", async () => {

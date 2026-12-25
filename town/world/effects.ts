@@ -4,7 +4,7 @@ import { clamp, lerp, noise, smooth } from "../../render/src/geometry.ts";
 import type { Burst } from "../src/script.ts";
 
 /** What people and things give off by themselves. */
-export type Trail = "dust" | "sweat" | "tears" | "impact" | "dizzy" | "speed" | "boom" | "twinkle" | "hit" | "clap" | "splat" | "brawl";
+export type Trail = "dust" | "sweat" | "tears" | "impact" | "dizzy" | "speed" | "boom" | "twinkle" | "hit" | "clap" | "splat" | "brawl" | "bubbles" | "jet";
 export type EffectKind = Burst | Trail;
 export interface Effect3 {
   /** The same for as long as it is the same effect. It decides on every particle's luck. */ readonly key: string; readonly burst: EffectKind;
@@ -81,6 +81,8 @@ const firework = (moment: Moment, i: number): readonly Particle[] => {
   })];
 };
 
+/** Metres a second. */
+const JET_SPEED = 12.5;
 const ANGLES = (count: number, i: number) => (i / count) * TAU;
 const RECIPES: Record<EffectKind, Recipe> = {
   hearts: { lasts: 2.2, particles: (m) => many(13, (i) => {
@@ -139,6 +141,22 @@ const RECIPES: Record<EffectKind, Recipe> = {
     return { shape: "bill", color: "#7cc06a", at: [Math.cos(angle) * out * m.size, (thrown(now, 5, 2) - Math.max(0, now - 0.4) * 1.1) * m.size, Math.sin(angle) * out * 0.7 * m.size], size: 0.38 * popped(now) * gone(now / 1.7, 0.85) * m.size, tumble: [Math.sin(now * 5 + i) * 0.9, now * 3 + i, Math.sin(now * 4 + i) * 0.7] };
   })] },
 
+  bubbles: { lasts: 6, particles: (m) => many(26, (i) => {
+    const now = m.since - i * 0.1;
+    const life = lerp(2, 3.2, m.luck(i));
+    if (now <= 0 || now >= life) return undefined;
+    const out = thrown(now, lerp(1.2, 2.6, m.luck(i, 1)), 1.3);
+    const angle = m.heading + (m.luck(i, 2) - 0.5) * 0.9;
+    return { shape: "ball", color: from(["#bfeaff", "#ffd3ec", "#d9f7e6"], m.luck(i, 3)), at: [Math.sin(angle) * out + Math.sin(now * 2.4 + i) * 0.16, now * lerp(0.35, 0.8, m.luck(i, 4)) + Math.sin(now * 3 + i) * 0.05, Math.cos(angle) * out], size: lerp(0.14, 0.36, m.luck(i, 5)) * popped(now, 0.3) * (now > life - 0.08 ? 1.35 : 1) };
+  }) },
+  jet: { lasts: 1, particles: (m) => many(46, (i) => {
+    const now = m.since - i * 0.012;
+    const far = now * JET_SPEED;
+    /** It ends at whoever is in the way. */
+    if (now <= 0 || now >= 0.5 || far > JET_SPEED * 0.5 * m.size) return undefined;
+    const aside = (m.luck(i) - 0.5) * 0.5 * now;
+    return { shape: "drop", color: from([WATER, "#a8e2f7", "#4aa9dc"], m.luck(i, 1)), at: [Math.sin(m.heading) * far + Math.cos(m.heading) * aside, 0.25 * Math.sin(now * 6.28) - 1.6 * now * now + (m.luck(i, 2) - 0.5) * 0.12, Math.cos(m.heading) * far - Math.sin(m.heading) * aside], size: lerp(0.2, 0.32, m.luck(i, 3)) * gone(now / 0.5, 0.75), tilt: Math.PI / 2 };
+  }) },
   dust: { lasts: 0.55, particles: (m) => many(6, (i) => {
     const k = m.since / lerp(0.38, 0.55, m.luck(i));
     if (k >= 1) return undefined;

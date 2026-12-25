@@ -3,14 +3,14 @@ import { deed, open, read, type Written } from "../guide.ts";
 
 export const MONEY: readonly Written[] = [
   {
-    id: "get-money", question: "How do I get coins?", presses: [deed("withdraw"), deed("busk"), open("errands")],
-    answer: `You start with ${POCKET_MONEY}. The cash machine by the bank gives out more once an hour, people pay you for playing the bandstand every few minutes, and the errands pay as well. Fish bring a little, and boxing does if you win.`,
+    id: "get-money", question: "How do I get coins?", presses: [open("finds"), deed("withdraw"), deed("busk")],
+    answer: `You start with ${POCKET_MONEY}. Secrets pay best, and the golden button at the bottom finds one for you. Errands pay as well, the cash machine by the bank gives out more once an hour, and people pay you for playing the bandstand.`,
     asks: ["money", "get money", "earn money", "make money", "get rich", "how do i get money", "where is the money", "i need money", "i am broke", "i have no money", "i have no coins", "coins", "earn coins", "more coins", "gold", "cash", "bank", "cash machine", "atm", "how to be rich", "free coins", "fastest way to get coins", "rob the bank", "steal money"],
   },
   {
-    id: "what-costs", question: "What can I spend coins on?", presses: [deed("ice"), deed("bouquet"), deed("wish")],
-    answer: "Ices, pies, lemonade, flowers, the fountain and a few machines with opinions. The price stands on the button before you press it. Everything else in town is free, clothes and houses included.",
-    asks: ["what are coins for", "what can i buy", "buy something", "spend money", "shop", "shopping", "store", "prices", "how much is an ice", "how much is a pie", "what costs money", "buy a house", "things to buy", "what is money good for", "where can i buy things", "how expensive is it"],
+    id: "what-costs", question: "What can I spend coins on?", presses: [open("shop"), deed("ice"), read("can-i-fly")],
+    answer: "The shop has wings, a jetpack, rocket skates, water toys and more, and whatever you buy there is yours for good. Around town there are ices, pies, lemonade and flowers. The price stands on the button before you press it.",
+    asks: ["what are coins for", "what can i buy", "buy something", "spend money", "shop", "shopping", "store", "prices", "how much is an ice", "how much is a pie", "what costs money", "buy a house", "things to buy", "what is money good for", "where can i buy things", "how expensive is it", "open the shop", "buy wings", "buy a jetpack", "water gun", "water pistol", "rocket skates", "jumping boots", "bubble wand", "confetti popper", "pocket fireworks"],
   },
   {
     id: "real-money", question: "Is it real money?", presses: [read("does-it-cost"), read("get-money")],
@@ -46,5 +46,10 @@ export const MONEY: readonly Written[] = [
     id: "stuck-on-an-errand", question: "I cannot finish an errand. What now?", presses: [open("errands"), open("things"), read("cannot-find-it")],
     answer: "Press it and read the small print, which says where or how. Anything your character has done before counts, too, so some are finished sooner than you expect. There is no hurry: an errand never runs out, and you can leave it and do something else.",
     asks: ["errand does not work", "stuck on an errand", "skip an errand", "skip a quest", "my errand is not counted", "errand too hard", "i did it but it does not count", "quest is broken", "swap an errand", "change the errand", "do errands expire", "no errands left", "all errands done"],
+  },
+  {
+    id: "use-what-i-bought", question: "How do I use what I bought?", presses: [open("shop"), read("can-i-fly"), open("clothes")],
+    answer: "Toys get a pink button right over the bar at the bottom, and a key: X squirts, P pops confetti, B blows bubbles and K lights the fireworks. Boots, skates, wings and the jetpack work for as long as you wear them. Put them on or take them off in the shop.",
+    asks: ["how do i use the water pistol", "how do i squirt somebody", "soak somebody", "where is my water gun", "how do i blow bubbles", "how do i put on my skates", "take off my wings", "my boots do not work", "i bought something and nothing happens", "use my jetpack", "where are the things i bought", "how do i use fireworks"],
   },
 ];

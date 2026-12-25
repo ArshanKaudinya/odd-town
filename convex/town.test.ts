@@ -17,6 +17,7 @@ import { GONE_AFTER, HEARD_WITHIN } from "../town/src/footing.ts";
 import { READ_AT_ONCE } from "./town/record";
 import { CALLS_A_MONTH, MOST_CALLS } from "./town/viewers";
 import type { Making } from "./town/shapes";
+import { PUT_UP_BEFORE } from "./town/story";
 import { modelSaid } from "./writer/model.fixture";
 
 const [ada, bo] = ["11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"];
@@ -83,16 +84,16 @@ test("everybody has one character, for good", async () => {
 
 test("two answers from the judge at once still make one character", async () => {
   const site = setUp();
-  const owner = await site.mutation(internal.town.characters.admit, { visitor: ada });
-  await site.mutation(internal.town.characters.moveIn, { owner, making: PIP, home: "plot-1-0" });
-  await expect(site.mutation(internal.town.characters.moveIn, { owner, making: { ...PIP, name: "Milo" }, home: "plot-1-1" })).rejects.toThrow("one character");
+  const newcomer = await site.mutation(internal.town.characters.admit, { visitor: ada });
+  await site.mutation(internal.town.characters.moveIn, { ...newcomer, making: PIP, home: "plot-1-0" });
+  await expect(site.mutation(internal.town.characters.moveIn, { ...newcomer, making: { ...PIP, name: "Milo" }, home: "plot-1-1" })).rejects.toThrow("one character");
 });
 
 test("whoever finds the plot they were given taken gets another, unless they picked it", async () => {
   const site = setUp();
   const { home } = await create(site);
-  const owner = await site.mutation(internal.town.characters.admit, { visitor: bo });
-  expect(await site.mutation(internal.town.characters.moveIn, { owner, making: { ...PIP, name: "Milo" }, home })).toBeNull();
+  const newcomer = await site.mutation(internal.town.characters.admit, { visitor: bo });
+  expect(await site.mutation(internal.town.characters.moveIn, { ...newcomer, making: { ...PIP, name: "Milo" }, home })).toBeNull();
   await expect(create(site, { visitor: bo, name: "Milo", home })).rejects.toThrow("took that plot");
   expect((await create(site, { visitor: bo, name: "Milo" })).home).not.toBe(home);
 });
@@ -164,6 +165,37 @@ test("a character goes along when somebody signs in, unless their account has on
   await account.mutation(api.town.characters.claim, { visitor: bo });
   expect(await mine(account, bo)).toMatchObject({ id });
   expect(await mine(site, bo)).toMatchObject({ id: second });
+});
+
+test("signing out does not make room for a second character", async () => {
+  const site = setUp();
+  const account = signedIn(site);
+  const { id } = await create(site);
+  expect(await site.query(api.town.characters.other, { visitor: ada })).toBeNull();
+  await account.mutation(api.town.characters.claim, { visitor: ada });
+  expect(await site.query(api.town.characters.other, { visitor: ada })).toMatchObject({ id });
+  await expect(create(site, { name: "Milo" })).rejects.toThrow("Sign in to be yourself again");
+  await expect(create(account, { name: "Milo" })).rejects.toThrow("one character");
+});
+
+test("whoever has one in their account and one in this browser says who stays, and the other moves out", async () => {
+  for (const staysOne of ["account", "browser"] as const) {
+    const site = setUp();
+    const account = signedIn(site);
+    const first = await create(site);
+    await account.mutation(api.town.characters.claim, { visitor: ada });
+    const second = await create(site, { name: "Milo", visitor: bo });
+    expect(await account.query(api.town.characters.other, { visitor: bo })).toMatchObject({ id: second.id });
+    const [stays, leaves] = staysOne === "account" ? [first, second] : [second, first];
+    await expect(site.mutation(api.town.characters.keep, { visitor: bo, id: stays.id })).rejects.toThrow("Sign in");
+    await expect(account.mutation(api.town.characters.keep, { visitor: bo, id: "r-nobody" })).rejects.toThrow("Only one");
+    await account.mutation(api.town.characters.keep, { visitor: bo, id: stays.id });
+    expect(await mine(account, bo)).toMatchObject({ id: stays.id });
+    expect(await account.query(api.town.characters.other, { visitor: bo })).toBeNull();
+    expect(await personIn(site, leaves.id)).toBeUndefined();
+    await expect(account.mutation(api.town.characters.keep, { visitor: bo, id: stays.id })).rejects.toThrow("Only one");
+    await expect(create(site, { name: "Third", visitor: bo })).rejects.toThrow("Sign in to be yourself again");
+  }
 });
 
 test("words on the lists need no judge, and any others are let through only if one finds them fit", async () => {
@@ -466,7 +498,7 @@ const nextHour = async (site: Site, isWatched = true) => {
   vi.setSystemTime(Math.max(Date.now(), realTime(hour - 120)));
   if (isWatched) await watch(site);
   await site.mutation(internal.town.story.prepare, {});
-  vi.advanceTimersByTime(Math.max(0, realTime(hour - 19.5) - Date.now()));
+  vi.advanceTimersByTime(Math.max(0, realTime(hour - PUT_UP_BEFORE) - Date.now()));
   await site.finishInProgressScheduledFunctions();
 };
 const chaptersIn = async (site: Caller) => (await eventsIn(site)).flatMap(({ done }) => (done.kind === "chapter" ? [done.chapter] : []));
@@ -520,7 +552,7 @@ test("a chapter starts in time, and only once however often it is prepared", asy
   await watch(site);
   await site.mutation(internal.town.story.prepare, {});
   await site.mutation(internal.town.story.prepare, {});
-  vi.setSystemTime(realTime(NOON + 3600 - 19.5));
+  vi.setSystemTime(realTime(NOON + 3600 - PUT_UP_BEFORE));
   await site.mutation(internal.town.story.play, { startsAt: NOON + 3600 });
   await settled(site);
   expect(await chaptersIn(site)).toMatchObject([{ number: 1 }]);

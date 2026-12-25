@@ -25,7 +25,7 @@ interface Props {
   /** Missing for whoever only watches. */ readonly onDeed?: (id: string, other?: string) => void;
   readonly onPlace: (id: PlaceId) => void; readonly onOpen: (part: Part) => void;
   /** The ids of what is in one's book of finds. */ readonly found: ReadonlySet<string>;
-  /** Everybody who can be asked about by name. */ readonly people?: readonly Neighbour[]; /** To ask what fits the moment. */ readonly now?: Now;
+  /** Everybody who can be asked about by name. */ readonly people?: () => readonly Neighbour[]; /** To ask what fits the moment. */ readonly now?: Now;
 }
 /** The written help of the town, behind a button that grows into a field to search it with. */
 export const GuideSearch = ({ onDeed, onPlace, onOpen, found, people, now }: Props) => {
@@ -62,7 +62,7 @@ export const GuideSearch = ({ onDeed, onPlace, onOpen, found, people, now }: Pro
     if (page && "topic" in page) return { title: guide.TOPICS[page.topic], answers: guide.ARTICLES.filter(({ topic }) => topic === page.topic) };
     if (page) return { title: "", answers: [guide.articleCalled(page.article)!], first: page.article };
     if (!text.trim()) return { title: "People ask", answers: guide.questionsFor(now, { hasCharacter, isTouch: isTouch() }) };
-    const { answers, isGuess } = guide.searchGuide(text, { found, people });
+    const { answers, isGuess } = guide.searchGuide(text, { found, people: people?.() });
     return isGuess ? { title: "Closest I have", answers } : { title: "", answers, first: answers[0]!.id };
   })();
   const shown = unfolded === undefined ? listed?.first : unfolded;

@@ -1,4 +1,5 @@
 /** Drawings of everything somebody can be told to do, in bold strokes on the colour of their group. They need no engine, so any page can show them. */
+import { memo } from "react";
 import type { Deed } from "@/town/src/deeds";
 import "./deed-pictures.css";
 
@@ -304,11 +305,12 @@ export const hasPicture = (deed: string) => Object.hasOwn(DRAWINGS, deed);
 
 const HEAD = 2.7;
 const Figure = ({ who: { head: [x, y], body }, name }: { who: Person; name: string }) => <g className={name}><path d={body} /><circle cx={x} cy={y} r={HEAD} /></g>;
-export const DeedPicture = ({ deed: { id, group } }: { deed: Pick<Deed, "id" | "group"> }) => {
+/** There can be a hundred of them in a panel that is written anew twice a second. */
+export const DeedPicture = memo(function DeedPicture({ deed: { id, group } }: { deed: Pick<Deed, "id" | "group"> }) {
   const { me, them, solid, line } = DRAWINGS[id]!;
   return (
     <svg className={`deed-picture is-${group}`} viewBox="-1 -1 26 26" aria-hidden>
       {solid && <path className="is-solid" d={solid} />}{line && <path d={line} />}{them && <Figure who={them} name="is-them" />}{me && <Figure who={me} name="is-me" />}
     </svg>
   );
-};
+});

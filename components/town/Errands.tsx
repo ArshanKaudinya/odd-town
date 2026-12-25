@@ -16,5 +16,11 @@ export const ErrandList = ({ errands, busy, onHelp }: Props) => {
     ))}</ul>
   );
 };
-/** A few small things to do next, each with a reward. */
-export const NextErrands = (props: Props) => props.errands.length > 0 && <section className="lv-card lv-next" aria-label="Things to do next"><ErrandList {...props} /></section>;
+/** The one small thing to do next, and its reward. The others are in the book of finds. */
+export const NextErrand = ({ errands: [next], busy, onHelp }: Props) => next && (
+  <section className="lv-card lv-next" aria-label="Something to do next">
+    <p title={next.how}><b>{next.label}</b>{next.goal > 1 && <span>{next.so} of {next.goal}</span>}</p>
+    <i className="lv-price"><CoinIcon />{next.pays}</i>
+    <button type="button" className="lv-btn is-pop" disabled={busy} onClick={() => onHelp(next)}>{next.deed ? "Do it" : next.place ? "Take me" : "How?"}</button>
+  </section>
+);

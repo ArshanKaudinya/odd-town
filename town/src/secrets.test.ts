@@ -13,36 +13,37 @@ import { isSafe } from "./safety.ts";
 import type { Weather } from "./script.ts";
 import { FINDS, foundBy, SECRETS } from "./secrets.ts";
 import { PERFORMANCES } from "./secrets/anywhere.ts";
-import { openTown, runTown, type TownState } from "./town.ts";
+import { recipeOf, stepsDone } from "./secrets/needs.ts";
+import { justDid, openTown, runTown, type TownState } from "./town.ts";
 
 const BEA: Resident = { ...RESIDENTS[1]!, id: "bea", name: "Bea", look: { ...RESIDENTS[1]!.look, id: "bea" }, voice: "optimist", home: "plot-1-3", work: "plot-1-3" };
 const ARRIVED = runTown(openTown(), 13.3 * HOUR, [{ id: "in", at: 13.2 * HOUR, kind: "arrival", resident: BEA }]);
-const [NOON, NIGHT, MIDNIGHT, DAWN] = [13.5, 21.2, 24.4, 29.2].map((hour) => runTown(ARRIVED, hour * HOUR, [])) as [TownState, TownState, TownState, TownState];
+const NOON = runTown(ARRIVED, 13.5 * HOUR, []);
 
 /** What has to be so before the deed is done. */
-interface Setting { readonly town?: TownState; readonly other?: string; readonly before?: readonly string[]; readonly holds?: Keepsake; readonly at?: PlaceId; readonly coins?: number; readonly done?: Life["done"]; readonly weather?: Weather }
+interface Setting { readonly other?: string; readonly before?: readonly string[]; readonly holds?: Keepsake; readonly at?: PlaceId; readonly coins?: number; readonly done?: Life["done"]; readonly weather?: Weather }
 const SETTINGS: Readonly<Record<string, Setting>> = {
-  "kenneth": { other: "odile", holds: "slice-of-toast" }, "namesake": { other: "odile", town: DAWN },
+  "kenneth": { other: "odile", holds: "slice-of-toast" }, "namesake": { other: "odile" },
   "eleven-centimetres": { other: "gus", before: ["be-huge"] }, "the-line": { other: "gus", holds: "giant-pencil" },
   "king-plum": { other: "mayor", holds: "crown" }, "a-likeness": { before: ["be-a-statue"] },
   "front-page": { other: "nell" }, "meets-ground": { other: "nell", before: ["slip"] },
   "one-coin": { other: "dot", holds: "coin" },
   "his-people": { other: "kevin", before: ["robot-dance"] }, "invited": { other: "kevin", holds: "letter" },
   "warm-after-all": { other: "bertrand" }, "second-half": { other: "bertrand" },
-  "sandwich-case": { other: "stoop", done: { "meet-crab": 1 } }, "deputy": { other: "stoop", before: ["detective"] },
+  "sandwich-case": { other: "stoop" }, "deputy": { other: "stoop", before: ["detective"] },
   "high-and-dry": { other: "ivo", before: ["paddle"] }, "eyes-shut": { other: "ivo" },
   "nothing-new": { other: "agnes" }, "for-the-landing": { other: "agnes", before: ["tiptoe"] },
   "a-letter-of-his-own": { other: "tobias", holds: "letter" }, "nobody-writes": { before: ["post-to-nobody"] },
-  "local-handshake": { other: "lorna" }, "lornas-aunt": { town: NIGHT, at: "telescope" },
-  "brass-goose": { at: "fountain" }, "everything-they-had": { coins: 1 }, "third-coin": { done: { wish: 2 } },
-  "back-of-the-moon": { before: ["bounce"] }, "thirteen-o-clock": { town: MIDNIGHT }, "cloudy-with-crust": { before: ["kick-the-machine"] },
+  "local-handshake": { other: "lorna" }, "lornas-aunt": { at: "telescope" },
+  "brass-goose": { at: "fountain" }, "everything-they-had": { holds: "coin" }, "third-coin": { before: ["wish", "wish"] },
+  "back-of-the-moon": { before: ["bounce"] }, "thirteen-o-clock": { before: ["ring-the-bell"] }, "cloudy-with-crust": { before: ["kick-the-machine"] },
   "the-slow-way-down": { holds: "umbrella" }, "the-whole-band": { before: ["sing", "air-guitar", "air-drums"] }, "a-push-from-the-bear": { before: ["outswing-the-bear"] },
-  "the-birds-have-heard": { before: ["launch-the-goose"] }, "a-small-favour": { coins: 120 }, "a-seat-for-the-bench": { before: ["rest"] },
+  "the-birds-have-heard": { before: ["launch-the-goose"] }, "a-small-favour": { before: ["tiptoe"] }, "a-seat-for-the-bench": { before: ["rest"] },
   "end-of-the-hopscotch": { before: ["hopscotch", "hopscotch"] }, "you-again": { before: ["ring-somebody"] },
-  "a-whale-in-the-pond": { before: ["look-for-whales"] }, "a-different-bite": { before: ["chicken-dance"] }, "ducks-join-in": { at: "pond" }, "somebody-in-the-audience": { town: NIGHT },
-  "encore": { before: ["twist"] }, "somebody-waves-back": { done: { wave: 2 } }, "the-high-note": { before: ["sing"] }, "carried-off": { weather: "rain" }, "good-colours": { weather: "rain" },
-  "wrong-side-up": { before: ["lemonade"] }, "the-long-nap": { holds: "pillow" }, "thunder-please": { town: NIGHT }, "wrong-end": { holds: "magic-wand" }, "head-first": { before: ["be-tiny"] },
-  "the-chicken-knew": { other: "gus", holds: "rubber-chicken" }, "the-loud-one": { other: "gus", done: { "high-five": 4 } }, "everybody-had-one": { other: "gus", done: { pie: 2 } },
+  "a-whale-in-the-pond": { before: ["look-for-whales"] }, "a-different-bite": { before: ["chicken-dance"] }, "ducks-join-in": { at: "pond" }, "somebody-in-the-audience": { before: ["ghost-hunt"] },
+  "encore": { before: ["twist"] }, "somebody-waves-back": { before: ["wave", "wave"] }, "the-high-note": { before: ["sing"] }, "carried-off": { weather: "rain" }, "good-colours": { weather: "rain" },
+  "wrong-side-up": { before: ["lemonade"] }, "the-long-nap": { holds: "pillow" }, "thunder-please": { before: ["evil-laugh"] }, "wrong-end": { holds: "magic-wand" }, "head-first": { before: ["be-tiny"] },
+  "the-chicken-knew": { other: "gus", holds: "rubber-chicken" }, "the-loud-one": { other: "gus", before: ["high-five", "high-five"] }, "everybody-had-one": { other: "gus", before: ["pie", "pie"] },
 };
 
 const did = (town: TownState, id: string, order: Order): TownState => {
@@ -50,11 +51,11 @@ const did = (town: TownState, id: string, order: Order): TownState => {
   const until = under.log.find((scene) => scene.id === id)?.until ?? under.visits.findLast(({ who }) => who === "bea")!.arrives;
   return runTown(under, until + 0.2, []);
 };
-const staged = (id: string, { town = NOON, before = [], holds, at, coins = 50, done = {}, weather }: Setting): TownState => {
-  const life: Life = { ...lifeOf(town, "bea"), coins, done, ...(holds && { holds: keepsake(holds) }) };
+const staged = (id: string, { other, before = [], holds, at, coins = 50, done = {}, weather }: Setting): TownState => {
+  const life: Life = { ...lifeOf(NOON, "bea"), coins, done, ...(holds && { holds: keepsake(holds) }) };
   const spot = placeCalled(at)?.spot;
-  const there = spot ? did(town, `${id}-go`, { do: "go", ...spot }) : town;
-  const ready = before.reduce<TownState>((now, deed, i) => did(now, `${id}-${i}`, { do: "deed", deed }), { ...there, lives: { ...there.lives, bea: life } });
+  const there = spot ? did(NOON, `${id}-go`, { do: "go", ...spot }) : NOON;
+  const ready = before.reduce<TownState>((now, deed, i) => did(now, `${id}-${i}`, { do: "deed", deed, ...(deedCalled(deed)?.needs === "somebody" && other && { other }) }), { ...there, lives: { ...there.lives, bea: life } });
   return weather ? { ...ready, weather: { weather, since: ready.time - 5, until: ready.time + 100, scene: "x" } } : ready;
 };
 const sceneCalled = (town: TownState, id: string) => { const scene = town.log.find((one) => one.id === id); assert.ok(scene, `${id} never happened`); return scene; };
@@ -97,6 +98,21 @@ test("every secret is found by whoever does what its hint says, with each of its
       }
       assert.ok(script.steps.some(({ kind }) => ["change", "weather", "sky", "thing", "burst"].includes(kind)), `${id} shows nothing`);
     }
+  }
+});
+
+test("whoever does one thing after another as the book suggests finds every secret, starting from nothing", () => {
+  for (const secret of SECRETS) {
+    const steps = recipeOf(secret);
+    let [town, place] = [staged(secret.id, {}), undefined as PlaceId | undefined];
+    for (const [i, step] of steps.entries()) {
+      assert.equal(stepsDone(secret, { life: lifeOf(town, "bea"), before: justDid(town, "bea", town.time), place }), i, `${secret.id} is not at step ${i + 1}`);
+      const id = `${secret.id}-${i}`;
+      if (step.kind === "go") { place = step.place; town = did(town, id, { do: "go", ...placeCalled(place)!.spot }); continue; }
+      const other = deedCalled(step.deed)!.needs === "somebody" ? (step.other ?? "gus") : undefined;
+      town = did(town, id, { do: "deed", deed: step.deed, ...(other && { other }) });
+    }
+    assert.equal(lifeOf(town, "bea").done[secret.id], 1, `${secret.id} was not found by ${JSON.stringify(steps)}`);
   }
 });
 

@@ -2,12 +2,13 @@
 import type { Action, Mood, Thing } from "../../render/src/story-spec.ts";
 import type { AnyMove } from "./moves.ts";
 import type { Gait } from "./script.ts";
+import type { WareId } from "./shop.ts";
 
 /** Something they do from now on whenever they have a moment. */
 export interface Habit { /** As it follows their name: "is dancing". */ readonly told: string; readonly action?: Action; readonly move?: AnyMove; readonly gait?: Gait; readonly mood?: Mood; readonly says?: readonly string[] }
 export interface Fact { readonly text: string; readonly at: number; /** What it came from. */ readonly from: string }
 export interface Life {
-  readonly holds?: Thing; readonly habit?: Habit; /** Pretend money. */ readonly coins: number;
+  readonly holds?: Thing; readonly habit?: Habit; /** Pretend money. */ readonly coins: number; /** What they bought. Lives from before there was a shop do not say. */ readonly owns?: readonly WareId[];
   /** How often they did each deed. */ readonly done: Readonly<Record<string, number>>;
   /** When a deed that only pays now and then last did. */ readonly paid: Readonly<Record<string, number>>;
   /** What everybody knows of them since they came, the latest last. */ readonly facts: readonly Fact[];
@@ -28,7 +29,7 @@ export type Lasting =
   | { readonly kind: "asked"; readonly who: string; readonly to: string; readonly deed: string }
   | { readonly kind: "answered"; readonly who: string; readonly to: string };
 
-export const POCKET_MONEY = 10;
+export const POCKET_MONEY = 20;
 export const MOST_COINS = 999;
 const [FACTS_KEPT, ANSWERS_WITHIN] = [12, 24 * 3600];
 export const NEW_LIFE: Life = { coins: POCKET_MONEY, done: {}, paid: {}, facts: [] };
@@ -64,6 +65,7 @@ export const afterwards = <Town extends Lives>(town: Town, changes: readonly Las
     case "answered": return { ...now, asked: now.asked.filter(({ who, to }) => who !== change.who || to !== change.to) };
   }
 }, town);
+export const bought = <Town extends Lives>(town: Town, who: string, { id, price }: { readonly id: WareId; readonly price: number }): Town => { const life = lifeOf(town, who); return { ...town, lives: { ...town.lives, [who]: { ...life, coins: life.coins - price, owns: [...(life.owns ?? []), id] } } }; };
 export const countedDeed = <Town extends Lives>(town: Town, who: string, deed: string, /** If it only pays now and then. */ paidAt?: number): Town => {
   const life = lifeOf(town, who);
   return { ...town, lives: { ...town.lives, [who]: { ...life, done: { ...life.done, [deed]: (life.done[deed] ?? 0) + 1 }, ...(paidAt !== undefined && { paid: { ...life.paid, [deed]: Math.round(paidAt) } }) } } };

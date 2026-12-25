@@ -1,6 +1,6 @@
 /** Where everybody is who is walked about by hand just now. It is only of use for as long as they are here, so none of it goes on the record. */
 import { ConvexError, v } from "convex/values";
-import { FASTEST, gestureCalled, GONE_AFTER, HEARD_WITHIN } from "../../town/src/footing.ts";
+import { FASTEST_EVER, gestureCalled, GONE_AFTER, HEARD_WITHIN, LEVELS } from "../../town/src/footing.ts";
 import { stageFor } from "../../town/world/map.ts";
 import type { Stood } from "../../town/src/events.ts";
 import type { Doc } from "../_generated/dataModel";
@@ -24,8 +24,8 @@ const walkerOf = (ctx: QueryCtx, resident: string) => ctx.db.query("townWalkers"
 export const walk = mutation({
   args: { visitor: v.string(), page: v.string(), ...footingFields }, returns: v.null(),
   handler: async (ctx, { visitor, page, ...footing }) => {
-    const { x, z, vx, vz, heading, left, gesture } = footing;
-    const isSound = [x, z, vx, vz, heading, left].every(Number.isFinite) && Math.max(Math.abs(x), Math.abs(z)) < FURTHEST && Math.hypot(vx, vz) <= FASTEST + 0.5 && page.length <= 40 && (!gesture || (gestureCalled(gesture.id) !== undefined && Number.isFinite(gesture.nth)));
+    const { x, z, vx, vz, heading, left, up = 0, gesture } = footing;
+    const isSound = [x, z, vx, vz, heading, left, up].every(Number.isFinite) && up >= 0 && up <= LEVELS.at(-1)! && Math.max(Math.abs(x), Math.abs(z)) < FURTHEST && Math.hypot(vx, vz) <= FASTEST_EVER + 0.5 && page.length <= 40 && (!gesture || (gestureCalled(gesture.id) !== undefined && Number.isFinite(gesture.nth)));
     if (!isSound) throw new ConvexError("Nobody can walk like that.");
     const { resident } = await ownCharacter(ctx, visitor);
     const at = timeNow();
@@ -46,7 +46,7 @@ export const leave = mutation({
   },
 });
 const seen = v.array(v.object({ who: v.string(), ...footingFields, at: v.number(), page: v.string() }));
-const seenAs = ({ resident, x, z, vx, vz, heading, left, gesture, at, page }: Doc<"townWalkers">) => ({ who: resident, x, z, vx, vz, heading, left, ...(gesture && { gesture }), at, page });
+const seenAs = ({ resident, x, z, vx, vz, heading, left, up, gesture, at, page }: Doc<"townWalkers">) => ({ who: resident, x, z, vx, vz, heading, left, ...(up && { up }), ...(gesture && { gesture }), at, page });
 /** For asking now and then. Subscribed to, it is a call for every page whenever anybody turns. */
 export const all = query({ args: {}, returns: seen, handler: async (ctx) => (await ctx.db.query("townWalkers").withIndex("by_at").order("desc").take(MOST_SEEN)).map(seenAs) });
 /** For subscribing to: whatever happens elsewhere in town is no news here. */

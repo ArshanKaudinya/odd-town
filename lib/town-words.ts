@@ -1,7 +1,7 @@
 /** How a deed is put once it is known who it is done with. */
 import type { Deed } from "../town/src/deeds.ts";
 import { keepsakeName } from "../town/src/keepsakes.ts";
-import type { Life } from "../town/src/lives.ts";
+import type { Thing } from "../render/src/story-spec.ts";
 
 export interface Neighbour { readonly id: string; readonly name: string }
 
@@ -12,7 +12,7 @@ const WITH: Readonly<Record<string, (name: string) => string>> = {
 };
 /** The Dragon is the Dragon within a sentence. */
 export const nameWithin = (name: string) => name.replace(/^The /, "the ");
-export const deedWith = (deed: Deed, called: string, holds?: Life["holds"]) => {
+export const deedWith = (deed: Deed, called: string, holds?: Pick<Thing, "id">) => {
   const name = nameWithin(called);
   return deed.id === "give" ? `Give ${name} ${holds ? `the ${keepsakeName(holds.id)}` : "flowers"}` : (WITH[deed.id] ?? ((who) => `${deed.label} with ${who}`))(name);
 };

@@ -4,6 +4,7 @@ import * as reels from "../../render/src/story-spec.ts";
 import { HOUSE_STYLES, YARDS } from "../../town/src/house.ts";
 import { EYES, FACE_WEAR, GARMENTS, HAIR, HATS, PARTS, PATTERNS, SHAPES_OF_BODY, SPECIES } from "../../town/src/look.ts";
 import { HOLDS, HOURS, VOICES, type Rhythm } from "../../town/src/making.ts";
+import { WARE_IDS } from "../../town/src/shop.ts";
 
 const { ACTIONS, MOODS, OUTFITS } = reels;
 const oneOf = <T extends string>(values: readonly T[]) => v.union(...values.map((value) => v.literal(value)));
@@ -45,6 +46,7 @@ export const orderValidator = v.union(
   v.object({ do: v.literal("answer"), other: v.string(), yes: v.boolean() }),
   v.object({ do: v.literal("wear"), change: lookChangeValidator }),
   v.object({ do: v.literal("build"), change: v.object(houseChangeFields) }),
+  v.object({ do: v.literal("buy"), ware: oneOf(WARE_IDS) }),
   v.object({ do: v.literal("vote"), choice: v.number() }),
   v.object({ do: v.literal("rest") }),
 );
@@ -58,7 +60,7 @@ const stoodValidator = v.object({ who: v.string(), ...spotValidator.fields, left
 /** What is told about somebody on foot, as in `town/src/footing.ts`. */
 export const footingFields = {
   x: v.number(), z: v.number(), vx: v.number(), vz: v.number(), heading: v.number(), left: v.number(),
-  gesture: v.optional(v.object({ id: v.string(), nth: v.number() })),
+  up: v.optional(v.number()), gesture: v.optional(v.object({ id: v.string(), nth: v.number() })),
 };
 
 const mood = oneOf(MOODS);

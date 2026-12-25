@@ -29,4 +29,4 @@ export const CameraRail = ({ town, watching, sound, own, somebody, onFullScreen 
     </div>
   );
 };
-export const SoundButton = ({ sound: { isOn, toggle } }: { sound: TownSound }) => <button type="button" className={`lv-ico is-key${isOn ? " is-on" : ""}`} {...{ [SOUND_BUTTON]: "" }} data-tip={isOn ? "Sound is on" : "Sound is off"} aria-label="Sound" aria-pressed={isOn} onClick={toggle}><SoundIcon isOn={isOn} /></button>;
+export const SoundButton = ({ sound: { isOn, toggle } }: { sound: TownSound }) => <button type="button" className="lv-ico is-key" {...{ [SOUND_BUTTON]: "" }} data-tip={isOn ? "Sound is on" : "Sound is off"} aria-label="Sound" aria-pressed={isOn} onClick={toggle}><SoundIcon isOn={isOn} /></button>;

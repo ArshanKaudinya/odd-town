@@ -4,6 +4,7 @@ import type { Happening } from "./happening.ts";
 import type { HouseChange } from "./house.ts";
 import type { LookChange } from "./look.ts";
 import type { Resident } from "./residents.ts";
+import type { WareId } from "./shop.ts";
 import type { Chapter } from "./story.ts";
 
 /** What people can have their own character do. */
@@ -22,6 +23,7 @@ export type Order =
   | { readonly do: "answer"; readonly other: string; readonly yes: boolean }
   | { readonly do: "wear"; readonly change: LookChange }
   | { readonly do: "build"; readonly change: HouseChange }
+  | { readonly do: "buy"; readonly ware: WareId }
   /** Goes to stand at one of the signs on the square. */
   | { readonly do: "vote"; readonly choice: number }
   | { readonly do: "rest" };

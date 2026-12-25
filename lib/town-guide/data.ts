@@ -44,7 +44,7 @@ const PASSING: ReadonlySet<string> = new Set(CRITTERS.map(({ id }) => id));
 /** Until somebody has found it, nothing but its hint is known about it, so nothing else can be searched for. */
 export const aboutFind = ({ id, title, hint }: Find, isFound: boolean): Fact => ({
   id: `find-${id}`, question: isFound ? title : PASSING.has(id) ? "Somebody you have not met yet" : "A secret you have not found yet", asks: isFound ? [title, hint] : [hint],
-  answer: isFound ? `${hint} It is in your book already.` : `The book has a hint: ${hint}`, presses: [open("finds"), read(PASSING.has(id) ? "who-passes-by" : "cannot-find-it")],
+  answer: isFound ? `${hint} It is in your book already.` : `${hint} The book shows you how.`, presses: [open("finds"), read(PASSING.has(id) ? "who-passes-by" : "cannot-find-it")],
 });
 
 export const DEED_FACTS = DEEDS.map((one) => ({ deed: one, fact: aboutDeed(one) }));

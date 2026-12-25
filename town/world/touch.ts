@@ -32,7 +32,7 @@ export const touchedBy = (ray: THREE.Raycaster, all: readonly Touchable[]): Touc
 export const settle = (one: Touchable, { seconds, time, isPointedAt, isInTheWay, still }: { readonly seconds: number; readonly time: number; readonly isPointedAt: boolean; readonly isInTheWay: boolean; readonly still: boolean }) => {
   const [quickly, softly] = [Math.min(1, seconds * 14), Math.min(1, seconds * 5)];
   one.lift += (Number(isPointedAt && !still) - one.lift) * quickly;
-  one.duck += (Number(isInTheWay) - one.duck) * softly;
+  one.duck += (Number(isInTheWay) - one.duck) * (isInTheWay ? quickly : softly);
   one.since += seconds;
   one.isPicked = isPointedAt;
   const { kind, root, since, duck, lift } = one;

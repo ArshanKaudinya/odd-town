@@ -48,39 +48,39 @@ export type Step =
 export interface Script { readonly cast: readonly string[]; readonly things: readonly Thing[]; readonly newcomers: readonly Look[]; readonly steps: readonly Step[] }
 
 const wordsIn = (text: string) => text.trim().split(/\s+/).length;
-/** Long enough to read a bubble at an easy pace. */
-export const readingSeconds = (text: string) => 1.1 + wordsIn(text) * 0.33;
-const ARRIVING = 1.6;
+/** Long enough to read a bubble without hurrying. */
+export const readingSeconds = (text: string) => 0.9 + wordsIn(text) * 0.27;
+const ARRIVING = 1.2;
 /** To walk up to somebody before doing something with them. */
-export const GETS_THERE = 0.6;
-export const LONGEST_PERFORMANCE = 6;
+export const GETS_THERE = 0.45;
+export const LONGEST_PERFORMANCE = 3.6;
 /** To get up on whatever they ride. */
-export const MOUNTS = 0.9;
+export const MOUNTS = 0.7;
 
 export const secondsOf = (step: Step): number => {
   switch (step.kind) {
     case "say": return readingSeconds(step.text);
-    case "act": return 1.8;
-    case "all": return 2.4;
+    case "act": return 1.3;
+    case "all": return 1.7;
     case "perform": return Math.min(LONGEST_PERFORMANCE, moveSeconds(step.move) * step.times) + (step.with ? GETS_THERE : 0);
-    case "hold": return 0.7;
-    case "give": return 1.8;
-    case "throw": return 1.6;
-    case "brawl": return 3.2;
-    case "ride": return MOUNTS + (step.to === "round" ? 4.2 : 2.2);
+    case "hold": return 0.35;
+    case "give": return 1.4;
+    case "throw": return 1.2;
+    case "brawl": return 2.8;
+    case "ride": return MOUNTS + (step.to === "round" ? 4.2 : 1.8);
     case "arrive": case "leave": return ARRIVING;
-    case "move": return step.to === "round" ? 2.8 : 1.7;
-    case "thing": return 2.2;
-    case "change": case "wear": case "paint": return 2;
-    case "become": return 1.6;
-    case "weather": return 1.8;
-    case "burst": return 1.1;
-    case "sky": return 1.6;
+    case "move": return step.to === "round" ? 2.8 : 1.3;
+    case "thing": return 1.5;
+    case "change": case "wear": case "paint": return 1.3;
+    case "become": return 1.2;
+    case "weather": return 1.2;
+    case "burst": return 0.6;
+    case "sky": return 1.2;
   }
 };
 /** Everybody finds their place before the first step, and the last one is held for a moment. */
-export const OPENING = 0.8;
-export const HOLDING = 1.8;
+export const OPENING = 0.3;
+export const HOLDING = 0.7;
 
 export interface Cue { readonly step: Step; readonly from: number; readonly until: number }
 export const cuesOf = (steps: readonly Step[]): Cue[] => {

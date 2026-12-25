@@ -1,8 +1,9 @@
 /** How somebody who is walked about by hand is told to everybody else: where they were at a moment, and which way they were going. In metres on the map. */
 import type { Action, Mood } from "../../render/src/story-spec.ts";
 import type { MoveName } from "./moves.ts";
+import { FASTEST_OF_ALL, type WareId } from "./shop.ts";
 
-export interface Gesture { readonly label: string; readonly seconds: number; readonly mood: Mood; readonly action?: Action; readonly move?: MoveName; readonly says?: string; /** Metres off the ground, and without stopping. */ readonly leaps?: number }
+export interface Gesture { readonly label: string; readonly seconds: number; readonly mood: Mood; readonly action?: Action; readonly move?: MoveName; readonly says?: string; /** Metres off the ground, and without stopping. */ readonly leaps?: number; /** Only for whoever has bought it, who has it in hand meanwhile. */ readonly toy?: WareId }
 /** What anybody can do or say in passing. It is seen at once, and leaves nothing on the record. */
 export const GESTURES = {
   hello: { label: "Hello", seconds: 3, mood: "delighted", action: "wave", says: "Hello!" },
@@ -22,20 +23,30 @@ export const GESTURES = {
   cheer: { label: "Cheer", seconds: 4, mood: "delighted", action: "cheer" },
   backflip: { label: "Backflip", seconds: 2.4, mood: "proud", move: "backflip" },
   sit: { label: "Sit down", seconds: 600, mood: "calm", action: "sit" },
+  pop: { label: "Pop confetti", seconds: 1.6, mood: "delighted", move: "offer", toy: "confetti-popper" },
+  bubbles: { label: "Blow bubbles", seconds: 3, mood: "calm", move: "offer", toy: "bubble-wand" },
+  squirt: { label: "Squirt", seconds: 1.1, mood: "sly", action: "point", toy: "water-pistol" },
+  rockets: { label: "Fireworks", seconds: 2.6, mood: "delighted", action: "cheer", toy: "pocket-fireworks" },
 } as const satisfies Readonly<Record<string, Gesture>>;
 export type GestureId = keyof typeof GESTURES;
 export const GESTURE_IDS = Object.keys(GESTURES) as readonly GestureId[];
+/** What somebody does with something they bought. */
+export const gestureWith = (ware: WareId) => GESTURE_IDS.find((id) => gestureCalled(id)?.toy === ware);
 export const gestureCalled = (id: string): Gesture | undefined => (Object.hasOwn(GESTURES, id) ? GESTURES[id as GestureId] : undefined);
 
 export interface Footing {
   readonly x: number; readonly z: number; /** Metres a second. */ readonly vx: number; readonly vz: number; /** 0 looks to the front, a quarter turn to the right. */ readonly heading: number;
   /** When they were last set off by hand, so that everybody knows whether they walked out of something. */ readonly left: number;
+  /** Metres above the ground that they rise or sink to. Without it, they are on the ground. */ readonly up?: number;
   /** `nth` tells one from the same again. */ readonly gesture?: { readonly id: string; readonly nth: number };
 }
 /** `at` is when the town heard of it, in its own seconds. */
 export interface KnownFooting extends Footing { readonly who: string; readonly at: number; /** Which page walks them. */ readonly page: string }
 
-export const FASTEST = 6;
+export const FASTEST = 7.6;
+export const FASTEST_EVER = FASTEST * FASTEST_OF_ALL;
+/** Metres above the ground at which somebody with wings can fly: under the roofs, over them, and high above the town. */
+export const LEVELS = [3.4, 9, 16] as const;
 /** Metres along the town, to either side of the middle of the picture, in which everything is heard at once. */
 export const HEARD_WITHIN = 45;
 /** Seconds. After that, whoever has not been heard of stands still, and later is gone. */

@@ -30,6 +30,8 @@ const [GAP, NAME_ROOM] = [10, 16];
 const TAIL = 14;
 /** Seconds a bubble takes to make way for another one. */
 const GIVES_WAY = 0.12;
+/** Pixels of extra room before a word that had to go comes back, so that it does not flicker. */
+const COMES_BACK_WITH = 8;
 
 export interface Box { readonly left: number; readonly right: number; readonly top: number; readonly bottom: number }
 export interface Wanted { /** Where its tail points to. */ readonly x: number; readonly y: number; readonly width: number; readonly height: number }
@@ -38,9 +40,9 @@ const boxAt = ({ width, height }: Wanted, x: number, y: number): Box => ({ left:
 const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
 /** How many pixels further away a bubble goes rather than hide a whole face. */
 const FACE_IS_WORTH = 260;
-/** Finds a place for every bubble, so that none lies over another, and as few faces as possible are hidden. The first ones get the best places. Answers with the middle of the lower edge of each. */
-export const laidOut = (wanted: readonly Wanted[], area: Area, faces: readonly Box[]): readonly { readonly x: number; readonly y: number }[] => {
-  const taken: Box[] = [];
+/** Finds a place for every bubble, so that none lies over another or under a card of the page, and as few faces as possible are hidden. The first ones get the best places. Answers with the middle of the lower edge of each. */
+export const laidOut = (wanted: readonly Wanted[], area: Area, faces: readonly Box[], cards: readonly Box[] = []): readonly { readonly x: number; readonly y: number }[] => {
+  const taken: Box[] = [...cards];
   return wanted.map((one) => {
     const half = one.width / 2;
     const inside = (x: number) => clamp(x, area.left + half, Math.max(area.left + half, area.right - half));
@@ -91,6 +93,8 @@ export interface Pin { readonly key: string; readonly name?: string; /** Will no
 export const createLabels = (host: HTMLElement, { onMarker }: { readonly onMarker: (leadsTo: Destination) => void }) => {
   const layer = Object.assign(document.createElement("div"), { className: "t3" });
   host.append(layer);
+  /** Of the page, over the picture. */
+  let cards: readonly Box[] = [];
   const said = new Map<string, Said>();
   const markers = new Map<string, { readonly element: HTMLButtonElement; had?: number; leadsTo: Destination }>();
   const pins = new Map<string, { readonly element: HTMLButtonElement; onPress: () => void }>();
@@ -116,24 +120,28 @@ export const createLabels = (host: HTMLElement, { onMarker }: { readonly onMarke
     return [{ left: middle.x - reach, right: middle.x + reach, top: middle.y - reach, bottom: middle.y + reach }];
   };
   const move = (element: HTMLElement, x: number, y: number) => { element.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`; };
-  /** Not on top of what is being said. Answers what room it takes. */
+  /** Fades out rather than lie over something else. Answers what room it takes. */
   const putClearOf = (element: HTMLElement, at: Spot3, lens: THREE.Camera, taken: readonly Box[]): readonly Box[] => {
     const spot = seenAt(at, lens);
     element.style.display = spot ? "" : "none";
     if (!spot) return [];
     move(element, spot.x, spot.y);
     const [half, height] = [element.offsetWidth / 2, element.offsetHeight];
-    if (taken.some(({ left, right, top, bottom }) => spot.x + half > left && spot.x - half < right && spot.y > top - NAME_ROOM && spot.y - height < bottom)) { element.style.display = "none"; return []; }
-    return [{ left: spot.x - half, right: spot.x + half, top: spot.y - height + NAME_ROOM, bottom: spot.y }];
+    const room = element.classList.contains("is-hidden") ? COMES_BACK_WITH : 0;
+    const isHidden = taken.some(({ left, right, top, bottom }) => spot.x + half + room > left && spot.x - half - room < right && spot.y + room > top - NAME_ROOM && spot.y - height - room < bottom);
+    element.classList.toggle("is-hidden", isHidden);
+    return isHidden ? [] : [{ left: spot.x - half, right: spot.x + half, top: spot.y - height + NAME_ROOM, bottom: spot.y }];
   };
-  /** Keeps the box on the picture, and its tail on whoever it belongs to. */
-  const putInside = (element: HTMLElement, at: Spot3, lens: THREE.Camera, covered: Covered) => {
+  /** Keeps the box on the picture, and its tail on whoever it belongs to. Answers what room it takes. */
+  const putInside = (element: HTMLElement, at: Spot3, lens: THREE.Camera, covered: Covered): readonly Box[] => {
     const spot = seenAt(at, lens);
     element.style.display = spot ? "" : "none";
-    if (!spot) return;
-    const half = element.offsetWidth / 2 + MARGIN;
-    const x = clamp(spot.x, half, Math.max(half, layer.clientWidth - covered.right - half));
-    move(element, x, Math.max(spot.y, element.offsetHeight + NAME_ROOM + MARGIN + covered.top));
+    if (!spot) return [];
+    const [half, height] = [element.offsetWidth / 2, element.offsetHeight];
+    const x = clamp(spot.x, half + MARGIN, Math.max(half + MARGIN, layer.clientWidth - covered.right - half - MARGIN));
+    const y = Math.max(spot.y, height + NAME_ROOM + MARGIN + covered.top);
+    move(element, x, y);
+    return [{ left: x - half, right: x + half, top: y - height, bottom: y }];
   };
   const makeSaid = (className: string): Said => {
     const [element, lead] = [titled(className), document.createElement("i")];
@@ -153,7 +161,7 @@ export const createLabels = (host: HTMLElement, { onMarker }: { readonly onMarke
       one.element.style.display = spot ? "" : "none";
       return spot ? [{ one, spot, wanted: { ...spot, width: one.element.offsetWidth, height: one.element.offsetHeight } }] : [];
     });
-    const places = laidOut(shown.map(({ wanted }) => wanted), { left: MARGIN, right: layer.clientWidth - covered.right - MARGIN, top: covered.top + MARGIN }, faces.flatMap((face) => faceAt(face, lens)));
+    const places = laidOut(shown.map(({ wanted }) => wanted), { left: MARGIN, right: layer.clientWidth - covered.right - MARGIN, top: covered.top + MARGIN }, faces.flatMap((face) => faceAt(face, lens)), cards);
     return shown.map(({ one, spot, wanted }, i) => {
       const { x, y } = places[i]!;
       const k = 1 - Math.exp(-seconds / GIVES_WAY);
@@ -177,7 +185,7 @@ export const createLabels = (host: HTMLElement, { onMarker }: { readonly onMarke
     return all.reduce<readonly Box[]>((room, { who, name, kind, at }) => {
       let element = names.get(who);
       if (!element) { element = document.createElement("div"); layer.append(element); names.set(who, element); }
-      if (element.className !== `t3-name is-${kind}`) element.className = `t3-name is-${kind}`;
+      if (!element.classList.contains(`is-${kind}`)) element.className = `t3-name is-${kind}`;
       if (element.textContent !== name) element.textContent = name;
       return [...room, ...putClearOf(element, at, lens, room)];
     }, taken);
@@ -196,18 +204,22 @@ export const createLabels = (host: HTMLElement, { onMarker }: { readonly onMarke
   const pin = (all: readonly Pin[], lens: THREE.Camera, taken: readonly Box[]) => {
     const wanted = new Set(all.map(({ key }) => key));
     for (const [key, { element }] of pins) if (!wanted.has(key)) { element.remove(); pins.delete(key); }
-    for (const one of all) {
+    const nearFirst = all.toSorted((a, b) => Number(b.name !== undefined) - Number(a.name !== undefined));
+    nearFirst.reduce<readonly Box[]>((room, one) => {
       const element = pinFor(one);
       element.classList.toggle("is-near", one.name !== undefined);
       if (one.name !== undefined && element.lastElementChild!.textContent !== one.name) { element.lastElementChild!.textContent = one.name; element.setAttribute("aria-label", one.name); }
-      putClearOf(element, one.at, lens, taken);
-    }
+      return [...room, ...putClearOf(element, one.at, lens, room)];
+    }, taken);
   };
-  const hold = ({ element, at, half }: Pinned, lens: THREE.Camera, covered: Covered) => {
+  /** Answers what room it takes. */
+  const hold = ({ element, at, half }: Pinned, lens: THREE.Camera, covered: Covered): Box => {
     const spot = seenAt(at, lens) ?? { x: layer.clientWidth / 2, y: layer.clientHeight / 2 };
     const [left, right] = [half.across + MARGIN, layer.clientWidth - covered.right - half.across - MARGIN];
     const [top, bottom] = [half.up + covered.top, layer.clientHeight - covered.bottom - half.up];
-    element.style.transform = `translate(${clamp(spot.x, left, Math.max(left, right)).toFixed(1)}px, ${clamp(spot.y, Math.min(top, bottom), Math.max(top, bottom)).toFixed(1)}px)`;
+    const [x, y] = [clamp(spot.x, left, Math.max(left, right)), clamp(spot.y, Math.min(top, bottom), Math.max(top, bottom))];
+    element.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+    return { left: x - half.across, right: x + half.across, top: y - half.up, bottom: y + half.up };
   };
   const markerFor = ({ key, kind, leadsTo }: Marker) => {
     const known = markers.get(key);
@@ -253,13 +265,15 @@ export const createLabels = (host: HTMLElement, { onMarker }: { readonly onMarke
       layer.style.setProperty("--height", labels.height.toFixed(2));
       layer.classList.toggle("is-map", labels.height > 0.5);
       mark(labels.markers, lens, covered);
-      const taken = say([...labels.bubbles.map(({ who, name, text, at }) => ({ key: `say ${who}`, className: "t3-say", name, text, at })), ...labels.titles.map(({ who, name, note, at }) => ({ key: `title ${who}`, className: "t3-title", name, text: note, at }))], labels.faces, lens, covered, seconds);
+      const words = say([...labels.bubbles.map(({ who, name, text, at }) => ({ key: `say ${who}`, className: "t3-say", name, text, at })), ...labels.titles.map(({ who, name, note, at }) => ({ key: `title ${who}`, className: "t3-title", name, text: note, at }))], labels.faces, lens, covered, seconds);
+      const taken = [...cards, ...words];
+      if (labels.pinned) taken.push(hold(labels.pinned, lens, covered));
+      if (labels.tag) { fill(tag, labels.tag.name, labels.tag.note); taken.push(...putInside(tag, labels.tag.at, lens, covered)); } else tag.style.display = "none";
       pin(labels.pins, lens, nameAll(labels.names, lens, taken));
-      if (labels.pinned) hold(labels.pinned, lens, covered);
-      if (labels.tag) { fill(tag, labels.tag.name, labels.tag.note); putInside(tag, labels.tag.at, lens, covered); } else tag.style.display = "none";
       caption.style.display = labels.caption ? "" : "none";
       if (labels.caption) { fill(caption, labels.caption.who, labels.caption.text); caption.classList.toggle("is-idea", labels.caption.isIdea); }
     },
+    keepClearOf: (boxes: readonly Box[]) => { cards = boxes; },
     remove: () => layer.remove(),
   };
 };

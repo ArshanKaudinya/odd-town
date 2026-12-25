@@ -72,8 +72,8 @@ export default defineSchema({
   /** What of a copy does not fit into its own document, in order. */
   townCopyParts: defineTable({ copy: v.id("townCopies"), nth: v.number(), text: v.string() }).index("by_copy_and_nth", ["copy", "nth"]),
   /** Whose character is whose. `plainName` tells names apart however they are typed; those from before names were typed freely have none. */
-  townResidents: defineTable({ owner: v.string(), resident: v.string(), name: v.string(), plainName: v.optional(v.string()), home: v.string(), stretch: v.number() })
-    .index("by_owner", ["owner"]).index("by_resident", ["resident"]).index("by_home", ["home"]).index("by_plainName", ["plainName"]).index("by_stretch", ["stretch"]),
+  townResidents: defineTable({ owner: v.string(), /** The one it was made or taken along in. Rows from before that was kept do not say, until their owner comes by. */ browser: v.optional(v.string()), resident: v.string(), name: v.string(), plainName: v.optional(v.string()), home: v.string(), stretch: v.number() })
+    .index("by_owner", ["owner"]).index("by_browser", ["browser"]).index("by_resident", ["resident"]).index("by_home", ["home"]).index("by_plainName", ["plainName"]).index("by_stretch", ["stretch"]),
   /** What the judge said about words people typed, by a key from which nobody can tell the words. */
   townVerdicts: defineTable({ key: v.string(), fine: v.boolean(), expiresAt: v.number() }).index("by_key", ["key"]).index("by_expiresAt", ["expiresAt"]),
   /** One row: when people can choose, and when the chapter that is being prepared begins. All in the town's own seconds. */

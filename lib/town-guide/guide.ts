@@ -9,7 +9,7 @@ export const TOPICS = {
 export type Topic = keyof typeof TOPICS;
 /** Parts of the page, and what stands on a button that opens one. */
 export const PARTS = {
-  things: "See everything to do", finds: "Open the book of finds", errands: "See your errands", map: "Open the map", story: "Open the story", clothes: "Change clothes", house: "Change the house", gossip: "Hear the gossip", history: "Look back",
+  things: "See everything to do", finds: "Open the book of finds", errands: "See your errands", map: "Open the map", story: "Open the story", clothes: "Change clothes", shop: "Open the shop", house: "Change the house", gossip: "Hear the gossip", history: "Look back", lessons: "Show me round again",
 } as const;
 export type Part = keyof typeof PARTS;
 /** Something to press under an answer. */

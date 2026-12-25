@@ -33,7 +33,7 @@ export interface Move {
   /** What the other one does meanwhile, and when that begins, from 0 to 1. */ readonly answer?: { readonly move: MoveName; readonly at: number };
 }
 
-const [SHORTEST, LONGEST] = [0.3, 4];
+const [SHORTEST, LONGEST] = [0.2, 4];
 export const MOST_FRAMES = 12;
 const LIMITS = { lean: [-1.6, 1.6], roll: [-1.6, 1.6], turn: [-12.6, 12.6], flip: [-2, 2], up: [0, 3], side: [-1.2, 1.2], ahead: [-1.2, 1.2], crouch: [0, 1], stretch: [-0.4, 0.5], eyes: [0, 1.4], brows: [-1, 1] } as const satisfies Partial<Record<keyof Frame, Two>>;
 const within = (value: unknown, [least, most]: Two): number | undefined => { const given = number(value, Number.NaN); return Number.isFinite(given) ? Math.min(most, Math.max(least, given)) : undefined; };

@@ -54,7 +54,7 @@ export const MOVING: readonly Written[] = [
   {
     id: "the-cannon", question: "Why was I shot out of a cannon?", presses: [read("how-far"), open("map")],
     answer: "It happens to people who are expected somewhere further off than they could run in time. The town helps, and everybody lands on their feet. While you walk your character yourself, only the cannon on the square does it, and only if you ask.",
-    asks: ["cannon", "why did i fly", "flying through the air", "why is somebody flying", "teleport", "fast travel", "somebody was shot", "how do i fly", "can i fly", "travel quickly", "get there faster", "why am i in the air"],
+    asks: ["cannon", "why did i fly", "flying through the air", "why is somebody flying", "teleport", "fast travel", "somebody was shot", "can i fly", "travel quickly", "get there faster", "why am i in the air"],
   },
   {
     id: "how-far", question: "How far can I walk?", presses: [open("map"), read("the-square"), read("street-names")],
@@ -67,13 +67,18 @@ export const MOVING: readonly Written[] = [
     asks: ["enter a house", "go inside", "open the door", "go into the bakery", "go in the shop", "inside of my house", "interior", "furniture", "can i go home", "enter a building", "decorate the inside", "knock on a door", "see inside", "rooms"],
   },
   {
-    id: "run-and-jump", question: "Can I run or jump?", presses: [{ kind: "deed", id: "bounce" }, { kind: "deed", id: "star-jump" }, { kind: "deed", id: "race" }],
-    answer: "Yes. Hold Shift to run and press the space bar to jump, also while you walk. On a phone, push the stick all the way, and press “Jump”. For more there are star jumps, backflips and the trampoline, in rising order of regret.",
+    id: "run-and-jump", question: "Can I run or jump?", presses: [open("shop"), { kind: "deed", id: "bounce" }, { kind: "deed", id: "race" }],
+    answer: "Yes. Hold Shift to run and press the space bar to jump, also while you walk. On a phone, push the stick all the way, and press “Jump”. Rocket skates and jumping boots from the shop take you further.",
     asks: ["run", "how do i run", "sprint", "go faster", "walk faster", "jump", "how do i jump", "how do i hop", "space bar", "crouch", "my character is too slow", "speed up walking", "hurry"],
   },
   {
     id: "all-keys", question: "Which keys are there?", presses: [read("how-to-walk"), read("with-a-trackpad")],
     answer: "W, A, S and D or the arrow keys walk, Shift runs and the space bar jumps. H says hello, F says follow me, G dances and L laughs. Q and E turn the camera, plus and minus zoom, and 1 to 5 press what the bar offers. The key / opens this help, and Escape closes whatever is open.",
     asks: ["keyboard shortcuts", "shortcuts", "keys", "hotkeys", "keyboard", "key bindings", "list of keys", "what does the q key do", "controls list", "which buttons on the keyboard", "escape key", "keyboard controls", "cheat sheet"],
+  },
+  {
+    id: "can-i-fly", question: "Can I fly?", presses: [open("shop"), read("get-money"), read("use-what-i-bought")],
+    answer: "Yes, with wings or a jetpack from the shop. Press “Fly” or R to go up, and press it again to go higher, over the roofs and out to sea. “Land” or C brings you down wherever there is room to stand.",
+    asks: ["fly", "flying", "how do i fly", "can my character fly", "fly like a bird", "how do i get wings", "go up in the air", "how do i land", "come down again", "i am stuck in the air", "fly higher", "fly over the houses", "can i fly to the sea", "stop flying"],
   },
 ];

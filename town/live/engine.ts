@@ -11,11 +11,12 @@ import { RESIDENTS } from "../src/residents.ts";
 import type { Weather } from "../src/script.ts";
 import { RELEASE } from "../src/scenes/index.ts";
 import { eventsFrom, type StoredEvent } from "../src/stored.ts";
+import type { Seeker } from "../src/secrets/needs.ts";
 import { chosenIn, nextChapterAt, taskNow, type Task, type Told } from "../src/story.ts";
 import type { GestureId, KnownFooting } from "../src/footing.ts";
 import { placeAt, placeCalled, type PlaceId } from "../src/places.ts";
 import { doorOf, isTurned, LENGTH, LOTS, placeNear, PLOTS, plotId, plotOf, SIGNPOSTS, stretchName } from "../src/street.ts";
-import { everybodyIn, isUp, MOST_IDEAS_AT_ONCE, openTown, readTown, scenesAt, type Scene, type TownState } from "../src/town.ts";
+import { everybodyIn, isUp, justDid, MOST_IDEAS_AT_ONCE, openTown, readTown, scenesAt, type Scene, type TownState } from "../src/town.ts";
 import { speakingAt } from "../world/acting.ts";
 import type { Covered, Watching } from "../world/camera.ts";
 import type { PartOfDay } from "../world/hours.ts";
@@ -23,10 +24,11 @@ import { onMap, stageFor } from "../world/map.ts";
 import { doing, nameIn, placesIn, type Activity, type Whoabouts } from "../world/staging.ts";
 import type { Point } from "../world/terrain.ts";
 import { createWorld, type Drawn, type Pressed, type Ring } from "../world/world.ts";
-import { AT, BESIDE, createCompany, type Means, type Target } from "./company.ts";
+import { AT, BESIDE, createCompany, type Means, type Practice, type Target } from "./company.ts";
 import { createSound } from "./sound.ts";
 
-export { openFittingRoom, pictureOf, pictureOfHouse, type FittingRoom } from "../world/fitting-room.ts";
+export type { Practice };
+export { openFittingRoom, pictureOf, pictureOfHouse, pictureOfThing, type FittingRoom } from "../world/fitting-room.ts";
 export { RELEASE };
 export type { Activity, Covered, PartOfDay, Pressed, Ring, Watching };
 /** Milliseconds. On screens that are faster than this, every other picture is enough. */
@@ -60,7 +62,7 @@ export interface StoryNow {
 export interface Snapshot {
   readonly story?: StoryNow; readonly sagas: TownState["sagas"]; readonly weather?: Weather; readonly ideasNow: number; readonly mostIdeas: number;
   readonly time: number; readonly clock: string; readonly day: number; readonly said: string;
-  /** What becomes of one's own character, and what others want to know from it. */ readonly ownLife?: LifeNow; readonly questions: readonly Question[]; /** Whoever is close enough to do something with, the nearest first. */ readonly around: readonly Nearby[]; /** Where one's own character is on the map, or nowhere. */ readonly spot: Point; /** Everybody else whose person is here just now. */ readonly here: readonly Present[]; /** What they stand at. */ readonly at?: PlaceId; /** What to do next. */ readonly errands: readonly ErrandNow[]; /** Whoever passes by just now. */ readonly passing: readonly Card[];
+  /** What becomes of one's own character, and what others want to know from it. */ readonly ownLife?: LifeNow; /** The same as far as secrets go by it. */ readonly seeking?: Seeker; readonly questions: readonly Question[]; /** Their own character is in the air. */ readonly isUp: boolean; readonly practice: Practice; /** Whoever is close enough to do something with, the nearest first. */ readonly around: readonly Nearby[]; /** Where one's own character is on the map, or nowhere. */ readonly spot: Point; /** Everybody else whose person is here just now. */ readonly here: readonly Present[]; /** What they stand at. */ readonly at?: PlaceId; /** What to do next. */ readonly errands: readonly ErrandNow[];
   readonly past?: { readonly title: string; readonly clock: string }; readonly stretch: number; readonly population: number;
   readonly streets: readonly Street[]; readonly now: readonly Moment[]; readonly next: readonly (Moment & { readonly in: number })[];
   readonly feuds: readonly Pair[]; readonly friends: readonly Pair[]; readonly awake: number;
@@ -73,7 +75,7 @@ export interface LifeNow extends Life { readonly bonds: readonly (Card & { reado
 export interface Question { readonly id: string; readonly deed: string; readonly from: Card }
 export interface Portrait {
   readonly life: LifeNow;
-  readonly id: string; readonly name: string; readonly job: string; readonly want: string; readonly home: string; readonly told: string; readonly activity: Activity;
+  readonly id: string; readonly name: string; readonly job: string; readonly want: string; /** What the one they live in is called. */ readonly street: string; readonly told: string; readonly activity: Activity;
   readonly likes: readonly Card[]; readonly hates: readonly Card[]; readonly lately: readonly { readonly id: string; readonly clock: string; readonly told: string; readonly scene?: Moment }[];
   readonly look: Look; readonly house?: House; readonly isFirstTwelve: boolean; readonly belongsToSomebody: boolean;
 }
@@ -131,7 +133,7 @@ const storyIn = (town: TownState, time: number, own: string | undefined): StoryN
 
 export interface Opening {
   readonly host: HTMLElement; /** The last copy of the town, as text. */ readonly copy?: string; /** The visitor's own character. */ readonly own?: string;
-  readonly onPress: (pressed: Pressed | undefined) => void; /** How everybody else hears where one's own character is. */ readonly walks: Means; readonly onWatching: (watching: Watching) => void; readonly onPartOfDay: (part: PartOfDay) => void;
+  readonly onPress: (pressed: Pressed | undefined) => void; /** How everybody else hears where one's own character is. */ readonly walks: Omit<Means, "onLetOff">; readonly onWatching: (watching: Watching) => void; readonly onPartOfDay: (part: PartOfDay) => void;
 }
 export const openLive = ({ host, copy, own: ownAtFirst, onPress, walks, onWatching, onPartOfDay }: Opening) => {
   const opening = copy ? readTown(copy) : openTown();
@@ -140,7 +142,7 @@ export const openLive = ({ host, copy, own: ownAtFirst, onPress, walks, onWatchi
   const stored = new Map<string, StoredEvent>();
   const sound = createSound();
   const world = createWorld(host, { onPress, onPoke: (name) => sound.play(name), onWatching, onPartOfDay });
-  const company = createCompany(walks);
+  const company = createCompany({ ...walks, onLetOff: (what) => sound.play(what) });
   company.setOwn(ownAtFirst);
   let own = ownAtFirst;
   let skew = 0;
@@ -207,7 +209,7 @@ export const openLive = ({ host, copy, own: ownAtFirst, onPress, walks, onWatchi
     meet: (rows: readonly KnownFooting[]) => company.learn(rows), setWatchers: company.setWatchers, setSparing: company.setSparing,
     /** One's own character sets off at once, to somewhere on the map or to somebody's door. */
     walkTo: (to: Point) => { goLive(); void company.approach({ to: () => to, near: AT }, now()); },
-    walkToDoor: (home: string) => { goLive(); const door = onMap(doorOf(home).x, DOORSTEP); void company.approach({ to: () => door, near: AT }, now()); },
+    walkToDoor: (whose: string) => { goLive(); const { home } = everybodyIn(present()).find(({ id }) => id === whose)!; const door = onMap(doorOf(home).x, DOORSTEP); void company.approach({ to: () => door, near: AT }, now()); },
     /** Wherever they are, to somebody, to a place or to a sign, so that it can be done there. */
     getReady: () => reach({ to: () => company.ownSpot(), near: 1 }),
     getToSomebody: (id: string) => reach({ to: () => company.spotOf(id), near: BESIDE, who: id }),
@@ -216,6 +218,8 @@ export const openLive = ({ host, copy, own: ownAtFirst, onPress, walks, onWatchi
     stop: company.stop,
     /** Seen at once by everybody who is there. */
     gesture: (id: GestureId) => { goLive(); company.gesture(id, now()); },
+    /** For whoever has wings. */
+    rise: () => { goLive(); company.rise(now()); }, land: () => company.land(now()),
     push: world.push,
     /** They were told to do something, and are seen to have heard it. */
     heard: () => { if (own !== undefined) world.hop(own); },
@@ -244,7 +248,7 @@ export const openLive = ({ host, copy, own: ownAtFirst, onPress, walks, onWatchi
       const [places, spot] = [placesNow(town, time), company.ownSpot() ?? NOWHERE];
       const others = new Set(company.others(time));
       return {
-        ...(own !== undefined && { ownLife: lifeNow(town, own) }), questions: town.asked.filter(({ to, until }) => to === own && until > time).map(({ id, deed, who }) => ({ id, deed, from: cardIn(town, who) })), around: own === undefined ? [] : aroundOne(places, own, spot, time), here: places.filter(({ resident }) => others.has(resident.id)).map((one) => ({ id: one.resident.id, name: one.resident.name, away: awayFrom(spot, one), told: doing(one).told })).sort((a, b) => a.away - b.away), errands: own === undefined ? [] : errandsNow({ life: lifeOf(town, own), bonds: bondsOf(town, own) }), passing: CRITTERS.filter(({ at }) => at(time)).map(({ id, name }) => ({ id, name })), spot, at: own === undefined ? undefined : placeAt(spot)?.id,
+        ...(own !== undefined && { ownLife: lifeNow(town, own), seeking: { life: lifeOf(town, own), before: justDid(town, own, time), place: placeAt(spot)?.id, weather: weatherAt(town, time)?.weather } }), isUp: company.isUp(), practice: company.practice(), questions: town.asked.filter(({ to, until }) => to === own && until > time).map(({ id, deed, who }) => ({ id, deed, from: cardIn(town, who) })), around: own === undefined ? [] : aroundOne(places, own, spot, time), here: places.filter(({ resident }) => others.has(resident.id)).map((one) => ({ id: one.resident.id, name: one.resident.name, away: awayFrom(spot, one), told: doing(one).told })).sort((a, b) => a.away - b.away), errands: own === undefined ? [] : errandsNow({ life: lifeOf(town, own), bonds: bondsOf(town, own) }), spot, at: own === undefined ? undefined : placeAt(spot)?.id,
         time, clock: clockFace(time), day: dayOf(time) + 1, said, ...(past && { past: { title: past.title, clock: clockFace(past.from) } }), stretch: drawn?.stretch ?? 0,
         population: everybodyIn(town).length, streets: streetsIn(town, time), story: storyIn(town, time, own), sagas: town.sagas, weather: weatherAt(town, time)?.weather, ideasNow: scenes.filter(({ form }) => form === "idea").length, mostIdeas: MOST_IDEAS_AT_ONCE, now: scenes.map((scene) => momentIn(town, scene)),
         next: comingAfter(time).slice(0, LISTED).map((scene) => ({ ...momentIn(town, scene), in: scene.from - time })),
@@ -268,7 +272,7 @@ export const openLive = ({ host, copy, own: ownAtFirst, onPress, walks, onWatchi
         ...town.notes.filter(({ who, at }) => at <= time && who.includes(id)).map((note) => ({ id: note.id, at: note.at, told: sentence(note.told) })),
       ].sort((a, b) => b.at - a.at).slice(0, LISTED);
       const felt = (sign: 1 | -1) => Object.entries(town.feelings).filter(([key, by]) => key.startsWith(`${id}>`) && by * sign >= 1).sort(([, a], [, b]) => (b - a) * sign).slice(0, 3).map(([key]) => cardIn(town, key.split(">")[1]!));
-      return { life: lifeNow(town, id), id, name, job, want, home: stretchName(plotOf(home)?.stretch ?? 0), house: housesAt(town, time).get(home), look, isFirstTwelve: RESIDENTS.some((one) => one.id === id), belongsToSomebody: town.settlers.some((one) => one.id === id), ...doing(about), likes: felt(1), hates: felt(-1), lately: lately.map(({ at, ...one }) => ({ ...one, clock: clockFace(at) })) };
+      return { life: lifeNow(town, id), id, name, job, want, street: stretchName(plotOf(home)?.stretch ?? 0), house: housesAt(town, time).get(home), look, isFirstTwelve: RESIDENTS.some((one) => one.id === id), belongsToSomebody: town.settlers.some((one) => one.id === id), ...doing(about), likes: felt(1), hates: felt(-1), lately: lately.map(({ at, ...one }) => ({ ...one, clock: clockFace(at) })) };
     },
     /** What has happened after a moment, latest first, for everybody or one of them. */
     since: (at: number, who?: string): readonly LogEntry[] => {

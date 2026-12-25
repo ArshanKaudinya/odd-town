@@ -1,6 +1,5 @@
 /** Everything somebody can have their own character do with one press. The town plays these by itself, so they cost nothing, start at once and are never refused. */
 import type { Chance } from "./chance.ts";
-import { hourOf } from "./clock.ts";
 import { coins, type Around, type Between, type Deed, type Enacted } from "./deeds/deed.ts";
 import { HANDS } from "./deeds/hands.ts";
 import { MOVES, STOP } from "./deeds/moves.ts";
@@ -11,7 +10,7 @@ import { lifeOf, type Life } from "./lives.ts";
 import { placeCalled, type PlaceId } from "./places.ts";
 import type { Resident } from "./residents.ts";
 import type { Weather } from "./script.ts";
-import { SECRETS, type Moment } from "./secrets.ts";
+import { secretFor, type Moment } from "./secrets.ts";
 
 export { GROUPS, type Deed, type Enacted, type Group } from "./deeds/deed.ts";
 
@@ -40,10 +39,10 @@ export const enactedBy = (deed: Deed, { me, them, isSomebodys, always, town, tim
   const around: Around = { me, town, chance };
   const life = lifeOf(town, me.id);
   if (!canPay(life, deed)) return cannotPay(around, deed, life.coins);
-  if (!isPaidAgain(life, deed, time)) return tooSoon(around, deed);
-  const moment: Moment = { ...around, deed, life, them: deed.needs === "somebody" ? them : undefined, hour: hourOf(time), before, place, weather };
-  const secret = always || (deed.needs === "somebody" && !them) ? undefined : SECRETS.find(({ deeds, when }) => deeds.includes(deed.id) && when(moment));
+  const moment: Moment = { ...around, deed, life, them: deed.needs === "somebody" ? them : undefined, before, place, weather };
+  const secret = always || (deed.needs === "somebody" && !them) ? undefined : secretFor({ ...moment, them: moment.them?.id });
   if (secret) { const enacted = secret.enact(moment); return { ...enacted, found: secret.id, leaves: [...(deed.price ? [coins(me, -deed.price)] : []), ...(enacted.leaves ?? [])] }; }
+  if (!isPaidAgain(life, deed, time)) return tooSoon(around, deed);
   if (deed.needs === "somebody") return them && deed.enact({ ...around, them, isSomebodys });
   const enacted = deed.enact(around);
   return always && deed.habit ? { ...enacted, leaves: [...(enacted.leaves ?? []), { kind: "habit", who: me.id, habit: deed.habit }] } : enacted;

@@ -7,7 +7,7 @@ import { articleCalled } from "./articles/index.ts";
 import { PARTS, type Part, type Press } from "./guide.ts";
 
 /** Whoever only watches has no clothes to change and nothing to do yet. */
-const FOR_CHARACTERS: ReadonlySet<Part> = new Set(["things", "finds", "errands", "clothes", "house"]);
+const FOR_CHARACTERS: ReadonlySet<Part> = new Set(["things", "finds", "errands", "clothes", "house", "shop", "lessons"]);
 export const isFor = (press: Press, hasCharacter: boolean) => hasCharacter || (press.kind !== "deed" && !(press.kind === "open" && FOR_CHARACTERS.has(press.part)));
 export const labelOf = (press: Press, hasCharacter: boolean): string => {
   switch (press.kind) {
