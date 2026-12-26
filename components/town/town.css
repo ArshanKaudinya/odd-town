@@ -10,7 +10,12 @@
 /* a button gives way the moment it is touched. The words in the picture stand where their transform puts them, so they change colour instead */
 :where(.lv) button:not(:disabled):active { scale: .95; transition-duration: 0s; } :where(.lv) .t3 button:active { scale: none; background: var(--pop); }
 :where(.lv) :is(.lv-entry, .lv-who, .lv-street__go, .lv-story__title, .lv-help__ask, .lv-always, .lv-btn.is-wide):active { scale: .985; }
-.lv-hide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.lv-hide, .lv-about:not(:focus-within) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* at the top, because at its own place it would make the page a pixel taller than the window */
+.lv-about:not(:focus-within) { top: 0; }
+/* read out, and read by search engines. Whoever comes to it with the keyboard sees it, too */
+.lv-about:focus-within { position: fixed; z-index: 10; left: 16px; bottom: 16px; display: grid; gap: var(--s3); width: min(460px, calc(100% - 32px)); padding: var(--s5); border: 2px solid var(--ink); border-radius: 18px; background: var(--paper); }
+.lv-about h2 { font: 400 26px/1.1 var(--display); } .lv-about nav { display: flex; flex-wrap: wrap; gap: 0 var(--s5); }
 .lv-card { background: var(--card); border: 2px solid var(--rim); border-radius: 18px; }
 
 /* the picture is the page */
@@ -424,7 +429,7 @@ button.lv-plot:hover i::before, .lv-plot.is-on i::before { color: var(--on-pop);
 @container lv (max-width: 760px) {
   .lv-top { left: 10px; right: 10px; top: 10px; grid-template: "id" auto "side" auto "news" auto / minmax(0, 1fr); gap: 8px; }
   .lv-id { gap: 12px; min-height: 48px; padding: 0 2px 0 14px; } .lv-id a { font-size: 21px; } .lv-id .lv-when { margin-left: auto; padding-right: 4px; font-size: 15px; }
-  .lv-top > .lv-side { justify-items: stretch; } .lv-goal { width: auto; gap: 0 9px; padding: 7px 7px 0 9px; } .lv-goal > .lv-face { width: 44px; height: 44px; } .lv-goal__text small { display: none; } .lv-goal__text b { font-size: 18.5px; } .lv-goal__text span { font-size: 13.5px; } .lv-goal .lv-btn { min-height: 48px; padding: 0 11px; font-size: 15px; } .lv-goal__all { min-height: 30px; }
+  .lv-top > .lv-side { justify-items: stretch; } .lv-goal { width: auto; gap: 0 9px; padding: 7px 7px 0 9px; } .lv-goal > .lv-face { width: 44px; height: 44px; } .lv-goal__text small { display: none; } .lv-goal__text b { font-size: 18.5px; } .lv-goal__text span { font-size: 13.5px; } .lv-goal .lv-btn { min-height: 48px; padding: 0 11px; font-size: 15px; } .lv-goal .lv-dots { display: none; } .lv-goal__all { min-height: 30px; }
   .lv-signed { top: 26%; } .lv-signed .lv-card { padding-right: 118px; } .lv-signed .lv-card b { font-size: 21px; } .lv-signed em { right: 10px; font-size: 19px; } .lv-tale { padding: 18px; bottom: 10px; } .lv-tale h2 { font-size: 30px; }
   .lv-story { width: auto; padding: 3px 5px 3px 14px; gap: 2px; } .lv-story__title b { font-size: 18px; } .lv-story__more { gap: 8px; padding: 0 9px 7px 0; } .lv-story .lv-task p { font-size: 15px; } .lv-story .lv-meter { height: 9px; }
   .lv-question { width: 100%; padding: 10px; } .lv-top:has(.lv-question) .lv-story, .lv-top:has(.lv-toast) .lv-story__more > :not(.lv-chose), .lv-top:has(.lv-toast) .lv-story__more:not(:has(.lv-chose)) { display: none; } .lv-lesson { width: auto; }

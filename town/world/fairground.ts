@@ -1,4 +1,4 @@
-/** What stands in the corners of the square: the lucky wheel, the cannon, the weather machine, the empty pedestal and the town bell. */
+/** What stands in the corners of the square: the lucky wheel, the cannon, the weather machine, the pedestal and the town bell. */
 import * as THREE from "three";
 import { shade } from "../drawing/colors.ts";
 import { clamp, lerp, noise, smooth } from "../drawing/geometry.ts";

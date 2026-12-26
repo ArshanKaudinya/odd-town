@@ -15,7 +15,7 @@ const PICTURES = [{ key: "Cache-Control", value: "public, max-age=86400, stale-w
 const nextConfig: NextConfig = {
   redirects: async () => [
     // Sign-in only works on the address it returns to, so visitors to Vercel's own address are sent there.
-    { source: "/:path*", has: [{ type: "host", value: "oddtown.vercel.app" }], destination: `${PRODUCT.address}/:path*`, permanent: false },
+    { source: "/:path*", has: [{ type: "host", value: "oddtown.vercel.app" }], destination: `${PRODUCT.address}/:path*`, permanent: true },
     // The town lived at /live before it had the front page, and people have passed that link on.
     { source: "/live", destination: "/", permanent: true },
     { source: "/live/pass", destination: "/town/pass", permanent: true },
@@ -25,6 +25,9 @@ const nextConfig: NextConfig = {
     { source: "/:path*", headers: SECURITY },
     { source: "/posters/:file*.avif", headers: PICTURES },
   ],
+  // On a slow line the styles would otherwise wait their turn among the scripts, and the first poster with them.
+  // Whoever comes back does not fetch them again, because the whole page is answered with "not changed".
+  experimental: { inlineCss: true },
   // The build script runs TypeScript 7 before Next.js. Next still needs the
   // older TypeScript compiler API for configuration and editor tooling.
   typescript: {
