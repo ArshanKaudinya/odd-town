@@ -419,3 +419,9 @@ two people and at phone size, upright and sideways. Not tried on a real phone or
 Removed the code that read copies of the town from before they were compressed, six hours after the last one was written. The live
 database held only compressed copies by then (`convex/town/copies.ts`, `convex/town/record.ts`, `convex/schema.ts`). The 730 page and
 server tests and 217 town tests pass.
+
+Search engines can now read what the town is. The front page used to send them a picture and hardly a word, and no link to any other
+page. It now says in words what Oddtown is, with links, for screen readers and search engines (`components/town/AboutTown.tsx`), and
+tells them that it is a free game (`app/page.tsx`). Every page names its own address, so links for friends no longer count as copies of the
+front page (`app/layout.tsx`). Checked in a production build, also with live connections blocked, as a crawler would see it. The 730
+page and server tests and 217 town tests pass.

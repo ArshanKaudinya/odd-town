@@ -10,7 +10,12 @@
 /* a button gives way the moment it is touched. The words in the picture stand where their transform puts them, so they change colour instead */
 :where(.lv) button:not(:disabled):active { scale: .95; transition-duration: 0s; } :where(.lv) .t3 button:active { scale: none; background: var(--pop); }
 :where(.lv) :is(.lv-entry, .lv-who, .lv-errand, .lv-street__go, .lv-story__title, .lv-help__ask, .lv-always, .lv-btn.is-wide):active { scale: .985; }
-.lv-hide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.lv-hide, .lv-about:not(:focus-within) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* at the top, because at its own place it would make the page a pixel taller than the window */
+.lv-about:not(:focus-within) { top: 0; }
+/* read out, and read by search engines. Whoever comes to it with the keyboard sees it, too */
+.lv-about:focus-within { position: fixed; z-index: 10; left: 16px; bottom: 16px; display: grid; gap: var(--s3); width: min(460px, calc(100% - 32px)); padding: var(--s5); border: 2px solid var(--ink); border-radius: 18px; background: var(--paper); }
+.lv-about h2 { font: 400 26px/1.1 var(--display); } .lv-about nav { display: flex; flex-wrap: wrap; gap: 0 var(--s5); }
 .lv-card { background: var(--card); border: 2px solid var(--rim); border-radius: 18px; }
 
 /* the picture is the page */

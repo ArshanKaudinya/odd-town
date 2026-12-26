@@ -1,5 +1,8 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Notice } from "@/components/Notice";
+
+export const metadata: Metadata = { title: "No page at this address", alternates: { canonical: null } };
 
 const NotFound = () => (
   <Notice title="No page at this address.">

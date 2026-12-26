@@ -334,7 +334,7 @@ export const LiveTown = () => {
 
   return (
     <main ref={root} onClickCapture={({ target, detail }) => { const button = (target as Element).closest("button"); if (!button) return; town?.sound.play("press"); /** Or else the space bar would press it again instead of jumping. */ if (detail > 0) button.blur(); }} className={`lv${part === "night" ? " is-night" : ""}${isBeside ? " is-panel" : ""}${panel?.kind === "town" && panel.tab === "map" ? " is-map" : ""}${looks?.past ? " is-then" : ""}${isLearning ? ` is-learning-${lessons.lesson!.id}` : ""}`}>
-      <h1 className="lv-hide">The live town</h1>
+      <h1 className="lv-hide">{`${PRODUCT.name}: ${PRODUCT.promise}`}</h1>
       <div className="lv-town" inert={isMaking || !hasEntered}>
         <div ref={stage} className="lv-stage" />
         <p className="lv-hide" aria-live="polite">{looks?.said}</p>

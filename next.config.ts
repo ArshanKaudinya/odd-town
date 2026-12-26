@@ -15,7 +15,7 @@ const PICTURES = [{ key: "Cache-Control", value: "public, max-age=86400, stale-w
 const nextConfig: NextConfig = {
   redirects: async () => [
     // Sign-in only works on the address it returns to, so visitors to Vercel's own address are sent there.
-    { source: "/:path*", has: [{ type: "host", value: "oddtown.vercel.app" }], destination: `${PRODUCT.address}/:path*`, permanent: false },
+    { source: "/:path*", has: [{ type: "host", value: "oddtown.vercel.app" }], destination: `${PRODUCT.address}/:path*`, permanent: true },
     // The town lived at /live before it had the front page, and people have passed that link on.
     { source: "/live", destination: "/", permanent: true },
     { source: "/live/pass", destination: "/town/pass", permanent: true },

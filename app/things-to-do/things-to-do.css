@@ -14,7 +14,7 @@
 .td-group .deed-picture { width: 64px; height: 64px; border-radius: 17px; }
 .td-group .td-price { display: flex; align-items: center; gap: 6px; margin-top: 4px; color: var(--ink); font-weight: 600; }
 .td-questions { margin-top: var(--s8); padding: var(--s7) 0 var(--s8); border-block: 2px solid var(--ink); background: var(--sheet); }
-.td-questions > header h2 { font-size: clamp(34px, 4cqi, 52px); line-height: 1.05; } .td-questions > header p { margin-top: var(--s2); color: var(--ink-soft); }
+.td-questions > header h2 { font-size: clamp(34px, 4cqi, 52px); line-height: 1.05; } .td-questions > header p { margin-top: var(--s2); color: var(--ink-soft); } .td-questions > header a { color: var(--ink); font-weight: 600; text-underline-offset: 4px; }
 .td-topic { padding-top: var(--s7); } .td-topic h2 { font-size: var(--t-title); line-height: 1.1; }
 .td-topic ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: var(--s6) var(--s7); margin-top: var(--s5); }
 .td-topic li { display: grid; align-content: start; gap: var(--s2); border-radius: 12px; scroll-margin-top: var(--s5); } .td-topic li:target { outline: 3px solid var(--pop); outline-offset: 12px; } .td-topic li p { max-width: 62ch; line-height: 1.5; }
