@@ -425,3 +425,7 @@ page. It now says in words what Oddtown is, with links, for screen readers and s
 tells them that it is a free game (`app/page.tsx`). Every page names its own address, so links for friends no longer count as copies of the
 front page (`app/layout.tsx`). Checked in a production build, also with live connections blocked, as a crawler would see it. The 730
 page and server tests and 217 town tests pass.
+
+The front page shows its first poster sooner on a slow phone. Its styles used to wait their turn among the scripts; they now come inside
+the page (`next.config.ts`). On a simulated slow phone, before and after on the same test server, something is on the screen after 0.7
+seconds instead of 2.4, and the whole poster after 2.5 instead of 3.0. The 730 page and server tests and 217 town tests pass.

@@ -25,6 +25,9 @@ const nextConfig: NextConfig = {
     { source: "/:path*", headers: SECURITY },
     { source: "/posters/:file*.avif", headers: PICTURES },
   ],
+  // On a slow line the styles would otherwise wait their turn among the scripts, and the first poster with them.
+  // Whoever comes back does not fetch them again, because the whole page is answered with "not changed".
+  experimental: { inlineCss: true },
   // The build script runs TypeScript 7 before Next.js. Next still needs the
   // older TypeScript compiler API for configuration and editor tooling.
   typescript: {
