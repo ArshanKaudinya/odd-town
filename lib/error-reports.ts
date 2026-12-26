@@ -3,7 +3,7 @@ import type { BrowserOptions } from "@sentry/browser";
 const ADDRESS = process.env.NEXT_PUBLIC_SENTRY_DSN;
 export const IS_REPORTING = process.env.NODE_ENV === "production" && Boolean(ADDRESS);
 
-/** What a page and the server both tell Sentry: errors, and not who ran into them. Sentry itself works out a rough place from the connection. */
+/** What a page and the server both tell Sentry: errors, and not who ran into them. Sentry would work out a rough place from the connection; a rule in the Sentry project removes it. */
 export const ERROR_REPORTS = {
   dsn: ADDRESS,
   dataCollection: {

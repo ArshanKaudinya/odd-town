@@ -13,7 +13,7 @@
 - **Auth:** WorkOS AuthKit (development environment)
 - **AI models:** Gemma 4 and Qwen3 on Amazon Bedrock, only to judge whether words that people type are fit for everybody
 - **Started:** 2026-12-22T06:04:03Z
-- **Last updated:** 2026-12-26T14:07:17Z
+- **Last updated:** 2026-12-26T20:32:21Z
 
 ## Partner evidence
 
@@ -464,3 +464,7 @@ sideways. That turned up a photo of the ending without the statue in it, cards t
 a marker that made the browser lay out the page in every frame. All are fixed. The 730 page and server tests and 243 town tests pass. A
 frame takes 3.5 ms of work on an M2 Max, against 3.7 ms in the version before. Not tried on a real phone or in Safari, and not yet played
 by somebody new to it.
+
+Error reports no longer say where somebody is. A rule in the Sentry project removes the city, region and country before a report is stored,
+and pages no longer send their time zone, which can name a city by itself (`lib/page-reporter.ts`). A test error from the live site arrived
+without the city. The answer about what is stored is corrected to match (`lib/town-guide/articles/safety.ts`).
