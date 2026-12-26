@@ -441,6 +441,10 @@ that could not open and a failing server route, and none held what stood after t
 second on an M2 Max with the processor slowed down six times, with Sentry and without. The 732 page and server tests and 217 town
 tests pass. A test error from the built site then reached the real Sentry project. Failures of scheduled work in the backend are not reported, because that needs a paid Convex plan.
 
+Checked it on the live site by making the town fail to open in one browser. The report named the real file and line
+(`lib/live-town.ts`), and the code maps behind that are not public. It also held a rough place, which Sentry works out from the
+connection, so the answer about what is stored now says so (`lib/town-guide/articles/safety.ts`).
+
 Gave the town an aim. Players liked how it looked and had no idea what to do in it. There is now an empty pedestal on the square, and
 whoever gets all twelve neighbours to sign for them is put on it in stone, where everybody sees it (`town/src/petition.ts`,
 `town/world/statue.ts`). Each neighbour wants two or three things done first, in twelve small stories told in conversation

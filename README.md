@@ -75,7 +75,7 @@ town/live/    The running town in a browser: walking, sound, other people
 
 ## Errors
 
-Errors in a page and in the website's own server go to Sentry, without anything about who ran into them (`lib/error-reports.ts`). A page sends ten at most. Errors of the backend reach Sentry only when a page asked for what failed. Scheduled work that fails is in the Convex logs.
+Errors in a page and in the website's own server go to Sentry, without who ran into them (`lib/error-reports.ts`). Sentry works out a rough place from the connection. A page sends ten at most. Errors of the backend reach Sentry only when a page asked for what failed. Scheduled work that fails is in the Convex logs.
 
 Nothing is sent without `NEXT_PUBLIC_SENTRY_DSN`. The build also reads `SENTRY_ORG`, `SENTRY_PROJECT` and `SENTRY_AUTH_TOKEN`, and with them a report names the real lines of the code.
 

@@ -28,7 +28,7 @@ export const SAFETY: readonly Written[] = [
   },
   {
     id: "what-is-stored", question: "What do you store about me?", presses: [read("about-cookies"), read("who-can-see-me"), read("delete-account")],
-    answer: "Your character, what happens to them, and roughly how long you watch each day, which is kept for 60 days. Your internet address is not kept, only an unreadable code made from it that stops people from overdoing things. With an account there is your email address as well. If the page breaks, we get a report of what went wrong and in which browser, but not whose. Your browser itself keeps a cookie, whether the sound is off, and a half-made character.",
+    answer: "Your character, what happens to them, and roughly how long you watch each day, which is kept for 60 days. Your internet address is not kept, only an unreadable code made from it that stops people from overdoing things. With an account there is your email address as well. If the page breaks, we get a report of what went wrong, in which browser and in roughly which city, but not whose. Your browser itself keeps a cookie, whether the sound is off, and a half-made character.",
     asks: ["privacy", "data", "my data", "personal data", "what do you know about me", "gdpr", "do you track me", "tracking", "do you sell my data", "ip address", "privacy policy", "what information do you collect", "are you spying on me", "is my data safe", "analytics"],
   },
   {

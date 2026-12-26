@@ -40,6 +40,6 @@ const nextConfig: NextConfig = {
 export default withSentryConfig(nextConfig, {
   silent: !process.env.CI,
   telemetry: false,
-  sourcemaps: { disable: !process.env.SENTRY_AUTH_TOKEN, deleteSourcemapsAfterUpload: true },
+  sourcemaps: { upload: Boolean(process.env.SENTRY_AUTH_TOKEN), delete: true },
   bundleSizeOptimizations: { excludeDebugStatements: true, excludeTracing: true },
 });
