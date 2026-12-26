@@ -39,6 +39,8 @@ const GIVES_WAY = 0.12;
 const COMES_BACK_WITH = 8;
 
 export interface Box { readonly left: number; readonly right: number; readonly top: number; readonly bottom: number }
+interface Size { readonly width: number; readonly height: number }
+const [NO_SIZE, NO_BOX] = [{ width: 0, height: 0 }, { left: 0, right: 0, top: 0, bottom: 0 }];
 export interface Wanted { /** Where its tail points to. */ readonly x: number; readonly y: number; readonly width: number; readonly height: number }
 export interface Area { readonly left: number; readonly right: number; readonly top: number }
 const boxAt = ({ width, height }: Wanted, x: number, y: number): Box => ({ left: x - width / 2 - GAP / 2, right: x + width / 2 + GAP / 2, top: y - height - NAME_ROOM, bottom: y + GAP });
@@ -100,6 +102,8 @@ export const createLabels = (host: HTMLElement, { onMarker }: { readonly onMarke
   host.append(layer);
   /** Of the page, over the picture. */
   let cards: readonly Box[] = [];
+  /** Measured only when one of them changes, because asking in every picture makes the browser lay out the page each time. */
+  let [size, waySize, captionBox]: [Size, Size, Box] = [{ width: layer.clientWidth, height: layer.clientHeight }, NO_SIZE, NO_BOX];
   const said = new Map<string, Said>();
   const markers = new Map<string, { readonly element: HTMLButtonElement; had?: number; leadsTo: Destination }>();
   const pins = new Map<string, { readonly element: HTMLButtonElement; onPress: () => void }>();
@@ -116,7 +120,7 @@ export const createLabels = (host: HTMLElement, { onMarker }: { readonly onMarke
   const point = new THREE.Vector3();
   const seenAt = (at: Spot3, lens: THREE.Camera) => {
     point.set(...at).project(lens);
-    return point.z < 1 && Math.abs(point.x) < 1.06 && Math.abs(point.y) < 1.1 ? { x: ((point.x + 1) / 2) * layer.clientWidth, y: ((1 - point.y) / 2) * layer.clientHeight } : undefined;
+    return point.z < 1 && Math.abs(point.x) < 1.06 && Math.abs(point.y) < 1.1 ? { x: ((point.x + 1) / 2) * size.width, y: ((1 - point.y) / 2) * size.height } : undefined;
   };
   const faceAt = ({ at: [x, y, z], half }: Face, lens: THREE.Camera): readonly Box[] => {
     const [middle, crown] = [seenAt([x, y, z], lens), seenAt([x, y + half, z], lens)];
@@ -143,7 +147,7 @@ export const createLabels = (host: HTMLElement, { onMarker }: { readonly onMarke
     element.style.display = spot ? "" : "none";
     if (!spot) return [];
     const [half, height] = [element.offsetWidth / 2, element.offsetHeight];
-    const x = clamp(spot.x, half + MARGIN, Math.max(half + MARGIN, layer.clientWidth - covered.right - half - MARGIN));
+    const x = clamp(spot.x, half + MARGIN, Math.max(half + MARGIN, size.width - covered.right - half - MARGIN));
     const y = Math.max(spot.y, height + NAME_ROOM + MARGIN + covered.top);
     move(element, x, y);
     return [{ left: x - half, right: x + half, top: y - height, bottom: y }];
@@ -166,7 +170,7 @@ export const createLabels = (host: HTMLElement, { onMarker }: { readonly onMarke
       one.element.style.display = spot ? "" : "none";
       return spot ? [{ one, spot, wanted: { ...spot, width: one.element.offsetWidth, height: one.element.offsetHeight } }] : [];
     });
-    const places = laidOut(shown.map(({ wanted }) => wanted), { left: MARGIN, right: layer.clientWidth - covered.right - MARGIN, top: covered.top + MARGIN }, faces.flatMap((face) => faceAt(face, lens)), cards);
+    const places = laidOut(shown.map(({ wanted }) => wanted), { left: MARGIN, right: size.width - covered.right - MARGIN, top: covered.top + MARGIN }, faces.flatMap((face) => faceAt(face, lens)), cards);
     return shown.map(({ one, spot, wanted }, i) => {
       const { x, y } = places[i]!;
       const k = 1 - Math.exp(-seconds / GIVES_WAY);
@@ -219,15 +223,23 @@ export const createLabels = (host: HTMLElement, { onMarker }: { readonly onMarke
   };
   /** Answers what room it takes. */
   const hold = ({ element, at, half }: Pinned, lens: THREE.Camera, covered: Covered): Box => {
-    const spot = seenAt(at, lens) ?? { x: layer.clientWidth / 2, y: layer.clientHeight / 2 };
-    const [left, right] = [half.across + MARGIN, layer.clientWidth - covered.right - half.across - MARGIN];
-    const [top, bottom] = [half.up + covered.top, layer.clientHeight - covered.bottom - half.up];
+    const spot = seenAt(at, lens) ?? { x: size.width / 2, y: size.height / 2 };
+    const [left, right] = [half.across + MARGIN, size.width - covered.right - half.across - MARGIN];
+    const [top, bottom] = [half.up + covered.top, size.height - covered.bottom - half.up];
     const [x, y] = [clamp(spot.x, left, Math.max(left, right)), clamp(spot.y, Math.min(top, bottom), Math.max(top, bottom))];
     element.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
     return { left: x - half.across, right: x + half.across, top: y - half.up, bottom: y + half.up };
   };
   const way = Object.assign(add(document.createElement("button"), "t3-way"), { type: "button" });
   way.append(document.createElement("b"), document.createElement("span"), document.createElement("i"));
+  const measure = () => {
+    size = { width: layer.clientWidth, height: layer.clientHeight };
+    waySize = { width: way.offsetWidth, height: way.offsetHeight };
+    const { offsetLeft: left, offsetTop: top, offsetWidth: width, offsetHeight: height } = caption;
+    captionBox = { left, top, right: left + width, bottom: top + height };
+  };
+  const changes = new ResizeObserver(measure);
+  for (const element of [layer, way, caption]) changes.observe(element);
   let followWay = () => {};
   way.onclick = () => followWay();
   /** Never behind the lens, so that whatever is behind it ends up at the edge on its own side. */
@@ -243,14 +255,14 @@ export const createLabels = (host: HTMLElement, { onMarker }: { readonly onMarke
     point.set(...at).applyMatrix4(lens.matrixWorldInverse);
     point.z = Math.min(point.z, BEFORE_LENS);
     point.applyMatrix4(lens.projectionMatrix);
-    const [seenX, seenY] = [((point.x + 1) / 2) * layer.clientWidth, ((1 - point.y) / 2) * layer.clientHeight];
-    const [half, height] = [way.offsetWidth / 2, way.offsetHeight];
-    const x = clamp(seenX, half + WAY_MARGIN, Math.max(half + WAY_MARGIN, layer.clientWidth - covered.right - half - WAY_MARGIN));
+    const [seenX, seenY] = [((point.x + 1) / 2) * size.width, ((1 - point.y) / 2) * size.height];
+    const [half, height] = [waySize.width / 2, waySize.height];
+    const x = clamp(seenX, half + WAY_MARGIN, Math.max(half + WAY_MARGIN, size.width - covered.right - half - WAY_MARGIN));
     const boxAtY = (y: number): Box => ({ left: x - half, right: x + half, top: y - height, bottom: y });
-    let y = clamp(seenY, height + WAY_MARGIN, layer.clientHeight - WAY_MARGIN);
+    let y = clamp(seenY, height + WAY_MARGIN, size.height - WAY_MARGIN);
     /** Making way for one card may bring it before the next. */
-    const inTheWay = caption.offsetWidth ? [...cards, { left: caption.offsetLeft, right: caption.offsetLeft + caption.offsetWidth, top: caption.offsetTop, bottom: caption.offsetTop + caption.offsetHeight }] : cards;
-    for (let i = 0; i < inTheWay.length; i++) for (const card of inTheWay) if (overlap(boxAtY(y), card)) y = card.top + card.bottom < layer.clientHeight ? card.bottom + height + WAY_MARGIN : card.top - WAY_MARGIN;
+    const inTheWay = captionBox.right > captionBox.left ? [...cards, captionBox] : cards;
+    for (let i = 0; i < inTheWay.length; i++) for (const card of inTheWay) if (overlap(boxAtY(y), card)) y = card.top + card.bottom < size.height ? card.bottom + height + WAY_MARGIN : card.top - WAY_MARGIN;
     const [dx, dy] = [seenX - x, seenY - y];
     const isInside = Math.hypot(dx, dy) < WAY_MARGIN;
     way.classList.toggle("is-outside", !isInside);
@@ -288,7 +300,7 @@ export const createLabels = (host: HTMLElement, { onMarker }: { readonly onMarke
   const mark = (all: readonly Marker[], lens: THREE.Camera, covered: Covered) => {
     const wanted = new Set(all.map(({ key }) => key));
     for (const [key, { element }] of markers) if (!wanted.has(key)) { element.remove(); markers.delete(key); }
-    const area = { left: MARGIN, right: layer.clientWidth - covered.right - MARGIN, top: covered.top, bottom: layer.clientHeight - covered.bottom };
+    const area = { left: MARGIN, right: size.width - covered.right - MARGIN, top: covered.top, bottom: size.height - covered.bottom };
     const shown = all.map((one) => {
       const marker = markerFor(one);
       const [name, note] = marker.element.children as unknown as readonly [HTMLElement, HTMLElement];
@@ -328,7 +340,8 @@ export const createLabels = (host: HTMLElement, { onMarker }: { readonly onMarke
       caption.style.display = labels.caption ? "" : "none";
       if (labels.caption) { fill(caption, labels.caption.who, labels.caption.text); caption.classList.toggle("is-idea", labels.caption.isIdea); }
     },
-    keepClearOf: (boxes: readonly Box[]) => { cards = boxes; },
-    remove: () => layer.remove(),
+    /** The caption moves with the cards, once they are in place. */
+    keepClearOf: (boxes: readonly Box[]) => { cards = boxes; queueMicrotask(measure); },
+    remove: () => { changes.disconnect(); layer.remove(); },
   };
 };

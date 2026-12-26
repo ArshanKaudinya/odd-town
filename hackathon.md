@@ -13,7 +13,7 @@
 - **Auth:** WorkOS AuthKit (development environment)
 - **AI models:** Gemma 4 and Qwen3 on Amazon Bedrock, only to judge whether words that people type are fit for everybody
 - **Started:** 2026-12-22T06:04:03Z
-- **Last updated:** 2026-12-25T18:51:25Z
+- **Last updated:** 2026-12-26T14:07:17Z
 
 ## Partner evidence
 
@@ -443,3 +443,9 @@ step pays, a signature comes with a stamp and a fanfare, and footsteps sound dif
 Things are now done where somebody stands. Doing the worm on the beach used to send a character back to the road, because the town only
 knew places along it (`town/src/street.ts`, `town/world/staging.ts`). A character also answers a press at once with a small hop, and
 buttons no longer hide their feet.
+
+Played from the first signature to the unveiling by a script on a large screen, and through the first minutes at phone size, upright and
+sideways. That turned up a photo of the ending without the statue in it, cards that covered each other in windows of in-between sizes, and
+a marker that made the browser lay out the page in every frame. All are fixed. The 728 page and server tests and 243 town tests pass. A
+frame takes 3.5 ms of work on an M2 Max, against 3.7 ms in the version before. Not tried on a real phone or in Safari, and not yet played
+by somebody new to it.
