@@ -22,7 +22,7 @@ const told = (town: TownState, order: Order, seconds: number) => runTown(town, t
 const ORDERS: Readonly<Record<string, Order>> = { race: { do: "sprint", seconds: 40 }, shop: { do: "buy", ware: "confetti-popper" }, clothes: { do: "wear", change: { on: [{ kind: "scarf", color: "#ff0000" }] } } as Order };
 const pursued = (town: TownState): TownState => {
   const goal = goalFor(lifeOf(town, "bea"))!;
-  const order = goal.deed ? { do: "deed", deed: goal.deed, ...(goal.with && { other: goal.with }) } as const : goal.opens === "finds" ? { do: "deed", deed: goal.key.startsWith("nell") ? "meet-snail" : "detective" } as const : ORDERS[goal.opens!]!;
+  const order = goal.deed ? { do: "deed", deed: goal.deed, ...(goal.with && { other: goal.with }) } as const : goal.opens === "secret" ? { do: "deed", deed: goal.key.startsWith("nell") ? "meet-snail" : "detective" } as const : ORDERS[goal.opens!]!;
   return told(town, order, 90);
 };
 
