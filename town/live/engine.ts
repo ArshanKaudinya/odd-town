@@ -24,6 +24,7 @@ import type { Covered, Watching } from "../world/camera.ts";
 import type { PartOfDay } from "../world/hours.ts";
 import { roadOf, mapOf, onMap } from "../world/map.ts";
 import { doing, nameIn, placesIn, type Activity, type Whoabouts } from "../world/staging.ts";
+import { STATUE } from "../world/statue.ts";
 import type { Point } from "../world/terrain.ts";
 import { createWorld, type Drawn, type Pressed, type Ring, type Take, type Waypoint } from "../world/world.ts";
 import { AT, BESIDE, createCompany, type Means, type Practice, type Target } from "./company.ts";
@@ -302,7 +303,13 @@ export const openLive = ({ host, copy, own: ownAtFirst, onPress, walks, onWatchi
       if (own !== undefined) world.watch({ kind: "person", who: own });
       for (let i = 0; i < ARRIVES_WITHIN && world.isOnTheWay(); i++) await rest(LOOKS_EVERY);
       if (own !== undefined && !company.isBusy()) { company.turnTo(world.seenFrom()); company.gesture("cheer", now()); await rest(SMILES_AFTER); }
-      world.photograph(take);
+      world.photograph(take, own);
+    },
+    photoOfStatue: async (take: Take) => {
+      goLive();
+      world.lookAtSpot(placeCalled("pedestal")!.spot);
+      for (let i = 0; i < ARRIVES_WITHIN && world.isOnTheWay(); i++) await rest(LOOKS_EVERY);
+      world.photograph(take, STATUE);
     },
     /** `time` is by the same clock as the race. */
     sprint: () => sprint && { ...sprint, time: stopwatch() },

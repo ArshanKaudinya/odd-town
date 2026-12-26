@@ -292,7 +292,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
   const sharpen = (wanted: number) => { if (wanted === sharpness) return; sharpness = wanted; renderer.setPixelRatio(Math.min(PIXELS[wanted]!, devicePixelRatio)); resize(); };
   let rising: readonly { readonly key: number; readonly text: string; readonly from: number }[] = [];
   let risenSoFar = 0;
-  let takes: Take | undefined;
+  let takes: { readonly take: Take; readonly of?: string } | undefined;
   /** As sharp as a photo should be, and without the marks for whoever plays. */
   const develop = (take: Take, body: Somebody | undefined) => {
     const marks = [ownMarker, ownTarget, goalRing].filter(({ visible }) => visible);
@@ -583,7 +583,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
         settle(one, { seconds, time: t, isPointedAt: isPicked(one), isInTheWay, still });
       }
       isPrepared ||= prepare();
-      if (isPrepared && takes) { const take = takes; takes = undefined; develop(take, ownBody); }
+      if (isPrepared && takes) { const { take, of } = takes; takes = undefined; develop(take, staging.people.find(({ id }) => id === of)); }
       if (isPrepared) { renderer.render(scenery, camera.lens); hasShown(); }
 
       const near = (one: Bubble) => Math.hypot(one.at[0] - now.x, one.at[2] - now.z);
@@ -646,7 +646,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
     /** The camera is still going to where it was sent. */
     isOnTheWay: () => camera.isTravelling(),
     /** With the next picture. */
-    photograph: (take: Take) => { takes = take; },
+    photograph: (take: Take, of?: string) => { takes = { take, ...(of !== undefined && { of }) }; },
     /** Which way somebody has to look to face the camera. */
     seenFrom: () => camera.now().yaw,
     /** Lets a few letters rise from one's own character. */

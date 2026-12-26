@@ -39,7 +39,7 @@ export const useDeeds = ({ town, time, own, nearest, character, onDone }: Means)
     if (!town || !own || !deed) return false;
     const other = deed.needs === "somebody" ? (named ?? nearest) : undefined;
     const them = other && town.portrait(other)?.name;
-    return ask({ do: "deed", deed: id, ...(other && { other }), ...(always && { always }) }, them ? deedWith(deed, shortName(them), town.portrait(own.id)?.life.holds) : deed.label, (here) => (deed.place ? here.getToPlace(deed.place) : other ? here.getToSomebody(other) : here.getReady()));
+    return ask({ do: "deed", deed: id, ...(other && { other }), ...(always && { always }) }, them ? (deed.needs === "somebody" && deed.isFeast ? "Everybody is coming to the square" : deedWith(deed, shortName(them), town.portrait(own.id)?.life.holds)) : deed.label, (here) => (deed.place ? here.getToPlace(deed.place) : other ? here.getToSomebody(other) : here.getReady()));
   };
   return {
     /** What they are on their way to do, until it has begun. */

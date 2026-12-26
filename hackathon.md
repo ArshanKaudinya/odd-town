@@ -429,3 +429,17 @@ page and server tests and 217 town tests pass.
 The front page shows its first poster sooner on a slow phone. Its styles used to wait their turn among the scripts; they now come inside
 the page (`next.config.ts`). On a simulated slow phone, before and after on the same test server, something is on the screen after 0.7
 seconds instead of 2.4, and the whole poster after 2.5 instead of 3.0. The 730 page and server tests and 217 town tests pass.
+
+Gave the town an aim. Players liked how it looked and had no idea what to do in it. There is now an empty pedestal on the square, and
+whoever gets all twelve neighbours to sign for them is put on it in stone, where everybody sees it (`town/src/petition.ts`,
+`town/world/statue.ts`). Each neighbour wants two or three things done first, in twelve small stories told in conversation
+(`town/src/petition/favours.ts`). They replace the errands, which had no order and led nowhere.
+
+One card always shows the next step, with one button that walks there or does it, and a marker in the picture shows the way
+(`components/town/GoalCard.tsx`, `town/world/labels.ts`). New players first see their own statue, then learn to walk and to jump. Every
+step pays, a signature comes with a stamp and a fanfare, and footsteps sound different on stone, grass, sand and wood
+(`components/town/PetitionCards.tsx`, `town/live/sound.ts`).
+
+Things are now done where somebody stands. Doing the worm on the beach used to send a character back to the road, because the town only
+knew places along it (`town/src/street.ts`, `town/world/staging.ts`). A character also answers a press at once with a small hop, and
+buttons no longer hide their feet.

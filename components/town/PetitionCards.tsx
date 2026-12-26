@@ -35,7 +35,7 @@ export const TheEnd = ({ life, onPhoto, onGoOn }: { life: LifeNow; onPhoto: () =
     <section className="lv-card lv-tale is-end" aria-labelledby="lv-the-end">
       <h2 id="lv-the-end">You are made of stone.</h2>
       <p>Twelve neighbours signed, and one of them was a fridge. That was the whole game. You live here now.</p>
-      <dl><div><dt>Things done</dt><dd>{done} of {ACHIEVEMENTS.length}</dd></div><div><dt>Secrets found</dt><dd>{found} of {FINDS.length}</dd></div><div><dt>Coins left</dt><dd>{life.coins}</dd></div></dl>
+      <dl><div><dt>Things done</dt><dd>{done} of {ACHIEVEMENTS.length}</dd></div><div><dt>Secrets</dt><dd>{found} of {FINDS.length}</dd></div><div><dt>Coins left</dt><dd>{life.coins}</dd></div></dl>
       <div className="lv-duo"><button type="button" className="lv-btn is-tall" onClick={onPhoto}><CameraIcon />Take a photo</button><button type="button" className="lv-btn is-pop is-tall" autoFocus onClick={onGoOn}>Keep living here</button></div>
     </section>
   );

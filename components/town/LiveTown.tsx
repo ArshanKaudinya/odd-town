@@ -102,7 +102,7 @@ const FEET_ROOM = 24;
 const SOMEBODY = "odile";
 const JUST_WATCHING = "just-watching";
 /** Whatever lies over the picture, so that no words are written under it. */
-const CARDS = ".lv-top > :not(.lv-side), .lv-side > *, .lv-cam, .lv-greetings, .lv-foot > section";
+const CARDS = ".lv-top > :not(.lv-side), .lv-side > *, .lv-cam, .lv-stick, .lv-greetings, .lv-foot > section";
 /** Where a card will be once it has stopped moving, counted from the corner of `within`. */
 const restingPlace = (card: HTMLElement, within: HTMLElement) => {
   let [left, top] = [0, 0];
@@ -396,7 +396,7 @@ export const LiveTown = () => {
           {own && race && <RaceBoard town={town} race={race} isLost={isLost} own={own.id} onRun={goRacing} onStop={stopRace} />}
           {news?.kind === "signed" && !petition.isOver && <JustSigned key={news.key} town={town} favour={news.favour} count={news.count} pays={news.pays} chapterDone={news.chapterDone} />}
           {petition.isTelling && <PetitionBegins onBegin={petition.begin} />}
-          {petition.isOver && life && own && <TheEnd life={life} onPhoto={() => { petition.goOn(); takePhoto(signedAs(own.name)); }} onGoOn={petition.goOn} />}
+          {petition.isOver && life && own && <TheEnd life={life} onPhoto={() => { petition.goOn(); takePhoto(signedAs(own.name), "statue"); }} onGoOn={petition.goOn} />}
           {twoOfThem && visitor && <OneHouse town={town} time={looks.time} visitor={visitor} both={twoOfThem} onLater={() => setDecidesLater(true)} />}
           <footer ref={foot} className="lv-foot">
             {own && !twoOfThem && !isTale && (panel?.kind === "talk"
@@ -413,7 +413,7 @@ export const LiveTown = () => {
         </>}
       </div>
       {isMaking && <Creator town={town} visitor={visitor} isSignedIn={isAuthenticated} time={looks?.time ?? 0} streets={looks?.streets} plot={plot} onPlot={setPlot} onClose={() => setMaking(false)} onMade={settled} />}
-      {taken && own && looks && <Photo photo={taken} onAgain={() => takePhoto(signedAs(own.name))} onClose={closePhoto} />}
+      {taken && own && looks && <Photo photo={taken} onAgain={() => takePhoto(signedAs(own.name), taken.of)} onClose={() => { closePhoto(); if (taken.of === "statue") follow(own.id); }} />}
       <Opening isReady={Boolean(looks)} hasFailed={failed} progress={progress} onEnter={() => setHasEntered(true)} />
     </main>
   );
