@@ -105,7 +105,7 @@ export const createDweller = (parent: Object3D, { onStep, isStill }: { readonly 
       if (who?.key === key) return;
       const { role, things } = passing({ look }, { x: 0, z: 0 }, { t: 0, action: "stand", mood: "happy", since: 0 }).performers[0];
       if (who) discard(who.figure.root);
-      const figure = createFigure(look, things, { isCloseUp: true });
+      const figure = createFigure(look, things);
       who = { key, look, role, figure };
       holder.add(figure.root);
     },
@@ -114,7 +114,6 @@ export const createDweller = (parent: Object3D, { onStep, isStill }: { readonly 
     isSeated: () => seat !== undefined && seat.until === undefined,
     /** Along these steps, and does something at the end of them. */
     follow: (next: readonly Step[], then?: () => void) => { halt(); turnsTo = undefined; way = next; arrives = then; if (!next.length) finish(); },
-    halt,
     /** By hand. `isFree` tells where there is floor. */
     stroll: (dx: number, dz: number, seconds: number, isFree: (at: Spot) => boolean) => {
       halt();
@@ -162,4 +161,3 @@ export const createDweller = (parent: Object3D, { onStep, isStill }: { readonly 
     close: () => { if (who) discard(who.figure.root); holder.removeFromParent(); },
   };
 };
-export type Dweller = ReturnType<typeof createDweller>;

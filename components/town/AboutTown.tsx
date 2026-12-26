@@ -7,7 +7,7 @@ export const AboutTown = () => (
   <section className="lv-about" aria-labelledby="lv-about">
     <h2 id="lv-about">{PRODUCT.kind}</h2>
     <p>{PRODUCT.name} is one 3D cartoon town that everybody plays in at the same time, on a phone or a computer. Make a character, move into a house, and walk about with friends and strangers. It is free, and there is nothing to download and no account to make.</p>
-    <p>Throw a pie at the mayor, go fishing, propose to a baker, race to the flag, look for golden socks, or vote on a story that goes on every hour.</p>
+    <p>Throw a pie at the mayor, go fishing, help a lighthouse that is afraid of the dark, furnish your house, chase a loose goose, or vote on a story that goes on every hour.</p>
     <nav aria-label="More pages">
       <Link className="ot-link" href="/things-to-do" prefetch={false}>All {DEEDS.length} things to do</Link>
       <Link className="ot-link" href="/things-to-do#first-steps" prefetch={false}>How to play</Link>

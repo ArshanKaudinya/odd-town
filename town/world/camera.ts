@@ -222,8 +222,8 @@ const [ABOVE_TOWN, ROAMS_BELOW, ROAMS_AT_LEAST] = [1.15, 0.75, 0.2];
 interface Push { readonly x: number; readonly z: number; readonly yaw: number; readonly pitch: number }
 const times = ({ x, z, yaw, pitch }: Push, k: number): Push => ({ x: x * k, z: z * k, yaw: yaw * k, pitch: pitch * k });
 const STILL: Push = { x: 0, z: 0, yaw: 0, pitch: 0 };
-/** Metres on the map from the middle of what lies furthest out to the end of its name. */
-const ROOM_FOR_A_NAME = 11;
+/** Metres on the map from the middle of what lies furthest out to the end of its name, and what the tools at the left edge hide. */
+const [ROOM_FOR_A_NAME, ROOM_FOR_TOOLS] = [11, 18];
 
 export const createCamera = () => {
   const lens = new THREE.PerspectiveCamera(LENSES.wide[0], 16 / 9, 0.8, 2400);
@@ -247,7 +247,7 @@ export const createCamera = () => {
     const shown = Math.min(view.streets, MOST_STREETS_ON_MAP);
     const first = clamp(streetNear(middle, view.streets) - Math.floor(shown / 2), 0, view.streets - shown);
     const [back, front] = [streetZ(first + shown - 1) - 10, streetZ(first) + 12];
-    const [left, right] = first ? [-8, LENGTH + 8] : isTall() ? [SQUARE.left, LENGTH + 8] : [OUTSKIRTS.woods.x - ROOM_FOR_A_NAME, OUTSKIRTS.point.x + ROOM_FOR_A_NAME];
+    const [left, right] = first ? [-8, LENGTH + 8] : isTall() ? [SQUARE.left, LENGTH + 8] : [OUTSKIRTS.woods.x - ROOM_FOR_A_NAME - ROOM_FOR_TOOLS, OUTSKIRTS.point.x + ROOM_FOR_A_NAME];
     const at = { x: (left + right) / 2, y: 0, z: (back + front) / 2, yaw: 0, pitch: isTall() ? 1.05 : 0.86 };
     return { ...at, distance: distanceFor([left, right].flatMap((x) => [back, front].map((z) => [x, 0, z] as const)), at, frameAt(FROM_AFAR)) * 1.04 };
   };

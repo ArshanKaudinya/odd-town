@@ -101,7 +101,7 @@ export const sofa: Model = {
 
 const TUB = "#fbfaf6";
 export const bath: Model = {
-  use: { lasts: 5, peak: 3, stay: { how: "sits", at: [-0.1, 0.4, 0], faces: Math.PI / 2, moves: (since) => ({ leftArm: [0.2, 0.75], rightArm: [0.2, 0.75], elbows: [0.6, 0.6], headPitch: -0.16 * eased(since, 1, 2), face: { eyeOpen: since > 1.4 ? 0.3 : 1 } }) } },
+  use: { lasts: 5, peak: 3, stay: { how: "sits", at: [-0.06, 0.43, -0.06], faces: Math.PI / 2, moves: (since) => ({ leftArm: [0.2, 0.75], rightArm: [0.2, 0.75], elbows: [0.6, 0.6], headPitch: -0.16 * eased(since, 1, 2), headYaw: -0.8, face: { eyeOpen: since > 1.4 ? 0.3 : 1 } }) } },
   build: (craft) => {
     const { part } = craft;
     const tub = part((to) => {

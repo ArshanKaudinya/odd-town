@@ -19,9 +19,12 @@ const MIDDLE = new THREE.Vector3(0, CEILING * 0.42, 0.1);
 /** In pixels from the top left of the picture. */
 interface Frame { readonly left: number; readonly right: number; readonly top: number; readonly bottom: number }
 
+/** Pixels that something lies over, along the sides of the picture. */
+export interface Over { readonly top: number; readonly bottom: number; readonly right: number }
+
 export const createView = (isStill: boolean) => {
   const lens = new THREE.PerspectiveCamera(FIELD_OF_VIEW, 1, 0.5, 80);
-  let [width, height, above, below] = [1, 1, 0, 0];
+  let [width, height] = [1, 1];
   let [yaw, pitch, zoom, tipped]: number[] = [FIRST_YAW, 0, 1, 0];
   const wanted = { yaw: FIRST_YAW, pitch: undefined as number | undefined, zoom: 1, at: MIDDLE.clone() };
   const [at, point, back] = [MIDDLE.clone(), new THREE.Vector3(), new THREE.Vector3()];
@@ -71,8 +74,7 @@ export const createView = (isStill: boolean) => {
   };
   return {
     lens,
-    /** Pixels that something lies over at the top and at the bottom. */
-    resize: (w: number, h: number, over: { readonly top: number; readonly bottom: number }) => { [width, height, above, below] = [w, h, over.top, over.bottom]; lens.aspect = w / h; Object.assign(free, { x: AROUND, y: above + AROUND, wide: Math.max(80, w - AROUND * 2), high: Math.max(80, h - above - below - AROUND * 2) }); },
+    resize: (w: number, h: number, over: Over) => { [width, height] = [w, h]; lens.aspect = w / h; Object.assign(free, { x: AROUND, y: over.top + AROUND, wide: Math.max(80, w - over.right - AROUND * 2), high: Math.max(80, h - over.top - over.bottom - AROUND * 2) }); },
     turn: (by: number, up: number) => { wanted.yaw = clamp(wanted.yaw + by, -YAW, YAW); wanted.pitch = clamp(pitchFor() + up, PITCH.least, PITCH.most); },
     nearer: (by: number) => { wanted.zoom = clamp(wanted.zoom * by, 1, CLOSEST); },
     tip: (by: number) => { tipped = by; },

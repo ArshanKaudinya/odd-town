@@ -105,4 +105,3 @@ export const createShowroom = () => {
     close: () => { root.removeFromParent(); for (const kind of KINDS) { meshes[kind].dispose(); materials[kind].dispose(); } },
   };
 };
-export type Showroom = ReturnType<typeof createShowroom>;

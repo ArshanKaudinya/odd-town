@@ -76,7 +76,7 @@ export const discoBall: Model = {
         const [dx, dy, dz] = [Math.sin(angle) * Math.cos(steep), -Math.sin(steep), Math.cos(angle) * Math.cos(steep)];
         const { x, z } = home.position;
         /** To the floor, to a side wall and to the back wall, whichever comes first. */
-        const [down, across, back] = [-BALL_AT / dy, ((dx > 0 ? HALF_WIDE : -HALF_WIDE) - x) / dx, dz < 0 ? (-HALF_DEEP - z) / dz : Infinity];
+        const [down, across, back] = [-BALL_AT / dy, (HALF_WIDE - Math.sign(dx) * x) / Math.abs(dx), dz < 0 ? (-HALF_DEEP - z) / dz : Infinity];
         const far = Math.min(down, across, back);
         const until = z + dz * far;
         grown(spot, until > HALF_DEEP ? 0 : on * Math.min(1.5, 0.45 + far * 0.24));

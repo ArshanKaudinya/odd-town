@@ -17,6 +17,8 @@ interface Props {
   readonly onLeave: () => void; readonly onSound?: (sound: "step" | "found" | "tap") => void;
 }
 const ARROWS: Readonly<Record<string, readonly [number, number]>> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+/** Pixels that the name and the buttons take up at the top. */
+const HEADER = 60;
 const TurnIcon = () => <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M17.500 11a6.500 6.500 0 1 1-2.200-4.900M17.500 2.500v4.200h-4.200" /></svg>;
 const AwayIcon = () => <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M3.500 11.500v7h15v-7M11 2.500v11M7 9.500l4 4 4-4" /></svg>;
 
@@ -56,11 +58,11 @@ export const RoomView = ({ house: { name, isOwn, room: given }, look, life, onAc
   useEffect(() => { root.current?.focus({ preventScroll: true }); }, [isFurnishing]);
   /** A button that has done its work is gone, and the keyboard must not go with it. */
   useEffect(() => { if (document.activeElement === document.body) root.current?.focus({ preventScroll: true }); });
-  /** The house moves up for the tray. */
+  /** The house moves out of the way of the tray, which is beside it where the page is low. */
   useLayoutEffect(() => {
     const box = tray.current;
-    if (!room || !box) { room?.inset({ top: 60, bottom: 84 }); return; }
-    const sizes = new ResizeObserver(() => room.inset({ top: 60, bottom: box.offsetHeight }));
+    if (!room || !box) { room?.inset({ top: HEADER, bottom: 84, right: 0 }); return; }
+    const sizes = new ResizeObserver(() => { const isBeside = box.offsetTop < HEADER; room.inset({ top: HEADER, bottom: isBeside ? 0 : box.offsetHeight, right: isBeside ? box.offsetWidth : 0 }); });
     sizes.observe(box);
     return () => sizes.disconnect();
   }, [room, isFurnishing]);

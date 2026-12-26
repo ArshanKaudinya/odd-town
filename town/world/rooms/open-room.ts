@@ -17,8 +17,8 @@ import { MODELS } from "./models.ts";
 import { placedAt, standsIn } from "./placing.ts";
 import { createShell, DOORSTEP, FRONT } from "./shell.ts";
 import { createShowroom, plainMaterials } from "./showroom.ts";
-import { createView } from "./view.ts";
-import { cellAt, isFree, middleOf, nearestFree, standsAt, takenBy, wayTo, type Cell, type Spot, type Taken } from "./ways.ts";
+import { createView, type Over } from "./view.ts";
+import { cellAt, isFree, middleOf, nearestFree, ROWS, standsAt, takenBy, wayTo, type Cell, type Spot, type Taken } from "./ways.ts";
 
 /** One that stands here. It keeps its number for as long as it does. */
 export interface Settled extends Placed { readonly id: number }
@@ -378,7 +378,7 @@ export const openRoom = (host: HTMLElement, listeners: RoomListeners) => {
     const { x: across, y: down } = view.onScreen(beside.set(x, furnitureCalled(one.placed.kind).hangs ? 1.15 : 0, z + (furnitureCalled(one.placed.kind).hangs ? 0 : 0.3)));
     const { offsetWidth: wide, offsetHeight: high } = toolbar;
     toolbar.style.visibility = dragged?.isMoved ? "hidden" : "";
-    toolbar.style.transform = `translate(${Math.round(clamp(across - wide / 2, 8, host.clientWidth - wide - 8))}px, ${Math.round(clamp(down + 14, over.top + 8, host.clientHeight - over.bottom - high - 8))}px)`;
+    toolbar.style.transform = `translate(${Math.round(clamp(across - wide / 2, 8, host.clientWidth - over.right - wide - 8))}px, ${Math.round(clamp(down + 14, over.top + 8, host.clientHeight - over.bottom - high - 8))}px)`;
   };
   const draw = () => {
     scene.updateMatrixWorld();
@@ -400,7 +400,7 @@ export const openRoom = (host: HTMLElement, listeners: RoomListeners) => {
     draw();
     place();
   };
-  let over = { top: 0, bottom: 0 };
+  let over: Over = { top: 0, bottom: 0, right: 0 };
   const resize = () => { const { clientWidth: width, clientHeight: height } = host; if (!width || !height) return; renderer.setSize(width, height, false); view.resize(width, height, over); wake(); };
   const sizes = new ResizeObserver(resize);
   sizes.observe(host);
@@ -427,7 +427,7 @@ export const openRoom = (host: HTMLElement, listeners: RoomListeners) => {
       else if (seatedOn === undefined && !round && !isFree(taken, here())) { const to = nearestFree(taken, here()); if (isStill) dweller.put(middleOf(to), 0); else dweller.follow([{ ...middleOf(to), isLeap: true }], () => dweller.turn(0)); }
       wake();
     },
-    furnish: (on: boolean) => { isFurnishing = on; marks.grid(on); nextNear(undefined); if (on) { const now = clock(); using?.onEnd?.(); using = undefined; getUp(now); dweller.halt(); } else { choose(undefined); dweller.look(undefined); } wake(); },
+    furnish: (on: boolean) => { isFurnishing = on; marks.grid(on); nextNear(undefined); if (on) { const now = clock(); using?.onEnd?.(); using = undefined; getUp(now); /** Out of the way, where no furniture fits. */ walk({ x: 1, z: ROWS - 1 }, () => dweller.turn(0.7)); } else { choose(undefined); dweller.look(undefined); } wake(); },
     choose, use: goAndUse,
     /** Uses what somebody on foot stands at. */
     useNearest: () => { if (near !== undefined) goAndUse(near); },
@@ -435,12 +435,10 @@ export const openRoom = (host: HTMLElement, listeners: RoomListeners) => {
     pointOut: (id: number | undefined) => { isByHand = false; nextNear(id); },
     leave,
     /** Pixels that something lies over. */
-    inset: (next: { readonly top: number; readonly bottom: number }) => { over = next; resize(); },
+    inset: (next: Over) => { over = next; resize(); },
     /** Keeps an element under the piece that is chosen. */
     follow: (element: HTMLElement | undefined) => { toolbar = element; wake(); },
     pictureOf: (kind: FurnitureId): Promise<string> => { const known = pictures.get(kind); return known ? Promise.resolve(known) : new Promise((done) => { waiting.push({ kind, done }); wake(); }); },
-    /** For whoever wants to know what it costs. */
-    costs: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
     close: () => { cancelAnimationFrame(running); stops.abort(); controls.stop(); sizes.disconnect(); dweller.close(); showroom.close(); shell.close(); marks.close(); lighting.close(); paint.dispose(); renderer.dispose(); canvas.remove(); },
   };
 };

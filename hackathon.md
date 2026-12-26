@@ -13,7 +13,7 @@
 - **Auth:** WorkOS AuthKit (development environment)
 - **AI models:** Gemma 4 and Qwen3 on Amazon Bedrock, only to judge whether words that people type are fit for everybody
 - **Started:** 2026-12-22T06:04:03Z
-- **Last updated:** 2026-12-27T00:00:00Z
+- **Last updated:** 2026-12-26T21:40:32Z
 
 ## Partner evidence
 
@@ -489,3 +489,8 @@ a loose goose, a small hour or a day off for gravity (`town/src/occasions.ts`).
 
 Every house can be entered, and one's own can be furnished from 41 pieces (`town/src/room.ts`, `components/town/RoomView.tsx`). A room is
 saved once, when somebody is done with it.
+
+Played all eight odd jobs, the sock shower, the goose and a house from the inside in a production build with a test character, on a
+computer's and a phone's screen. With the processor slowed down six times, the street, the map, the lighthouse and a furnished room all
+still showed about 60 pictures a second. Loaded a copy of the live town under the new rules, and everybody in it kept their looks,
+house and belongings.

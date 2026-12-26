@@ -65,7 +65,7 @@ export const useFurnishing = ({ room, life, onAcquire, onFurnish }: { room: Room
     moveTo: (id: number, x: number, z: number) => { const one = draft.pieces.find((piece) => piece.id === id); if (one) replace({ ...one, x, z }); },
     refuse: () => setNote("It does not fit there, so it went back."),
     push: (id: number, dx: number, dz: number) => { const one = draft.pieces.find((piece) => piece.id === id); const next = one && pushed(one, dx, furnitureCalled(one.kind).hangs ? 0 : dz, others(id)); if (next && (dx || !furnitureCalled(next.kind).hangs)) replace(next); else setNote("It does not go any further that way."); },
-    turn: (id: number) => { const one = draft.pieces.find((piece) => piece.id === id); const next = one && turnedOn(one, others(id)); if (next) replace(next); else setNote("There is no room to turn it."); },
+    turn: (id: number) => { const one = draft.pieces.find((piece) => piece.id === id); const next = one && turnedOn(one, others(id)); if (next) replace(next); else setNote(one && furnitureCalled(one.kind).hangs ? "It hangs. There is only one way round." : "There is no room to turn it."); },
     putAway: (id: number) => { change({ ...draft, pieces: others(id) }); setChosen(undefined); setNote("Put away. You can put it down again whenever you like."); },
     cover: (next: Partial<Pick<Room, "paper" | "floor">>) => change({ ...draft, ...next }),
     undo: () => { const before = past.at(-1); if (!before) return; setPast(past.slice(0, -1)); setDraft(before); if (!before.pieces.some(({ id }) => id === chosen)) setChosen(undefined); setNote("Undone."); },
