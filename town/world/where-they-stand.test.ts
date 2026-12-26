@@ -4,7 +4,7 @@ import { HOUR } from "../src/clock.ts";
 import type { TownEvent } from "../src/events.ts";
 import { RESIDENTS } from "../src/residents.ts";
 import { eventsFrom, type StoredEvent } from "../src/stored.ts";
-import { LENGTH } from "../src/street.ts";
+import { inTheOpen, LENGTH, workspotOf } from "../src/street.ts";
 import { openTown, readTown, runTown, scenesAt, type TownState } from "../src/town.ts";
 import { roadOf, streetZ } from "./map.ts";
 import { placesIn, stage } from "./staging.ts";
@@ -60,4 +60,9 @@ test("nobody can say that they stand out at sea or nowhere", () => {
   assert.deepEqual(readTown(JSON.stringify(state)).log.at(-1)!.beside, state.log.at(-1)!.beside);
   const [far] = eventsFrom([{ id: "a", at: 1, done: { kind: "order", who: "ann", order: { do: "go" }, stood: [{ who: "ann", x: 1e9, z: -1e9, beside: 0, left: 0 }] } }]) as readonly Extract<TownEvent, { kind: "order" }>[];
   assert.ok(far!.stood![0]!.x < 200 && far!.stood![0]!.z > -100);
+});
+test("whoever talks to Dot at work does so in front of the counter", () => {
+  const { x, z } = workspotOf("stand");
+  assert.deepEqual(inTheOpen({ x: x + 0.6, z, inside: false }), { x, z: 0.6, inside: false });
+  assert.deepEqual(inTheOpen({ x: x + 3, z, inside: false }), { x: x + 3, z, inside: false });
 });

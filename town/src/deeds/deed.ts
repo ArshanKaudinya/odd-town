@@ -18,7 +18,7 @@ export interface Enacted {
   /** Which of `SECRETS` it turned out to be. */ readonly found?: string;
 }
 interface Described {
-  readonly id: string; /** `passing` can only be done while something passes by, so it is on no list. */ readonly group: Group | "passing"; /** On a button. */ readonly label: string; /** What comes of it, for whoever looks it up. */ readonly about: string;
+  readonly id: string; /** `passing` can only be done while something passes by, and `petition` when it is time for it, so they are on no list. */ readonly group: Group | "passing" | "petition"; /** On a button. */ readonly label: string; /** What comes of it, for whoever looks it up. */ readonly about: string;
   /** How people ask for it in their own words. */ readonly words: readonly string[];
   readonly place?: PlaceId; /** Pretend money it takes. */ readonly price?: number; /** Seconds before it pays again. */ readonly paysEvery?: number;
 }

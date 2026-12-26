@@ -1,11 +1,12 @@
 import { MOST_COINS, POCKET_MONEY } from "../../../town/src/lives.ts";
+import { PAYS_A_SIGNATURE, PAYS_A_TASK } from "../../../town/src/petition.ts";
 import { PAYS_A_SOCK, PAYS_ALL_SOCKS } from "../../../town/src/socks.ts";
 import { deed, open, read, type Written } from "../guide.ts";
 
 export const MONEY: readonly Written[] = [
   {
     id: "get-money", question: "How do I get coins?", presses: [open("finds"), deed("withdraw"), deed("busk")],
-    answer: `You start with ${POCKET_MONEY}. Secrets pay best, and the golden button at the bottom finds one for you. Errands pay as well, the cash machine by the bank gives out more once an hour, and people pay you for playing the bandstand.`,
+    answer: `You start with ${POCKET_MONEY}. Every signature pays ${PAYS_A_SIGNATURE}, and every step towards one pays ${PAYS_A_TASK}. Doing something for the first time pays, too. So do secrets, the cash machine by the bank once an hour, and the bandstand.`,
     asks: ["money", "get money", "earn money", "make money", "get rich", "how do i get money", "where is the money", "i need money", "i am broke", "i have no money", "i have no coins", "coins", "earn coins", "more coins", "gold", "cash", "bank", "cash machine", "atm", "how to be rich", "free coins", "fastest way to get coins", "rob the bank", "steal money"],
   },
   {
@@ -24,7 +25,7 @@ export const MONEY: readonly Written[] = [
     asks: ["real money", "can i cash out", "buy coins", "buy coins with real money", "in app purchases", "credit card", "is it gambling", "can i lose real money", "withdraw to my account", "microtransactions", "pay for coins", "crypto"],
   },
   {
-    id: "bank-is-empty", question: "Why does the bank not pay me?", presses: [deed("busk"), open("errands")],
+    id: "bank-is-empty", question: "Why does the bank not pay me?", presses: [deed("busk"), open("petition")],
     answer: "Because you have been there within the last hour. It pays once an hour, and it remembers. Playing the bandstand is worth it again after five minutes.",
     asks: ["come back later", "bank does not work", "cash machine is empty", "the machine gives me nothing", "why can i not take out money", "how often can i take out money", "when can i get money again", "atm not working", "too soon", "it says i was too soon", "bandstand pays nothing", "once an hour"],
   },
@@ -42,16 +43,6 @@ export const MONEY: readonly Written[] = [
     id: "give-coins", question: "Can I give somebody my coins?", presses: [deed("give"), deed("bouquet")],
     answer: "No, coins stay with whoever has them. Buy something with them and give that away instead. Flowers are the usual choice, and a pie is the honest one.",
     asks: ["send money to somebody", "give money", "share my coins", "pay somebody", "lend money", "transfer coins", "give my friend coins", "donate coins", "trade coins", "can i pay kevin"],
-  },
-  {
-    id: "what-are-errands", question: "What are the errands?", presses: [open("errands"), read("get-money")],
-    answer: "Small things to do, three at a time, at the bottom of the page. Press one to see how it is done, and often there is a button that helps you along. The coins come by themselves once it is finished, and the next one moves up.",
-    asks: ["errands", "errand", "quests", "missions", "tasks", "challenges", "daily quests", "what are the tasks at the bottom", "how do i get the reward", "to do list", "assignments", "goals", "how do i finish an errand", "new quests", "where are my quests"],
-  },
-  {
-    id: "stuck-on-an-errand", question: "I cannot finish an errand. What now?", presses: [open("errands"), open("things"), read("cannot-find-it")],
-    answer: "Press it and read the small print, which says where or how. Anything your character has done before counts, too, so some are finished sooner than you expect. There is no hurry: an errand never runs out, and you can leave it and do something else.",
-    asks: ["errand does not work", "stuck on an errand", "skip an errand", "skip a quest", "my errand is not counted", "errand too hard", "i did it but it does not count", "quest is broken", "swap an errand", "change the errand", "do errands expire", "no errands left", "all errands done"],
   },
   {
     id: "use-what-i-bought", question: "How do I use what I bought?", presses: [open("shop"), read("can-i-fly"), open("clothes")],

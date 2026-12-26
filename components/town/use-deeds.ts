@@ -11,10 +11,15 @@ export type Doing = (deed: string, how?: { readonly other?: string; readonly alw
 /** What is about to happen, as it was asked for. They walk there first. */
 export interface Asked { readonly label: string; readonly at: number; /** They are there, and the town knows. */ readonly isTold: boolean; /** What they were at when asked, which may have to end first. */ readonly during?: string }
 
-interface Means { readonly town: LiveTown | null; readonly own?: { readonly id: string }; /** Whoever is meant when nobody is named. */ readonly nearest?: string; readonly character: OwnCharacter; readonly onDone: () => void }
+/** Seconds. Whatever has not begun by then was dropped for something else. */
+const LONGEST_WAY = 45;
+
+interface Means { readonly town: LiveTown | null; readonly time: number; readonly own?: { readonly id: string }; /** Whoever is meant when nobody is named. */ readonly nearest?: string; readonly character: OwnCharacter; readonly onDone: () => void }
 /** Everything the page can have one's own character do. */
-export const useDeeds = ({ town, own, nearest, character, onDone }: Means) => {
+export const useDeeds = ({ town, time, own, nearest, character, onDone }: Means) => {
   const [asked, setAsked] = useState<Asked>();
+  const now = asked?.isTold && own ? town?.portrait(own.id) : undefined;
+  if (asked?.isTold && (time - asked.at > LONGEST_WAY || (now?.activity === "busy" && now.told !== asked.during))) setAsked(undefined);
   const ask = async (order: Parameters<OwnCharacter["tell"]>[0], label: string, getThere: (town: LiveTown) => ReturnType<LiveTown["getReady"]>) => {
     if (!town || !own || character.busy) return false;
     const mine = { label, at: town.now(), isTold: false };
@@ -37,7 +42,8 @@ export const useDeeds = ({ town, own, nearest, character, onDone }: Means) => {
     return ask({ do: "deed", deed: id, ...(other && { other }), ...(always && { always }) }, them ? deedWith(deed, shortName(them), town.portrait(own.id)?.life.holds) : deed.label, (here) => (deed.place ? here.getToPlace(deed.place) : other ? here.getToSomebody(other) : here.getReady()));
   };
   return {
-    asked, doDeed,
+    /** What they are on their way to do, until it has begun. */
+    underWay: asked, doDeed,
     answer: async (other: string, yes: boolean) => ask({ do: "answer", other, yes }, yes ? "Say yes" : "Say no", (here) => here.getToSomebody(other)),
     vote: async (choice: number, label: string) => ask({ do: "vote", choice }, `Go and stand at “${label}”`, (here) => here.getToSign(choice)),
     say: async (other: string, chat: string) => ask({ do: "chat", other, chat }, chatCalled(chat)?.label ?? "Talk", (here) => here.getToSomebody(other)),

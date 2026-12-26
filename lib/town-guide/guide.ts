@@ -3,13 +3,13 @@ import type { PlaceId } from "../../town/src/places.ts";
 import type { Neighbour } from "../town-words.ts";
 
 export const TOPICS = {
-  start: "Getting started", moving: "Walking and looking", character: "Your character", people: "People", doing: "Doing things", places: "Places", money: "Money and errands",
+  start: "Getting started", moving: "Walking and looking", character: "Your character", people: "People", doing: "Doing things", places: "Places", money: "Money",
   secrets: "Secrets and visitors", story: "The town’s story", town: "The town", screen: "Sound and screen", safety: "Safe and private",
 } as const;
 export type Topic = keyof typeof TOPICS;
 /** Parts of the page, and what stands on a button that opens one. */
 export const PARTS = {
-  things: "See everything to do", finds: "Open the book of finds", errands: "See your errands", map: "Open the map", story: "Open the story", clothes: "Change clothes", shop: "Open the shop", house: "Change the house", gossip: "Hear the gossip", history: "Look back", lessons: "Show me round again",
+  things: "See everything to do", finds: "Open the book of finds", petition: "See who has to sign", map: "Open the map", story: "Open the story", clothes: "Change clothes", shop: "Open the shop", house: "Change the house", gossip: "Hear the gossip", history: "Look back", lessons: "Show me round again",
 } as const;
 export type Part = keyof typeof PARTS;
 /** Something to press under an answer. */

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DAY, HOUR } from "./clock.ts";
-import { ACHIEVEMENTS, DEEDS } from "./deeds.ts";
+import { ACHIEVEMENTS, DEEDS, PAYS_FIRST_TIME } from "./deeds.ts";
 import { ideaEvent, inTurn, type Order, type TownEvent } from "./events.ts";
 import { readDraft } from "./happening.ts";
 import { afterwards, bondBetween, lifeOf, POCKET_MONEY } from "./lives.ts";
@@ -75,7 +75,7 @@ test("money comes out of the bank once an hour and goes into ices", () => {
   const again = after(paid, 60, order("b", paid.time + 1, "bea", deed("withdraw")));
   assert.equal(lifeOf(again, "bea").coins, coins);
   const fed = after(again, 60, order("c", again.time + 1, "bea", deed("ice")));
-  assert.equal(lifeOf(fed, "bea").coins, coins - 3);
+  assert.equal(lifeOf(fed, "bea").coins, coins - 3 + PAYS_FIRST_TIME);
   const poor = { ...begun, lives: { bea: { ...lifeOf(begun, "bea"), coins: 0 } } };
   assert.equal(lifeOf(after(poor, 60, order("d", poor.time + 1, "bea", deed("ice"))), "bea").holds, undefined);
 });

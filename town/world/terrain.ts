@@ -5,6 +5,8 @@ import { LENGTH, SQUARE, WALKABLE } from "../src/street.ts";
 import { beachHeight, coastOf, onBeach, PALMS, PARASOLS, PIER } from "./island.ts";
 import { streetZ } from "./map.ts";
 
+/** What steps are heard on. */
+export type Surface = "stone" | "grass" | "sand" | "wood";
 export interface Point { readonly x: number; readonly z: number }
 interface Box { readonly left: number; readonly right: number; readonly back: number; readonly front: number }
 interface Round extends Point { readonly r: number }
@@ -13,6 +15,8 @@ interface Round extends Point { readonly r: number }
 const GIRTH = 0.32;
 /** How close to the water, and from where on the ground slopes. */
 const [DRY, SAND_FROM, SLOPES_FROM, SHORE] = [2.4, 9.1, 10.3, 40];
+/** Before Main Street and the square. */
+const LAWN_FROM = 9;
 /** Beside the first and the last house, there is room up to the woods. */
 const BESIDE = 11.5;
 /** A row of houses with the gardens behind it, seen from its street. */
@@ -158,6 +162,7 @@ export const createTerrain = (streets: number) => {
       const sand = lerp(beachHeight(clamp(metres, 1.9, SAND_FROM)), 0, clamp((metres - SAND_FROM) / (SLOPES_FROM - SAND_FROM)));
       return isIn(grown(pier, GIRTH), at) || isIn(grown(pierEnd, GIRTH), at) ? Math.max(sand, PIER.y + 0.06) : sand;
     },
+    surfaceAt: (at: Point): Surface => (isOnPier(at) ? "wood" : at.z < LAWN_FROM ? "stone" : -coast(at.x, at.z) > SAND_FROM ? "grass" : "sand"),
     /** Whether nothing as tall as a house is there. */
     isUnderSky: (at: Point) => !rows.some((one) => isIn(one, at)),
   };

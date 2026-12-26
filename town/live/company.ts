@@ -7,7 +7,7 @@ import { everybodyIn, scenesAt, whereabouts, type Scene, type TownState } from "
 import { pairOfSteps } from "../world/acting.ts";
 import { mapOf, roadOf } from "../world/map.ts";
 import { placesIn, type Stroller, type Whoabouts } from "../world/staging.ts";
-import { createTerrain, type Point, type Terrain } from "../world/terrain.ts";
+import { createTerrain, type Point, type Surface, type Terrain } from "../world/terrain.ts";
 import type { Moment, Seen as Shows } from "../world/world.ts";
 import { higher, isOverRoofs, isUp, pacesOf, risen } from "./flight.ts";
 import { createToys, type LetOff, type User } from "./toys.ts";
@@ -55,16 +55,21 @@ const still = (heading: number, time: number): Shown => ({ height: 0, heading, s
 const beforeDoor = (spot: Spot) => mapOf(spot.inside ? { ...spot, z: -1.4 } : spot);
 const apart = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
 
+export type Footfall = Surface | "leap" | "landing";
+interface Puff { readonly key: string; readonly at: readonly [x: number, y: number, z: number]; readonly from: number; readonly size: number; readonly heading: number }
+/** Metres a second from which feet raise dust, and seconds until that has settled. */
+const [RAISES_DUST_FROM, DUST_SETTLES] = [4.6, 0.7];
 /** `walked` is in metres. */
 export interface Practice { readonly walked: number; readonly jumps: number }
 export interface Means {
   /** Tells one page from another that walks the same character. */ readonly page: string;
   /** For the others to see. */ readonly tell: (footing: Footing) => Promise<unknown>;
   /** For the record. */ readonly keep: (ground: Ground) => void;
+  /** What the feet of one's own character are heard to do. */ readonly onFootfall?: (what: Footfall) => void;
   /** Something from the shop went off close by. */ readonly onLetOff?: (what: LetOff) => void;
 }
 /** It answers the world as `Walked`, and the page about who is there. */
-export const createCompany = ({ page, tell, keep, onLetOff }: Means) => {
+export const createCompany = ({ page, tell, keep, onLetOff, onFootfall }: Means) => {
   const others = new Map<string, Other>();
   let own: string | undefined;
   let ownRow: KnownFooting | undefined;
@@ -81,6 +86,8 @@ export const createCompany = ({ page, tell, keep, onLetOff }: Means) => {
   let told: { readonly footing: Footing; readonly at: number } | undefined;
   let isTelling = false;
   let wasWishing = false;
+  let isLeaping = false;
+  let puffs: readonly Puff[] = [];
   let isBusy = false;
   let errand: Errand | undefined;
   /** Whom they have walked up to, until they go on. */
@@ -111,6 +118,19 @@ export const createCompany = ({ page, tell, keep, onLetOff }: Means) => {
     shown.leans += (Math.max(-0.2, Math.min(0.2, (-turned / seconds) * shown.speed * LEANS * 0.35)) - shown.leans) * k;
     shown.heading = heading;
     shown.steps += metres / pairOfSteps(shown.speed, size);
+  };
+  const puff = (size: number, time: number, ground: Terrain) => {
+    const { x, z } = walker!.now();
+    puffs = [...puffs.filter(({ from }) => time - from < DUST_SETTLES), { key: `puff ${time}`, at: [x, ground.heightAt({ x, z }), z], from: time, size, heading: ownShown.heading }];
+  };
+  /** What their feet have done since the picture before, when they had gone so many pairs of steps. */
+  const listenToFeet = (stepsBefore: number, leaps: boolean, time: number, ground: Terrain) => {
+    const at = walker!.now();
+    if (leaps !== isLeaping) { onFootfall?.(leaps ? "leap" : "landing"); if (!leaps) puff(1.3, time, ground); }
+    isLeaping = leaps;
+    if (leaps || isUp(ownShown.height) || Math.floor(ownShown.steps * 2) === Math.floor(stepsBefore * 2)) return;
+    onFootfall?.(ground.surfaceAt(at));
+    if (ownShown.speed > RAISES_DUST_FROM) puff(0.8, time, ground);
   };
   const airOver = (ground: Terrain, height: number): Pick<Terrain, "settle"> => (isOverRoofs(height) ? { settle: ground.inTheAir } : ground);
   /** What somebody does in passing, if they can. Whoever jumps higher is longer in the air. */
@@ -263,6 +283,7 @@ export const createCompany = ({ page, tell, keep, onLetOff }: Means) => {
       const powers = new Map(everybody.flatMap(({ id, look }) => { const { owns } = lifeOf(known, id); return id === own || others.has(id) ? [[id, { owns: new Set<string>(owns), ...powersOf(owns, look.garments) }] as const] : []; }));
       const ownPowers = powers.get(own ?? "");
       const isElsewhere = isWalkedElsewhere(time);
+      const stepsBefore = ownShown.steps;
       if (wish && !wasWishing) { left = time; if (gesture && !gestureCalled(gesture.id)?.says) gesture = undefined; met = undefined; end(false); }
       if (wish) play(time);
       wasWishing = wish !== undefined;
@@ -305,6 +326,7 @@ export const createCompany = ({ page, tell, keep, onLetOff }: Means) => {
         const [stroller, road] = [strollers.get(id), mapOf(spot)];
         return scene || spot.inside ? [] : [{ id, x: stroller?.x ?? road.x, y: stroller ? stroller.y + stroller.up : 0, z: stroller?.z ?? road.z }];
       }));
+      if (own !== undefined && walker && strollers.has(own)) listenToFeet(stepsBefore, strollers.get(own)!.gesture?.leaps !== undefined, time, ground);
       const wasBusy = isBusy;
       isBusy = me !== undefined && walker !== undefined && !strollers.has(me.id);
       if (isBusy) [level, isLanding, ownShown.height] = [0, false, 0];
@@ -314,7 +336,7 @@ export const createCompany = ({ page, tell, keep, onLetOff }: Means) => {
         if (walker && time - keptAt > TOLD_EVERY && time - playedAt < STILL_PLAYING) { keptAt = time; keep(roadOf(walker.now())); }
       }
       if (joined.size > 200) joined.clear();
-      return (last = { town, scenes, places, strollers, players: new Set(everybody.flatMap(({ id }) => (isOnline(id, time) ? [id] : []))), terrain: ground, effects: toys.effects(time), ...(walker?.goal() && { goal: walker.goal() }), ...(met && { met }) });
+      return (last = { town, scenes, places, strollers, players: new Set(everybody.flatMap(({ id }) => (isOnline(id, time) ? [id] : []))), terrain: ground, effects: [...toys.effects(time), ...puffs.flatMap(({ key, at, from, size, heading }) => (time - from < DUST_SETTLES ? [{ key, burst: "dust" as const, at, since: time - from, size, heading }] : []))], ...(walker?.goal() && { goal: walker.goal() }), ...(met && { met }) });
     },
     /** A scene has somebody there, and that is where they will walk on from. */
     carried: (id: string, { x, z }: Point, yaw: number) => {

@@ -69,7 +69,15 @@ const STAND_X = LOTS.find(({ id }) => id === "cottage")!.x + 2.8;
 const lotOf = (id: string) => { const lot = LOTS.find((one) => one.id === id); if (!lot) throw new Error(`no lot called ${id}`); return lot; };
 /** A shop's door is right of the middle, because its sign needs the room. */
 export const doorOf = (id: string): Spot => { const plot = plotOf(id); if (plot) return { x: plotX(plot) + (isTurned(plot.stretch) ? -1 : 1) * (HOUSE_WIDTH / 4), z: FRONT + 0.05, inside: true }; const { x, width, sign } = lotOf(id); return { x: x + (sign ? width / 4 : 0), z: FRONT + 0.05, inside: true }; };
+/** The middle of the counter. */
+const COUNTER_Z = -0.88;
 export const workspotOf = (id: string): Spot => (id === "stand" ? { x: STAND_X, z: -1.5, inside: false } : doorOf(id));
+/** Nothing is played behind a door or behind Dot's counter, where nobody would see it. */
+export const inTheOpen = (spot: Spot): Spot => {
+  if (spot.inside) return onGround(spot.x, -1.4);
+  const isBehindCounter = spot.beside === undefined && Math.abs(spot.x - STAND_X) < 1.4 && spot.z < COUNTER_Z;
+  return isBehindCounter ? { ...spot, x: STAND_X, z: 0.6 } : spot;
+};
 /** Metres from the houses of Main Street. */
 const [LAWN_FROM, SAND_FROM] = [8, 16];
 export const placeNear = ({ x, z = 0, beside }: { readonly x: number; readonly z?: number; readonly beside?: number }) => {

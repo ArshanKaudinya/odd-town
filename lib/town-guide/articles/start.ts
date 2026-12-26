@@ -4,23 +4,33 @@ import { open, read, type Written } from "../guide.ts";
 export const START: readonly Written[] = [
   {
     id: "what-is-this", question: "What is this place?", presses: [read("first-steps"), read("can-i-win")],
-    answer: "One long cartoon street that runs day and night, and is the same for everybody who looks at it. You make one character, it moves in, and from then on you decide what it gets up to. The neighbours have plans of their own.",
+    answer: "One long cartoon street that runs day and night, and is the same for everybody who looks at it. You make one character, it moves in, and from then on you decide what it gets up to. There is a pedestal on the square, and all twelve neighbours have to sign before you are the statue on it.",
     asks: ["what is this", "what is oddtown", "what is the live town", "what am i looking at", "what is this game", "is this a game", "explain this", "what is going on", "i am confused", "i do not get it", "what is this website", "about oddtown", "how does this work", "tell me about the town"],
   },
   {
-    id: "first-steps", question: "How do I start?", presses: [open("lessons"), read("how-to-walk"), read("make-character")],
-    answer: "Make a character first. Then walk about with W, A, S and D, with the arrow keys or by pressing the ground. Press anybody or anything to see what you can do with it, and look at the bar at the bottom for what can be done right where you stand. When you have just moved in, a few short lessons show you round.",
+    id: "first-steps", question: "How do I start?", presses: [open("lessons"), read("can-i-win"), read("how-to-walk")],
+    answer: "Make a character first. Then walk about with W, A, S and D, with the arrow keys or by pressing the ground. The card at the top always says what to do next, and its button takes you there. Anything else you see can be pressed, too, whenever you feel like it.",
     asks: ["how to play", "how do you play", "how do i play this", "how do i begin", "start playing", "getting started", "first steps", "tutorial", "instructions", "rules", "how does it work", "i am new here", "beginner", "what do i do first", "where do i start", "guide", "manual", "help", "help me"],
   },
   {
-    id: "what-can-i-do", question: "What can I do here?", presses: [open("things"), open("errands"), open("finds")],
-    answer: `There are ${DEEDS.length} things to have your character do, and the bar at the bottom always offers a few that fit the moment. Dance, throw a pie, go fishing, propose to a baker. If you would rather be told, the errands tell you, and the book of finds has hints for whoever likes to look.`,
+    id: "what-can-i-do", question: "What can I do here?", presses: [open("petition"), open("things"), open("finds")],
+    answer: `There are ${DEEDS.length} things to have your character do, and the bar at the bottom always offers a few that fit the moment. Dance, throw a pie, go fishing, propose to a baker. If you would rather be told, the card at the top has the next thing for you, and the book of finds has hints for whoever likes to look.`,
     asks: ["what can i do", "what should i do", "what now", "what is there to do", "i am bored", "this is boring", "nothing to do", "give me ideas", "any ideas", "suggestions", "things to do", "activities", "list of things", "options", "what next", "something fun", "fun things", "what do people do here", "commands", "actions"],
   },
   {
-    id: "can-i-win", question: "Can I win?", presses: [open("errands"), open("finds"), read("the-story")],
-    answer: "Nobody wins and nobody loses. There are errands to finish, secrets to find, a story to help along and people to get on with, or not. Some have a house and a rival by the first afternoon and call it a day.",
-    asks: ["is there a goal", "what is the goal", "what is the point", "what is the aim", "how do i win", "do i get points", "score", "levels", "level up", "next level", "how does it end", "can i lose", "game over", "can i die", "leaderboard", "how do i finish the game", "beat the game", "complete the game", "purpose"],
+    id: "can-i-win", question: "How do I win?", presses: [open("petition"), read("what-do-they-want"), read("after-the-end")],
+    answer: "Get all twelve neighbours to sign. Each of them wants a favour first. With the twelfth name everybody comes to the square, and you stand on the pedestal, in stone. It takes about an hour, and nobody can lose.",
+    asks: ["is there a goal", "what is the goal", "what is the point", "what is the aim", "how do i win", "do i get points", "score", "levels", "level up", "next level", "how does it end", "can i lose", "game over", "can i die", "leaderboard", "how do i finish the game", "beat the game", "complete the game", "purpose", "statue", "pedestal", "how do i get the statue", "what is the pedestal for", "petition", "how many signatures do i need", "what is the ending", "how long does it take"],
+  },
+  {
+    id: "what-do-they-want", question: "What do the neighbours want?", presses: [open("petition"), read("can-i-win"), read("cannot-find-it")],
+    answer: "Ask, and they tell you. Each wants two or three small things, and the card at the top shows them one after the other, with a button that takes you there. Three neighbours can be asked at a time, in any order. It only counts from when they have asked for it.",
+    asks: ["errands", "errand", "favours", "quests", "missions", "tasks", "challenges", "signatures", "who has to sign", "how do i get a signature", "get somebody to sign", "stuck on a favour", "i did it but it does not count", "quest is broken", "to do list", "goals", "where are my quests", "they will not sign", "why does the mayor not sign", "skip a quest"],
+  },
+  {
+    id: "after-the-end", question: "What happens after the end?", presses: [open("finds"), open("things"), open("story")],
+    answer: "You keep living here. There are secrets left to find, records to break and a story that goes on every hour. Your statue stays on the square until somebody else has all twelve names, so visit it while you can.",
+    asks: ["i finished the game", "i have the statue", "what now after the statue", "my statue is gone", "who is the statue", "whose statue is that", "play again", "end game", "all twelve have signed", "how long does my statue stay"],
   },
   {
     id: "does-it-cost", question: "Does it cost anything?", presses: [read("real-money"), read("need-account")],

@@ -14,9 +14,9 @@ const [ROW, NARROW_ROW] = [5, 3];
 const keyFor = (id: GestureId) => { const code = Object.keys(KEYS).find((one) => KEYS[one] === id); return code?.replace("Key", ""); };
 const toyFor = (id: GestureId) => gestureCalled(id)?.toy;
 
-interface Props { readonly town: LiveTown; readonly owns?: readonly WareId[]; readonly canFly: boolean; readonly isUp: boolean }
+interface Props { readonly town: LiveTown; readonly owns?: readonly WareId[]; readonly canFly: boolean; readonly isUp: boolean; /** There is room for the one that is taught, and for nothing else. */ readonly isLearning: boolean }
 /** What can be done or said in passing. Everybody who is there sees it at once. */
-export const Greetings = memo(function Greetings({ town, owns = [], canFly, isUp }: Props) {
+export const Greetings = memo(function Greetings({ town, owns = [], canFly, isUp, isLearning }: Props) {
   const [isOpen, setOpen] = useState(false);
   const isTheirs = (id: GestureId) => { const toy = toyFor(id); return !toy || owns.includes(toy); };
   const pressed = useEffectEvent((event: KeyboardEvent) => {
@@ -32,6 +32,7 @@ export const Greetings = memo(function Greetings({ town, owns = [], canFly, isUp
   });
   useEffect(() => { document.addEventListener("keydown", pressed); return () => document.removeEventListener("keydown", pressed); }, []);
   const button = (id: GestureId, isSpare = false) => { const key = keyFor(id); return <button key={id} type="button" className={`lv-greeting${toyFor(id) ? " is-toy" : isSpare ? " is-spare" : ""}${id === "jump" ? " is-jump" : ""}`} onClick={() => { town.gesture(id); setOpen(false); }}>{GESTURES[id].label}{key && <kbd>{key}</kbd>}</button>; };
+  if (isLearning) return <div className="lv-greetings">{button("jump")}</div>;
   const mine = GESTURE_IDS.filter((id) => toyFor(id) && isTheirs(id));
   const room = ROW - mine.length - Number(canFly) - Number(isUp);
   /** Jumping has no other button on a phone. */

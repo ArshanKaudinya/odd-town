@@ -2,7 +2,6 @@
 import { clockFace, dayOf, townTime } from "../src/clock.ts";
 import { createHistory } from "../src/history.ts";
 import { CRITTERS } from "../src/critters.ts";
-import { errandsNow, type ErrandNow } from "../src/errands.ts";
 import type { House } from "../src/house.ts";
 import { bondsOf, lifeOf, type BondKind, type Life } from "../src/lives.ts";
 import type { Look } from "../src/look.ts";
@@ -16,6 +15,7 @@ import { eventsFrom, type StoredEvent } from "../src/stored.ts";
 import type { Seeker } from "../src/secrets/needs.ts";
 import { chosenIn, nextChapterAt, taskNow, type Task, type Told } from "../src/story.ts";
 import type { GestureId, KnownFooting } from "../src/footing.ts";
+import { goalFor, type Goal } from "../src/petition.ts";
 import { placeAt, placeCalled, type PlaceId } from "../src/places.ts";
 import { doorOf, isTurned, LENGTH, LOTS, placeNear, PLOTS, plotId, plotOf, SIGNPOSTS, stretchName, type Ground } from "../src/street.ts";
 import { everybodyIn, isUp, justDid, MOST_IDEAS_AT_ONCE, openTown, readTown, scenesAt, type Scene, type TownState } from "../src/town.ts";
@@ -25,7 +25,7 @@ import type { PartOfDay } from "../world/hours.ts";
 import { roadOf, mapOf, onMap } from "../world/map.ts";
 import { doing, nameIn, placesIn, type Activity, type Whoabouts } from "../world/staging.ts";
 import type { Point } from "../world/terrain.ts";
-import { createWorld, type Drawn, type Pressed, type Ring, type Take } from "../world/world.ts";
+import { createWorld, type Drawn, type Pressed, type Ring, type Take, type Waypoint } from "../world/world.ts";
 import { AT, BESIDE, createCompany, type Means, type Practice, type Target } from "./company.ts";
 import { createSound } from "./sound.ts";
 
@@ -45,6 +45,8 @@ const NO_SOCKS: readonly Sock[] = [];
 /** Metres above the ground up to which somebody can pick something up, and seconds after the answer until a sock that the town knows nothing of lies there again. */
 const [WITHIN_REACH, SEEN_AGAIN_AFTER] = [1.2, 8];
 const RECORDS_SHOWN = 5;
+/** Metres from which the next thing can be done. */
+const CLOSE_TO_GOAL = 3.6;
 const RACING: ReadonlySet<Sprint["phase"]> = new Set(["counting", "out", "back"]);
 /** Milliseconds. */
 const [SMILES_AFTER, LOOKS_EVERY] = [750, 100];
@@ -78,12 +80,14 @@ export interface StoryNow {
 export interface Snapshot {
   readonly story?: StoryNow; readonly sagas: TownState["sagas"]; readonly weather?: Weather; readonly ideasNow: number; readonly mostIdeas: number;
   readonly time: number; readonly clock: string; readonly day: number; readonly said: string;
-  /** What becomes of one's own character, and what others want to know from it. */ readonly ownLife?: LifeNow; /** The same as far as secrets go by it. */ readonly seeking?: Seeker; readonly questions: readonly Question[]; /** Their own character is in the air. */ readonly isUp: boolean; readonly practice: Practice; /** Whoever is close enough to do something with, the nearest first. */ readonly around: readonly Nearby[]; /** Where one's own character is on the map, or nowhere. */ readonly spot: Point; /** Everybody else whose person is here just now. */ readonly here: readonly Present[]; /** What they stand at. */ readonly at?: PlaceId; /** What to do next. */ readonly errands: readonly ErrandNow[];
+  /** What becomes of one's own character, and what others want to know from it. */ readonly ownLife?: LifeNow; /** The same as far as secrets go by it. */ readonly seeking?: Seeker; readonly questions: readonly Question[]; /** Their own character is in the air. */ readonly isUp: boolean; readonly practice: Practice; /** Whoever is close enough to do something with, the nearest first. */ readonly around: readonly Nearby[]; /** Where one's own character is on the map, or nowhere. */ readonly spot: Point; /** Everybody else whose person is here just now. */ readonly here: readonly Present[]; /** What they stand at. */ readonly at?: PlaceId; /** What to do next for the petition. */ readonly goal?: GoalNow;
   readonly past?: { readonly title: string; readonly clock: string }; readonly stretch: number; readonly population: number;
   readonly streets: readonly Street[]; readonly now: readonly Moment[]; readonly next: readonly (Moment & { readonly in: number })[];
   readonly feuds: readonly Pair[]; readonly friends: readonly Pair[]; readonly awake: number;
   readonly gossip: readonly { readonly truth: Moment; readonly now: string; readonly isTwisted: boolean; readonly heardBy: number; readonly ears: readonly string[] }[];
 }
+/** The next thing to do, and whether they are close enough to it. */
+export interface GoalNow extends Goal { readonly isThere: boolean; /** They are at it. */ readonly isUnderWay: boolean; /** Metres. Without it, anywhere will do. */ readonly away?: number }
 export interface LogEntry { readonly id: string; readonly at: number; readonly title?: string; readonly told: string; readonly kind: "scene" | "idea" | "chapter" | "note"; readonly scene?: string }
 /** What has become of somebody since they came. */
 export interface LifeNow extends Life { readonly bonds: readonly (Card & { readonly kind: BondKind; readonly since: string })[] }
@@ -151,7 +155,7 @@ const storyIn = (town: TownState, time: number, own: string | undefined): StoryN
 
 export interface Opening {
   readonly host: HTMLElement; /** The last copy of the town, as text. */ readonly copy?: string; /** The visitor's own character. */ readonly own?: string;
-  readonly onPress: (pressed: Pressed | undefined) => void; /** How everybody else hears where one's own character is. */ readonly walks: Omit<Means, "onLetOff">; readonly onWatching: (watching: Watching) => void; /** Tells the town that they picked one up. Settles once it has answered. */ readonly onSock: (sock: { readonly day: number; readonly nth: number }) => Promise<void>; readonly onPartOfDay: (part: PartOfDay) => void;
+  readonly onPress: (pressed: Pressed | undefined) => void; /** How everybody else hears where one's own character is. */ readonly walks: Omit<Means, "onLetOff" | "onFootfall">; readonly onWatching: (watching: Watching) => void; /** Tells the town that they picked one up. Settles once it has answered. */ readonly onSock: (sock: { readonly day: number; readonly nth: number }) => Promise<void>; readonly onPartOfDay: (part: PartOfDay) => void;
 }
 export const openLive = ({ host, copy, own: ownAtFirst, onPress, walks, onWatching, onPartOfDay, onSock }: Opening) => {
   const opening = copy ? readTown(copy) : openTown();
@@ -160,7 +164,7 @@ export const openLive = ({ host, copy, own: ownAtFirst, onPress, walks, onWatchi
   const stored = new Map<string, StoredEvent>();
   const sound = createSound();
   const world = createWorld(host, { onPress, onPoke: (name) => sound.play(name), onWatching, onPartOfDay });
-  const company = createCompany({ ...walks, onLetOff: (what) => sound.play(what) });
+  const company = createCompany({ ...walks, onLetOff: (what) => sound.play(what), onFootfall: (what) => sound.play(`foot-${what}`) });
   company.setOwn(ownAtFirst);
   let own = ownAtFirst;
   let skew = 0;
@@ -208,6 +212,27 @@ export const openLive = ({ host, copy, own: ownAtFirst, onPress, walks, onWatchi
     void onSock({ day, nth }).finally(() => pocket(now()));
   };
 
+  /** Whose favour they would like to do first. */
+  let chosen: string | undefined;
+  /** Where the next thing is done, on the map. */
+  const spotFor = ({ place, with: other, opens }: Goal): Point | undefined => (place ? placeCalled(place)!.spot : other ? company.spotOf(other) : opens === "race" ? { x: TRACK.line, z: TRACK.z } : undefined);
+  const goalNow = (town: TownState, who: string, time: number): GoalNow | undefined => {
+    const goal = goalFor(lifeOf(town, who), chosen);
+    if (!goal) return undefined;
+    const [spot, own] = [spotFor(goal), company.ownSpot()];
+    const isUnderWay = goal.deed !== undefined && town.log.some(({ by, deed, from, until }) => by === who && deed === goal.deed && from <= time && time < until);
+    if (!spot || !own) return { ...goal, isUnderWay, isThere: !spot };
+    const away = Math.hypot(spot.x - own.x, spot.z - own.z);
+    return { ...goal, isUnderWay, away, isThere: away < CLOSE_TO_GOAL };
+  };
+  let isPointing = false;
+  let isImagining = false;
+  const waypointIn = (town: TownState): Waypoint | undefined => {
+    const goal = isPointing && !past && !sprint && own !== undefined && !company.isBusy() ? goalNow(town, own, now()) : undefined;
+    const spot = goal && spotFor(goal);
+    return spot && { x: spot.x, z: spot.z, label: goal.label, isThere: goal.isThere, ...(goal.place ? { place: goal.place } : { who: goal.with }) };
+  };
+
   let drawnAt = 0;
   let running = 0;
   let isCovered = false;
@@ -219,7 +244,7 @@ export const openLive = ({ host, copy, own: ownAtFirst, onPress, walks, onWatchi
     const time = shown();
     const town = history.at(time);
     const socks = socksToFind(town, time);
-    drawn = world.draw(town, time, { focus: past?.scene ?? attended, own, socks, isRacing: sprint !== undefined && RACING.has(sprint.phase), ...(!past && { walked: company }) });
+    drawn = world.draw(town, time, { focus: past?.scene ?? attended, own, socks, isRacing: sprint !== undefined && RACING.has(sprint.phase), waypoint: waypointIn(town), ...(isImagining && { imagined: own }), ...(!past && { walked: company }) });
     keepTrack(time, socks);
     lookAhead(now());
     sound.follow(drawn, time, weatherAt(town, time)?.weather);
@@ -252,6 +277,16 @@ export const openLive = ({ host, copy, own: ownAtFirst, onPress, walks, onWatchi
     getToSomebody: (id: string) => reach({ to: () => company.spotOf(id), near: BESIDE, who: id }),
     getToPlace: (id: PlaceId) => { const { spot, faces } = placeCalled(id)!; return reach({ to: () => spot, near: AT, faces }); },
     getToSign: (choice: number) => { const post = SIGNPOSTS[choice]!; return reach({ to: () => ({ x: post.x, z: post.z + BEFORE_SIGN }), near: BESIDE }); },
+    /** Points the way to the next thing in the picture. */
+    pointTheWay: (shows: boolean) => { isPointing = shows; },
+    /** Shows one's own character on the pedestal, as it could be. */
+    imagineStatue: (shows: boolean) => { isImagining = shows; },
+    /** Goes there on foot, and does nothing yet. */
+    getToGoal: async () => { const goal = own === undefined ? undefined : goalNow(present(), own, now()); const place = goal?.place && placeCalled(goal.place); return goal && spotFor(goal) ? reach({ to: () => spotFor(goal), near: place ? AT : BESIDE, ...(place ? { faces: place.faces } : goal.with ? { who: goal.with } : {}) }) : undefined; },
+    /** Their favour comes first from now on. */
+    choose: (who: string) => { chosen = who; },
+    /** Lets a few letters rise from one's own character. */
+    letRise: world.rise,
     stop: company.stop,
     /** Goes to the line. They are counted in as soon as they are there, even if somebody walks them the last part by hand. */
     race: () => {
@@ -307,7 +342,7 @@ export const openLive = ({ host, copy, own: ownAtFirst, onPress, walks, onWatchi
       const others = new Set(company.others(time));
       const isAbout = (resident: Resident) => isAwake(resident, others, time);
       return {
-        ...(own !== undefined && { ownLife: lifeNow(town, own), seeking: { life: lifeOf(town, own), before: justDid(town, own, time), place: placeAt(spot)?.id, weather: weatherAt(town, time)?.weather } }), isUp: company.isUp(), practice: company.practice(), questions: town.asked.filter(({ to, until }) => to === own && until > time).map(({ id, deed, who }) => ({ id, deed, from: cardIn(town, who) })), around: own === undefined ? [] : aroundOne(places, own, spot, isAbout), here: places.filter(({ resident }) => others.has(resident.id)).map((one) => ({ id: one.resident.id, name: one.resident.name, away: awayFrom(spot, one), told: doing(one).told })).sort((a, b) => a.away - b.away), errands: own === undefined ? [] : errandsNow({ life: lifeOf(town, own), bonds: bondsOf(town, own) }), spot, at: own === undefined ? undefined : placeAt(spot)?.id,
+        ...(own !== undefined && { ownLife: lifeNow(town, own), seeking: { life: lifeOf(town, own), before: justDid(town, own, time), place: placeAt(spot)?.id, weather: weatherAt(town, time)?.weather } }), isUp: company.isUp(), practice: company.practice(), questions: town.asked.filter(({ to, until }) => to === own && until > time).map(({ id, deed, who }) => ({ id, deed, from: cardIn(town, who) })), around: own === undefined ? [] : aroundOne(places, own, spot, isAbout), here: places.filter(({ resident }) => others.has(resident.id)).map((one) => ({ id: one.resident.id, name: one.resident.name, away: awayFrom(spot, one), told: doing(one).told })).sort((a, b) => a.away - b.away), ...(own !== undefined && { goal: goalNow(town, own, time) }), spot, at: own === undefined ? undefined : placeAt(spot)?.id,
         time, clock: clockFace(time), day: dayOf(time) + 1, said, ...(past && { past: { title: past.title, clock: clockFace(past.from) } }), stretch: drawn?.stretch ?? 0,
         population: everybodyIn(town).length, streets: streetsIn(town, time), story: storyIn(town, time, own), sagas: town.sagas, weather: weatherAt(town, time)?.weather, ideasNow: scenes.filter(({ form }) => form === "idea").length, mostIdeas: MOST_IDEAS_AT_ONCE, now: scenes.map((scene) => momentIn(town, scene)),
         next: comingAfter(time).slice(0, LISTED).map((scene) => ({ ...momentIn(town, scene), in: scene.from - time })),

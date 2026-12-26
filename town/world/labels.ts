@@ -15,15 +15,20 @@ export interface Labels {
   readonly bubbles: readonly Bubble[]; readonly tag?: Tag; /** Whoever has just got another name or job. */ readonly titles: readonly (Tag & { readonly who: string })[];
   /** Over their heads, the most important first. */ readonly names: readonly Named[];
   readonly caption?: { /** Whoever it is about. */ readonly who: string; readonly text: string; readonly isIdea: boolean };
-  readonly pins: readonly Pin[]; readonly pinned?: Pinned;
+  readonly pins: readonly Pin[]; readonly pinned?: Pinned; readonly waypoint?: Waypoint; readonly rising: readonly Rising[];
   /** The most important first. */ readonly markers: readonly Marker[]; /** From 0 in the street to 1 on the map, where only the markers are left. */ readonly height: number;
 }
+/** Where the next thing to do is. It stays at the edge of the picture while that is outside of it. */
+export interface Waypoint { readonly at: Spot3; readonly label: string; /** Metres on foot, unless they are there. */ readonly away?: number; readonly onPress: () => void }
+/** Rises from somebody and fades, `share` from 0 to 1. */
+export interface Rising { readonly key: number; readonly text: string; readonly at: Spot3; readonly share: number }
 export type Destination = { readonly kind: "person"; readonly who: string } | { readonly kind: "street"; readonly stretch: number } | { readonly kind: "plot"; readonly plot: string } | { readonly kind: "spot"; readonly x: number; readonly z: number; readonly distance: number };
 export interface Marker {
   readonly key: string; readonly kind: "own" | "square" | "home" | "street" | "happening"; readonly name: string; readonly note?: string;
   /** The places it may stand at, the best first. */ readonly spots: readonly Spot3[]; readonly leadsTo: Destination;
 }
 const MARGIN = 12;
+const [WAY_MARGIN, ARROW_ROOM] = [22, 5];
 const TAIL_ROOM = 40;
 /** Between a bubble and whatever is above or below it, with room for its name. */
 const [GAP, NAME_ROOM] = [10, 16];
@@ -221,6 +226,54 @@ export const createLabels = (host: HTMLElement, { onMarker }: { readonly onMarke
     element.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
     return { left: x - half.across, right: x + half.across, top: y - half.up, bottom: y + half.up };
   };
+  const way = Object.assign(add(document.createElement("button"), "t3-way"), { type: "button" });
+  way.append(document.createElement("b"), document.createElement("span"), document.createElement("i"));
+  let followWay = () => {};
+  way.onclick = () => followWay();
+  /** Never behind the lens, so that whatever is behind it ends up at the edge on its own side. */
+  const BEFORE_LENS = -0.1;
+  const showWay = ({ at, label, away, onPress }: Waypoint, lens: THREE.Camera, covered: Covered): Box => {
+    followWay = onPress;
+    way.style.display = "";
+    const [name, note, arrow] = way.children as unknown as readonly [HTMLElement, HTMLElement, HTMLElement];
+    if (name.textContent !== label) name.textContent = label;
+    const far = away === undefined ? "" : `${Math.round(away)} m`;
+    if (note.textContent !== far) note.textContent = far;
+    way.classList.toggle("is-near", away === undefined);
+    point.set(...at).applyMatrix4(lens.matrixWorldInverse);
+    point.z = Math.min(point.z, BEFORE_LENS);
+    point.applyMatrix4(lens.projectionMatrix);
+    const [seenX, seenY] = [((point.x + 1) / 2) * layer.clientWidth, ((1 - point.y) / 2) * layer.clientHeight];
+    const [half, height] = [way.offsetWidth / 2, way.offsetHeight];
+    const x = clamp(seenX, half + WAY_MARGIN, Math.max(half + WAY_MARGIN, layer.clientWidth - covered.right - half - WAY_MARGIN));
+    const boxAtY = (y: number): Box => ({ left: x - half, right: x + half, top: y - height, bottom: y });
+    let y = clamp(seenY, height + WAY_MARGIN, layer.clientHeight - WAY_MARGIN);
+    /** Making way for one card may bring it before the next. */
+    const inTheWay = caption.offsetWidth ? [...cards, { left: caption.offsetLeft, right: caption.offsetLeft + caption.offsetWidth, top: caption.offsetTop, bottom: caption.offsetTop + caption.offsetHeight }] : cards;
+    for (let i = 0; i < inTheWay.length; i++) for (const card of inTheWay) if (overlap(boxAtY(y), card)) y = card.top + card.bottom < layer.clientHeight ? card.bottom + height + WAY_MARGIN : card.top - WAY_MARGIN;
+    const [dx, dy] = [seenX - x, seenY - y];
+    const isInside = Math.hypot(dx, dy) < WAY_MARGIN;
+    way.classList.toggle("is-outside", !isInside);
+    /** On the rim of the label, on the side of whatever it leads to. */
+    const [across, down] = isInside ? [0, 1] : [dx, dy + height / 2];
+    const reach = 1 / Math.max(Math.abs(across) / (half + ARROW_ROOM), Math.abs(down) / (height / 2 + ARROW_ROOM), 1e-6);
+    arrow.style.transform = `translate(${across * reach}px, ${down * reach}px) rotate(${Math.atan2(down, across) - Math.PI / 2}rad)`;
+    move(way, x, y);
+    return boxAtY(y);
+  };
+  const risen = new Map<number, HTMLElement>();
+  const letRise = (all: readonly Rising[], lens: THREE.Camera) => {
+    const wanted = new Set(all.map(({ key }) => key));
+    for (const [key, element] of risen) if (!wanted.has(key)) { element.remove(); risen.delete(key); }
+    for (const { key, text, at, share } of all) {
+      let element = risen.get(key);
+      if (!element) { element = Object.assign(document.createElement("div"), { className: "t3-rising", textContent: text }); layer.append(element); risen.set(key, element); }
+      const spot = seenAt(at, lens);
+      element.style.display = spot ? "" : "none";
+      element.style.opacity = String(Math.min(1, (1 - share) * 3));
+      if (spot) move(element, spot.x, spot.y);
+    }
+  };
   const markerFor = ({ key, kind, leadsTo }: Marker) => {
     const known = markers.get(key);
     if (known) { known.leadsTo = leadsTo; return known; }
@@ -267,6 +320,8 @@ export const createLabels = (host: HTMLElement, { onMarker }: { readonly onMarke
       mark(labels.markers, lens, covered);
       const words = say([...labels.bubbles.map(({ who, name, text, at }) => ({ key: `say ${who}`, className: "t3-say", name, text, at })), ...labels.titles.map(({ who, name, note, at }) => ({ key: `title ${who}`, className: "t3-title", name, text: note, at }))], labels.faces, lens, covered, seconds);
       const taken = [...cards, ...words];
+      if (labels.waypoint) taken.push(showWay(labels.waypoint, lens, covered)); else way.style.display = "none";
+      letRise(labels.rising, lens);
       if (labels.pinned) taken.push(hold(labels.pinned, lens, covered));
       if (labels.tag) { fill(tag, labels.tag.name, labels.tag.note); taken.push(...putInside(tag, labels.tag.at, lens, covered)); } else tag.style.display = "none";
       pin(labels.pins, lens, nameAll(labels.names, lens, taken));

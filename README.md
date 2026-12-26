@@ -10,7 +10,8 @@ It is live at [oddtown.arshankaudinya.com](https://oddtown.arshankaudinya.com). 
 - Do any of 265 things: throw hands with Kevin, propose to Nell, go fishing, fly out of a cannon.
 - Meet other people. Everybody sees everybody else move as it happens.
 - Vote on what happens next in a story that goes on every hour.
-- Find secrets, run errands, earn coins and spend them on wings, a water pistol or a puppy.
+- Get all twelve neighbours to sign, and be the statue on the square. Each of them wants a favour first. It takes about an hour.
+- Find secrets, earn coins and spend them on wings, a water pistol or a puppy.
 - Race to the flag and back against everybody's best time, and look for five golden socks that hide somewhere else every day.
 - Take a photo of your character, or send a friend a link that starts them right beside you.
 
