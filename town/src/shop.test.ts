@@ -4,7 +4,7 @@ import { inTurn, type Order, type TownEvent } from "./events.ts";
 import { FASTEST_EVER, FASTEST, gestureWith } from "./footing.ts";
 import { lifeOf, POCKET_MONEY } from "./lives.ts";
 import { RESIDENTS, type Resident } from "./residents.ts";
-import { FASTEST_OF_ALL, FOR_SALE, isOnThem, isWare, powersOf, WARE_IDS, wareCalled } from "./shop.ts";
+import { FASTEST_OF_ALL, TO_BE_OWNED, isOnThem, isWare, powersOf, WARE_IDS, wareCalled } from "./shop.ts";
 import { everybodyIn, openTown, runTown, type TownState } from "./town.ts";
 
 const WHO = "bea";
@@ -40,7 +40,7 @@ test("everything for sale does something", () => {
     const { toy, gives, wears, pet } = wareCalled(id);
     assert.ok(toy ? gestureWith(id) : pet ?? (gives && wears), id);
   }
-  assert.equal(FOR_SALE.get("wings"), "wings");
+  assert.equal(TO_BE_OWNED.get("wings"), "wings");
   assert.equal(FASTEST_EVER, FASTEST * FASTEST_OF_ALL);
 });
 test("what was stored about a purchase is read again, and nothing that is not for sale", () => {

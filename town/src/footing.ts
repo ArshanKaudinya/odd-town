@@ -1,9 +1,9 @@
 /** How somebody who is walked about by hand is told to everybody else: where they were at a moment, and which way they were going. In metres on the map. */
 import type { Action, Mood } from "../drawing/vocabulary.ts";
 import type { MoveName } from "./moves.ts";
-import { FASTEST_OF_ALL, type WareId } from "./shop.ts";
+import { FASTEST_OF_ALL, type BelongingId } from "./shop.ts";
 
-export interface Gesture { readonly label: string; readonly seconds: number; readonly mood: Mood; readonly action?: Action; readonly move?: MoveName; readonly says?: string; /** Metres off the ground, and without stopping. */ readonly leaps?: number; /** Only for whoever has bought it, who has it in hand meanwhile. */ readonly toy?: WareId }
+export interface Gesture { readonly label: string; readonly seconds: number; readonly mood: Mood; readonly action?: Action; readonly move?: MoveName; readonly says?: string; /** Metres off the ground, and without stopping. */ readonly leaps?: number; /** Only for whoever owns it, who has it in hand meanwhile. */ readonly toy?: BelongingId }
 /** What anybody can do or say in passing. It is seen at once, and leaves nothing on the record. */
 export const GESTURES = {
   hello: { label: "Hello", seconds: 3, mood: "delighted", action: "wave", says: "Hello!" },
@@ -30,8 +30,8 @@ export const GESTURES = {
 } as const satisfies Readonly<Record<string, Gesture>>;
 export type GestureId = keyof typeof GESTURES;
 export const GESTURE_IDS = Object.keys(GESTURES) as readonly GestureId[];
-/** What somebody does with something they bought. */
-export const gestureWith = (ware: WareId) => GESTURE_IDS.find((id) => gestureCalled(id)?.toy === ware);
+/** What somebody does with something they own. */
+export const gestureWith = (belonging: BelongingId) => GESTURE_IDS.find((id) => gestureCalled(id)?.toy === belonging);
 export const gestureCalled = (id: string): Gesture | undefined => (Object.hasOwn(GESTURES, id) ? GESTURES[id as GestureId] : undefined);
 
 export interface Footing {

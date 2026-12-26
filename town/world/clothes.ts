@@ -489,9 +489,10 @@ const GARMENTS: Record<Exclude<GarmentKind, "gloves" | "boots" | "skates" | "spr
     torso.wear(y - 0.09, y + 0.09, () => 0.165, { isOpen: true });
     puppet.moves(({ drag: [left, up, ahead], time }) => { joint.rotation.set(ahead * 0.4, 0, -left * 0.4 + Math.sin(time * 1.8 + seed) * 0.02); joint.position.y = y - base + up * 0.25; });
   },
+  sheet: () => {}, cloud: () => {}, "moon-slippers": () => {}, bush: () => {},
 };
 /** From the skin outwards. */
-const INSIDE_OUT = ["dress", "skirt", "overalls", "armour", "hoodie", "suspenders", "apron", "suit", "robe", "coat", "tutu", "poncho", "belt", "sash", "tie", "scarf", "bow-tie", "necklace", "medal", "cape", "backpack", "jetpack", "wings", "swim-ring"] as const satisfies readonly (keyof typeof GARMENTS)[];
+const INSIDE_OUT = ["dress", "skirt", "overalls", "armour", "hoodie", "suspenders", "apron", "suit", "robe", "coat", "tutu", "poncho", "belt", "sash", "tie", "scarf", "bow-tie", "necklace", "medal", "cape", "backpack", "jetpack", "wings", "swim-ring", "moon-slippers", "bush", "sheet", "cloud"] as const satisfies readonly (keyof typeof GARMENTS)[];
 /** Something alive has no waist, no shoulders and its face on its front. */
 const NOT_FOR_THINGS: ReadonlySet<GarmentKind> = new Set(["hoodie", "suit", "armour", "overalls", "suspenders", "poncho", "robe", "coat", "dress"]);
 

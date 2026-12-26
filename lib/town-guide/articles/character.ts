@@ -1,5 +1,5 @@
 import { GARMENTS, HATS, MOST_GARMENTS, SPECIES } from "../../../town/src/look.ts";
-import { FOR_SALE } from "../../../town/src/shop.ts";
+import { TO_BE_OWNED } from "../../../town/src/shop.ts";
 import { HOUSE_STYLES, LONGEST_SIGN, YARDS } from "../../../town/src/house.ts";
 import { HOURS, LONGEST_NAME } from "../../../town/src/making.ts";
 import { open, read, type Written } from "../guide.ts";
@@ -22,7 +22,7 @@ export const CHARACTER: readonly Written[] = [
   },
   {
     id: "what-to-wear", question: "What is there to wear?", presses: [open("clothes")],
-    answer: `${HATS.length - 1} kinds of hat, ${GARMENTS.length - FOR_SALE.size} kinds of clothes and up to ${MOST_GARMENTS} of those at once. Each thing takes any colour you like, and shirts come with patterns. A tutu goes with a jetpack. Nobody here will tell you otherwise.`,
+    answer: `${HATS.length - 1} kinds of hat, ${GARMENTS.length - TO_BE_OWNED.size} kinds of clothes and up to ${MOST_GARMENTS} of those at once. Each thing takes any colour you like, and shirts come with patterns. A tutu goes with a jetpack. Nobody here will tell you otherwise.`,
     asks: ["how many hats", "hats", "which clothes are there", "cape", "crown", "wings", "jetpack", "dress", "sunglasses", "do clothes cost money", "buy clothes", "clothes shop", "unlock clothes", "how many things can i wear", "tutu", "patterns", "armour", "wizard hat"],
   },
   {

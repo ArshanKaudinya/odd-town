@@ -1,7 +1,7 @@
 /** What stands about in town and can be used. Where somebody does it, and which way they look, is the same for everybody. */
-import { LOTS, SQUARE } from "./street.ts";
+import { LOTS, SQUARE, standingAt, type Spot } from "./street.ts";
 
-export const PLACE_IDS = ["cash-machine", "letter-box", "lemonade", "ices", "pies", "flowers", "fountain", "bandstand", "ring", "trampoline", "dance-floor", "campfire", "pond", "telescope", "chess", "photo-board", "bench", "swings", "sandpit", "piano", "seesaw", "hopscotch", "mirror", "phone-box", "lucky-wheel", "cannon", "weather-machine", "pedestal", "clock-tower"] as const;
+export const PLACE_IDS = ["cash-machine", "letter-box", "lemonade", "ices", "pies", "flowers", "fountain", "bandstand", "ring", "trampoline", "dance-floor", "campfire", "pond", "telescope", "chess", "photo-board", "bench", "swings", "sandpit", "piano", "seesaw", "hopscotch", "mirror", "phone-box", "lucky-wheel", "cannon", "weather-machine", "pedestal", "clock-tower", "lost-property", "lighthouse", "spare-moon", "echo-horn", "model-town", "lone-door", "mushroom-ring", "wrong-tree", "stairs", "vending-machine"] as const;
 export type PlaceId = (typeof PLACE_IDS)[number];
 export interface Place {
   readonly id: PlaceId; /** As it stands in a sentence. */ readonly name: string; /** One dry line about it. */ readonly note: string;
@@ -46,8 +46,20 @@ export const PLACES: readonly Place[] = [
   { id: "weather-machine", name: "the weather machine", note: "Please do not kick it. It remembers.", at: { x: -39.4, z: 0.2 }, spot: { x: -38.2, z: 1.2 }, faces: BACK + 0.87 },
   { id: "pedestal", name: "the empty pedestal", note: "The statue is running late.", at: { x: -17.6, z: -7.4 }, spot: { x: -17.6, z: -7.4 }, faces: 0, up: { height: 0.9, reach: 0.4 } },
   { id: "clock-tower", name: "the town bell", note: "Rings the hour, or whenever you like.", at: { x: -20.6, z: -9.6 }, spot: { x: -20.3, z: -8.85 }, faces: BACK + 0.35 },
+  { id: "lost-property", name: "the lost property", note: "One umbrella. Eleven hundred gloves.", at: { x: 82.4, z: -1.6 }, spot: { x: 82.4, z: 0.5 }, faces: BACK },
+  { id: "lighthouse", name: "the lighthouse", note: "Leaves the light on. For itself.", at: { x: 100, z: 5 }, spot: { x: 97.7, z: 8.9 }, faces: BACK - 0.6, isBuilt: true },
+  { id: "spare-moon", name: "the spare moon", note: "Came down for a minute, in March.", at: { x: 108.6, z: 12 }, spot: { x: 106.6, z: 12.9 }, faces: 1.9 },
+  { id: "echo-horn", name: "the echo", note: "Has the last word. Has the last word.", at: { x: 108.4, z: -4.2 }, spot: { x: 106.4, z: -2.8 }, faces: 2.2 },
+  { id: "model-town", name: "the smaller town", note: "The whole town, with this in it. And this.", at: { x: 91, z: -4.6 }, spot: { x: 91, z: -1.9 }, faces: BACK },
+  { id: "lone-door", name: "the door", note: "It never had a house. It was told it would.", at: { x: -61.4, z: -1.2 }, spot: { x: -61.2, z: 0.5 }, faces: BACK },
+  { id: "mushroom-ring", name: "the meeting", note: "Nineteen mushrooms, one agenda.", at: { x: -74.6, z: -8.6 }, spot: { x: -74.6, z: -7.6 }, faces: 0 },
+  { id: "wrong-tree", name: "the tree", note: "Planted by the book. The book was upside down.", at: { x: -86, z: 2.6 }, spot: { x: -84.2, z: 3.9 }, faces: -2.2 },
+  { id: "stairs", name: "the stairs", note: "Twelve steps up. Whatever was there has moved.", at: { x: -71.6, z: 9 }, spot: { x: -70.2, z: 10.7 }, faces: -2.4 },
+  { id: "vending-machine", name: "the vending machine", note: "There is no plug. Nobody has told it.", at: { x: -92.4, z: -5.8 }, spot: { x: -91, z: -4.4 }, faces: -2.4 },
 ];
 export const placeCalled = (id: string | undefined): Place | undefined => PLACES.find((one) => one.id === id);
+/** Where it is used, as the town writes it down. Some places are a long way off the road. */
+export const groundOf = ({ spot }: Place): Spot => ({ ...standingAt(0, spot.x, spot.z), inside: false });
 /** How far to the front one can stand without getting in the way of a place. */
 export const clearOf = (x: number) => Math.min(...PLACES.map(({ at, lawn }) => (lawn && Math.abs(x - at.x) < lawn.wide ? at.z - lawn.deep : Infinity)));
 /** Whether nothing should grow there at the side of the road, because something stands on that lawn. */

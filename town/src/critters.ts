@@ -30,7 +30,7 @@ const TURNS_FOR = 0.7;
 const smooth = (k: number) => { const t = Math.min(1, Math.max(0, k)); return t * t * (3 - 2 * t); };
 const turned = (from: number, to: number, k: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * smooth(k);
 /** From stop to stop at one pace, so that it gets to the last one just in time. */
-const along = (...stops: readonly Stop[]): Path => {
+export const along = (...stops: readonly Stop[]): Path => {
   const legs = stops.slice(1).map(([x, z, stays = 0], i) => { const [fromX, fromZ] = stops[i]!; return { fromX, fromZ, x, z, stays, long: Math.hypot(x - fromX, z - fromZ), heading: Math.atan2(x - fromX, z - fromZ) }; });
   const [far, resting] = [legs.reduce((sum, { long }) => sum + long, 0), legs.reduce((sum, { stays }) => sum + stays, 0)];
   return (since, lasts) => {

@@ -4,6 +4,7 @@ import * as words from "../../town/drawing/vocabulary.ts";
 import { HOUSE_STYLES, YARDS } from "../../town/src/house.ts";
 import { EYES, FACE_WEAR, GARMENTS, HAIR, HATS, PARTS, PATTERNS, SHAPES_OF_BODY, SPECIES } from "../../town/src/look.ts";
 import { HOLDS, HOURS, VOICES, type Rhythm } from "../../town/src/making.ts";
+import { FLOORS, FURNITURE_IDS, PAPERS } from "../../town/src/room.ts";
 import { WARE_IDS } from "../../town/src/shop.ts";
 
 const { ACTIONS, MOODS, OUTFITS } = words;
@@ -40,6 +41,12 @@ export type LookOrder = Infer<typeof lookChangeValidator>;
 /** Where somebody stands, as `Ground` in `town/src/street.ts`. */
 export const spotValidator = v.object({ x: v.number(), z: v.number(), beside: v.optional(v.number()) });
 
+/** That everything fits is checked in `town/src/room.ts`. */
+const roomValidator = v.object({
+  paper: v.object({ kind: oneOf(PAPERS), color: hex }), floor: v.object({ kind: oneOf(FLOORS), color: hex }),
+  pieces: v.array(v.object({ kind: oneOf(FURNITURE_IDS), x: v.number(), z: v.number(), turns: v.number() })),
+});
+
 /** What people can have their character do. None of it has a word of their own in it. */
 export const orderValidator = v.union(
   v.object({ do: v.literal("go"), ...spotValidator.fields }),
@@ -52,6 +59,10 @@ export const orderValidator = v.union(
   v.object({ do: v.literal("buy"), ware: oneOf(WARE_IDS) }),
   v.object({ do: v.literal("sprint"), seconds: v.number() }),
   v.object({ do: v.literal("sock"), day: v.number(), nth: v.number() }),
+  v.object({ do: v.literal("job"), job: v.string(), step: v.number() }),
+  v.object({ do: v.literal("caught"), nth: v.number(), total: v.number() }),
+  v.object({ do: v.literal("acquire"), furniture: oneOf(FURNITURE_IDS) }),
+  v.object({ do: v.literal("furnish"), room: roomValidator }),
   v.object({ do: v.literal("vote"), choice: v.number() }),
   v.object({ do: v.literal("rest") }),
 );

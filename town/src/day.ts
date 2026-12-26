@@ -37,8 +37,8 @@ const PASSING: readonly Pastime[] = [
   doing("look-up", "calm", "is looking at a cloud that looks back"), doing("wave", "happy", "is waving at the wrong person"), doing("nod", "calm", "is agreeing with a lamp post"), doing("think", "calm", "has forgotten why they came out"), doing("look-down", "sly", "is stepping over the cracks"),
   moving("stretch", "calm", "is stretching for no reason"), moving("yawn", "tired", "is yawning"), moving("sing", "happy", "is humming loudly"), moving("peer", "sly", "is having a closer look"), moving("sneeze", "worried", "is about to sneeze"), moving("spin", "delighted", "is trying a turn when nobody looks"), moving("flex", "proud", "is checking their arms"),
 ];
-/** What people who come by do with the things that stand about. */
-const AT_PLACES: Readonly<Record<PlaceId, Pastime>> = {
+/** What people who come by do with the things that stand about on the road and the square. Nobody happens to come by the others. */
+const AT_PLACES: Readonly<Partial<Record<PlaceId, Pastime>>> = {
   "cash-machine": moving("knock", "worried", "is asking the cash machine to be reasonable"), "letter-box": moving("read", "shocked", "is reading a letter that is not theirs"), "lemonade": moving("drink", "happy", "is having a lemonade"), "ices": moving("eat-up", "delighted", "is having an ice"), "pies": moving("eat-up", "happy", "is on their second pie"),
   "flowers": moving("peer", "happy", "is smelling the flowers one by one"), "fountain": moving("throw", "happy", "is throwing a coin and wishing"), "bandstand": moving("strum", "proud", "is playing to an empty square"), "ring": moving("karate", "proud", "is fighting nobody and winning"), "trampoline": moving("bounce", "delighted", "is on the trampoline"),
   "dance-floor": moving("twist", "delighted", "has the dance floor to themselves"), "campfire": doing("sit", "happy", "is keeping the fire company"), "pond": moving("fish", "calm", "is fishing for something"), "telescope": moving("peer", "shocked", "has seen something out there"), "chess": doing("think", "calm", "is losing at chess against themselves"),
@@ -63,12 +63,12 @@ const hours = (hour: number) => hour * HOUR;
 const [STROLLS, NEARBY] = [[24, 85], 24] as const;
 const strolling = (id: string, chance: Chance, near: number, from: number, until: number): Stay[] => {
   const own = (Object.hasOwn(PASTIMES, id) && PASTIMES[id]) || NEWCOMER;
-  const places = PLACES.filter(({ spot }) => Math.abs(spot.x - near) < NEARBY && isOnSquare(spot.x) === isOnSquare(near) && stretchAt(spot.x) === stretchAt(near));
+  const places = PLACES.flatMap(({ id, spot }) => { const pastime = AT_PLACES[id]; return pastime && Math.abs(spot.x - near) < NEARBY && isOnSquare(spot.x) === isOnSquare(near) && stretchAt(spot.x) === stretchAt(near) ? [{ spot, pastime }] : []; });
   const stays: Stay[] = [];
   for (let at = from; at < until; at += chance.between(...STROLLS)) {
     const place = places.length && chance.roll() < 0.3 ? chance.pick(places) : undefined;
     const beside = chance.between(-0.5, 0.5);
-    stays.push(place ? { from: at, spot: onGround(place.spot.x + beside, place.spot.z), pastime: AT_PLACES[place.id] } : { from: at, spot: outside(chance, near), pastime: chance.pick(chance.roll() < 0.6 ? own : PASSING) });
+    stays.push(place ? { from: at, spot: onGround(place.spot.x + beside, place.spot.z), pastime: place.pastime } : { from: at, spot: outside(chance, near), pastime: chance.pick(chance.roll() < 0.6 ? own : PASSING) });
   }
   return stays;
 };

@@ -49,7 +49,7 @@ export const onGround = (x: number, z: number): Spot => (isOnSquare(x)
   ? { x: Math.min(SQUARE.right, Math.max(SQUARE.left + 1, x)), z: Math.min(SQUARE.front - 1, Math.max(SQUARE.back + 1, z)), inside: false }
   : { x: within(stretchAt(x), x, 0.6), z: Math.min(WALKABLE.front, Math.max(WALKABLE.back, z)), inside: false });
 /** Metres off the road. Nothing anybody can stand on is further away. */
-const FURTHEST_OFF = 60;
+const FURTHEST_OFF = 64;
 /** Exactly there, on the road of a stretch or off it. */
 export const standingAt = (stretch: number, x: number, z: number): Ground => { const on = onGround(x, z); return stretchAt(on.x) === stretch && Math.hypot(on.x - x, on.z - z) < 0.01 ? { x, z } : { x, z, beside: stretch }; };
 /** What somebody else says of where they stand, as far as it can be true. */
@@ -80,7 +80,12 @@ export const inTheOpen = (spot: Spot): Spot => {
 };
 /** Metres from the houses of Main Street. */
 const [LAWN_FROM, SAND_FROM] = [8, 16];
+/** Two pieces of land off the ends of Main Street, in metres on the map, that stay where they are however far the town grows. */
+export const OUTSKIRTS = { woods: { name: "the Wrong Woods", x: -78, z: -1, radius: 24 }, point: { name: "Nearly Point", x: LENGTH + 34, z: 5, radius: 21 } } as const;
+const outskirtsAt = (x: number, z: number) => Object.values(OUTSKIRTS).find((one) => Math.hypot(x - one.x, z - one.z) < one.radius);
 export const placeNear = ({ x, z = 0, beside }: { readonly x: number; readonly z?: number; readonly beside?: number }) => {
+  const outside = beside === 0 && outskirtsAt(x, z);
+  if (outside) return outside.name;
   const stretch = beside ?? stretchAt(x);
   if (!stretch && z > LAWN_FROM) return z > SAND_FROM ? "the beach" : "the lawn";
   if (isOnSquare(x)) return "the square";

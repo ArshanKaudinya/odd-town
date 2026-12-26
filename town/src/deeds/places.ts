@@ -3,6 +3,7 @@ import type { Piece, Thing } from "../../drawing/vocabulary.ts";
 import { keepsake, type Keepsake } from "../keepsakes.ts";
 import type { PlaceId } from "../places.ts";
 import { coins, fact, holds, warmly, type Deed } from "./deed.ts";
+import { FAR_OUT } from "./far-out.ts";
 import { PLAYTHINGS } from "./playthings.ts";
 
 const [LETTER, COIN] = [keepsake("letter"), keepsake("coin")];
@@ -127,4 +128,5 @@ export const AT_PLACES: readonly Deed[] = [
     enact: ({ me, chance }) => ({ title: "Just the one", told: `${me.name} fed one pigeon and is now known to all of them`, things: [keepsake("slice-of-toast")], play: `* ${me.id} sit happy\n$ ${me.id} slice-of-toast\n${me.id} happy sit: ${chance.pick(["Do not tell the others.", "This one is for you. So is that one."])}\n$ ${me.id} nothing\n! ${me.id} poof\n${me.id} shocked sit: ${chance.pick(["It told the others.", "It has brought a friend. And a plate."])}` }),
   },
   ...PLAYTHINGS,
+  ...FAR_OUT,
 ];

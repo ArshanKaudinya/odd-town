@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { shade } from "../drawing/colors.ts";
 import { clamp, lerp, smooth } from "../drawing/geometry.ts";
 import { chanceFor } from "../src/chance.ts";
-import { isTurned, LENGTH, SQUARE } from "../src/street.ts";
+import { isTurned, LENGTH, OUTSKIRTS, SQUARE } from "../src/street.ts";
 import { dusk, roundsOf, whenDrawn } from "./ambience.ts";
 import { Carving, crateShape, turnedShape, type Pair, type Steps, type Triple } from "./carving.ts";
 import { blob, bumps, flat, oblong, ribbon } from "./flats.ts";
@@ -21,7 +21,8 @@ const [ROAD, ROAD_EDGE, PAVEMENT, PAVEMENT_EDGE] = ["#dcc8a0", "#bba27a", "#ece0
 /** People walk on y = 0, which is the top of the road. */
 const [LAWN, PATCH, EDGE, TOP] = [-0.045, -0.03, -0.015, 0];
 
-const [HEADLAND, HILL_COUNTRY, BEACH] = [{ x: LENGTH + 34, z: 5, radius: 21 }, 50, 11];
+const { point: HEADLAND, woods: WRONG_WOODS } = OUTSKIRTS;
+const [HILL_COUNTRY, BEACH] = [50, 11];
 const rounded = (x: number, z: number, [left, right]: Pair, [back, front]: Pair, radius: number) => {
   const [dx, dz] = [Math.abs(x - (left + right) / 2) - (right - left) / 2 + radius, Math.abs(z - (back + front) / 2) - (front - back) / 2 + radius];
   return Math.hypot(Math.max(dx, 0), Math.max(dz, 0)) + Math.min(Math.max(dx, dz), 0) - radius;
@@ -34,8 +35,9 @@ export const coastOf = (streets: number) => {
     const town = rounded(x, z, [-26, LENGTH + 28], [back - 21, 21], 16);
     const square = rounded(x, z, [SQUARE.left - 13, -8], [SQUARE.back - 15, 21], 15);
     const hills = rounded(x, z, [-6, LENGTH + 8], [back - HILL_COUNTRY, back], 22);
-    const headland = Math.hypot(x - HEADLAND.x, z - HEADLAND.z) - HEADLAND.radius;
-    return melted(melted(melted(town, square, 12), hills, 14), headland, 20) - bumps(x * 0.045 + 3, z * 0.045 + 9) * 7 - bumps(x * 0.13, z * 0.13) * 1.6;
+    const [headland, woods] = [HEADLAND, WRONG_WOODS].map((one) => Math.hypot(x - one.x, z - one.z) - one.radius) as [number, number];
+    const neck = rounded(x, z, [WRONG_WOODS.x + 10, SQUARE.left], [-10, 12], 6);
+    return melted(melted(melted(melted(town, square, 12), hills, 14), headland, 20), melted(woods, neck, 8), 8) - bumps(x * 0.045 + 3, z * 0.045 + 9) * 7 - bumps(x * 0.13, z * 0.13) * 1.6;
   };
 };
 type Coast = ReturnType<typeof coastOf>;
@@ -45,8 +47,13 @@ const steepness = (x: number, z: number, back: number) => {
   const atFront = clamp((z - 2) / 9) * clamp((LENGTH + 14 - x) / 8);
   const atHills = clamp((back - 14 - z) / 10);
   const atHeadland = clamp((x - LENGTH - 20) / 7) * clamp((z + 22) / 8);
-  return Math.max(byChance * (1 - atFront), atHills, atHeadland);
+  const atWoods = clamp((SQUARE.left - 14 - x) / 6);
+  return Math.max(byChance * (1 - atFront), atHills, atHeadland, atWoods);
 };
+/** How far from the water the lawn ends, and the beach or the cliff begins. */
+const lawnEnds = (steep: number) => lerp(9.6, 2.2, steep);
+/** Metres from the edge of the lawn, negative on it. `back` is where the last street is. */
+export const lawnEdgeOf = (streets: number) => { const [coast, back] = [coastOf(streets), streetZ(streets - 1)]; return (x: number, z: number) => coast(x, z) + lawnEnds(steepness(x, z, back)); };
 interface ShorePoint { readonly x: number; readonly z: number; readonly steep: number }
 const slopeAt = (coast: Coast, x: number, z: number): Pair => { const [dx, dz] = [coast(x + 0.4, z) - coast(x - 0.4, z), coast(x, z + 0.4) - coast(x, z - 0.4)]; const long = Math.hypot(dx, dz) || 1; return [dx / long, dz / long]; };
 const slideTo = (coast: Coast, from: Pair, distance: number, tries: number): Pair => { let [x, z] = from; for (let i = 0; i < tries; i++) { const [dx, dz] = slopeAt(coast, x, z); const by = distance - coast(x, z); x += dx * by; z += dz * by; } return [x, z]; };
@@ -85,7 +92,7 @@ const shoreline = function* (solids: Solids, coast: Coast, back: number): Steps<
   const isCliff = (i: number) => inland[i]!.steep > 0.5;
   const isBeach = (i: number) => !isCliff(i);
   const start = inland.map(({ x, z }): Triple => [x, LAWN, z]);
-  const edge = ring(between(-9.6, -2.2), () => LAWN);
+  const edge = ring((steep) => -lawnEnds(steep), () => LAWN);
   yield;
   const lip = ring(between(-9.1, -1.7), between(LAWN - 0.16, LAWN - 0.5));
   const upper = ring(between(-5.2, -1.5), between(-1.05, -1.3));
@@ -123,8 +130,10 @@ const roads = (solids: Solids, streets: number) => {
   const pavements = (rim: number) => Array.from({ length: streets }, (_, stretch) => oblong(-rim, LENGTH + rim, streetZ(stretch) - 3.35, streetZ(stretch) - 1.85 + rim * 0.5));
   flat(solids, PAVEMENT_EDGE, pavements(0.4), 0.006); flat(solids, PAVEMENT, pavements(0.2), 0.014);
 };
+/** From the square to the woods, and from Main Street to the point. */
+export const WAYS_OUT = [{ left: WRONG_WOODS.x + 14, right: SQUARE.left + 2, back: -3.4, front: 5.6 }, { left: LENGTH + 11, right: HEADLAND.x - 10, back: -3, front: 7 }] as const;
 /** Where nothing may grow, because people walk or houses stand there. */
-const isBuiltUp = (x: number, z: number, back: number) => (x > -12.5 && x < LENGTH + 12.5 && z > back - 8.5 && z < 9) || (x > SQUARE.left - 2 && x < -4 && z > SQUARE.back - 8 && z < 9) || Math.hypot(x - HEADLAND.x, z - HEADLAND.z) < 9 || (z > 6 && x < LENGTH + 14);
+const isBuiltUp = (x: number, z: number, back: number) => (x > -12.5 && x < LENGTH + 12.5 && z > back - 8.5 && z < 9) || (x > SQUARE.left - 2 && x < -4 && z > SQUARE.back - 8 && z < 9) || [HEADLAND, WRONG_WOODS].some((one) => Math.hypot(x - one.x, z - one.z) < one.radius + 4) || WAYS_OUT.some(({ left, right, back: far, front }) => x > left && x < right && z > far - 1 && z < front + 1) || (z > 6 && x < LENGTH + 14);
 const mountain = (solids: Solids, [x, z]: Pair, radius: number, height: number, seed: number) => {
   const [sides, rows] = [15, 7];
   const chance = chanceFor("mountain", seed);
@@ -318,7 +327,7 @@ const groundFor = function* (streets: number, isSmall: boolean): Steps<THREE.Gro
   const small = [seaside(coast), rocks(shore)];
   yield;
   const root = asScenery(new THREE.Group().add(land, yield* woods(coast, back, isSmall ? REACH_ON_SMALL : REACH), mill, light, jetty, ...small, meadow(coast, back, isSmall ? TUFTS_ON_SMALL : TUFTS)));
-  yield* chartShore(coast, { left: SQUARE.left - 60, right: LENGTH + 95, back: back - HILL_COUNTRY - 45, front: 66 });
+  yield* chartShore(coast, { left: SQUARE.left - 95, right: LENGTH + 95, back: back - HILL_COUNTRY - 45, front: 66 });
   return root;
 };
 /** How long may be spent on new land before a picture. */

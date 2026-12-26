@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { ODD_JOBS } from "../src/odd-jobs.ts";
 import { PLACES } from "../src/places.ts";
 import { LENGTH } from "../src/street.ts";
 import { roadOf, mapOf, streetZ } from "./map.ts";
@@ -13,6 +14,9 @@ const lengthOf = (from: Point, way: readonly Point[]) => way.reduce((sum, one, i
 test("somebody can stand wherever a place is used", () => {
   for (const { id, spot } of PLACES) assert.ok(terrain.isOpen(spot), id);
 });
+test("whatever somebody is sent to fetch lies where they can stand, however many streets there are", () => {
+  for (const streets of [2, 6]) for (const { id, errands } of ODD_JOBS) for (const { told, spots } of errands) for (const spot of spots) assert.ok(createTerrain(streets).isOpen(spot), `${id}: ${told}, ${spot.x} ${spot.z}`);
+});
 test("every place can be walked to from everywhere else, in a way that never leaves open ground", () => {
   const from = { x: LENGTH / 2, z: streetZ(2) + 2 };
   for (const { id, spot } of PLACES) {
@@ -22,7 +26,7 @@ test("every place can be walked to from everywhere else, in a way that never lea
   }
 });
 test("nobody walks through houses, into the water or into the woods", () => {
-  for (const at of [{ x: 20, z: -6 }, { x: 20, z: 60 }, { x: -70, z: 0 }, { x: LENGTH + 40, z: -20 }, { x: 11, z: 7 }, { x: 20, z: streetZ(3) - 20 }]) assert.ok(!terrain.isOpen(at), `${at.x}, ${at.z}`);
+  for (const at of [{ x: 20, z: -6 }, { x: 20, z: 60 }, { x: -70, z: 30 }, { x: -50, z: -12 }, { x: LENGTH + 40, z: -20 }, { x: 11, z: 7 }, { x: 20, z: streetZ(3) - 20 }]) assert.ok(!terrain.isOpen(at), `${at.x}, ${at.z}`);
 });
 test("whoever is moved out of the way stands on open ground", () => {
   for (let x = -60; x < LENGTH + 30; x += 3.1) for (let z = -80; z < 50; z += 2.7) { const at = terrain.settle({ x, z }); assert.ok(far(terrain.settle(at), at) < 0.25, `${x}, ${z}`); }

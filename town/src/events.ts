@@ -4,6 +4,7 @@ import type { Happening } from "./happening.ts";
 import type { HouseChange } from "./house.ts";
 import type { LookChange } from "./look.ts";
 import type { Resident } from "./residents.ts";
+import type { FurnitureId, Room } from "./room.ts";
 import type { WareId } from "./shop.ts";
 import type { Ground } from "./street.ts";
 import type { Chapter } from "./story.ts";
@@ -29,6 +30,13 @@ export type Order =
   | { readonly do: "sprint"; readonly seconds: number }
   /** They have picked up one of the golden socks of a day. */
   | { readonly do: "sock"; readonly day: number; readonly nth: number }
+  /** They have done the next step of an odd job. */
+  | { readonly do: "job"; readonly job: string; readonly step: number }
+  /** All that they have caught so far, the nth time that something came over the town. */
+  | { readonly do: "caught"; readonly nth: number; readonly total: number }
+  | { readonly do: "acquire"; readonly furniture: FurnitureId }
+  /** All of the room behind their door, once they are done with it. */
+  | { readonly do: "furnish"; readonly room: Room }
   /** Goes to stand at one of the signs on the square. */
   | { readonly do: "vote"; readonly choice: number }
   | { readonly do: "rest" };

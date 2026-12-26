@@ -14,12 +14,15 @@ import { afterwards, bondsOf, bought, countedDeed, forgotten, lifeOf, unsaid, ty
 import { changed, readLook, type Look } from "./look.ts";
 import { asPlayed, firstTwelve, repaintedIn, weatherAt, weatherOf, type Falling, type Makeover, type Repainting } from "./makeovers.ts";
 import { list, record } from "./reading.ts";
-import { placeAt, placeCalled, type PlaceId } from "./places.ts";
+import { helped } from "./odd-jobs.ts";
+import { paidForCatches } from "./occasions.ts";
+import { groundOf, placeAt, placeCalled, type PlaceId } from "./places.ts";
+import { acquired, furnished } from "./room.ts";
 import { nameFrom, readResident, shortName, type Resident } from "./residents.ts";
 import { lengthOf, readingSeconds, type Script, type Step } from "./script.ts";
 import { writeScene, type Sketch } from "./scenes/index.ts";
 import { play } from "./scenes/play.ts";
-import { powersOf, wareCalled } from "./shop.ts";
+import { ODDITIES, powersOf, wareCalled } from "./shop.ts";
 import { pickedUp, SOCKS_A_DAY } from "./socks.ts";
 import { inSeconds, sprinted } from "./sprint.ts";
 import { chaptersOf, chosenIn, helpedBy, SAGAS_KEPT, taskNow, type Chapter, type Past, type Story } from "./story.ts";
@@ -471,7 +474,7 @@ const together = (before: TownState, id: string, resident: Resident, other: Resi
   const meets = Math.max(start, freeAt(free, other.id));
   const { spot } = whereabouts(free, resident, start);
   const known = placeCalled(place);
-  const there = isFeast ? onGround(SQUARE.x, 0) : known ? onGround(known.spot.x, known.spot.z) : inTheOpen(whereabouts(free, other, meets).spot);
+  const there = isFeast ? onGround(SQUARE.x, 0) : known ? groundOf(known) : inTheOpen(whereabouts(free, other, meets).spot);
   /** Two who already stand together do it right there. */
   const areTogether = !known && !isFeast && !spot.inside && Math.hypot(there.x - spot.x, there.z - spot.z) < SIDE_BY_SIDE;
   const middle = areTogether ? inTheOpen({ ...spot, ...there, x: (there.x + spot.x) / 2, z: (there.z + spot.z) / 2 }) : there;
@@ -488,10 +491,10 @@ const together = (before: TownState, id: string, resident: Resident, other: Resi
 };
 const alone = (before: TownState, id: string, resident: Resident, start: number, written: Written, place?: PlaceId, deed?: string): TownState | undefined => {
   const known = placeCalled(place);
-  const town = known ? givingWay(before, start, (scene) => isClose(scene, { ...onGround(known.spot.x, known.spot.z), room: ALONE })) : before;
+  const town = known ? givingWay(before, start, (scene) => isClose(scene, { ...groundOf(known), room: ALONE })) : before;
   const { spot } = whereabouts(town, resident, start);
   /** Without a place of its own, it is done right where they stand. */
-  const ground = known ? onGround(known.spot.x, known.spot.z) : inTheOpen(spot);
+  const ground = known ? groundOf(known) : inTheOpen(spot);
   const free = known ? Math.max(start, ...booked(town).filter((scene) => isClose(scene, { ...ground, room: ALONE }) && !scene.script.cast.includes(resident.id)).map(({ until }) => until + 0.5)) : start;
   const from = Math.max(free, start + onTheWayFor(spot, ground) + 0.1);
   return from - town.time > PATIENCE ? undefined : stagedFor(town, { id, by: resident, cast: [resident], ground, room: ALONE, place, deed, start, from }, written);
@@ -524,7 +527,7 @@ const stoodAt = (town: TownState, stood: readonly Stood[]): TownState => stood.r
   return { ...free, visits: [...free.visits.filter((visit) => visit.who !== who || visit.leaves < time), { who, leaves: time, from: at, arrives: time, at, until: time + STAYS_WHERE_WALKED }] };
 }, town);
 /** What nobody has to stop for. */
-const DONE_IN_PASSING: ReadonlySet<Order["do"]> = new Set(["wear", "build", "buy", "sprint", "sock"]);
+const DONE_IN_PASSING: ReadonlySet<Order["do"]> = new Set(["wear", "build", "buy", "sprint", "sock", "job", "caught", "acquire", "furnish"]);
 /** Whoever is in the middle of a scene with others finishes it first. Anything the town had planned for them is dropped. */
 const ordered = (before: TownState, id: string, who: string, order: Order): TownState => {
   const resident = before.settlers.find((one) => one.id === who);
@@ -551,6 +554,16 @@ const ordered = (before: TownState, id: string, who: string, order: Order): Town
     const picked = pickedUp(town, who, order, time);
     return picked ? recorded(picked.town, picked.found === SOCKS_A_DAY ? "found the last golden sock of the day" : "found a golden sock") : town;
   }
+  if (order.do === "job") {
+    const help = helped(town, who, order);
+    return !help ? town : help.isOver ? recorded(help.town, `was given ${ODDITIES[help.job.gives].called} by ${placeCalled(help.job.giver)!.name}`) : help.town;
+  }
+  if (order.do === "caught") {
+    const paid = paidForCatches(town, who, order, time);
+    return !paid ? town : paid.told ? recorded(paid.town, paid.told) : paid.town;
+  }
+  if (order.do === "acquire") return acquired(town, who, order.furniture) ?? town;
+  if (order.do === "furnish") return recorded(furnished(town, who, order.room), "moved the furniture");
   const start = Math.max(time, ...town.log.filter(({ until, script }) => until > time && script.cast.includes(who)).map(({ until }) => until));
   const { spot } = whereabouts(town, resident, start);
   const noted = (told: string, others: readonly string[] = []) => [...town.notes, { id, at: start, who: [who, ...others], told: `${resident.name} ${told}` }];

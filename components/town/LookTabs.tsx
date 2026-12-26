@@ -2,14 +2,14 @@
 import { useState, type CSSProperties } from "react";
 import { changed, EYES, FACE_WEAR, GARMENTS, HAIR, HATS, HEIGHTS, MOST_GARMENTS, PATTERNS, SHAPES_OF_BODY, type BodyShape, type GarmentKind, type Look, type LookChange, type Part, type Species } from "@/town/src/look";
 import { nameOfHex, type Hex } from "@/town/src/paint";
-import { FOR_SALE, type WareId } from "@/town/src/shop";
+import { TO_BE_OWNED, type BelongingId } from "@/town/src/shop";
 import { CloseIcon } from "./icons";
 import { SKINS } from "./making";
 import { Group, Options, Paints, Slider, Tabs } from "./Pickers";
 import { LookPicture } from "./pictures";
 import { plainName } from "./wording";
 
-interface Props { readonly look: Look; readonly onChange: (by: LookChange) => void; /** From the shop. */ readonly owns?: readonly WareId[] }
+interface Props { readonly look: Look; readonly onChange: (by: LookChange) => void; /** From the shop. */ readonly owns?: readonly BelongingId[] }
 
 const HEIGHT_WORDS: readonly (readonly [below: number, word: string])[] = [[0.55, "Fits in a hat"], [0.8, "Small"], [0.93, "Short"], [1.08, "About average"], [1.25, "Tall"], [1.45, "Very tall"], [Infinity, "A lamp post"]];
 const SHAPES: Readonly<Record<BodyShape, { readonly name: string; readonly words: readonly [string, string, string, string, string] }>> = {
@@ -89,7 +89,7 @@ export const ClothesTab = ({ look, onChange, owns = [] }: Props) => {
           {open ? <Paints isStrip value={open.color} onChoose={(color) => onChange({ on: [{ kind: open.kind, color }] })} /> : <p className="lv-soft">Press something to put it on. Up to {MOST_GARMENTS} at once.</p>}
         </div>
         {isFull && <p className="lv-note is-kind" role="status">{MOST_GARMENTS} things is all anybody can carry. Take something off first.</p>}
-        <Options options={GARMENTS.filter((kind) => { const ware = FOR_SALE.get(kind); return !ware || owns.includes(ware) || isWorn(kind); })} isOn={isWorn} onPress={press} picture={(kind) => <LookPicture look={isWorn(kind) ? look : changed(look, { on: [{ kind, color: colorFor(look) }] })} framing="body" />} />
+        <Options options={GARMENTS.filter((kind) => { const ware = TO_BE_OWNED.get(kind); return !ware || owns.includes(ware) || isWorn(kind); })} isOn={isWorn} onPress={press} picture={(kind) => <LookPicture look={isWorn(kind) ? look : changed(look, { on: [{ kind, color: colorFor(look) }] })} framing="body" />} />
       </>}
       {rail === "pattern" && <>
         <div className="lv-worn"><div className="lv-row"><b>{pattern.kind === "none" ? "Plain" : plainName(pattern.kind)}</b></div>{pattern.kind === "none" ? <p className="lv-soft">Nothing on the shirt yet.</p> : <Paints isStrip value={pattern.color} onChoose={(color) => onChange({ pattern: { ...pattern, color } })} />}</div>

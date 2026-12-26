@@ -7,6 +7,7 @@ import { readHouseChange } from "./house.ts";
 import { readLookChange } from "./look.ts";
 import { list, number, oneOf, record, shortened } from "./reading.ts";
 import { readResident, RESIDENTS } from "./residents.ts";
+import { isFurniture, readRoom } from "./room.ts";
 import { isWare } from "./shop.ts";
 import { believed, type Ground } from "./street.ts";
 import { headingFrom, LONGEST_LABEL, MOST_CHOICES, type Chapter, type Task } from "./story.ts";
@@ -28,7 +29,7 @@ export interface StoredEvent {
 const ON_THE_PAVEMENT = -0.9;
 const groundFrom = (value: unknown): Ground => { const { x, z, beside } = record(value); const { inside: _, ...ground } = believed({ x: number(x, 0), z: number(z, ON_THE_PAVEMENT), ...(typeof beside === "number" && { beside }) }); return ground; };
 const orderFrom = (value: unknown): Order | undefined => {
-  const { do: what, action, mood, text, other, change, hat, outfit, top, choice, deed, always, reply, feels, warmth, yes, chat, ware, seconds, day, nth } = record(value);
+  const { do: what, action, mood, text, other, change, hat, outfit, top, choice, deed, always, reply, feels, warmth, yes, chat, ware, seconds, day, nth, job, step, total, furniture, room } = record(value);
   const felt = oneOf(MOODS, mood, "happy");
   switch (what) {
     case "go": return { do: "go", ...groundFrom(value) };
@@ -45,6 +46,10 @@ const orderFrom = (value: unknown): Order | undefined => {
     case "buy": return isWare(ware) ? { do: "buy", ware } : undefined;
     case "sprint": return { do: "sprint", seconds: number(seconds, Infinity) };
     case "sock": return { do: "sock", day: number(day, -1), nth: number(nth, -1) };
+    case "job": return { do: "job", job: String(job ?? ""), step: number(step, -1) };
+    case "caught": return { do: "caught", nth: number(nth, -1), total: number(total, 0) };
+    case "acquire": return isFurniture(furniture) ? { do: "acquire", furniture } : undefined;
+    case "furnish": return { do: "furnish", room: readRoom(room) };
     case "vote": return { do: "vote", choice: number(choice, 0) };
     case "rest": return { do: "rest" };
     default: return undefined;

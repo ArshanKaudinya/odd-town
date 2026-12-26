@@ -1,7 +1,7 @@
 import { memo, useEffect, useEffectEvent, useState } from "react";
 import type { LiveTown } from "@/town/live/engine";
 import { gestureCalled, GESTURES, GESTURE_IDS, type GestureId } from "@/town/src/footing";
-import type { WareId } from "@/town/src/shop";
+import type { BelongingId } from "@/town/src/shop";
 import { DownIcon, TalkIcon, UpIcon } from "./icons";
 import { isTyping } from "./typing";
 
@@ -14,7 +14,7 @@ const [ROW, NARROW_ROW] = [5, 3];
 const keyFor = (id: GestureId) => { const code = Object.keys(KEYS).find((one) => KEYS[one] === id); return code?.replace("Key", ""); };
 const toyFor = (id: GestureId) => gestureCalled(id)?.toy;
 
-interface Props { readonly town: LiveTown; readonly owns?: readonly WareId[]; readonly canFly: boolean; readonly isUp: boolean; /** There is room for the one that is taught, and for nothing else. */ readonly isLearning: boolean }
+interface Props { readonly town: LiveTown; readonly owns?: readonly BelongingId[]; readonly canFly: boolean; readonly isUp: boolean; /** There is room for the one that is taught, and for nothing else. */ readonly isLearning: boolean }
 /** What can be done or said in passing. Everybody who is there sees it at once. */
 export const Greetings = memo(function Greetings({ town, owns = [], canFly, isUp, isLearning }: Props) {
   const [isOpen, setOpen] = useState(false);

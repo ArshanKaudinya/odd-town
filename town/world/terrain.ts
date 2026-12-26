@@ -1,9 +1,10 @@
 /** Where somebody can walk, in metres on the map: every street, the ground at both ends of them, the square, and the lawn down to the beach and the pier. Whoever walks into something slides along it. */
 import { clamp, lerp } from "../drawing/geometry.ts";
 import { placeCalled, type PlaceId } from "../src/places.ts";
-import { LENGTH, SQUARE, WALKABLE } from "../src/street.ts";
-import { beachHeight, coastOf, onBeach, PALMS, PARASOLS, PIER } from "./island.ts";
-import { streetZ } from "./map.ts";
+import { LENGTH, OUTSKIRTS, SQUARE, WALKABLE } from "../src/street.ts";
+import { beachHeight, coastOf, lawnEdgeOf, onBeach, PALMS, PARASOLS, PIER, WAYS_OUT } from "./island.ts";
+import { BESIDE, streetZ } from "./map.ts";
+import { OBSTACLES } from "./outskirts.ts";
 
 /** What steps are heard on. */
 export type Surface = "stone" | "grass" | "sand" | "wood";
@@ -17,8 +18,6 @@ const GIRTH = 0.32;
 const [DRY, SAND_FROM, SLOPES_FROM, SHORE] = [2.4, 9.1, 10.3, 40];
 /** Before Main Street and the square. */
 const LAWN_FROM = 9;
-/** Beside the first and the last house, there is room up to the woods. */
-const BESIDE = 11.5;
 /** A row of houses with the gardens behind it, seen from its street. */
 const ROW = { back: -11.7, front: -2.35, over: 0.7 } as const;
 const WALLS = { thick: 0.05, from: 1.2 } as const;
@@ -27,6 +26,8 @@ const WALLS = { thick: 0.05, from: 1.2 } as const;
 const SOLID: Readonly<Partial<Record<PlaceId, readonly (readonly [x: number, z: number, r: number])[]>>> = {
   "cash-machine": [[0, 0, 0.4]], "letter-box": [[0, 0, 0.35]], mirror: [[0, 0, 0.45]], "phone-box": [[0, 0, 0.55]], lemonade: [[-0.6, 0, 0.55], [0.6, 0, 0.55]], flowers: [[0, 0, 0.8]],
   ices: [[-0.6, 0, 0.7], [0.6, 0, 0.7]], pies: [[0, -0.6, 0.7], [0, 0.6, 0.7]], fountain: [[0, 0, 2.8], [0, -2.4, 2]], "lucky-wheel": [[0, 0, 0.75]], "weather-machine": [[0, 0, 0.85]], "clock-tower": [[0, 0, 0.35]],
+  "lost-property": [[-1.1, 0, 0.8], [0, 0, 0.8], [1.1, 0, 0.8]], lighthouse: [[0, 0, 3.3], [-4.1, 1.4, 1.7]], "spare-moon": [[0, 0, 1.5]], "echo-horn": [[0, 0, 1.2]], "model-town": [[-1, 0, 1.3], [1, 0, 1.3]],
+  "lone-door": [[-0.5, 0, 0.3], [0, 0, 0.3], [0.5, 0, 0.3]], "wrong-tree": [[0, 0, 0.9]], stairs: [[0, 0, 1], [-0.9, -0.9, 0.9]], "vending-machine": [[0, 0, 0.75]],
   pond: [[-1.4, 0, 1.2], [0, 0, 1.55], [1.4, 0, 1.2]], campfire: [[0, 0, 0.65]], telescope: [[0, 0, 0.45]], chess: [[0, 0, 0.42]], piano: [[0, 0, 0.42]], "photo-board": [[-0.6, 0.2, 0.2], [0, 0.2, 0.2], [0.6, 0.2, 0.2]],
 };
 const LAMPS: readonly Point[] = [{ x: -41.4, z: 8 }, { x: -7.6, z: 8 }, { x: -8.4, z: -9.4 }];
@@ -39,10 +40,16 @@ const outOf = ({ left, right, back, front }: Box, { x, z }: Point): Point => {
   const ways = [{ x: left, z }, { x: right, z }, { x, z: back }, { x, z: front }];
   return ways.reduce((best, one) => (apart(one, { x, z }) < apart(best, { x, z }) ? one : best));
 };
+const within = ({ x, z, r }: Round, at: Point) => Math.hypot(at.x - x, at.z - z) <= r;
+const nearestWithin = ({ x, z, r }: Round, at: Point): Point => { const far = Math.hypot(at.x - x, at.z - z); return far <= r ? at : { x: x + ((at.x - x) / far) * r, z: z + ((at.z - z) / far) * r }; };
 const grown = ({ left, right, back, front }: Box, by: number): Box => ({ left: left - by, right: right + by, back: back - by, front: front + by });
 
 /** How far out somebody can fly. */
-const AIR = (last: number): Box => ({ left: SQUARE.left - 22, right: LENGTH + 34, back: last - 30, front: SHORE + 30 });
+const AIR = (last: number): Box => ({ left: OUTSKIRTS.woods.x - 22, right: OUTSKIRTS.point.x + 22, back: last - 30, front: SHORE + 30 });
+/** Off the ends of Main Street, where the land is flat right up to its edge. */
+const OUT_THERE: readonly Round[] = Object.values(OUTSKIRTS).map(({ x, z, radius }) => ({ x, z, r: radius - 1 }));
+const EDGE = 0.7;
+const isOutThere = ({ x }: Point) => x < SQUARE.left || x > LENGTH + BESIDE;
 /** Metres between two spots that a way is looked for on. */
 const GRID = 0.7;
 const STEP = 0.3;
@@ -50,7 +57,7 @@ const STEP = 0.3;
 const ROUNDS = 8;
 
 export const createTerrain = (streets: number) => {
-  const [coast, last] = [coastOf(streets), streetZ(streets - 1)];
+  const [coast, lawnEdge, last] = [coastOf(streets), lawnEdgeOf(streets), streetZ(streets - 1)];
   const pierZ = onBeach(coast, PIER.x, PIER.metres)[2];
   const pierEnds = pierZ + PIER.planks + PIER.end;
   const pier: Box = { left: PIER.x - PIER.half + GIRTH, right: PIER.x + PIER.half - GIRTH, back: pierZ, front: pierEnds - GIRTH };
@@ -58,7 +65,7 @@ export const createTerrain = (streets: number) => {
   const open: readonly Box[] = [
     { left: -BESIDE, right: LENGTH + BESIDE, back: last + WALKABLE.back, front: SHORE },
     { left: SQUARE.left + 1.1, right: SQUARE.right, back: SQUARE.back + 1, front: SHORE },
-    pier, pierEnd,
+    pier, pierEnd, ...WAYS_OUT,
   ];
   const rows = Array.from({ length: streets }, (_, i): Box => ({ left: -ROW.over, right: LENGTH + ROW.over, back: streetZ(i) + ROW.back, front: streetZ(i) + ROW.front }));
   /** Nobody gets onto the pier from the side. */
@@ -66,22 +73,30 @@ export const createTerrain = (streets: number) => {
   const boxes = [...rows, ...FLOWER_BEDS, ...railings].map((one) => grown(one, GIRTH));
   const rounds: readonly Round[] = [
     ...Object.entries(SOLID).flatMap(([id, parts]) => { const { at } = placeCalled(id)!; return parts.map(([x, z, r]) => ({ x: at.x + x, z: at.z + z, r })); }),
-    ...LAMPS.map((one) => ({ ...one, r: 0.18 })), ...[...PALMS, ...PARASOLS].map(([x, metres]) => ({ x, z: onBeach(coast, x, metres)[2], r: 0.25 })),
+    ...LAMPS.map((one) => ({ ...one, r: 0.18 })), ...OBSTACLES.map(([x, z, r]) => ({ x, z, r })), ...[...PALMS, ...PARASOLS].map(([x, metres]) => ({ x, z: onBeach(coast, x, metres)[2], r: 0.25 })),
   ].map((one) => ({ ...one, r: one.r + GIRTH }));
+  const isInside = (at: Point) => open.some((one) => isIn(one, at)) || OUT_THERE.some((one) => within(one, at));
   const isOnPier = (at: Point) => isIn(pier, at) || isIn(pierEnd, at);
 
+  /** Moves somebody inland, by as much as they are `over` some line along the shore. */
+  const inland = (at: Point, over: (x: number, z: number) => number): Point => {
+    const by = over(at.x, at.z);
+    if (by <= 0) return at;
+    const [dx, dz] = [over(at.x + 0.4, at.z) - over(at.x - 0.4, at.z), over(at.x, at.z + 0.4) - over(at.x, at.z - 0.4)];
+    const long = Math.hypot(dx, dz) || 1;
+    return { x: at.x - (dx / long) * by, z: at.z - (dz / long) * by };
+  };
+  const [overTheEdge, inTheWater] = [(x: number, z: number) => lawnEdge(x, z) + EDGE, (x: number, z: number) => coast(x, z) + DRY];
   /** The nearest spot somebody can stand on. */
   const settle = (to: Point): Point => {
     let at = to;
     for (let round = 0; round < ROUNDS; round++) {
       const before = at;
-      if (!open.some((one) => isIn(one, at))) at = open.map((one) => nearestIn(one, at)).reduce((best, one) => (apart(one, before) < apart(best, before) ? one : best));
+      if (!isInside(at)) at = [...open.map((one) => nearestIn(one, at)), ...OUT_THERE.map((one) => nearestWithin(one, at))].reduce((best, one) => (apart(one, before) < apart(best, before) ? one : best));
       for (const one of boxes) if (isIn(one, at)) at = outOf(one, at);
       for (const { x, z, r } of rounds) { const [dx, dz] = [at.x - x, at.z - z]; const far = Math.hypot(dx, dz); if (far < r) at = far > 0.01 ? { x: x + (dx / far) * r, z: z + (dz / far) * r } : { x, z: z + r }; }
-      if (at.z > 9 && !isOnPier(at)) {
-        const over = coast(at.x, at.z) + DRY;
-        if (over > 0) { const [dx, dz] = [coast(at.x + 0.4, at.z) - coast(at.x - 0.4, at.z), coast(at.x, at.z + 0.4) - coast(at.x, at.z - 0.4)]; const long = Math.hypot(dx, dz) || 1; at = { x: at.x - (dx / long) * over, z: at.z - (dz / long) * over }; }
-      }
+      if (isOutThere(at)) at = inland(at, overTheEdge);
+      else if (at.z > 9 && !isOnPier(at)) at = inland(at, inTheWater);
       if (apart(at, before) < 1e-4) break;
     }
     return at;
@@ -91,8 +106,8 @@ export const createTerrain = (streets: number) => {
   const isOpen = (at: Point) => apart(settle(at), at) < 0.02;
   const isStraight = (from: Point, to: Point) => { const steps = Math.ceil(apart(from, to) / STEP); for (let i = 1; i < steps; i++) if (!isOpen({ x: lerp(from.x, to.x, i / steps), z: lerp(from.z, to.z, i / steps) })) return false; return true; };
 
-  const [left, back] = [SQUARE.left, last + WALKABLE.back];
-  const [wide, deep] = [Math.ceil((LENGTH + BESIDE - left) / GRID) + 1, Math.ceil((SHORE + 12 - back) / GRID) + 1];
+  const [left, back] = [OUTSKIRTS.woods.x - OUTSKIRTS.woods.radius, Math.min(last + WALKABLE.back, -OUTSKIRTS.woods.radius)];
+  const [wide, deep] = [Math.ceil((OUTSKIRTS.point.x + OUTSKIRTS.point.radius - left) / GRID) + 1, Math.ceil((SHORE + 12 - back) / GRID) + 1];
   /** 0 is not known yet, 1 is open and 2 is not. */
   const cells = new Uint8Array(wide * deep);
   const middleOf = (cell: number): Point => ({ x: left + (cell % wide) * GRID, z: back + Math.floor(cell / wide) * GRID });
@@ -125,6 +140,8 @@ export const createTerrain = (streets: number) => {
       for (const [di, dj, far] of NEXT) {
         const [x, z] = [i + di, j + dj];
         if (x < 0 || z < 0 || x >= wide || z >= deep) continue;
+        /** Nobody cuts a corner. */
+        if (di && dj && !(isFree(j * wide + x) && isFree(z * wide + i))) continue;
         const next = z * wide + x;
         const all = gone[cell]! + far * GRID;
         if (all >= gone[next]! - 1e-3 || !isFree(next)) continue;
@@ -157,12 +174,12 @@ export const createTerrain = (streets: number) => {
     },
     /** How high the ground is, below the lawn or on the pier. */
     heightAt: (at: Point): number => {
-      if (at.z < 10) return 0;
+      if (at.z < 10 || isOutThere(at)) return 0;
       const metres = -coast(at.x, at.z);
       const sand = lerp(beachHeight(clamp(metres, 1.9, SAND_FROM)), 0, clamp((metres - SAND_FROM) / (SLOPES_FROM - SAND_FROM)));
       return isIn(grown(pier, GIRTH), at) || isIn(grown(pierEnd, GIRTH), at) ? Math.max(sand, PIER.y + 0.06) : sand;
     },
-    surfaceAt: (at: Point): Surface => (isOnPier(at) ? "wood" : at.z < LAWN_FROM ? "stone" : -coast(at.x, at.z) > SAND_FROM ? "grass" : "sand"),
+    surfaceAt: (at: Point): Surface => (isOnPier(at) ? "wood" : isOutThere(at) ? "grass" : at.z < LAWN_FROM ? "stone" : -coast(at.x, at.z) > SAND_FROM ? "grass" : "sand"),
     /** Whether nothing as tall as a house is there. */
     isUnderSky: (at: Point) => !rows.some((one) => isIn(one, at)),
   };

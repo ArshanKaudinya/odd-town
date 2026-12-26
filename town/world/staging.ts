@@ -8,7 +8,7 @@ import type { Gesture } from "../src/footing.ts";
 import type { Look } from "../src/look.ts";
 import { PLACES } from "../src/places.ts";
 import { nameFrom, type Resident } from "../src/residents.ts";
-import { wareCalled } from "../src/shop.ts";
+import { belongingCalled } from "../src/shop.ts";
 import { FRONT, isOnSquare, LOTS, plotOf, plotX, WALKABLE } from "../src/street.ts";
 import { everybodyIn, scenesAt, whereabouts, type Scene, type TownState, type Whereabouts } from "../src/town.ts";
 import { CANNON_LEANS, chatting, cuesIn, passing, personIn, playing, setOf, shotThrough, speakingAt, watching, type Drawn, type HouseAt, type Performer, type Stride } from "./acting.ts";
@@ -298,7 +298,7 @@ export const stage = (town: TownState, time: number, places: readonly Whoabouts[
   const strolling = places.flatMap(({ resident, pastime: { holds }, scene }): Somebody[] => {
     const one = strollers.get(resident.id);
     if (!one || scene) return [];
-    const [performer] = passing(resident, one, { t, since: one.since, action: one.gesture?.action ?? "stand", mood: one.gesture?.mood ?? "happy", move: one.gesture?.move, says: Boolean(one.gesture?.says), holds: one.gesture?.toy ? wareCalled(one.gesture.toy).toy : holds, stride: one }).performers;
+    const [performer] = passing(resident, one, { t, since: one.since, action: one.gesture?.action ?? "stand", mood: one.gesture?.mood ?? "happy", move: one.gesture?.move, says: Boolean(one.gesture?.says), holds: one.gesture?.toy ? belongingCalled(one.gesture.toy).toy : holds, stride: one }).performers;
     const leapt = one.gesture?.leaps ? one.since / one.gesture.seconds : 0;
     return [somebody(performer, { ...performer.pose, y: performer.pose.y + one.y + one.up + 4 * leapt * (1 - leapt) * (one.gesture?.leaps ?? 0) }, 1, "hand")];
   });

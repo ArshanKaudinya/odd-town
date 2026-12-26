@@ -5,6 +5,9 @@ import { LONGEST_SIGN } from "../../town/src/house.ts";
 import { chatCalled } from "../../town/src/chats.ts";
 import { deedCalled } from "../../town/src/deeds.ts";
 import { dayOf } from "../../town/src/clock.ts";
+import { jobCalled, stepsOf } from "../../town/src/odd-jobs.ts";
+import { isCounted } from "../../town/src/occasions.ts";
+import { readRoom } from "../../town/src/room.ts";
 import { socksOn } from "../../town/src/socks.ts";
 import { isPossible } from "../../town/src/sprint.ts";
 import { believed, plotId, plotOf, PLOTS, stretchAt, type Ground } from "../../town/src/street.ts";
@@ -178,7 +181,10 @@ const settled = async (ctx: QueryCtx, order: SentOrder): Promise<SentOrder> => {
     }
     case "sprint": if (!isPossible(order.seconds)) throw new ConvexError("Nobody has ever been that fast."); return order;
     case "sock": if (order.day !== dayOf(timeNow()) || !socksOn(order.day).some(({ nth }) => nth === order.nth)) throw new ConvexError("That sock has gone. There are new ones every day."); return order;
-    case "buy": case "rest": return order;
+    case "job": { const job = jobCalled(order.job); if (!job || !Number.isInteger(order.step) || order.step < 0 || order.step >= stepsOf(job).length) throw new ConvexError("Nobody has asked for that."); return order; }
+    case "caught": if (!isCounted(order, timeNow())) throw new ConvexError("That is over."); return order;
+    case "furnish": { const room = readRoom(order.room); return { do: "furnish", room: { ...room, pieces: [...room.pieces] } }; }
+    case "buy": case "acquire": case "rest": return order;
   }
 };
 const recordedAt = v.object({ at: v.number() });

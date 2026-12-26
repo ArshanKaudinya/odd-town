@@ -2,15 +2,19 @@
 import type { Action, Mood, Thing } from "../drawing/vocabulary.ts";
 import type { AnyMove } from "./moves.ts";
 import type { Gait } from "./script.ts";
-import type { WareId } from "./shop.ts";
+import type { FurnitureId, Room } from "./room.ts";
+import type { BelongingId, WareId } from "./shop.ts";
 
 /** Something they do from now on whenever they have a moment. */
 export interface Habit { /** As it follows their name: "is dancing". */ readonly told: string; readonly action?: Action; readonly move?: AnyMove; readonly gait?: Gait; readonly mood?: Mood; readonly says?: readonly string[] }
 export interface Fact { readonly text: string; readonly at: number; /** What it came from. */ readonly from: string }
 export interface Life {
-  readonly holds?: Thing; readonly habit?: Habit; /** Pretend money. */ readonly coins: number; /** What they bought. Lives from before there was a shop do not say. */ readonly owns?: readonly WareId[];
+  readonly holds?: Thing; readonly habit?: Habit; /** Pretend money. */ readonly coins: number; /** What they bought or were given. Lives from before there was a shop do not say. */ readonly owns?: readonly BelongingId[];
   /** Their best race along Main Street, when that was, and when they last ran it at all. */ readonly sprint?: { readonly seconds: number; readonly at: number; readonly last: number };
   /** Which golden socks they found on the last day that they found any. */ readonly socks?: { readonly day: number; readonly found: readonly number[] };
+  /** How many steps of each odd job they have done. */ readonly jobs?: Readonly<Record<string, number>>;
+  /** What they caught the last time that there was anything to catch. */ readonly caught?: { readonly nth: number; readonly total: number };
+  /** What is behind their door, unless it is as they found it, and the furniture that they bought. */ readonly room?: Room; readonly furniture?: readonly FurnitureId[];
   /** How often they did each deed. */ readonly done: Readonly<Record<string, number>>;
   /** When a deed that only pays now and then last did. */ readonly paid: Readonly<Record<string, number>>;
   /** What everybody knows of them since they came, the latest last. */ readonly facts: readonly Fact[];
