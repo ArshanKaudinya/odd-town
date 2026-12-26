@@ -8,7 +8,7 @@
 - **Frontend:** Vercel
 - **Convex deployment:** production (`exuberant-herring-976`) and development (`glad-fox-274`)
 - **Components:** @convex-dev/rate-limiter
-- **Partner stack:** convex, workos
+- **Partner stack:** convex, workos, sentry
 - **Convex features:** schema, indexes, queries, mutations, actions, scheduler, cron jobs, components, typed environment variables, live subscriptions
 - **Auth:** WorkOS AuthKit (development environment)
 - **AI models:** Gemma 4 and Qwen3 on Amazon Bedrock, only to judge whether words that people type are fit for everybody
@@ -19,6 +19,7 @@
 
 - **Convex:** everything that happens in the town is an event in Convex, and every page works out the same town from it (`convex/town/record.ts`, `convex/town/copies.ts`). People see each other walk through live queries (`convex/town/walkers.ts`). Cron jobs and the scheduler open a chapter of the story every hour (`convex/crons.ts`, `convex/town/story.ts`). The rate limiter protects the town and the budget (`convex/town/limits.ts`, `convex/spending.ts`).
 - **WorkOS:** AuthKit sign-in ties a character to a person instead of to one browser (`convex/auth.config.ts`, `convex/town/characters.ts`, `proxy.ts`, `components/ConvexClientProvider.tsx`).
+- **Sentry:** reports errors in the town's page and in the website's server, without anything about who ran into them (`lib/error-reports.ts`, `lib/page-reporter.ts`, `instrumentation-client.ts`, `instrumentation.ts`).
 
 ## Log
 
@@ -430,6 +431,16 @@ The front page shows its first poster sooner on a slow phone. Its styles used to
 the page (`next.config.ts`). On a simulated slow phone, before and after on the same test server, something is on the screen after 0.7
 seconds instead of 2.4, and the whole poster after 2.5 instead of 3.0. The 730 page and server tests and 217 town tests pass.
 
+Added Sentry, so that errors in somebody's browser no longer go unseen (`lib/error-reports.ts`, `lib/page-reporter.ts`,
+`instrumentation-client.ts`, `instrumentation.ts`). It gets errors only: no recordings, no timings, and no internet address, cookies or
+account. A page reports ten at most, and a refusal such as "not so fast" does not count as an error. Built into the page it made the
+scripts 51 KB larger, so it is now fetched beside the page, which itself grew by less than 1 KB.
+
+Tried in a production build that reported to a collector on the same computer: thrown, rejected and logged errors arrived, as did a town
+that could not open and a failing server route, and none held what stood after the question mark of an address. The town held 60 frames a
+second on an M2 Max with the processor slowed down six times, with Sentry and without. The 732 page and server tests and 217 town
+tests pass. A test error from the built site then reached the real Sentry project. Failures of scheduled work in the backend are not reported, because that needs a paid Convex plan.
+
 Gave the town an aim. Players liked how it looked and had no idea what to do in it. There is now an empty pedestal on the square, and
 whoever gets all twelve neighbours to sign for them is put on it in stone, where everybody sees it (`town/src/petition.ts`,
 `town/world/statue.ts`). Each neighbour wants two or three things done first, in twelve small stories told in conversation
@@ -446,6 +457,6 @@ buttons no longer hide their feet.
 
 Played from the first signature to the unveiling by a script on a large screen, and through the first minutes at phone size, upright and
 sideways. That turned up a photo of the ending without the statue in it, cards that covered each other in windows of in-between sizes, and
-a marker that made the browser lay out the page in every frame. All are fixed. The 728 page and server tests and 243 town tests pass. A
+a marker that made the browser lay out the page in every frame. All are fixed. The 730 page and server tests and 243 town tests pass. A
 frame takes 3.5 ms of work on an M2 Max, against 3.7 ms in the version before. Not tried on a real phone or in Safari, and not yet played
 by somebody new to it.
