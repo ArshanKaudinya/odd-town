@@ -87,20 +87,21 @@ export const createTerrain = (streets: number) => {
     return { x: at.x - (dx / long) * by, z: at.z - (dz / long) * by };
   };
   const [overTheEdge, inTheWater] = [(x: number, z: number) => lawnEdge(x, z) + EDGE, (x: number, z: number) => coast(x, z) + DRY];
-  /** The nearest spot somebody can stand on. */
-  const settle = (to: Point): Point => {
+  /** The nearest spot somebody can stand on. Nothing that stands about is in the way of a ghost. */
+  const settled = (to: Point, isGhost: boolean): Point => {
     let at = to;
     for (let round = 0; round < ROUNDS; round++) {
       const before = at;
       if (!isInside(at)) at = [...open.map((one) => nearestIn(one, at)), ...OUT_THERE.map((one) => nearestWithin(one, at))].reduce((best, one) => (apart(one, before) < apart(best, before) ? one : best));
-      for (const one of boxes) if (isIn(one, at)) at = outOf(one, at);
-      for (const { x, z, r } of rounds) { const [dx, dz] = [at.x - x, at.z - z]; const far = Math.hypot(dx, dz); if (far < r) at = far > 0.01 ? { x: x + (dx / far) * r, z: z + (dz / far) * r } : { x, z: z + r }; }
+      if (!isGhost) for (const one of boxes) if (isIn(one, at)) at = outOf(one, at);
+      if (!isGhost) for (const { x, z, r } of rounds) { const [dx, dz] = [at.x - x, at.z - z]; const far = Math.hypot(dx, dz); if (far < r) at = far > 0.01 ? { x: x + (dx / far) * r, z: z + (dz / far) * r } : { x, z: z + r }; }
       if (isOutThere(at)) at = inland(at, overTheEdge);
       else if (at.z > 9 && !isOnPier(at)) at = inland(at, inTheWater);
       if (apart(at, before) < 1e-4) break;
     }
     return at;
   };
+  const settle = (to: Point): Point => settled(to, false);
   /** Over the roofs nothing is in the way, but nobody flies off the picture. */
   const inTheAir = (at: Point): Point => nearestIn(AIR(last), at);
   const isOpen = (at: Point) => apart(settle(at), at) < 0.02;
@@ -153,7 +154,7 @@ export const createTerrain = (streets: number) => {
   };
 
   return {
-    settle, isOpen, inTheAir,
+    settle, isOpen, inTheAir, throughWalls: (at: Point): Point => settled(at, true),
     /** The corners of the shortest way there, without where it begins. It ends as near as one can get. */
     wayTo: (from: Point, wanted: Point): readonly Point[] => {
       const to = settle(wanted);

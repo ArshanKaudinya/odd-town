@@ -68,11 +68,13 @@ export const TO_BE_OWNED: ReadonlyMap<GarmentKind, BelongingId> = new Map(BELONG
 const ON_FOOT: Powers = { pace: 1, leap: 1, floats: 1 };
 /** Whether they have it on, or need not. */
 export const isOnThem = ({ wears }: Belonging, garments: Look["garments"]) => (wears?.on ?? []).every(({ kind }) => garments.some((one) => one.kind === kind));
-/** What somebody owns only helps while they wear it. */
-export const powersOf = (owns: readonly BelongingId[] = [], garments: Look["garments"] = []): Powers => owns.map(belongingCalled).filter((one) => isOnThem(one, garments)).map(({ gives = {} }) => gives).reduce<Powers>((all, one) => {
+/** Of two things that help with the same, the better one counts. */
+export const helpedBy = (all: Powers, one: Partial<Powers>): Powers => {
   const [flight, attracts] = [Math.max(all.flight ?? 0, one.flight ?? 0), Math.max(all.attracts ?? 0, one.attracts ?? 0)];
   return { pace: Math.max(all.pace, one.pace ?? 1), leap: Math.max(all.leap, one.leap ?? 1), floats: Math.max(all.floats, one.floats ?? 1), ...(flight && { flight }), ...(attracts && { attracts }), ...((all.haunts || one.haunts) && { haunts: true }), ...((all.hides || one.hides) && { hides: true }) };
-}, ON_FOOT);
+};
+/** What somebody owns only helps while they wear it. */
+export const powersOf = (owns: readonly BelongingId[] = [], garments: Look["garments"] = []): Powers => owns.map(belongingCalled).filter((one) => isOnThem(one, garments)).map(({ gives = {} }) => gives).reduce<Powers>(helpedBy, ON_FOOT);
 /** Times as fast as the fastest run, for whoever stays on the ground. */
 export const FASTEST_PACE = Math.max(...BELONGING_IDS.map((id) => belongingCalled(id).gives?.pace ?? 1));
 /** The same for whoever has everything. */

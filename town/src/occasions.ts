@@ -1,4 +1,5 @@
 /** What comes over the whole town for a while. It follows from the time alone, so it is the same for everybody, and nothing has to be sent. */
+import { lerp, smooth } from "../drawing/geometry.ts";
 import { chanceFor } from "./chance.ts";
 import { HOUR, MINUTE } from "./clock.ts";
 import { along } from "./critters.ts";
@@ -27,6 +28,10 @@ const EVERY = HOUR / 2;
 export interface Timed { readonly id: OccasionId; /** Which one since the town opened. */ readonly nth: number; readonly from: number; readonly until: number }
 export const occasionNumber = (nth: number): Timed => ({ id: nth % 2 ? ON_THE_HALF[((nth - 1) / 2) % ON_THE_HALF.length]! : ON_THE_HOUR, nth, from: nth * EVERY, until: nth * EVERY + LASTS });
 export const occasionAt = (time: number): Timed | undefined => { const now = occasionNumber(Math.floor(time / EVERY)); return time >= 0 && time < now.until ? now : undefined; };
+/** Seconds in which it comes over everybody, and wears off. */
+const COMES_OVER = 1.5;
+/** Times as tall as usual. */
+export const sizeAt = (time: number) => { const now = occasionAt(time); const { size = 1 } = now ? occasionCalled(now.id) : {}; return size === 1 ? 1 : lerp(1, size, smooth(Math.min(1, (time - now!.from) / COMES_OVER, (now!.until - time) / COMES_OVER))); };
 /** The ones to come, the soonest first. */
 export const occasionsAfter = (time: number, count: number): readonly Timed[] => Array.from({ length: count }, (_, i) => occasionNumber(Math.floor(time / EVERY) + 1 + i));
 

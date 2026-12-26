@@ -1,7 +1,9 @@
 /** Everybody who is walked about by hand just now: one's own character, which does as it is told at once, and the others, who are seen where they must be by what was last heard of them. */
+import { lerp, smooth } from "../drawing/geometry.ts";
 import { CROWD, expectedAt, type Footing, type Gesture, gestureCalled, GONE_AFTER, HEARD_WITHIN, type KnownFooting } from "../src/footing.ts";
 import { lifeOf } from "../src/lives.ts";
-import { powersOf, type Powers } from "../src/shop.ts";
+import { helpedBy, powersOf, type Powers } from "../src/shop.ts";
+import { occasionAt, occasionCalled, sizeAt } from "../src/occasions.ts";
 import { plotOf, type Ground, type Spot } from "../src/street.ts";
 import { everybodyIn, scenesAt, whereabouts, type Scene, type TownState } from "../src/town.ts";
 import { pairOfSteps } from "../world/acting.ts";
@@ -44,6 +46,10 @@ export const [BESIDE, AT] = [1.35, 0.3];
 /** Somebody they walk to may walk on. */
 const [LOOKS_AGAIN, HAS_MOVED, CLOSE_ENOUGH] = [0.4, 0.6, 3];
 const LEANS = 0.045;
+/** Seconds from the first bite until it works, and until all of it has worked. */
+const [BITES_FOR, SHRINKS_FOR] = [0.9, 0.5];
+/** Seconds without a step. */
+const HIDES_AFTER = 1;
 
 interface Shown { /** Above the ground. */ height: number; heading: number; speed: number; steps: number; stoodAt: number; leans: number }
 interface Other extends Shown { row: KnownFooting; at: Point; /** From where they must be to where they are seen. */ behind: Point; /** Something was just heard of them. */ isNews: boolean; gestureAt: number }
@@ -54,6 +60,9 @@ const still = (heading: number, time: number): Shown => ({ height: 0, heading, s
 /** Whoever is indoors is met on the doorstep. */
 const beforeDoor = (spot: Spot) => mapOf(spot.inside ? { ...spot, z: -1.4 } : spot);
 const apart = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
+
+/** What everybody can do for a while. */
+const occasionGives = (time: number): Partial<Powers> => { const now = occasionAt(time); return (now && occasionCalled(now.id).gives) ?? {}; };
 
 export type Footfall = Surface | "leap" | "landing";
 interface Puff { readonly key: string; readonly at: readonly [x: number, y: number, z: number]; readonly from: number; readonly size: number; readonly heading: number }
@@ -89,6 +98,9 @@ export const createCompany = ({ page, tell, keep, onLetOff, onFootfall }: Means)
   let isLeaping = false;
   let puffs: readonly Puff[] = [];
   let isBusy = false;
+  let attracts = 0;
+  /** Who ate something that makes small, and when. */
+  const shrunk = new Map<string, { readonly by: NonNullable<Gesture["shrinks"]>; readonly at: number }>();
   let errand: Errand | undefined;
   /** Whom they have walked up to, until they go on. */
   let met: string | undefined;
@@ -132,23 +144,31 @@ export const createCompany = ({ page, tell, keep, onLetOff, onFootfall }: Means)
     onFootfall?.(ground.surfaceAt(at));
     if (ownShown.speed > RAISES_DUST_FROM) puff(0.8, time, ground);
   };
-  const airOver = (ground: Terrain, height: number): Pick<Terrain, "settle"> => (isOverRoofs(height) ? { settle: ground.inTheAir } : ground);
-  /** What somebody does in passing, if they can. Whoever jumps higher is longer in the air. */
-  const doneBy = (id: string, { leap }: Powers, owns: ReadonlySet<string>): Gesture | undefined => {
+  const airOver = (ground: Terrain, height: number, { haunts }: Powers): Pick<Terrain, "settle"> => (isOverRoofs(height) ? { settle: ground.inTheAir } : haunts ? { settle: ground.throughWalls } : ground);
+  /** What somebody does in passing, if they can. Whoever jumps higher is longer in the air, and longer still if they float. */
+  const doneBy = (id: string, { leap, floats }: Powers, owns: ReadonlySet<string>): Gesture | undefined => {
     const known = gestureCalled(id);
     if (!known || (known.toy && !owns.has(known.toy))) return undefined;
-    return known.leaps && leap > 1 ? { ...known, leaps: known.leaps * leap, seconds: known.seconds * Math.sqrt(leap) } : known;
+    return known.leaps ? { ...known, leaps: known.leaps * leap, seconds: known.seconds * Math.sqrt(leap) * floats } : known;
   };
-  const seenAs = (shown: Shown, at: Point, given: { readonly known?: Gesture; readonly at: number } | undefined, time: number, ground: Terrain): Stroller => {
+  /** Times as tall, for everybody and for whoever ate something. */
+  const sizeOf = (id: string, time: number) => {
+    const eaten = shrunk.get(id);
+    if (!eaten) return sizeAt(time);
+    const [into, { to, lasts }] = [time - eaten.at, eaten.by];
+    if (into > lasts) { shrunk.delete(id); return sizeAt(time); }
+    return sizeAt(time) * lerp(1, to, smooth(Math.min(1, (into - BITES_FOR) / SHRINKS_FOR, (lasts - into) / SHRINKS_FOR)));
+  };
+  const seenAs = (id: string, shown: Shown, at: Point, given: { readonly known?: Gesture; readonly at: number } | undefined, time: number, ground: Terrain, { hides }: Powers): Stroller => {
     const known = given?.known;
     const isAtIt = known && time - given.at < known.seconds && (known.says !== undefined || known.leaps !== undefined || known.toy !== undefined || shown.speed < MOVES_FROM * 2);
-    return { x: at.x, z: at.z, y: ground.heightAt(at) * (1 - Math.min(1, shown.height / 3)), up: shown.height, heading: shown.heading, speed: shown.speed, steps: shown.steps, leans: shown.leans, since: Math.max(0, time - (isAtIt ? given.at : shown.stoodAt)), ...(isAtIt && { gesture: known }) };
+    return { x: at.x, z: at.z, y: ground.heightAt(at) * (1 - Math.min(1, shown.height / 3)), up: shown.height, heading: shown.heading, speed: shown.speed, steps: shown.steps, leans: shown.leans, size: sizeOf(id, time), since: Math.max(0, time - (isAtIt ? given.at : shown.stoodAt)), ...(isAtIt && { gesture: known }), ...(hides && time - shown.stoodAt > HIDES_AFTER && { isHidden: true }) };
   };
 
-  const stepOther = (one: Other, size: number, { flight }: Powers, { time, seconds }: Moment, ground: Terrain) => {
+  const stepOther = (one: Other, size: number, powers: Powers, { time, seconds }: Moment, ground: Terrain) => {
     const { row } = one;
-    one.height = risen(one.height, flight ? (row.up ?? 0) : 0, seconds);
-    const expected = airOver(ground, one.height).settle(expectedAt(row, time - row.at));
+    one.height = risen(one.height, powers.flight ? (row.up ?? 0) : 0, seconds);
+    const expected = airOver(ground, one.height, powers).settle(expectedAt(row, time - row.at));
     if (one.isNews) {
       one.isNews = false;
       one.behind = apart(one.at, expected) < ELSEWHERE ? { x: one.at.x - expected.x, z: one.at.z - expected.z } : { x: 0, z: 0 };
@@ -190,7 +210,7 @@ export const createCompany = ({ page, tell, keep, onLetOff, onFootfall }: Means)
     isTelling = true;
     void tell(footing).catch(() => {}).finally(() => { isTelling = false; });
   };
-  const runErrand = (time: number, ground: Terrain) => {
+  const runErrand = (time: number, ground: Terrain, { haunts }: Powers) => {
     if (!errand || !walker) return;
     const to = errand.to();
     if (!to) return end(false);
@@ -204,7 +224,7 @@ export const createCompany = ({ page, tell, keep, onLetOff, onFootfall }: Means)
     }
     if (away < errand.near) { walker.halt(); if (errand.who && away > 0.1) walker.turn(Math.atan2(to.x - at.x, to.z - at.z)); else if (errand.faces !== undefined) walker.turn(errand.faces); met = errand.who; return end(true); }
     const isLost = !errand.at || (time - errand.lookedAt > LOOKS_AGAIN && apart(errand.at, to) > HAS_MOVED);
-    if (isLost) { errand.at = to; errand.lookedAt = time; walker.follow(ground.wayTo(at, to)); } else if (!walker.isUnderWay()) end(away < CLOSE_ENOUGH);
+    if (isLost) { errand.at = to; errand.lookedAt = time; walker.follow(haunts ? [ground.settle(to)] : ground.wayTo(at, to)); } else if (!walker.isUnderWay()) end(away < CLOSE_ENOUGH);
   };
 
   const makeRoom = (seconds: number, ground: Terrain) => {
@@ -221,13 +241,13 @@ export const createCompany = ({ page, tell, keep, onLetOff, onFootfall }: Means)
   };
 
   /** Up, or down once there is open ground under them. */
-  const climb = (seconds: number, { flight }: Powers, ground: Terrain) => {
-    if (!flight) [level, isLanding] = [0, false];
+  const climb = (seconds: number, powers: Powers, ground: Terrain) => {
+    if (!powers.flight) [level, isLanding] = [0, false];
     if (isLanding && walker) {
       const [at, open] = [walker.now(), ground.settle(walker.now())];
       const away = apart(at, open);
       if (away < 0.05 || !isOverRoofs(ownShown.height)) [level, isLanding] = [0, false];
-      else { const by = Math.min(1, (DRIFTS * seconds) / away); walker.shift((open.x - at.x) * by, (open.z - at.z) * by, airOver(ground, ownShown.height)); }
+      else { const by = Math.min(1, (DRIFTS * seconds) / away); walker.shift((open.x - at.x) * by, (open.z - at.z) * by, airOver(ground, ownShown.height, powers)); }
     }
     ownShown.height = risen(ownShown.height, level, seconds);
   };
@@ -280,8 +300,10 @@ export const createCompany = ({ page, tell, keep, onLetOff, onFootfall }: Means)
         ownShown = still(ownRow?.heading ?? 0, time);
         left = ownRow?.left ?? -Infinity;
       }
-      const powers = new Map(everybody.flatMap(({ id, look }) => { const { owns } = lifeOf(known, id); return id === own || others.has(id) ? [[id, { owns: new Set<string>(owns), ...powersOf(owns, look.garments) }] as const] : []; }));
+      const given = occasionGives(time);
+      const powers = new Map(everybody.flatMap(({ id, look }) => { const { owns } = lifeOf(known, id); return id === own || others.has(id) ? [[id, { owns: new Set<string>(owns), ...helpedBy(powersOf(owns, look.garments), given) }] as const] : []; }));
       const ownPowers = powers.get(own ?? "");
+      attracts = ownPowers?.attracts ?? 0;
       const isElsewhere = isWalkedElsewhere(time);
       const stepsBefore = ownShown.steps;
       if (wish && !wasWishing) { left = time; if (gesture && !gestureCalled(gesture.id)?.says) gesture = undefined; met = undefined; end(false); }
@@ -290,17 +312,17 @@ export const createCompany = ({ page, tell, keep, onLetOff, onFootfall }: Means)
       if (walker && me && ownPowers) {
         if (isElsewhere) level = ownRow!.up ?? 0;
         climb(seconds, ownPowers, ground);
-        const air = airOver(ground, ownShown.height);
+        const air = airOver(ground, ownShown.height, ownPowers);
         if (isElsewhere) walker.put(air.settle(expectedAt(ownRow!, time - ownRow!.at)), ownRow!.heading);
         if (!isBusy) {
-          runErrand(time, ground);
+          runErrand(time, ground, ownPowers);
           const metres = isElsewhere ? Math.hypot(ownRow!.vx, ownRow!.vz) * seconds : walker.step(wish, seconds, air, pacesOf(ownPowers, ownShown.height));
           if (!isElsewhere && metres > 0) practice = { ...practice, walked: practice.walked + metres };
           if (!isElsewhere) makeRoom(seconds, ground);
-          moved(ownShown, metres, walker.now().heading, seconds, me.look.height, time);
+          moved(ownShown, metres, walker.now().heading, seconds, me.look.height * sizeOf(me.id, time), time);
         }
       }
-      for (const [id, one] of others) { const who = everybody.find((other) => other.id === id); if (who) stepOther(one, who.look.height, powers.get(id)!, moment, ground); }
+      for (const [id, one] of others) { const who = everybody.find((other) => other.id === id); if (who) stepOther(one, who.look.height * sizeOf(id, time), powers.get(id)!, moment, ground); }
 
       const dropped = new Set(known.log.filter((scene) => scene.from - AROUND_SCENE < time && time < scene.until + AROUND_SCENE && !isPlayed(scene, time)));
       const town = dropped.size ? { ...known, log: known.log.filter((scene) => !dropped.has(scene)) } : known;
@@ -316,7 +338,9 @@ export const createCompany = ({ page, tell, keep, onLetOff, onFootfall }: Means)
         const given = other ? other.row.gesture && { ...other.row.gesture, at: other.gestureAt } : gesture;
         const known = given && doneBy(given.id, may, may.owns);
         const wet = toys.shivering(id, time);
-        const own = seenAs(other ?? ownShown, other?.at ?? walker!.now(), given && { known, at: given.at }, time, ground);
+        const own = seenAs(id, other ?? ownShown, other?.at ?? walker!.now(), given && { known, at: given.at }, time, ground, may);
+        /** Another one while they are small does nothing. */
+        if (known?.shrinks && time - given!.at < known.seconds && !shrunk.has(id)) shrunk.set(id, { by: known.shrinks, at: given!.at });
         const stroller = own.gesture || !wet ? own : { ...own, ...wet };
         strollers.set(id, stroller);
         if (known?.toy) users.push({ id, nth: given!.nth, toy: known.toy, since: time - given!.at, x: own.x, y: own.y + own.up, z: own.z, heading: own.heading });
@@ -367,6 +391,20 @@ export const createCompany = ({ page, tell, keep, onLetOff, onFootfall }: Means)
       met = id;
       return true;
     },
+    /** Through a door that stands about: they are simply there. */
+    appearAt: (to: Point, time: number) => {
+      if (!walker || !last) return;
+      end(false);
+      play(time);
+      left = time;
+      [level, isLanding, ownShown.height] = [0, false, 0];
+      walker.put(groundOf(last.town).settle(to), 0);
+    },
+    /** The next corner on the way there, for whoever wants to know which way to go. */
+    nextCorner: (to: Point): Point | undefined => (walker && last ? groundOf(last.town).wayTo(walker.now(), to)[0] : undefined),
+    /** Metres from which socks come to them. */
+    attracts: () => attracts,
+    streets: () => terrain?.streets ?? 1,
     turnTo: (heading: number) => { if (!walker?.isUnderWay()) walker?.turn(heading); },
     /** With wings they go up a level, and come down again wherever there is ground to stand on. */
     rise: (time: number) => { play(time); isLanding = false; level = higher(level); },

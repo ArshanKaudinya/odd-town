@@ -18,6 +18,7 @@ import { createAmusements } from "./amusements.ts";
 import { hourOf } from "../src/clock.ts";
 import { lifeOf } from "../src/lives.ts";
 import { hasPet } from "../src/shop.ts";
+import type { Token } from "../src/odd-jobs.ts";
 import type { Sock } from "../src/socks.ts";
 import { createCritters } from "./critters.ts";
 import { createPets } from "./pets.ts";
@@ -62,6 +63,13 @@ export interface Seen {
   /** Where one's own character was sent, on the map. */ readonly goal?: Point; /** Whom they have walked up to. */ readonly met?: string; readonly terrain: Pick<Terrain, "isUnderSky" | "heightAt" | "settle">;
   /** What they have let off. */ readonly effects: readonly Effect3[];
 }
+/** Something that is to be picked up, by what it is. */
+export interface Lying extends Point { readonly key: string; readonly token: Token }
+/** A golden sock out of the sky. */
+export interface Dropped extends Point { readonly id: string; /** Seconds until it is down, and until it is gone. */ readonly lands: number; readonly left: number }
+export interface OnTheRun extends Point { readonly heading: number; /** Somebody has only just let go of it. */ readonly isWary: boolean }
+/** Everything there is to pick up or to catch. */
+export interface Quarry { readonly lying: readonly Lying[]; readonly falling: readonly Dropped[]; readonly goose?: OnTheRun; /** Where the next thing to do is, and the next corner on the way there. */ readonly goal?: Point; readonly corner?: Point }
 /** By a thumb: how far to the right and to the bottom of the picture, up to 1. */
 export interface Pushed { readonly across: number; readonly back: number; readonly runs: boolean }
 /** Which way the keys point on the map, with a length of up to 1. */
@@ -73,7 +81,7 @@ export interface Walked {
   /** A scene has somebody there, and that is where they walk on from. */ readonly carried: (id: string, at: Point, yaw: number) => void;
 }
 /** `focus` is a scene to stay with, whatever else is going on. `own` is the character of whoever watches. */
-export interface Wishes { readonly focus?: string; readonly own?: string; readonly walked?: Walked; /** The golden socks they have yet to find. */ readonly socks?: readonly Sock[]; /** They run along the street, which is seen from the front all the while. */ readonly isRacing?: boolean }
+export interface Wishes { readonly focus?: string; readonly own?: string; readonly walked?: Walked; /** The golden socks they have yet to find. */ readonly socks?: readonly Sock[]; /** What they are after. */ readonly quarry?: Quarry; /** They run along the street, which is seen from the front all the while. */ readonly isRacing?: boolean }
 /** Something of the page's that stays at somebody or something in the town, centred there. */
 export interface Ring { readonly element: HTMLElement; readonly around: { readonly kind: Touchable["kind"]; readonly id: string }; /** Pixels to each side. */ readonly half: { readonly across: number; readonly up: number } }
 export interface Listeners {

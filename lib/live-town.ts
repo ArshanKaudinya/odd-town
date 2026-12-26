@@ -3,7 +3,7 @@ import { useConvex, useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { api } from "@/convex/_generated/api";
-import type { LiveTown, PartOfDay, Pressed, Snapshot, Watching } from "@/town/live/engine";
+import type { LiveTown, Opening, PartOfDay, Pressed, Snapshot, Watching } from "@/town/live/engine";
 import type { Means } from "@/town/live/company";
 import { createHearsay } from "@/town/live/hearsay";
 import { CROWD } from "@/town/src/footing";
@@ -69,10 +69,10 @@ export const useLiveTown = (own: string | undefined) => {
   const [part, setPart] = useState<PartOfDay>("day");
   const caughtUpTo = useRef(0);
   const onPressRef = useRef<OnPress>(() => {});
-  const onSockRef = useRef<(sock: { readonly day: number; readonly nth: number }) => Promise<void>>(async () => {});
+  const deliverRef = useRef<Opening["deliver"]>(async () => {});
   const tell = useMutation(api.town.characters.tell);
-  /** If the town does not hear of it, the sock is there again a moment later. */
-  useEffect(() => { onSockRef.current = async (sock) => { if (visitor) await tell({ visitor, order: { do: "sock", ...sock } }).catch(() => {}); }; }, [visitor, tell]);
+  /** If the town does not hear of something, it is there again a moment later. */
+  useEffect(() => { deliverRef.current = async (order) => { if (visitor) await tell({ visitor, order }); }; }, [visitor, tell]);
   const walk = useMutation(api.town.walkers.walk);
   const leave = useMutation(api.town.walkers.leave);
   const walksRef = useRef<Means>(NOBODYS);
@@ -101,7 +101,7 @@ export const useLiveTown = (own: string | undefined) => {
     const open = async () => {
       const [engine, copy] = await Promise.all([import("@/town/live/engine").then(step), fetch(`/town/copy?${tabStorage.read(TAKEN_DOWN) ?? ""}`).then((answer) => { if (!answer.ok) throw new Error(`no copy of the town: ${answer.status}`); return answer.json() as Promise<{ at: number; state: string; takenDown: number } | null>; }).then(step), document.fonts.load(SIGN_FONT).then(step)]);
       if (left || !stage.current) return;
-      opened = engine.openLive({ host: stage.current, copy: copy?.state, onPress: (pressed) => onPressRef.current(pressed), walks: { page: PAGE, tell: (footing) => walksRef.current.tell(footing), keep: (road) => walksRef.current.keep(road) }, onWatching: setWatching, onPartOfDay: setPart, onSock: (sock) => onSockRef.current(sock) });
+      opened = engine.openLive({ host: stage.current, copy: copy?.state, onPress: (pressed) => onPressRef.current(pressed), walks: { page: PAGE, tell: (footing) => walksRef.current.tell(footing), keep: (road) => walksRef.current.keep(road) }, onWatching: setWatching, onPartOfDay: setPart, deliver: (found) => deliverRef.current(found) });
       step(opened);
       caughtUpTo.current = copy?.at ?? 0;
       await Promise.all([catchUp(opened), opened.whenShown]);
@@ -117,6 +117,7 @@ export const useLiveTown = (own: string | undefined) => {
   }, [catchUp]);
 
   useEffect(() => { town?.setOwn(own); }, [town, own]);
+  useEffect(() => { if (isHidden) town?.handIn(); }, [town, isHidden]);
   useEffect(() => { calls.current++; }, [latest]);
   useEffect(() => { calls.current++; }, [pulse]);
   const hear = useCallback((into: LiveTown, rows: Close, x: number) => {

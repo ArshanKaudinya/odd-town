@@ -6,6 +6,7 @@ import type { Piece, Sky, Thing } from "../drawing/vocabulary.ts";
 import { alongTheWay, isAsleep } from "../src/day.ts";
 import type { Gesture } from "../src/footing.ts";
 import type { Look } from "../src/look.ts";
+import { sizeAt } from "../src/occasions.ts";
 import { PLACES } from "../src/places.ts";
 import { nameFrom, type Resident } from "../src/residents.ts";
 import { belongingCalled } from "../src/shop.ts";
@@ -25,7 +26,7 @@ import type { Terrain } from "./terrain.ts";
 
 export interface Somebody { /** One for every body, because a story can bring copies of somebody. */ readonly key: string; readonly id: string; readonly role: Role; readonly look: Look; /** What living things and trinkets are made from. */ readonly things: Things; readonly pose: Pose; readonly held?: Held; readonly led: Led }
 /** Somebody who is walked about by hand, in metres on the map. */
-export interface Stroller extends Stride { readonly x: number; readonly z: number; /** Of the ground under them. */ readonly y: number; /** How far above it they are. */ readonly up: number; /** Seconds since they last stood still, or since they began what they do. */ readonly since: number; readonly gesture?: Gesture }
+export interface Stroller extends Stride { readonly x: number; readonly z: number; /** Of the ground under them. */ readonly y: number; /** How far above it they are. */ readonly up: number; /** Seconds since they last stood still, or since they began what they do. */ readonly since: number; readonly gesture?: Gesture; /** Times as tall as they are. */ readonly size: number; /** They sit still in a bush, and nobody is told who it is. */ readonly isHidden?: boolean }
 export interface Spoken { readonly who: string; readonly name: string; readonly text: string }
 /** Somebody who has just been given another name or another job. */
 export interface Titled { readonly who: string; readonly name: string; readonly job: string }
@@ -71,6 +72,7 @@ const layOut = (land: Land | undefined, beside: number | undefined) => {
     effect: (effect: Effect3): Effect3 => { const [x, up, z] = effect.at; const spot = spotOf(x, z); return { ...effect, at: [spot.x, up + spot.y, spot.z], ...(effect.heading !== undefined && spot.turned && { heading: -effect.heading }) }; },
   };
 };
+const sized = (pose: Pose, by: number): Pose => (by === 1 ? pose : { ...pose, size: pose.size * by, y: pose.y * by });
 const standingThing = (x: number, z: number, y = 0): Transform => [1, 0, 0, x, 0, 1, 0, y, 0, 0, 1, z];
 
 const isBig = ({ width, height }: ThingDesign) => width > 1.5 || height > 1.9;
@@ -300,11 +302,13 @@ export const stage = (town: TownState, time: number, places: readonly Whoabouts[
     if (!one || scene) return [];
     const [performer] = passing(resident, one, { t, since: one.since, action: one.gesture?.action ?? "stand", mood: one.gesture?.mood ?? "happy", move: one.gesture?.move, says: Boolean(one.gesture?.says), holds: one.gesture?.toy ? belongingCalled(one.gesture.toy).toy : holds, stride: one }).performers;
     const leapt = one.gesture?.leaps ? one.since / one.gesture.seconds : 0;
-    return [somebody(performer, { ...performer.pose, y: performer.pose.y + one.y + one.up + 4 * leapt * (1 - leapt) * (one.gesture?.leaps ?? 0) }, 1, "hand")];
+    const pose = sized(performer.pose, one.size);
+    return [somebody(performer, { ...pose, y: pose.y + one.y + one.up + 4 * leapt * (1 - leapt) * (one.gesture?.leaps ?? 0) }, 1, "hand")];
   });
+  const size = sizeAt(time);
   const passersBy = new Set(passers.map(({ performer }) => performer.look.id));
   const people = stepAside([
-    ...played.flatMap((one) => takingUp(one).map((performer) => grounded(performer, "scene", one.scene.beside))), ...passers.map(({ one: { spot }, performer }) => grounded(performer, "town", spot.beside)), ...flights.map(({ performer }) => somebody(performer, performer.pose, 1, "town")), ...strolling,
+    ...played.flatMap((one) => takingUp(one).map((performer) => grounded(performer, "scene", one.scene.beside))), ...passers.map(({ one: { spot }, performer }) => grounded({ ...performer, pose: sized(performer.pose, size) }, "town", spot.beside)), ...flights.map(({ performer }) => somebody(performer, performer.pose, 1, "town")), ...strolling,
   ], ({ id }) => (passersBy.has(id) ? 1 - Math.max(0, ...around.filter(({ set }) => set.blocking.tracks.has(id)).map(({ holds }) => holds)) : undefined));
 
   const relics = town.relics.filter(({ x }) => isInSight({ x })).flatMap(({ thing, x, scene }, i): Shown[] => {
