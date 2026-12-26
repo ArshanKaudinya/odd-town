@@ -465,6 +465,10 @@ a marker that made the browser lay out the page in every frame. All are fixed. T
 frame takes 3.5 ms of work on an M2 Max, against 3.7 ms in the version before. Not tried on a real phone or in Safari, and not yet played
 by somebody new to it.
 
+Error reports no longer say where somebody is. A rule in the Sentry project removes the city, region and country before a report is stored,
+and pages no longer send their time zone, which can name a city by itself (`lib/page-reporter.ts`). A test error from the live site arrived
+without the city. The answer about what is stored is corrected to match (`lib/town-guide/articles/safety.ts`).
+
 Took the twelve signatures and the statue out again a day later, because playing through them was boring. Another idea for what the game
 is about is in the works. Doing things where somebody stands, the quick answer to a press, the footsteps and the coin for doing something
 for the first time have stayed. Newcomers get six short lessons in place of the task card: walk, jump, do something, press anybody, find a
