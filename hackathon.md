@@ -415,3 +415,7 @@ A second model reviewed the features and found 16 faults, among them a race that
 and coins that could be earned by reporting one race after another without running. All 16 are fixed. The 730 page and server tests and 217 town tests
 pass, and a production build held 60 frames a second on an M2 Max with the processor slowed down six times. Played by scripts as
 two people and at phone size, upright and sideways. Not tried on a real phone or in Safari.
+
+Removed the code that read copies of the town from before they were compressed, six hours after the last one was written. The live
+database held only compressed copies by then (`convex/town/copies.ts`, `convex/town/record.ts`, `convex/schema.ts`). The 730 page and
+server tests and 217 town tests pass.

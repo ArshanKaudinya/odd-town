@@ -14,7 +14,7 @@ import { api, internal } from "./_generated/api";
 import schema from "./schema";
 import { accountFor } from "./spending";
 import { GONE_AFTER, HEARD_WITHIN } from "../town/src/footing.ts";
-import { READ_AT_ONCE, unpack } from "./town/record";
+import { pack, READ_AT_ONCE, unpack } from "./town/record";
 import { CALLS_A_MONTH, MOST_CALLS } from "./town/viewers";
 import type { Making } from "./town/shapes";
 import { PUT_UP_BEFORE } from "./town/story";
@@ -416,7 +416,7 @@ test("rows from before there were looks are still accepted and read", async () =
 test("a copy from before there were looks is read, and the town goes on from it", async () => {
   const site = setUp();
   const before = Object.fromEntries(Object.entries(openTown()).filter(([key]) => !["makeovers", "repaintings", "sagas"].includes(key)));
-  await site.run((ctx) => ctx.db.insert("townCopies", { at: NOON - 3000, state: JSON.stringify({ ...before, time: NOON - 3000, settlers: [OLD_PERSON] }) }));
+  await site.run((ctx) => ctx.db.insert("townCopies", { at: NOON - 3000, packed: pack(JSON.stringify({ ...before, time: NOON - 3000, settlers: [OLD_PERSON] })) }));
   await site.mutation(internal.town.copies.save, {});
   await settled(site);
   const copy = readTown(unpack((await site.query(api.town.copies.newest, {}))!.packed));
@@ -479,7 +479,7 @@ test("what is taken down leaves the record, the copies and the log, and what it 
   later(1200);
   await site.mutation(internal.town.copies.save, {});
   await settled(site);
-  const everything = () => site.run(async (ctx) => JSON.stringify([(await ctx.db.query("townCopies").collect()).map(({ packed, state }) => (packed ? unpack(packed) : state)), await ctx.db.query("townCopyParts").collect(), await ctx.db.query("townLog").collect(), (await ctx.db.query("townEvents").collect()).map(({ done }) => done)]));
+  const everything = () => site.run(async (ctx) => JSON.stringify([(await ctx.db.query("townCopies").collect()).map(({ packed }) => unpack(packed)), await ctx.db.query("townLog").collect(), (await ctx.db.query("townEvents").collect()).map(({ done }) => done)]));
   const copied = async () => readTown(unpack((await site.query(api.town.copies.newest, {}))!.packed));
   expect(await everything()).toContain("The dragon");
   expect(await copied()).toMatchObject({ makeovers: { gus: { look: { hat: "fez" } } }, repaintings: { bakery: { house: { sign: "DRAGONS" } } } });
@@ -738,26 +738,13 @@ test("deleting an account takes its character along, and then everything it said
   expect(left).toContain("Milo");
 });
 
-test("a copy in parts from before is read as a whole, and is gone with all its parts some hours later", async () => {
+test("copies older than some hours are gone", async () => {
   const site = setUp();
   await create(site);
-  const big = { ...openTown(), time: townTime(Date.now()) - 600, notes: Array.from({ length: 60 }, (_, i) => ({ id: `n${i}`, at: townTime(Date.now()) - 700, who: ["gus"], told: "ä".repeat(20_000) })) };
-  await site.run(async (ctx) => { for (const { _id } of await ctx.db.query("townCopies").collect()) await ctx.db.delete("townCopies", _id); await ctx.db.insert("townCopies", { at: big.time, state: JSON.stringify({ ...big, notes: [] }) }); });
-  await site.run(async (ctx) => {
-    const copy = (await ctx.db.query("townCopies").first())!;
-    const text = JSON.stringify(big);
-    await ctx.db.patch("townCopies", copy._id, { state: text.slice(0, 300_000) });
-    for (let nth = 0; (nth + 1) * 300_000 < text.length; nth++) await ctx.db.insert("townCopyParts", { copy: copy._id, nth, text: text.slice((nth + 1) * 300_000, (nth + 2) * 300_000) });
-  });
-  const parts = () => site.run((ctx) => ctx.db.query("townCopyParts").collect());
-  later(60);
-  await site.mutation(internal.town.copies.save, {});
-  expect(readTown(unpack((await site.query(api.town.copies.newest, {}))!.packed)).notes.filter(({ told }) => told.length === 20_000)).toHaveLength(60);
   for (let i = 0; i < 8; i++) { later(3600); await site.mutation(internal.town.copies.save, {}); }
-  expect(await parts()).toEqual([]);
-  const kept = await site.run((ctx) => ctx.db.query("townCopies").collect());
-  expect(kept.length).toBeLessThan(7);
-  expect(kept.every(({ packed, state }) => packed && state === undefined)).toBe(true);
+  const [newest, kept] = [(await site.query(api.town.copies.newest, {}))!, await site.run((ctx) => ctx.db.query("townCopies").collect())];
+  expect(kept.length).toBeGreaterThan(1);
+  expect(kept.every(({ at }) => at >= newest.at - 4 * 3600)).toBe(true);
 });
 
 test("a copy is small, whatever happened, and holds the same town", async () => {

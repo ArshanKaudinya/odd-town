@@ -2,10 +2,10 @@
 import { v } from "convex/values";
 import { asText, ledTo, readTown, without, type TownState } from "../../town/src/town.ts";
 import { internal } from "../_generated/api";
-import type { Doc, Id } from "../_generated/dataModel";
-import { internalMutation, query, type MutationCtx } from "../_generated/server";
+import type { Doc } from "../_generated/dataModel";
+import { internalMutation, query } from "../_generated/server";
 import { removeEntry } from "./log";
-import { latestCopy, pack, textOf, timeNow, townAt } from "./record";
+import { latestCopy, pack, timeNow, townAt, unpack } from "./record";
 import { UNPLAYABLE, type Done } from "./shapes";
 
 /** What was done in the last moments may still be on its way in. */
@@ -25,7 +25,6 @@ const packedTown = (town: TownState, mostBytes = MOST_BYTES): ArrayBuffer => {
   const packed = pack(asText(town, mostBytes));
   return packed.byteLength <= MOST_PACKED ? packed : packedTown(town, mostBytes * 0.7);
 };
-const dropParts = async (ctx: MutationCtx, copy: Id<"townCopies">) => { for (const { _id } of await ctx.db.query("townCopyParts").withIndex("by_copy_and_nth", (q) => q.eq("copy", copy)).collect()) await ctx.db.delete("townCopyParts", _id); };
 
 /** For the site, which unpacks it. */
 export const newest = query({
@@ -34,16 +33,7 @@ export const newest = query({
     const copy = await ctx.db.query("townCopies").withIndex("by_at").order("desc").first();
     if (!copy) return null;
     const pulse = await ctx.db.query("townPulse").first();
-    return { at: copy.at, packed: copy.packed ?? pack(await textOf(ctx, copy)), takenDown: pulse?.takenDown ?? 0 };
-  },
-});
-/** For a site from before copies were packed. */
-export const latest = query({
-  args: {}, returns: v.union(v.null(), v.object({ at: v.number(), state: v.string(), /** How often something had been taken down by then. */ takenDown: v.number() })),
-  handler: async (ctx) => {
-    const copy = await ctx.db.query("townCopies").withIndex("by_at").order("desc").first();
-    const pulse = await ctx.db.query("townPulse").first();
-    return copy && { at: copy.at, state: await textOf(ctx, copy), takenDown: pulse?.takenDown ?? 0 };
+    return { at: copy.at, packed: copy.packed, takenDown: pulse?.takenDown ?? 0 };
   },
 });
 
@@ -72,7 +62,7 @@ export const save = internalMutation({
     }
     await ctx.db.insert("townCopies", { at, packed: packedTown(town) });
     /** Only those that go are read, because each of them is large. */
-    for (const { _id } of await ctx.db.query("townCopies").withIndex("by_at", (q) => q.lt("at", at - KEPT_FOR)).take(DROPPED_AT_ONCE)) { await dropParts(ctx, _id); await ctx.db.delete("townCopies", _id); }
+    for (const { _id } of await ctx.db.query("townCopies").withIndex("by_at", (q) => q.lt("at", at - KEPT_FOR)).take(DROPPED_AT_ONCE)) await ctx.db.delete("townCopies", _id);
     if (at < until) await ctx.scheduler.runAfter(0, internal.town.copies.save, {});
     return null;
   },
@@ -100,10 +90,9 @@ export const takeDown = internalMutation({
     if (story?.voting && done.kind === "chapter" && done.chapter.closes === story.voting.until) await ctx.db.patch("townStory", story._id, { voting: undefined });
     const told = new Set<string>([eventId]);
     for await (const copy of ctx.db.query("townCopies")) {
-      const town = readTown(await textOf(ctx, copy));
+      const town = readTown(unpack(copy.packed));
       for (const scene of ledTo(town, eventId)) told.add(scene);
-      await dropParts(ctx, copy._id);
-      await ctx.db.patch("townCopies", copy._id, { packed: packedTown(without(town, eventId)), state: undefined });
+      await ctx.db.patch("townCopies", copy._id, { packed: packedTown(without(town, eventId)) });
     }
     for (const scene of told) {
       const entry = await ctx.db.query("townLog").withIndex("by_scene", (q) => q.eq("scene", scene)).unique();

@@ -53,15 +53,9 @@ export const after = query({
 
 export const pack = (text: string): ArrayBuffer => new Uint8Array(gzipSync(strToU8(text))).buffer;
 export const unpack = (packed: ArrayBuffer) => strFromU8(gunzipSync(new Uint8Array(packed)));
-/** All of a copy as text. */
-export const textOf = async (ctx: QueryCtx, { _id, packed, state }: Doc<"townCopies">) => {
-  if (packed) return unpack(packed);
-  const parts = await ctx.db.query("townCopyParts").withIndex("by_copy_and_nth", (q) => q.eq("copy", _id)).collect();
-  return [state, ...parts.map(({ text }) => text)].join("");
-};
 export const latestCopy = async (ctx: QueryCtx): Promise<TownState> => {
   const copy = await ctx.db.query("townCopies").withIndex("by_at").order("desc").first();
-  return copy ? readTown(await textOf(ctx, copy)) : openTown();
+  return copy ? readTown(unpack(copy.packed)) : openTown();
 };
 /** The town at a moment after `from`, which is the last copy unless somebody knows better. However much was done since, nothing is left out. */
 export const townAt = async (ctx: QueryCtx, time: number, from?: TownState): Promise<TownState> => {
