@@ -146,7 +146,7 @@ const roomFor = (look: Look, things: Things) => Math.max(0.3, roleOf(look, thing
 const staged = new WeakMap<Scene, { readonly key: string; readonly made: Staged }>();
 /** `starts` is where the residents of the scene are when it begins, and `owns` is what each of them always carries. */
 export const setOf = (scene: Scene, residents: readonly Resident[], starts: ReadonlyMap<string, Place>, owns: (who: string) => Thing | undefined): Staged => {
-  const { script: { cast, newcomers, things: props, steps }, x, z = 0 } = scene;
+  const { script: { cast, newcomers, things: props, steps }, x, z = 0, beside } = scene;
   const key = cast.map((id) => { const at = starts.get(id); return at ? `${id} ${at.x.toFixed(2)} ${at.z.toFixed(2)} ${owns(id)?.id ?? ""}` : ""; }).join();
   const known = staged.get(scene);
   if (known?.key === key) return known.made;
@@ -163,7 +163,7 @@ export const setOf = (scene: Scene, residents: readonly Resident[], starts: Read
   const place = placeCalled(scene.place);
   const sizeIn = (id: string, into: number) => { const look = personIn(scene, id, residents, into)?.look; return look ? { height: look.height, wider: Math.max(0, roomFor(look, things) - USUAL_ROOM * look.height) } : { height: 1, wider: 0 }; };
   const blocking = block({
-    x, z, cues, mark: place && { ...place.spot, room: place.up && place.up.reach < SMALL_STAGE ? place.up.reach : 0.5 },
+    x, z, beside, cues, mark: place && { ...place.spot, room: place.up && place.up.reach < SMALL_STAGE ? place.up.reach : 0.5 },
     nearIn: ({ step, from }) => {
       const near = step.kind === "perform" ? moveOf(step.move).near ?? NEAR : step.kind === "give" ? moveOf("offer").near! : BRAWLERS;
       const [one, two] = ["who" in step ? step.who : "", "with" in step ? step.with ?? "" : "to" in step ? step.to : ""].map((id) => sizeIn(id, from)) as [ReturnType<typeof sizeIn>, ReturnType<typeof sizeIn>];

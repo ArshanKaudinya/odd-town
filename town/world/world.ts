@@ -31,7 +31,7 @@ import { lightAt, type PartOfDay } from "./hours.ts";
 import { createLand } from "./island.ts";
 import { createLabels, type Box, type Bubble, type Destination, type Labels, type Named, type Pin, type Spot3, type Tag } from "./labels.ts";
 import { designOf } from "./handling.ts";
-import { groundUnder, onMap, onRoad, streetZ } from "./map.ts";
+import { groundUnder, mapOf, onMap, onRoad, streetZ } from "./map.ts";
 import { heightOf, markersIn } from "./markers.ts";
 import { createPace } from "./pace.ts";
 import { createSky } from "./sky.ts";
@@ -59,7 +59,7 @@ export type Pressed =
 export interface Seen {
   readonly town: TownState; readonly scenes: readonly Scene[]; readonly places: readonly Whoabouts[]; readonly strollers: ReadonlyMap<string, Stroller>;
   /** Everybody whose person is here just now. */ readonly players: ReadonlySet<string>;
-  /** Where one's own character was sent, on the map. */ readonly goal?: Point; /** Whom they have walked up to. */ readonly met?: string; readonly terrain: Pick<Terrain, "isUnderSky" | "heightAt">;
+  /** Where one's own character was sent, on the map. */ readonly goal?: Point; /** Whom they have walked up to. */ readonly met?: string; readonly terrain: Pick<Terrain, "isUnderSky" | "heightAt" | "settle">;
   /** What they have let off. */ readonly effects: readonly Effect3[];
 }
 /** By a thumb: how far to the right and to the bottom of the picture, up to 1. */
@@ -406,10 +406,10 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
   /** The spots of those who are out of the picture, or further from its middle than the ones there is room for. */
   const spotsUnseen = (places: readonly Whoabouts[], isNearby: (at: { readonly x: number; readonly z: number }, room: number) => boolean): ReadonlySet<object> => {
     const { x, z } = camera.now();
-    const outside = places.filter(({ spot }) => !spot.inside).map(({ spot }) => { const at = onMap(spot.x, spot.z); return { spot, away: isNearby(at, ROOM_AROUND.person) ? Math.hypot(at.x - x, at.z - z) : Infinity }; });
+    const outside = places.filter(({ spot }) => !spot.inside).map(({ spot }) => { const at = mapOf(spot); return { spot, away: isNearby(at, ROOM_AROUND.person) ? Math.hypot(at.x - x, at.z - z) : Infinity }; });
     return new Set(outside.sort((a, b) => a.away - b.away).filter(({ away }, i) => i >= mostPeople || away === Infinity).map(({ spot }) => spot));
   };
-  const spotOf = (one: Whoabouts) => onMap(one.spot.x, one.spot.z);
+  const spotOf = (one: Whoabouts) => mapOf(one.spot);
   const strollerAt = (places: readonly Whoabouts[], time: number) => {
     const turn = Math.floor(time / LOOK_SECONDS);
     const idle = turn % 4 ? places.filter(({ spot, walking, since }) => !spot.inside && !walking && since > time % LOOK_SECONDS) : [];
@@ -495,15 +495,15 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
       if (missedFor > GIVES_UP_AFTER) watch({ kind: "action" });
       const { kind } = watching();
       const { x, z, distance } = camera.wanted();
-      const isNear = (scene: Scene) => { const spot = onMap(scene.x, scene.z); return Math.abs(spot.x - x) < 9 && Math.abs(spot.z - z) < 9; };
+      const isNear = (scene: Scene) => { const spot = mapOf(scene); return Math.abs(spot.x - x) < 9 && Math.abs(spot.z - z) < 9; };
       const main = kind === "person" ? followed?.scene : kind === "free" ? scenes.find(isNear) : scenes.find(({ id }) => id === focus) ?? director.choose(scenes, time, own);
       const idle = kind === "action" && !main ? strollerAt(places, time) : undefined;
       const reach = Math.min(SHOWN_WITHIN, distance + 45);
       /** What has been left behind by the picture before may be needed for this one, so whatever is near the spot that it goes to counts, too. */
       const isNearby = (seen: { readonly x: number; readonly z: number }, room: number) => { const away = Math.hypot(seen.x - x, seen.z - z); return away < reach && (away < distance || isInPicture(seen, room)); };
       const unseen = spotsUnseen(places, isNearby);
-      const isInSight = (spot: { readonly x: number; readonly z?: number }) => !unseen.has(spot) && isNearby(onMap(spot.x, spot.z), ROOM_AROUND.scene);
-      const staged = stage(town, time, places, scenes, (spot) => isInSight(spot) || Boolean(main && Math.abs(spot.x - main.x) < 12), strollers);
+      const isInSight = (spot: { readonly x: number; readonly z?: number; readonly beside?: number }) => !unseen.has(spot) && isNearby(mapOf(spot), ROOM_AROUND.scene);
+      const staged = stage(town, time, places, scenes, (spot) => isInSight(spot) || Boolean(main && Math.abs(spot.x - main.x) < 12), strollers, terrain);
       const staging = { ...staged, people: glide(staged.people, seconds, new Set(places.flatMap(({ resident, walking }) => (walking?.flying ? [resident.id] : [])))) };
       if (walked) for (const { script: { cast } } of scenes) for (const id of cast) { const body = staging.people.find(({ key }) => key === `${id}#0`); if (body) walked.carried(id, body.pose, body.pose.yaw); }
 
@@ -512,7 +512,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
       else if (kind === "action") {
         const stroller = idle && spotOf(idle);
         const calm = (aim: Aim): Shot => ({ aim, eagerness: CALM });
-        const shot = main ? director.film({ scene: main, middle: onMap(main.x, main.z), time, people: staging.people, things: staging.things, frame: camera.frame() })
+        const shot = main ? director.film({ scene: main, middle: mapOf(main), time, people: staging.people, things: staging.things, frame: camera.frame() })
           : calm(stroller ? { x: stroller.x, y: 1.6, z: stroller.z, distance: 13, pitch: 0.2, yaw: swing(0.05, 0.35) } : { x: LENGTH / 2 + Math.sin(t / 26) * 22, y: 1.8, z: -3, distance: 32, pitch: 0.3, yaw: swing(0.04, 0.4) });
         steering.film(shot, seconds);
       } else if (followed) {
@@ -575,7 +575,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
       }).concat(poked.bubbles).sort((a, b) => near(a) - near(b)).slice(0, BUBBLES_AT_ONCE);
       const nameOf = (id: string) => (id === own ? "You" : shortName(nameIn(town, id)));
       /** Whoever walks about sees what others are up to right there. */
-      const beside = ownBody && !main ? scenes.map((scene) => { const spot = onMap(scene.x, scene.z); return { scene, away: Math.hypot(spot.x - ownBody.pose.x, spot.z - ownBody.pose.z) }; }).filter(({ away }) => away < HEARS_OF).sort((a, b) => a.away - b.away)[0]?.scene : undefined;
+      const beside = ownBody && !main ? scenes.map((scene) => { const spot = mapOf(scene); return { scene, away: Math.hypot(spot.x - ownBody.pose.x, spot.z - ownBody.pose.z) }; }).filter(({ away }) => away < HEARS_OF).sort((a, b) => a.away - b.away)[0]?.scene : undefined;
       const told = main ?? (followed?.resident.id === own ? beside : undefined);
       const doer = followed && followed.resident.id !== own ? followed : idle;
       const caption = height > 0.5 || kind === "map" ? undefined : told ? { who: listed(castOf(told).map((id, i) => (id === own && i ? "you" : nameOf(id)))), text: deedCalled(told.deed ?? "")?.label ?? told.title } : doer ? { who: doer.resident.name, text: doing(doer).told } : undefined;

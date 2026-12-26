@@ -1,7 +1,7 @@
 /** Where everybody is who is walked about by hand just now. It is only of use for as long as they are here, so none of it goes on the record. */
 import { ConvexError, v } from "convex/values";
 import { FASTEST_EVER, gestureCalled, GONE_AFTER, HEARD_WITHIN, LEVELS } from "../../town/src/footing.ts";
-import { stageFor } from "../../town/world/map.ts";
+import { roadOf } from "../../town/world/map.ts";
 import type { Stood } from "../../town/src/events.ts";
 import type { Doc } from "../_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "../_generated/server";
@@ -58,7 +58,7 @@ export const near = query({
 /** For the record: where somebody else was when something was done with them. */
 export const stoodOf = async (ctx: QueryCtx, resident: string): Promise<Stood | undefined> => {
   const row = await walkerOf(ctx, resident);
-  return row && row.at > timeNow() - GONE_AFTER ? { who: resident, ...stageFor(row), left: row.left } : undefined;
+  return row && row.at > timeNow() - GONE_AFTER ? { who: resident, ...roadOf(row), left: row.left } : undefined;
 };
 export const forgetWalker = async (ctx: MutationCtx, resident: string) => { const row = await walkerOf(ctx, resident); if (row) await ctx.db.delete("townWalkers", row._id); };
 export const forgetGone = async (ctx: MutationCtx) => { for (const { _id } of await ctx.db.query("townWalkers").withIndex("by_at", (q) => q.lt("at", timeNow() - GONE_AFTER)).take(FORGOTTEN_AT_ONCE)) await ctx.db.delete("townWalkers", _id); };

@@ -24,12 +24,12 @@ import { powersOf, wareCalled } from "./shop.ts";
 import { pickedUp, SOCKS_A_DAY } from "./socks.ts";
 import { inSeconds, sprinted } from "./sprint.ts";
 import { chaptersOf, chosenIn, helpedBy, SAGAS_KEPT, taskNow, type Chapter, type Past, type Story } from "./story.ts";
-import { doorOf, isOnSquare, LENGTH, LOTS, onGround, placeNear, plotOf, SIGNPOSTS, SQUARE, stretchAt, stretchName, within, type Spot } from "./street.ts";
+import { believed, doorOf, isOnSquare, LENGTH, LOTS, onGround, placeNear, plotOf, SIGNPOSTS, SQUARE, stretchAt, stretchName, within, type Spot } from "./street.ts";
 
 /** Something that took place, with everything needed to show it again. */
 export interface Scene {
   readonly id: string; readonly from: number; readonly until: number;
-  readonly title: string; readonly x: number; /** How far from the houses its middle is, unless it is 0. */ readonly z?: number;
+  readonly title: string; readonly x: number; /** How far from the houses its middle is, unless it is 0. */ readonly z?: number; /** As in `Ground`. */ readonly beside?: number;
   /** What it is played at. */ readonly place?: PlaceId; /** How far it reaches to each side, unless it is an ordinary one. */ readonly room?: number;
   /** Which of `DEEDS` it is. */ readonly deed?: string; /** Which of `SECRETS` it turned out to be. */ readonly found?: string;
   /** Which way of writing it came from: a scene form, or a viewer. */ readonly form: string;
@@ -159,7 +159,10 @@ const freeFrom = (state: TownState, resident: Resident) => {
 
 /** A loose half circle, open towards whoever watches. */
 const HALF_CIRCLE = [[-1, 0.15], [1, 0], [-2.1, -0.75], [2.15, -0.6], [-3, 0.35], [3.1, 0.3]] as const;
-const standingsAround = ({ x, z = 0 }: Pick<Scene, "x" | "z">, count: number, apart: number): Spot[] => (count === 1 ? [onGround(x, z)] : HALF_CIRCLE.slice(0, count).map(([side, out]) => onGround(x + side * apart, z + out)));
+const standingsAround = ({ x, z = 0, beside }: Pick<Scene, "x" | "z" | "beside">, count: number, apart: number): Spot[] => {
+  const at = (left: number, out: number): Spot => (beside === undefined ? onGround(left, out) : { x: left, z: out, inside: false, beside });
+  return count === 1 ? [at(x, z)] : HALF_CIRCLE.slice(0, count).map(([side, out]) => at(x + side * apart, z + out));
+};
 /** Nobody walks out on the scene they are in to be in time for the next one. */
 const seenThrough = ({ log }: Pick<TownState, "log">, who: string, before: number) => Math.max(0, ...log.filter(({ until, script }) => until <= before && script.cast.includes(who)).map(({ until }) => until));
 const withVisits = (state: TownState, scene: Scene, hurried: boolean): readonly Visit[] => {
@@ -434,7 +437,7 @@ interface Staging { readonly id: string; /** Whose person asked for it. */ reado
 type Written = Omit<Enacted, "play"> & { readonly form: string; readonly steps: readonly Step[] };
 const stagedFor = (town: TownState, { id, by, cast, ground, marks, room, place, deed, start, from }: Staging, { steps, things = [], title, told, whispers = [], feelings = [], leaves, form, found }: Written): TownState => {
   const sketch: Sketch = { title, form, told, whispers, feelings, because: [], keeps: [], settles: [], script: { cast: cast.map((one) => one.id), newcomers: [], things, steps } };
-  const scene: Scene = { ...sceneFrom(sketch, id, from, ground.x, true), z: ground.z, room, by: by.id, ...(leaves && { leaves }), ...(place && { place }), ...(deed && { deed }), ...(found && { found }) };
+  const scene: Scene = { ...sceneFrom(sketch, id, from, ground.x, true), z: ground.z, ...(ground.beside !== undefined && { beside: ground.beside }), room, by: by.id, ...(leaves && { leaves }), ...(place && { place }), ...(deed && { deed }), ...(found && { found }) };
   const clear = interrupted(town, town.time, (one) => one.until > from && (sharesPeople(one, sketch.script) || (cast.length > 1 && isClose(one, scene))));
   const spots = marks ?? standingsAround(scene, cast.length, 0.8);
   const coming = cast.flatMap((one, i): Visit[] => {
@@ -458,13 +461,13 @@ const freeAt = (town: TownState, who: string) => {
   return Math.max(town.time, ...booked(town).filter(({ script }) => script.cast.includes(who)).map(({ until }) => until + 0.5), visit?.told && !isLingering(visit) ? Math.min(visit.until, visit.arrives + LEFT_ALONE_FOR) : 0);
 };
 /** Whoever is meant, or else somebody who is about: the person they are promised to for a wedding, or the nearest. */
-const partnerFor = (town: TownState, resident: Resident, other: string | undefined, isFeast: boolean, x: number): Resident | undefined => {
+const partnerFor = (town: TownState, resident: Resident, other: string | undefined, isFeast: boolean, { x, z }: Spot): Resident | undefined => {
   const everybody = everybodyIn(town).filter(({ id }) => id !== resident.id);
   if (other) return everybody.find(({ id }) => id === other);
   const engaged = isFeast && bondsOf(town, resident.id).find(({ kind }) => kind === "engaged");
   if (engaged) return everybody.find(({ id }) => id === engaged.other);
   const awake = everybody.filter((one) => isUp(one, town.time)).map((one) => ({ one, spot: whereabouts(town, one, town.time).spot }));
-  return awake.sort((a, b) => Number(a.spot.inside) - Number(b.spot.inside) || Math.abs(a.spot.x - x) - Math.abs(b.spot.x - x))[0]?.one;
+  return awake.sort((a, b) => Number(a.spot.inside) - Number(b.spot.inside) || Math.hypot(a.spot.x - x, a.spot.z - z) - Math.hypot(b.spot.x - x, b.spot.z - z))[0]?.one;
 };
 const chanceOf = (id: string) => chanceFor("deed", id);
 /** What the town made up for itself gives way to what a person asks for. */
@@ -478,8 +481,8 @@ const together = (before: TownState, id: string, resident: Resident, other: Resi
   const there = isFeast ? onGround(SQUARE.x, 0) : known ? onGround(known.spot.x, known.spot.z) : outOfDoors(whereabouts(free, other, meets).spot);
   /** Two who already stand together do it right there. */
   const areTogether = !known && !isFeast && !spot.inside && Math.hypot(there.x - spot.x, there.z - spot.z) < SIDE_BY_SIDE;
-  const middle = areTogether ? { ...there, x: (there.x + spot.x) / 2, z: (there.z + spot.z) / 2 } : there;
-  const ground = known || isFeast ? there : { ...middle, x: within(stretchAt(middle.x), middle.x, 2) };
+  const middle = areTogether ? { ...spot, ...there, x: (there.x + spot.x) / 2, z: (there.z + spot.z) / 2 } : there;
+  const ground = known || isFeast || middle.beside !== undefined ? middle : { ...middle, x: within(stretchAt(middle.x), middle.x, 2) };
   const room = isFeast ? ROOM : TOGETHER;
   const town = givingWay(free, start, (scene) => isClose(scene, { ...ground, room }));
   const arrives = start + onTheWayFor(spot, ground) + 0.4;
@@ -494,11 +497,8 @@ const alone = (before: TownState, id: string, resident: Resident, start: number,
   const known = placeCalled(place);
   const town = known ? givingWay(before, start, (scene) => isClose(scene, { ...onGround(known.spot.x, known.spot.z), room: ALONE })) : before;
   const { spot } = whereabouts(town, resident, start);
-  const wanted = known ? onGround(known.spot.x, known.spot.z) : outOfDoors(spot);
-  const taken = town.log.filter((scene) => scene.until > start && scene.from < start + 10 && !scene.script.cast.includes(resident.id));
-  const isFree = (at: Spot) => !taken.some((scene) => isClose(scene, { ...at, room: ALONE }));
-  /** Without a place of its own, it is done next to whatever else goes on. */
-  const ground = known ? wanted : [0, 1.6, -1.6, 3.2, -3.2, 4.8, -4.8].map((by) => onGround(wanted.x + by, wanted.z)).find(isFree) ?? wanted;
+  /** Without a place of its own, it is done right where they stand. */
+  const ground = known ? onGround(known.spot.x, known.spot.z) : outOfDoors(spot);
   const free = known ? Math.max(start, ...booked(town).filter((scene) => isClose(scene, { ...ground, room: ALONE }) && !scene.script.cast.includes(resident.id)).map(({ until }) => until + 0.5)) : start;
   const from = Math.max(free, start + onTheWayFor(spot, ground) + 0.1);
   return from - town.time > PATIENCE ? undefined : stagedFor(town, { id, by: resident, cast: [resident], ground, room: ALONE, place, deed, start, from }, written);
@@ -509,7 +509,7 @@ const ONE_AFTER_ANOTHER = 90;
 /** The deeds somebody asked for that have only just ended, the latest last. */
 export const justDid = ({ log }: Pick<TownState, "log">, who: string, start: number) => log.flatMap(({ by, deed, until }) => (by === who && deed && until <= start + 0.5 && start - until < ONE_AFTER_ANOTHER ? [deed] : []));
 const enacted = (town: TownState, id: string, resident: Resident, start: number, deed: Deed, { other, always = false }: { readonly other?: string; readonly always?: boolean }): TownState | undefined => {
-  const them = deed.needs === "somebody" ? partnerFor(town, resident, other, Boolean(deed.isFeast), whereabouts(town, resident, start).spot.x) : undefined;
+  const them = deed.needs === "somebody" ? partnerFor(town, resident, other, Boolean(deed.isFeast), whereabouts(town, resident, start).spot) : undefined;
   const isSomebodys = town.settlers.some((one) => one.id === them?.id);
   if (them && isPestered(town, resident.id, them.id, MOST_DEEDS_WITH, (scene) => !isTalk(scene))) return alone(town, id, resident, start, acted(enoughForNow({ me: resident, them, chance: chanceOf(id) })));
   const made = enactedBy(deed, { me: resident, them, isSomebodys, always, town, time: start, chance: chanceOf(id), before: justDid(town, resident.id, start), place: deed.place ?? placeAt(whereabouts(town, resident, start).spot)?.id, weather: weatherAt(town, start)?.weather });
@@ -522,12 +522,12 @@ const isOwnTurn = ({ form, script }: Scene, who: string) => form === "deed" && s
 /** So long, whoever was walked somewhere by hand is taken to stay there. Pages say it again before that. */
 const STAYS_WHERE_WALKED = 300;
 /** People who are walked by hand are where their owners have them, whatever the town had in mind for them. */
-const stoodAt = (town: TownState, stood: readonly Stood[]): TownState => stood.reduce((before, { who, x, z, left: leftAt }) => {
+const stoodAt = (town: TownState, stood: readonly Stood[]): TownState => stood.reduce((before, { who, left: leftAt, ...ground }) => {
   if (!before.settlers.some(({ id }) => id === who)) return before;
   const { time } = before;
   const free = interrupted(before, time, ({ by, from, script }) => script.cast.includes(who) && (by === undefined || from < leftAt), () => true);
   if (free.log.some(({ from, until, script }) => from <= time && time < until && script.cast.includes(who))) return free;
-  const at: Spot = { x, z, inside: false };
+  const at: Spot = { ...ground, inside: false };
   return { ...free, visits: [...free.visits.filter((visit) => visit.who !== who || visit.leaves < time), { who, leaves: time, from: at, arrives: time, at, until: time + STAYS_WHERE_WALKED }] };
 }, town);
 /** What nobody has to stop for. */
@@ -570,8 +570,8 @@ const ordered = (before: TownState, id: string, who: string, order: Order): Town
   const waiting = (told: string) => sent(outside, ORDERED_FOR, { pastime: { action: "wave", mood: "happy", told: `is ${told}` } }, `was ${told}`);
   switch (order.do) {
     case "go": {
-      const at = onGround(order.x, order.z);
-      const [there, last] = [`went to ${placeNear(at.x)}`, town.notes.findLast((note) => note.who.includes(who))];
+      const at = believed(order);
+      const [there, last] = [`went to ${placeNear(at)}`, town.notes.findLast((note) => note.who.includes(who))];
       const walked = sent(at, STAYS_PUT_FOR, { pastime: { action: "stand", mood: "happy", told: "is having a look around" } }, there);
       /** Whoever is steered goes a few metres at a time, and all of it is one walk. */
       return last?.told === `${resident.name} ${there}` ? { ...walked, notes: town.notes } : walked;

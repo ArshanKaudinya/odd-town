@@ -3,7 +3,7 @@ import { smooth } from "../drawing/geometry.ts";
 import { LENGTH, SQUARE, stretchName } from "../src/street.ts";
 import type { Scene, TownState } from "../src/town.ts";
 import type { Marker } from "./labels.ts";
-import { onMap, streetZ } from "./map.ts";
+import { mapOf, onMap, streetZ } from "./map.ts";
 import { houseAt, nameIn, type Somebody } from "./staging.ts";
 
 /** On the way up the words of the street make way for those of the map, between these distances. */
@@ -32,6 +32,6 @@ export const markersIn = ({ town, time, scenes, streets, own, ownBody }: Seen): 
     { key: "square", kind: "square", name: "The square", note: storyNote(town, time), spots: [[square.x, 0, square.z]], leadsTo: { kind: "spot", x: square.x, z: square.z, distance: 27 } },
     ...(home !== undefined && houseSpot ? [{ key: "home", kind: "home" as const, name: "My house", spots: [[houseSpot.x, OVER_A_ROOF, houseSpot.z] as const], leadsTo: { kind: "plot" as const, plot: home } }] : []),
     ...Array.from({ length: streets }, (_, stretch): Marker => ({ key: `street ${stretch}`, kind: "street", name: stretchName(stretch), spots: NAME_SPOTS.map((share) => [LENGTH * share, 0, streetZ(stretch) + ON_THE_ROAD] as const), leadsTo: { kind: "street", stretch } })),
-    ...happenings.map((scene): Marker => { const { x, z } = onMap(scene.x, scene.z); return { key: scene.id, kind: "happening", name: scene.title, spots: [[x, OVER_A_HEAD, z]], leadsTo: { kind: "spot", x, z, distance: 14 } }; }),
+    ...happenings.map((scene): Marker => { const { x, z } = mapOf(scene); return { key: scene.id, kind: "happening", name: scene.title, spots: [[x, OVER_A_HEAD, z]], leadsTo: { kind: "spot", x, z, distance: 14 } }; }),
   ];
 };

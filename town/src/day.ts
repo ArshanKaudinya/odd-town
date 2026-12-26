@@ -120,5 +120,6 @@ export const alongTheWay = (from: Spot, to: Spot, share: number): Spot => {
   const out = Math.min(1, 1.2 / (Math.abs(to.x - from.x) + 1e-6));
   const bend = Math.min(1, Math.min(share, 1 - share) / Math.min(0.5, out));
   const straight = from.z + (to.z - from.z) * share;
-  return { x: from.x + (to.x - from.x) * share, z: straight + (lane - straight) * (bend * bend * (3 - 2 * bend)), inside: false };
+  const beside = to.beside ?? from.beside;
+  return { x: from.x + (to.x - from.x) * share, z: straight + (lane - straight) * (bend * bend * (3 - 2 * bend)), inside: false, ...(beside !== undefined && { beside }) };
 };

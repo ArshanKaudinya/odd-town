@@ -7,7 +7,7 @@ import { deedCalled } from "../../town/src/deeds.ts";
 import { dayOf } from "../../town/src/clock.ts";
 import { socksOn } from "../../town/src/socks.ts";
 import { isPossible } from "../../town/src/sprint.ts";
-import { onGround, plotId, plotOf, PLOTS, stretchAt } from "../../town/src/street.ts";
+import { believed, plotId, plotOf, PLOTS, stretchAt, type Ground } from "../../town/src/street.ts";
 import { everybodyIn } from "../../town/src/town.ts";
 import { internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
@@ -153,10 +153,10 @@ export const moveIn = internalMutation({
 });
 
 const looksLikeAnId = (other: string) => /^[a-z0-9-]{1,24}$/.test(other);
-const standable = async (ctx: QueryCtx, at: { readonly x: number; readonly z: number }) => {
-  if (!Number.isFinite(at.x) || !Number.isFinite(at.z) || stretchAt(at.x) > (await furthestStretch(ctx)) + 1) throw new ConvexError("Nobody can go there.");
-  const { x, z } = onGround(at.x, at.z);
-  return { x, z };
+const standable = async (ctx: QueryCtx, { x: along, z: out, beside: stretch }: Ground): Promise<Ground> => {
+  if (!Number.isFinite(along) || !Number.isFinite(out) || (stretch ?? stretchAt(along)) > (await furthestStretch(ctx)) + 1) throw new ConvexError("Nobody can go there.");
+  const { x, z, beside } = believed({ x: along, z: out, beside: stretch });
+  return { x, z, ...(beside !== undefined && { beside }) };
 };
 const settled = async (ctx: QueryCtx, order: SentOrder): Promise<SentOrder> => {
   switch (order.do) {
@@ -184,7 +184,7 @@ const settled = async (ctx: QueryCtx, order: SentOrder): Promise<SentOrder> => {
 const recordedAt = v.object({ at: v.number() });
 /** Walks, deeds, chats and the rest cost nothing, so they share one limit. */
 export const tell = mutation({
-  args: { visitor: v.string(), order: orderValidator, /** Where their page has them, along the road. */ from: v.optional(spotValidator) }, returns: recordedAt,
+  args: { visitor: v.string(), order: orderValidator, /** Where their page has them. */ from: v.optional(spotValidator) }, returns: recordedAt,
   handler: async (ctx, { visitor, order, from }) => {
     const { owner, resident } = await ownCharacter(ctx, visitor);
     await allow(ctx, owner, order.do === "vote" ? "vote" : "order");

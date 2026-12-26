@@ -8,7 +8,7 @@ import { readLookChange } from "./look.ts";
 import { list, number, oneOf, record, shortened } from "./reading.ts";
 import { readResident, RESIDENTS } from "./residents.ts";
 import { isWare } from "./shop.ts";
-import { onGround } from "./street.ts";
+import { believed, type Ground } from "./street.ts";
 import { headingFrom, LONGEST_LABEL, MOST_CHOICES, type Chapter, type Task } from "./story.ts";
 
 /** A chapter as it is stored: like an idea, its draft is kept as text, by `writtenDown`. The id is that of its event. */
@@ -26,11 +26,12 @@ export interface StoredEvent {
 
 /** Where people went before they could choose how far from the houses. */
 const ON_THE_PAVEMENT = -0.9;
+const groundFrom = (value: unknown): Ground => { const { x, z, beside } = record(value); const { inside: _, ...ground } = believed({ x: number(x, 0), z: number(z, ON_THE_PAVEMENT), ...(typeof beside === "number" && { beside }) }); return ground; };
 const orderFrom = (value: unknown): Order | undefined => {
-  const { do: what, x, z, action, mood, text, other, change, hat, outfit, top, choice, deed, always, reply, feels, warmth, yes, chat, ware, seconds, day, nth } = record(value);
+  const { do: what, action, mood, text, other, change, hat, outfit, top, choice, deed, always, reply, feels, warmth, yes, chat, ware, seconds, day, nth } = record(value);
   const felt = oneOf(MOODS, mood, "happy");
   switch (what) {
-    case "go": return { do: "go", x: number(x, 0), z: number(z, ON_THE_PAVEMENT) };
+    case "go": return { do: "go", ...groundFrom(value) };
     case "act": return { do: "act", action: oneOf(ACTIONS, action, "stand"), mood: felt };
     case "say": return { do: "say", text: String(text ?? ""), mood: felt };
     case "meet": return { do: "meet", other: String(other ?? "") };
@@ -49,7 +50,7 @@ const orderFrom = (value: unknown): Order | undefined => {
     default: return undefined;
   }
 };
-const stoodFrom = (value: unknown): Stood[] => list(value).map(record).flatMap(({ who, x, z, left }) => { const at = onGround(number(x, 0), number(z, ON_THE_PAVEMENT)); return typeof who === "string" ? [{ who, x: at.x, z: at.z, left: number(left, 0) }] : []; });
+const stoodFrom = (value: unknown): Stood[] => list(value).map(record).flatMap(({ who, left, ...at }) => (typeof who === "string" ? [{ who, ...groundFrom(at), left: number(left, 0) }] : []));
 const taskFrom = (value: unknown): Task | undefined => {
   const { label, deeds, goal, done } = record(value);
   const known = list(deeds).map(String).filter(deedCalled);

@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { PLACES } from "../src/places.ts";
 import { LENGTH } from "../src/street.ts";
-import { onMap, stageFor, streetZ } from "./map.ts";
+import { roadOf, mapOf, streetZ } from "./map.ts";
 import { createTerrain, type Point } from "./terrain.ts";
 
 const terrain = createTerrain(4);
-const nearestStage = (at: Point) => { const road = stageFor(at); return onMap(road.x, road.z); };
+const kept = (at: Point) => mapOf(roadOf(at));
 const far = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
 const lengthOf = (from: Point, way: readonly Point[]) => way.reduce((sum, one, i) => sum + far(i ? way[i - 1]! : from, one), 0);
 
@@ -41,6 +41,10 @@ test("a way is found quickly, and is not much longer than it has to be", () => {
   assert.ok(quickest < 250, `${quickest.toFixed(0)} ms`);
 });
 test("a scene can be played near wherever somebody walks", () => {
-  for (const at of [{ x: 20, z: 2 }, { x: 20, z: streetZ(1) + 2 }, { x: 20, z: streetZ(2) + 2 }, { x: -25, z: 0 }]) assert.ok(far(nearestStage(at), at) < 0.01, `${at.x}, ${at.z}: ${JSON.stringify(stageFor(at))}`);
-  assert.ok(terrain.isOpen(nearestStage({ x: 20, z: 17 })));
+  for (const at of [
+    { x: 20, z: 2 }, { x: 20, z: streetZ(1) + 2 }, { x: 20, z: streetZ(2) + 2 }, { x: -25, z: 0 },
+    /** The lawn, the beach, the end of the pier, beside the first and the last house, and the same on the next street. */
+    { x: 20, z: 12 }, { x: 30, z: 22 }, { x: -20, z: 20 }, { x: 49, z: 34 }, { x: -3, z: 1 }, { x: LENGTH + 9, z: 3 }, { x: LENGTH + 9, z: 14 }, { x: -9, z: streetZ(1) }, { x: LENGTH + 9, z: streetZ(1) + 3 },
+  ]) assert.ok(far(kept(at), at) < 0.01, `${at.x}, ${at.z}: ${JSON.stringify(roadOf(at))}`);
+  assert.ok(terrain.isOpen(kept({ x: 20, z: 17 })));
 });

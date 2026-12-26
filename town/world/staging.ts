@@ -19,8 +19,9 @@ import { flourishesIn, givenOff } from "./flourishes.ts";
 import { designOf } from "./handling.ts";
 import { flowing } from "./layers.ts";
 import type { Led } from "./gliding.ts";
-import { onMap, onRoadAt } from "./map.ts";
+import { roadOf, mapOf, onMap } from "./map.ts";
 import { ridesOf } from "./riding.ts";
+import type { Terrain } from "./terrain.ts";
 
 export interface Somebody { /** One for every body, because a story can bring copies of somebody. */ readonly key: string; readonly id: string; readonly role: Role; readonly look: Look; /** What living things and trinkets are made from. */ readonly things: Things; readonly pose: Pose; readonly held?: Held; readonly led: Led }
 /** Somebody who is walked about by hand, in metres on the map. */
@@ -47,17 +48,29 @@ const mirrored = (pose: Pose): Pose => ({
   ...pose, yaw: -pose.yaw, roll: -pose.roll, headYaw: -pose.headYaw, headRoll: -pose.headRoll, leftArm: pose.rightArm, rightArm: pose.leftArm,
   elbows: [pose.elbows[1], pose.elbows[0]], legs: [pose.legs[1], pose.legs[0]], expression: { ...pose.expression, gaze: [-pose.expression.gaze[0], pose.expression.gaze[1]] },
 });
-const onStreet = (pose: Pose): Pose => {
-  const { x, z, turned, isOnCorner } = onMap(pose.x, pose.z);
-  if (isOnCorner) return { ...pose, x, z, yaw: pose.yaw > 0 ? Math.PI : 0 };
-  return { ...(turned ? mirrored(pose) : pose), x, z };
+type Land = Pick<Terrain, "settle" | "heightAt">;
+/** From the road to the map. Off the road the ground is not level, and nobody is moved into the sea or a palm tree. */
+const layOut = (land: Land | undefined, beside: number | undefined) => {
+  const spotOf = (x: number, z: number) => {
+    const on = onMap(x, z, beside);
+    if (beside === undefined || !land) return { ...on, y: 0 };
+    const at = land.settle(on);
+    return { ...on, ...at, y: land.heightAt(at) };
+  };
+  return {
+    pose: (pose: Pose): Pose => {
+      const { x, y, z, turned, isOnCorner } = spotOf(pose.x, pose.z);
+      if (isOnCorner) return { ...pose, x, z, yaw: pose.yaw > 0 ? Math.PI : 0 };
+      return { ...(turned ? mirrored(pose) : pose), x, y: pose.y + y, z };
+    },
+    thing: (at: Transform): Transform => {
+      const { x, y, z, turned } = spotOf(at[3]!, at[11]!);
+      const flip = turned ? -1 : 1;
+      return [at[0]!, at[1]! * flip, at[2]! * flip, x, at[4]! * flip, at[5]!, at[6]!, at[7]! + y, at[8]! * flip, at[9]!, at[10]!, z];
+    },
+    effect: (effect: Effect3): Effect3 => { const [x, up, z] = effect.at; const spot = spotOf(x, z); return { ...effect, at: [spot.x, up + spot.y, spot.z], ...(effect.heading !== undefined && spot.turned && { heading: -effect.heading }) }; },
+  };
 };
-const thingOnStreet = (at: Transform): Transform => {
-  const { x, z, turned } = onMap(at[3]!, at[11]!);
-  const flip = turned ? -1 : 1;
-  return [at[0]!, at[1]! * flip, at[2]! * flip, x, at[4]! * flip, at[5]!, at[6]!, at[7]!, at[8]! * flip, at[9]!, at[10]!, z];
-};
-const effectOnStreet = (effect: Effect3): Effect3 => { const [x, y, z] = effect.at; const spot = onMap(x, z); return { ...effect, at: [spot.x, y, spot.z], ...(effect.heading !== undefined && spot.turned && { heading: -effect.heading }) }; };
 const standingThing = (x: number, z: number, y = 0): Transform => [1, 0, 0, x, 0, 1, 0, y, 0, 0, 1, z];
 
 const isBig = ({ width, height }: ThingDesign) => width > 1.5 || height > 1.9;
@@ -180,7 +193,7 @@ export const skyOf = (scene: Scene, time: number): Sky | undefined => {
   const step = cuesIn(scene).findLast(({ step: { kind }, from }) => kind === "sky" && from <= time - scene.from)?.step;
   return step?.kind === "sky" ? step.sky : undefined;
 };
-export const stage = (town: TownState, time: number, places: readonly Whoabouts[], scenes: readonly Scene[], isInSight: (spot: { readonly x: number; readonly z?: number }) => boolean, strollers: ReadonlyMap<string, Stroller> = new Map()): Staging => {
+export const stage = (town: TownState, time: number, places: readonly Whoabouts[], scenes: readonly Scene[], isInSight: (spot: { readonly x: number; readonly z?: number }) => boolean, strollers: ReadonlyMap<string, Stroller> = new Map(), land?: Land): Staging => {
   /** Movement needs fine time, and the town's clock has grown too large for that. */
   const t = time % 3600;
   const residents = places.map(({ resident }) => resident);
@@ -222,7 +235,7 @@ export const stage = (town: TownState, time: number, places: readonly Whoabouts[
   /** How much each of them is there to be talked to. Whoever has just set off is still turning away. */
   const standing = about.flatMap(({ resident: { id }, at, walk, walking, since }) => (!walk ? [{ id, at, there: Math.min(1, since / MAKES_ACQUAINTANCE, ...around.filter(({ set, into }) => into < 0 && set.blocking.tracks.has(id)).map(({ into }) => -into / MAKES_ACQUAINTANCE)) }] : walk.seconds < TURNS_AWAY && !walking!.flying ? [{ id, at: madeWay(walking!.from, around), there: 1 - walk.seconds / TURNS_AWAY }] : []))
     /** Neighbours turn to whoever is walked up to them. */
-    .concat([...strollers].flatMap(([id, { x, z, speed, since }]) => (speed < STANDS_BELOW ? [{ id, at: onRoadAt(x, z, Infinity), there: Math.min(1, since / MAKES_ACQUAINTANCE) }] : [])));
+    .concat([...strollers].flatMap(([id, { x, z, speed, since }]) => (speed < STANDS_BELOW ? [{ id, at: roadOf({ x, z }), there: Math.min(1, since / MAKES_ACQUAINTANCE) }] : [])));
   const nearestTo = (id: string) => {
     const own = standing.find((one) => one.id === id);
     if (!own) return undefined;
@@ -260,7 +273,7 @@ export const stage = (town: TownState, time: number, places: readonly Whoabouts[
   const flights = about.flatMap(({ resident, walking, ...one }) => {
     if (!walking?.flying) return [];
     const landing = spotOf({ resident, spot: walking.to });
-    const [a, b] = [onMap(walking.from.x, walking.from.z), onMap(landing.x, landing.z)];
+    const [a, b] = [mapOf(walking.from), mapOf({ ...walking.to, ...landing })];
     const share = clamp((walking.share - FIRES) / (LANDS - FIRES));
     const distance = Math.hypot(b.x - a.x, b.z - a.z);
     const from = walking.from.inside ? { ...a, z: a.z + 1.4 } : a;
@@ -281,7 +294,7 @@ export const stage = (town: TownState, time: number, places: readonly Whoabouts[
     bodies.set(look.id, nth + 1);
     return { key: `${look.id}#${nth}`, id: look.id, role, look, things, pose, led, ...(held && { held: { design: held.design, side: (held.side * flip) as -1 | 1, grown: held.grown } }) };
   };
-  const grounded = (performer: Performer, led: Led) => somebody(performer, onStreet(performer.pose), onMap(performer.pose.x).turned ? -1 : 1, led);
+  const grounded = (performer: Performer, led: Led, beside: number | undefined) => somebody(performer, layOut(land, beside).pose(performer.pose), onMap(performer.pose.x, 0, beside).turned ? -1 : 1, led);
   const strolling = places.flatMap(({ resident, pastime: { holds }, scene }): Somebody[] => {
     const one = strollers.get(resident.id);
     if (!one || scene) return [];
@@ -291,7 +304,7 @@ export const stage = (town: TownState, time: number, places: readonly Whoabouts[
   });
   const passersBy = new Set(passers.map(({ performer }) => performer.look.id));
   const people = stepAside([
-    ...played.flatMap((one) => takingUp(one).map((performer) => grounded(performer, "scene"))), ...passers.map(({ performer }) => grounded(performer, "town")), ...flights.map(({ performer }) => somebody(performer, performer.pose, 1, "town")), ...strolling,
+    ...played.flatMap((one) => takingUp(one).map((performer) => grounded(performer, "scene", one.scene.beside))), ...passers.map(({ one: { spot }, performer }) => grounded(performer, "town", spot.beside)), ...flights.map(({ performer }) => somebody(performer, performer.pose, 1, "town")), ...strolling,
   ], ({ id }) => (passersBy.has(id) ? 1 - Math.max(0, ...around.filter(({ set }) => set.blocking.tracks.has(id)).map(({ holds }) => holds)) : undefined));
 
   const relics = town.relics.filter(({ x }) => isInSight({ x })).flatMap(({ thing, x, scene }, i): Shown[] => {
@@ -311,7 +324,8 @@ export const stage = (town: TownState, time: number, places: readonly Whoabouts[
   return {
     people,
     things: [
-      ...[...relics, ...played.flatMap(({ scene, played: { things } }) => things.map(({ id, design, at, broken }): Shown => ({ key: `${scene.id}-${id}`, scene: scene.id, design: broken ? shattered(design) : design, at, broken })))].map((one) => ({ ...one, at: thingOnStreet(one.at) })),
+      ...relics.map((one) => ({ ...one, at: layOut(land, undefined).thing(one.at) })),
+      ...played.flatMap(({ scene, played: { things } }) => things.map(({ id, design, at, broken }): Shown => ({ key: `${scene.id}-${id}`, scene: scene.id, design: broken ? shattered(design) : design, at: layOut(land, scene.beside).thing(at), broken }))),
       ...flights.filter(({ share }) => share < 0.3).map(({ id, from, share, heading }): Shown => { const kick = share > 0 ? Math.exp(-share * 26) * Math.cos(share * 70) : 0; return { key: `cannon-${id}`, design: designOf(CANNON), broken: 0, at: aimed(from, heading, 1 + kick * 0.3, 1 - kick * 0.35) }; }),
     ],
     spoken: [
@@ -321,14 +335,12 @@ export const stage = (town: TownState, time: number, places: readonly Whoabouts[
     ],
     titled: played.flatMap(({ scene, set: { cues }, into }) => cues.flatMap(({ step, from, until }): Titled[] => { if (step.kind !== "become" || into < from || into > until + 1) return []; const person = personIn(scene, step.who, residents, into); return person ? [{ who: step.who, name: person.name, job: person.job }] : []; })),
     effects: [
-      ...[
-        ...played.flatMap((one) => flourishesIn(one.scene, one.set, one.played, one.into, houseAt)),
-        ...passers.flatMap(({ one: { resident: { id }, walking, walk }, performer, changedBack }) => [
+      ...played.flatMap((one) => flourishesIn(one.scene, one.set, one.played, one.into, houseAt).map(layOut(land, one.scene.beside).effect)),
+      ...passers.flatMap(({ one: { resident: { id }, spot, walking, walk }, performer, changedBack }) => [
           ...(changedBack === undefined ? [] : [{ key: `${id}-back`, burst: "poof" as const, at: [performer.pose.x, 0.9 * performer.pose.size, performer.pose.z] as const, since: changedBack + POOFS_BEFORE, size: performer.pose.size }]),
           ...givenOff(id, performer),
           ...(walk && walk.speed > 2.2 && walking ? [0, 1, 2].flatMap((back): Effect3[] => { const since = (walk.seconds % DUST_EVERY) + back * DUST_EVERY; const share = walk.share - (since / walk.seconds) * walk.share; if (share < 0) return []; const { x, z } = alongTheWay(walking.from, walking.to, share); return [{ key: `${id}-dust-${Math.floor(walk.seconds / DUST_EVERY) - back}`, burst: "dust", at: [x, 0, z], since, size: performer.pose.size, heading: walk.heading }]; }) : []),
-        ]),
-      ].map(effectOnStreet),
+      ].map(layOut(land, spot.beside).effect)),
       ...flights.flatMap(({ id, from, to, since, total, distance, share }): Effect3[] => [
         { key: `${id}-boom`, burst: "boom", at: [from.x, 1.9, from.z], since: since - FIRES * total, size: 1.3 },
         { key: `${id}-landing`, burst: "impact", at: [to.x, 0, to.z], since: since - LANDS * total, size: 1.4 },

@@ -37,9 +37,12 @@ export const makingValidator = v.object({
 export type Making = Infer<typeof makingValidator>;
 export type LookOrder = Infer<typeof lookChangeValidator>;
 
+/** Where somebody stands, as `Ground` in `town/src/street.ts`. */
+export const spotValidator = v.object({ x: v.number(), z: v.number(), beside: v.optional(v.number()) });
+
 /** What people can have their character do. None of it has a word of their own in it. */
 export const orderValidator = v.union(
-  v.object({ do: v.literal("go"), x: v.number(), z: v.number() }),
+  v.object({ do: v.literal("go"), ...spotValidator.fields }),
   /** Deeds and chats come and go, so that it is one of them is checked in `characters.ts`. */
   v.object({ do: v.literal("deed"), deed: v.string(), other: v.optional(v.string()), always: v.optional(v.boolean()) }),
   v.object({ do: v.literal("chat"), other: v.string(), chat: v.string() }),
@@ -56,8 +59,6 @@ export type SentOrder = Infer<typeof orderValidator>;
 /** The only order with words of their own in it, which somebody has judged. */
 const signOrder = v.object({ do: v.literal("build"), change: v.object({ sign: v.string() }) });
 
-/** Where somebody was who is walked by hand, along the road. */
-export const spotValidator = v.object({ x: v.number(), z: v.number() });
 const stoodValidator = v.object({ who: v.string(), ...spotValidator.fields, left: v.number() });
 /** What is told about somebody on foot, as in `town/src/footing.ts`. */
 export const footingFields = {

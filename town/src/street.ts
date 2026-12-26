@@ -1,6 +1,8 @@
 /** The town is one long road, counted in metres from its left end. The first stretch was there from the start; every further one is plots, and there is always a free one at the end. */
 export interface Lot { readonly id: string; readonly name: string; readonly x: number; readonly width: number; readonly height: number; readonly wall: string; readonly roof: string; readonly sign: string }
-export interface Spot { readonly x: number; readonly z: number; /** Behind a door, so out of sight. */ readonly inside: boolean }
+/** Along the road, and how far from the houses. */
+export interface Ground { readonly x: number; readonly z: number; /** The stretch it lies beside, if it is off the road: on the lawn, the beach or the pier, or past the last house. */ readonly beside?: number }
+export interface Spot extends Ground { /** Behind a door, so out of sight. */ readonly inside: boolean }
 
 export const FRONT = -3;
 const GAP = 1.5;
@@ -46,6 +48,16 @@ export const WALKABLE = { back: -2.2, front: 6 } as const;
 export const onGround = (x: number, z: number): Spot => (isOnSquare(x)
   ? { x: Math.min(SQUARE.right, Math.max(SQUARE.left + 1, x)), z: Math.min(SQUARE.front - 1, Math.max(SQUARE.back + 1, z)), inside: false }
   : { x: within(stretchAt(x), x, 0.6), z: Math.min(WALKABLE.front, Math.max(WALKABLE.back, z)), inside: false });
+/** Metres off the road. Nothing anybody can stand on is further away. */
+const FURTHEST_OFF = 60;
+/** Exactly there, on the road of a stretch or off it. */
+export const standingAt = (stretch: number, x: number, z: number): Ground => { const on = onGround(x, z); return stretchAt(on.x) === stretch && Math.hypot(on.x - x, on.z - z) < 0.01 ? { x, z } : { x, z, beside: stretch }; };
+/** What somebody else says of where they stand, as far as it can be true. */
+export const believed = ({ x, z, beside }: Ground): Spot => {
+  if (beside === undefined || !Number.isInteger(beside) || beside < 0) return onGround(x, z);
+  const from = beside ? beside * STRIDE : SQUARE.left;
+  return { x: Math.min(beside * STRIDE + LENGTH + FURTHEST_OFF, Math.max(from - FURTHEST_OFF, x)), z: Math.min(FURTHEST_OFF, Math.max(-FURTHEST_OFF, z)), inside: false, beside };
+};
 /** Keeps a spot on its stretch, clear of the ends. */
 export const within = (stretch: number, x: number, margin: number) => isOnSquare(x) ? Math.min(SQUARE.right - margin, Math.max(SQUARE.left + margin, x)) : Math.min(stretch * STRIDE + LENGTH - margin, Math.max(stretch * STRIDE + margin, x));
 
@@ -58,8 +70,11 @@ const lotOf = (id: string) => { const lot = LOTS.find((one) => one.id === id); i
 /** A shop's door is right of the middle, because its sign needs the room. */
 export const doorOf = (id: string): Spot => { const plot = plotOf(id); if (plot) return { x: plotX(plot) + (isTurned(plot.stretch) ? -1 : 1) * (HOUSE_WIDTH / 4), z: FRONT + 0.05, inside: true }; const { x, width, sign } = lotOf(id); return { x: x + (sign ? width / 4 : 0), z: FRONT + 0.05, inside: true }; };
 export const workspotOf = (id: string): Spot => (id === "stand" ? { x: STAND_X, z: -1.5, inside: false } : doorOf(id));
-export const placeNear = (x: number) => {
-  const stretch = stretchAt(x);
+/** Metres from the houses of Main Street. */
+const [LAWN_FROM, SAND_FROM] = [8, 16];
+export const placeNear = ({ x, z = 0, beside }: { readonly x: number; readonly z?: number; readonly beside?: number }) => {
+  const stretch = beside ?? stretchAt(x);
+  if (!stretch && z > LAWN_FROM) return z > SAND_FROM ? "the beach" : "the lawn";
   if (isOnSquare(x)) return "the square";
   if (stretch) return stretchName(stretch);
   return Math.abs(x - STAND_X) < 1.5 ? "Dot's stand" : LOTS.reduce((best, lot) => (Math.abs(lot.x - x) < Math.abs(best.x - x) ? lot : best)).name;

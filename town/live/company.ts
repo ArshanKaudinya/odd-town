@@ -2,10 +2,10 @@
 import { CROWD, expectedAt, type Footing, type Gesture, gestureCalled, GONE_AFTER, HEARD_WITHIN, type KnownFooting } from "../src/footing.ts";
 import { lifeOf } from "../src/lives.ts";
 import { powersOf, type Powers } from "../src/shop.ts";
-import { plotOf } from "../src/street.ts";
+import { plotOf, type Ground, type Spot } from "../src/street.ts";
 import { everybodyIn, scenesAt, whereabouts, type Scene, type TownState } from "../src/town.ts";
 import { pairOfSteps } from "../world/acting.ts";
-import { onMap, onRoadAt } from "../world/map.ts";
+import { mapOf, roadOf } from "../world/map.ts";
 import { placesIn, type Stroller, type Whoabouts } from "../world/staging.ts";
 import { createTerrain, type Point, type Terrain } from "../world/terrain.ts";
 import type { Moment, Seen as Shows } from "../world/world.ts";
@@ -51,6 +51,8 @@ interface Other extends Shown { row: KnownFooting; at: Point; /** From where the
 export interface Target { readonly to: () => Point | undefined; readonly near: number; readonly who?: string; /** Which way they turn once they are there. */ readonly faces?: number }
 interface Errand extends Target { readonly over: (isThere: boolean) => void; at?: Point; lookedAt: number }
 const still = (heading: number, time: number): Shown => ({ height: 0, heading, speed: 0, steps: 0, stoodAt: time, leans: 0 });
+/** Whoever is indoors is met on the doorstep. */
+const beforeDoor = (spot: Spot) => mapOf(spot.inside ? { ...spot, z: -1.4 } : spot);
 const apart = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** `walked` is in metres. */
@@ -58,7 +60,7 @@ export interface Practice { readonly walked: number; readonly jumps: number }
 export interface Means {
   /** Tells one page from another that walks the same character. */ readonly page: string;
   /** For the others to see. */ readonly tell: (footing: Footing) => Promise<unknown>;
-  /** For the record: where along the road they are about. */ readonly keep: (road: Point) => void;
+  /** For the record. */ readonly keep: (ground: Ground) => void;
   /** Something from the shop went off close by. */ readonly onLetOff?: (what: LetOff) => void;
 }
 /** It answers the world as `Walked`, and the page about who is there. */
@@ -188,7 +190,7 @@ export const createCompany = ({ page, tell, keep, onLetOff }: Means) => {
   const makeRoom = (seconds: number, ground: Terrain) => {
     if (!walker || !last || errand || isUp(ownShown.height)) return;
     const at = walker.now();
-    const crowd = last.places.filter(({ resident, scene, spot }) => resident.id !== own && !scene && !spot.inside).map(({ resident, spot }) => ({ id: resident.id, at: last!.strollers.get(resident.id) ?? onMap(spot.x, spot.z) }));
+    const crowd = last.places.filter(({ resident, scene, spot }) => resident.id !== own && !scene && !spot.inside).map(({ resident, spot }) => ({ id: resident.id, at: last!.strollers.get(resident.id) ?? mapOf(spot) }));
     const [closest] = crowd.map((one) => ({ ...one, away: apart(one.at, at) })).filter(({ away }) => away < ELBOW_ROOM).sort((a, b) => a.away - b.away);
     if (!closest) return;
     const { away } = closest;
@@ -219,14 +221,14 @@ export const createCompany = ({ page, tell, keep, onLetOff }: Means) => {
     if (scene.by === undefined || leftAt(id) > scene.from) return false;
     if (time < scene.from) return true;
     const key = `${scene.id} ${id}`;
-    if (!joined.has(key)) joined.set(key, apart(onMap(scene.x, scene.z), standsAt(id)) < NEAR_SCENE);
+    if (!joined.has(key)) joined.set(key, apart(mapOf(scene), standsAt(id)) < NEAR_SCENE);
     return joined.get(key)!;
   });
 
   const spotOf = (id: string): Point | undefined => {
     const one = last?.places.find(({ resident }) => resident.id === id);
     const stroller = last?.strollers.get(id);
-    return stroller ?? (one && onMap(one.spot.x, one.spot.inside ? -1.4 : one.spot.z));
+    return stroller ?? (one && beforeDoor(one.spot));
   };
   return {
     setOwn: (id: string | undefined) => { if (id === own) return; [own, walker, ownRow, told] = [id, undefined, undefined, undefined]; if (id) others.delete(id); end(false); },
@@ -253,7 +255,7 @@ export const createCompany = ({ page, tell, keep, onLetOff }: Means) => {
       const me = everybody.find(({ id }) => id === own);
       if (me && !walker) {
         const { spot } = whereabouts(known, me, time);
-        const from = ownRow && time - ownRow.at < GONE_AFTER ? ownRow : onMap(spot.x, spot.inside ? -1.4 : spot.z);
+        const from = ownRow && time - ownRow.at < GONE_AFTER ? ownRow : beforeDoor(spot);
         walker = createWalker(ground.settle(from), ownRow?.heading ?? 0);
         ownShown = still(ownRow?.heading ?? 0, time);
         left = ownRow?.left ?? -Infinity;
@@ -297,11 +299,10 @@ export const createCompany = ({ page, tell, keep, onLetOff }: Means) => {
         const stroller = own.gesture || !wet ? own : { ...own, ...wet };
         strollers.set(id, stroller);
         if (known?.toy) users.push({ id, nth: given!.nth, toy: known.toy, since: time - given!.at, x: own.x, y: own.y + own.up, z: own.z, heading: own.heading });
-        const { x, z } = onRoadAt(stroller.x, stroller.z, Infinity);
-        return { resident: one.resident, spot: { x, z, inside: false }, since: stroller.since, pastime: { action: "stand", mood: "happy", told: isUp(stroller.up) ? "is in the air" : stroller.speed > MOVES_FROM ? "is out for a walk" : "is out and about", ...(one.pastime.holds && { holds: one.pastime.holds }) } };
+        return { resident: one.resident, spot: { ...roadOf(stroller), inside: false }, since: stroller.since, pastime: { action: "stand", mood: "happy", told: isUp(stroller.up) ? "is in the air" : stroller.speed > MOVES_FROM ? "is out for a walk" : "is out and about", ...(one.pastime.holds && { holds: one.pastime.holds }) } };
       });
       toys.follow(time, users, places.flatMap(({ resident: { id }, scene, spot }) => {
-        const [stroller, road] = [strollers.get(id), onMap(spot.x, spot.z)];
+        const [stroller, road] = [strollers.get(id), mapOf(spot)];
         return scene || spot.inside ? [] : [{ id, x: stroller?.x ?? road.x, y: stroller ? stroller.y + stroller.up : 0, z: stroller?.z ?? road.z }];
       }));
       const wasBusy = isBusy;
@@ -310,7 +311,7 @@ export const createCompany = ({ page, tell, keep, onLetOff }: Means) => {
       if (isBusy && !wasBusy) { walker!.halt(); end(false); }
       if (!isBusy && !isElsewhere) {
         report(time);
-        if (walker && time - keptAt > TOLD_EVERY && time - playedAt < STILL_PLAYING) { keptAt = time; const at = walker.now(); keep(onRoadAt(at.x, at.z, Infinity)); }
+        if (walker && time - keptAt > TOLD_EVERY && time - playedAt < STILL_PLAYING) { keptAt = time; keep(roadOf(walker.now())); }
       }
       if (joined.size > 200) joined.clear();
       return (last = { town, scenes, places, strollers, players: new Set(everybody.flatMap(({ id }) => (isOnline(id, time) ? [id] : []))), terrain: ground, effects: toys.effects(time), ...(walker?.goal() && { goal: walker.goal() }), ...(met && { met }) });

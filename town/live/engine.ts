@@ -17,12 +17,12 @@ import type { Seeker } from "../src/secrets/needs.ts";
 import { chosenIn, nextChapterAt, taskNow, type Task, type Told } from "../src/story.ts";
 import type { GestureId, KnownFooting } from "../src/footing.ts";
 import { placeAt, placeCalled, type PlaceId } from "../src/places.ts";
-import { doorOf, isTurned, LENGTH, LOTS, placeNear, PLOTS, plotId, plotOf, SIGNPOSTS, stretchName } from "../src/street.ts";
+import { doorOf, isTurned, LENGTH, LOTS, placeNear, PLOTS, plotId, plotOf, SIGNPOSTS, stretchName, type Ground } from "../src/street.ts";
 import { everybodyIn, isUp, justDid, MOST_IDEAS_AT_ONCE, openTown, readTown, scenesAt, type Scene, type TownState } from "../src/town.ts";
 import { speakingAt } from "../world/acting.ts";
 import type { Covered, Watching } from "../world/camera.ts";
 import type { PartOfDay } from "../world/hours.ts";
-import { onMap, stageFor } from "../world/map.ts";
+import { roadOf, mapOf, onMap } from "../world/map.ts";
 import { doing, nameIn, placesIn, type Activity, type Whoabouts } from "../world/staging.ts";
 import type { Point } from "../world/terrain.ts";
 import { createWorld, type Drawn, type Pressed, type Ring, type Take } from "../world/world.ts";
@@ -37,8 +37,8 @@ export { RELEASE };
 export type { Activity, Covered, PartOfDay, Pressed, Ring, Watching };
 /** Milliseconds. On screens that are faster than this, every other picture is enough. */
 const LEAST_GAP = 9;
-/** Metres: out from the houses in front of a door, before a sign, and off the spot where something is played. */
-const [DOORSTEP, BEFORE_SIGN, ROOM_ENOUGH] = [-1.6, 2.6, 0.6];
+/** Metres: out from the houses in front of a door, and before a sign. */
+const [DOORSTEP, BEFORE_SIGN] = [-1.6, 2.6];
 /** As a scene begins, so that nobody turns once more for it. */
 const [TO_THE_FRONT, TO_THE_RIGHT] = [0, Math.PI / 2];
 const NO_SOCKS: readonly Sock[] = [];
@@ -97,13 +97,13 @@ export interface Portrait {
 }
 
 const sentence = (clause: string) => `${clause[0]!.toUpperCase()}${clause.slice(1)}${/[.!?]$/.test(clause) ? "" : "."}`;
-const momentIn = (town: TownState, { id, title, told, from, until, x, script }: Scene): Moment => ({ id, title, told: sentence(told), from, until, x, place: placeNear(x), clock: clockFace(from), cast: script.cast.map((who) => nameIn(town, who)) });
+const momentIn = (town: TownState, scene: Scene): Moment => { const { id, title, told, from, until, x, script } = scene; return { id, title, told: sentence(told), from, until, x, place: placeNear(scene), clock: clockFace(from), cast: script.cast.map((who) => nameIn(town, who)) }; };
 const cardIn = (town: TownState, id: string): Card => ({ id, name: nameIn(town, id) });
 const lifeNow = (town: TownState, id: string): LifeNow => ({ ...lifeOf(town, id), bonds: bondsOf(town, id).map(({ other, kind, since }) => ({ ...cardIn(town, other), kind, since: clockFace(since) })) });
 const NEAREST = 12;
 /** Whoever is walked about by hand is awake, whatever their character usually does at this hour. */
 const isAwake = (resident: Resident, walked: ReadonlySet<string>, time: number) => walked.has(resident.id) || isUp(resident, time);
-const awayFrom = (here: Point, { spot }: Whoabouts) => { const { x, z } = onMap(spot.x, spot.z); return Math.hypot(x - here.x, z - here.z); };
+const awayFrom = (here: Point, { spot }: Whoabouts) => { const { x, z } = mapOf(spot); return Math.hypot(x - here.x, z - here.z); };
 /** `here` is where that one is to be seen. */
 const aroundOne = (places: readonly Whoabouts[], id: string, here: Point, isAbout: (resident: Resident) => boolean): Nearby[] =>
   places.filter(({ resident }) => resident.id !== id && isAbout(resident)).map((one) => ({ id: one.resident.id, name: one.resident.name, isInside: one.spot.inside, away: awayFrom(here, one) }))
@@ -180,15 +180,10 @@ export const openLive = ({ host, copy, own: ownAtFirst, onPress, walks, onWatchi
   const NOWHERE: Point = { x: Infinity, z: Infinity };
   /** Where everybody can be seen. */
   const placesNow = (town: TownState, time: number) => company.seen()?.places ?? placesIn(town, time);
-  /** Gets one's own character there, and to where there is room to do something. Answers where along the road they stand then, unless something else came up on the way. */
-  const reach = async (target: Target): Promise<Point | undefined> => {
+  /** Gets one's own character there. Answers where they stand then, unless something else came up on the way. */
+  const reach = async (target: Target): Promise<Ground | undefined> => {
     goLive();
-    if (!(await company.approach(target, now()))) return undefined;
-    const stood = company.stopsAt()!;
-    const road = stageFor(stood);
-    const stage = onMap(road.x, road.z);
-    const isThere = Math.hypot(stood.x - stage.x, stood.z - stage.z) < ROOM_ENOUGH || (await company.approach({ ...target, to: () => stage, near: AT }, now()));
-    return isThere ? stageFor(company.stopsAt()!) : undefined;
+    return (await company.approach(target, now())) ? roadOf(company.stopsAt()!) : undefined;
   };
 
   let sprint: Sprint | undefined;

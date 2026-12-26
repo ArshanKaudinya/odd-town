@@ -5,11 +5,12 @@ import type { HouseChange } from "./house.ts";
 import type { LookChange } from "./look.ts";
 import type { Resident } from "./residents.ts";
 import type { WareId } from "./shop.ts";
+import type { Ground } from "./street.ts";
 import type { Chapter } from "./story.ts";
 
 /** What people can have their own character do. */
 export type Order =
-  | { readonly do: "go"; readonly x: number; /** How far from the houses. */ readonly z: number }
+  | ({ readonly do: "go" } & Ground)
   | { readonly do: "act"; readonly action: Action; readonly mood: Mood }
   | { readonly do: "say"; readonly text: string; readonly mood: Mood }
   | { readonly do: "meet"; readonly other: string }
@@ -32,8 +33,7 @@ export type Order =
   | { readonly do: "vote"; readonly choice: number }
   | { readonly do: "rest" };
 
-/** Along the road, and how far from the houses. */
-export interface Stood { readonly who: string; readonly x: number; readonly z: number; /** When they last walked off by hand. Whatever began before that goes on without them. */ readonly left: number }
+export interface Stood extends Ground { readonly who: string; /** When they last walked off by hand. Whatever began before that goes on without them. */ readonly left: number }
 
 export type TownEvent = { readonly id: string; readonly at: number } & (
   | { readonly kind: "idea"; readonly idea: Happening }
