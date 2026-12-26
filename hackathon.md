@@ -8,17 +8,18 @@
 - **Frontend:** Vercel
 - **Convex deployment:** production (`exuberant-herring-976`) and development (`glad-fox-274`)
 - **Components:** @convex-dev/rate-limiter
-- **Partner stack:** convex, workos
+- **Partner stack:** convex, workos, sentry
 - **Convex features:** schema, indexes, queries, mutations, actions, scheduler, cron jobs, components, typed environment variables, live subscriptions
 - **Auth:** WorkOS AuthKit (development environment)
 - **AI models:** Gemma 4 and Qwen3 on Amazon Bedrock, only to judge whether words that people type are fit for everybody
 - **Started:** 2026-12-22T06:04:03Z
-- **Last updated:** 2026-12-25T18:51:25Z
+- **Last updated:** 2026-12-26T05:40:14Z
 
 ## Partner evidence
 
 - **Convex:** everything that happens in the town is an event in Convex, and every page works out the same town from it (`convex/town/record.ts`, `convex/town/copies.ts`). People see each other walk through live queries (`convex/town/walkers.ts`). Cron jobs and the scheduler open a chapter of the story every hour (`convex/crons.ts`, `convex/town/story.ts`). The rate limiter protects the town and the budget (`convex/town/limits.ts`, `convex/spending.ts`).
 - **WorkOS:** AuthKit sign-in ties a character to a person instead of to one browser (`convex/auth.config.ts`, `convex/town/characters.ts`, `proxy.ts`, `components/ConvexClientProvider.tsx`).
+- **Sentry:** reports errors in the town's page and in the website's server, without anything about who ran into them (`lib/error-reports.ts`, `lib/page-reporter.ts`, `instrumentation-client.ts`, `instrumentation.ts`).
 
 ## Log
 
@@ -429,3 +430,13 @@ page and server tests and 217 town tests pass.
 The front page shows its first poster sooner on a slow phone. Its styles used to wait their turn among the scripts; they now come inside
 the page (`next.config.ts`). On a simulated slow phone, before and after on the same test server, something is on the screen after 0.7
 seconds instead of 2.4, and the whole poster after 2.5 instead of 3.0. The 730 page and server tests and 217 town tests pass.
+
+Added Sentry, so that errors in somebody's browser no longer go unseen (`lib/error-reports.ts`, `lib/page-reporter.ts`,
+`instrumentation-client.ts`, `instrumentation.ts`). It gets errors only: no recordings, no timings, and no internet address, cookies or
+account. A page reports ten at most, and a refusal such as "not so fast" does not count as an error. Built into the page it made the
+scripts 51 KB larger, so it is now fetched beside the page, which itself grew by less than 1 KB.
+
+Tried in a production build that reported to a collector on the same computer: thrown, rejected and logged errors arrived, as did a town
+that could not open and a failing server route, and none held what stood after the question mark of an address. The town held 60 frames a
+second on an M2 Max with the processor slowed down six times, with Sentry and without. The 732 page and server tests and 217 town
+tests pass. A test error from the built site then reached the real Sentry project. Failures of scheduled work in the backend are not reported, because that needs a paid Convex plan.

@@ -1,3 +1,4 @@
+import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 import { PRODUCT } from "./lib/product";
 
@@ -35,4 +36,10 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+/** The build hands Sentry its source maps, so that a report names real lines, and leaves them out of the site. It needs SENTRY_ORG, SENTRY_PROJECT and SENTRY_AUTH_TOKEN. */
+export default withSentryConfig(nextConfig, {
+  silent: !process.env.CI,
+  telemetry: false,
+  sourcemaps: { disable: !process.env.SENTRY_AUTH_TOKEN, deleteSourcemapsAfterUpload: true },
+  bundleSizeOptimizations: { excludeDebugStatements: true, excludeTracing: true },
+});

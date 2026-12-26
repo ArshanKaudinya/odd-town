@@ -29,6 +29,7 @@ It is live at [oddtown.arshankaudinya.com](https://oddtown.arshankaudinya.com). 
 | Database, live updates, scheduled work | Convex |
 | Sign-in | WorkOS AuthKit |
 | Judge of typed words | Gemma 4 and Qwen3 on Amazon Bedrock |
+| Reports of errors | Sentry |
 
 ## Run it
 
@@ -70,6 +71,12 @@ town/world/   What a moment looks like: bodies, streets, camera
 town/drawing/ The solids, colours and poses that everything is drawn from
 town/live/    The running town in a browser: walking, sound, other people
 ```
+
+## Errors
+
+Errors in a page and in the website's own server go to Sentry, without anything about who ran into them (`lib/error-reports.ts`). A page sends ten at most. Errors of the backend reach Sentry only when a page asked for what failed. Scheduled work that fails is in the Convex logs.
+
+Nothing is sent without `NEXT_PUBLIC_SENTRY_DSN`. The build also reads `SENTRY_ORG`, `SENTRY_PROJECT` and `SENTRY_AUTH_TOKEN`, and with them a report names the real lines of the code.
 
 ## Release
 
