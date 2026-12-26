@@ -159,7 +159,7 @@ export const WITH_SOMEBODY: readonly Secret[] = [
 /** Things of theirs that somebody finds without them. */
 export const BEHIND_THEIR_BACKS: readonly Secret[] = [
   {
-    id: "a-likeness", title: "A likeness", hint: "Stand on the pedestal until it suits you, and only then unveil yourself.", deeds: ["unveil"], needs: [after("be-a-statue")],
+    id: "a-likeness", title: "A likeness", hint: "Stand on the empty pedestal until it suits you, and only then unveil yourself.", deeds: ["unveil"], needs: [after("be-a-statue")],
     enact: ({ me }) => ({
       title: "A likeness", told: `${me.name} was unveiled on the pedestal as Mayor Plum`, whispers: ["the mayor has asked for the whiskers to be put right"], things: [thing("plaque", "signpost", "gold", "MAYOR PLUM")], leaves: [coins(me, 12), fact(me, "Is a statue of Mayor Plum, according to the sign.")],
       play: `* ${me.id} present proud\n! ${me.id} confetti\n+ plaque drop-in\n* ${me.id} look-down shocked\n${me.id} worried: It says Mayor Plum. They had it ready.\n+ plaque shake\n~ ${me.id} size 2\n${me.id} proud: Too late. I am up here now.\n! ${me.id} fireworks\n= ${me.id} flex 2`,

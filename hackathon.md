@@ -13,7 +13,7 @@
 - **Auth:** WorkOS AuthKit (development environment)
 - **AI models:** Gemma 4 and Qwen3 on Amazon Bedrock, only to judge whether words that people type are fit for everybody
 - **Started:** 2026-12-22T06:04:03Z
-- **Last updated:** 2026-12-26T14:07:17Z
+- **Last updated:** 2026-12-26T20:38:29Z
 
 ## Partner evidence
 
@@ -464,3 +464,9 @@ sideways. That turned up a photo of the ending without the statue in it, cards t
 a marker that made the browser lay out the page in every frame. All are fixed. The 730 page and server tests and 243 town tests pass. A
 frame takes 3.5 ms of work on an M2 Max, against 3.7 ms in the version before. Not tried on a real phone or in Safari, and not yet played
 by somebody new to it.
+
+Took the twelve signatures and the statue out again a day later, because playing through them was boring. Another idea for what the game
+is about is in the works. Doing things where somebody stands, the quick answer to a press, the footsteps and the coin for doing something
+for the first time have stayed. Newcomers get six short lessons in place of the task card: walk, jump, do something, press anybody, find a
+secret, look into the shop (`lib/town-lessons.ts`). The errands from before have not come back. Whoever had signatures keeps the coins
+they earned. Played through the first minutes on a large screen and at phone size. The 725 page and server tests and 236 town tests pass.

@@ -39,7 +39,6 @@ import { discard, fromBlocks, highlight, lamplight, setLineScale, Solids } from 
 import { buildSquare } from "./square.ts";
 import { createGliding } from "./gliding.ts";
 import { doing, nameIn, placesIn, skyOf, stage, type Shown, type Somebody, type Stroller, type Whoabouts } from "./staging.ts";
-import { imaginedOf, STATUE } from "./statue.ts";
 import { createSteering } from "./steering.ts";
 import { createStreets } from "./streets.ts";
 import { layOutSwatches } from "./swatches.ts";
@@ -55,9 +54,7 @@ export type Pressed =
   | { readonly kind: "ground"; /** On the map. */ readonly x: number; readonly z: number }
   /** At the line or at the flag. */
   | { readonly kind: "race"; readonly id: string }
-  | { readonly kind: "sign"; readonly choice: number }
-  /** Where the next thing to do is. */
-  | { readonly kind: "waypoint" };
+  | { readonly kind: "sign"; readonly choice: number };
 /** What is to be seen of the town, with everybody where they are walked. */
 export interface Seen {
   readonly town: TownState; readonly scenes: readonly Scene[]; readonly places: readonly Whoabouts[]; readonly strollers: ReadonlyMap<string, Stroller>;
@@ -76,8 +73,7 @@ export interface Walked {
   /** A scene has somebody there, and that is where they walk on from. */ readonly carried: (id: string, at: Point, yaw: number) => void;
 }
 /** `focus` is a scene to stay with, whatever else is going on. `own` is the character of whoever watches. */
-export interface Wishes { readonly focus?: string; readonly own?: string; readonly walked?: Walked; /** The golden socks they have yet to find. */ readonly socks?: readonly Sock[]; /** They run along the street, which is seen from the front all the while. */ readonly isRacing?: boolean; /** Where the next thing to do is, on the map. */ readonly waypoint?: Waypoint; /** Somebody who is shown what they would look like in stone. */ readonly imagined?: string }
-export interface Waypoint extends Point { readonly label: string; /** They are close enough to do it. */ readonly isThere: boolean; readonly who?: string; readonly place?: PlaceId }
+export interface Wishes { readonly focus?: string; readonly own?: string; readonly walked?: Walked; /** The golden socks they have yet to find. */ readonly socks?: readonly Sock[]; /** They run along the street, which is seen from the front all the while. */ readonly isRacing?: boolean }
 /** Something of the page's that stays at somebody or something in the town, centred there. */
 export interface Ring { readonly element: HTMLElement; readonly around: { readonly kind: Touchable["kind"]; readonly id: string }; /** Pixels to each side. */ readonly half: { readonly across: number; readonly up: number } }
 export interface Listeners {
@@ -115,8 +111,6 @@ const LOOK_SECONDS = 12;
 const FORGOTTEN_AFTER = 20;
 /** Seconds and metres of the little hop with which somebody answers a press. */
 const [HOPS_FOR, HOPS] = [0.35, 0.25];
-/** Metres above the ground, or above the head of whoever it is about. */
-const [WAYPOINT_AT, WAYPOINT_OVER] = [2.3, 0.75];
 /** Seconds, and metres over their head. */
 const [RISES_FOR, RISES] = [1.5, 1.5];
 const PIXELS = [2, 1.5, 1.25, 1, 0.8] as const;
@@ -187,8 +181,8 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
   const sun = new THREE.DirectionalLight("#fff", 2.4);
   sun.castShadow = true; sun.shadow.mapSize.setScalar(isSmall ? 1024 : 2048); sun.shadow.bias = -6e-4; sun.shadow.normalBias = 0.04;
   const fill = new THREE.HemisphereLight("#fff", "#c9a58d", 1.5);
-  const [ownMarker, ownTarget, goalRing] = [marker(), target(), target()];
-  scenery.add(sun, sun.target, fill, ownMarker, ownTarget, goalRing, layOutSwatches());
+  const [ownMarker, ownTarget] = [marker(), target()];
+  scenery.add(sun, sun.target, fill, ownMarker, ownTarget, layOutSwatches());
   const [sky, weather, effects, square, director] = [createSky(scenery, { isSmall }), createWeather(scenery, { isSmall }), createEffects(scenery), buildSquare(), createDirector(still)];
   scenery.add(square.root);
 
@@ -292,10 +286,10 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
   const sharpen = (wanted: number) => { if (wanted === sharpness) return; sharpness = wanted; renderer.setPixelRatio(Math.min(PIXELS[wanted]!, devicePixelRatio)); resize(); };
   let rising: readonly { readonly key: number; readonly text: string; readonly from: number }[] = [];
   let risenSoFar = 0;
-  let takes: { readonly take: Take; readonly of?: string } | undefined;
+  let takes: Take | undefined;
   /** As sharp as a photo should be, and without the marks for whoever plays. */
   const develop = (take: Take, body: Somebody | undefined) => {
-    const marks = [ownMarker, ownTarget, goalRing].filter(({ visible }) => visible);
+    const marks = [ownMarker, ownTarget].filter(({ visible }) => visible);
     for (const mark of marks) mark.visible = false;
     renderer.setPixelRatio(Math.min(PHOTO_TALL / canvas.clientHeight, PHOTO_WIDE / canvas.clientWidth));
     try {
@@ -451,13 +445,6 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
     ownTarget.visible = goal !== undefined;
     if (goal) { ownTarget.position.set(goal.x, goal.y + 0.09, goal.z); ownTarget.scale.setScalar(still ? 1 : 1 + Math.sin(time * 5) * 0.09); }
   };
-  /** Lies around whoever or whatever is next, until they are sent there. */
-  const showGoal = (at: Point | undefined, ground: number, time: number) => {
-    goalRing.visible = at !== undefined && !ownTarget.visible;
-    if (!at) return;
-    goalRing.position.set(at.x, ground + 0.07, at.z);
-    goalRing.scale.setScalar(still ? 1.7 : 1.7 + Math.sin(time * 3) * 0.22);
-  };
   const showSigns = ({ story }: TownState, time: number) => {
     const isOpen = story && story.now.choices.length > 0 && time > story.until && time < story.now.closes;
     square.showSigns(isOpen ? story.now.choices.map(({ label }, i) => ({ label, votes: chosenIn(story)!.counts[i]! })) : undefined);
@@ -472,7 +459,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
   };
   const heldNow = (): Held => { const held = controls.held(); return { ...held, across: clamp(held.across + stick.across, -1, 1), back: clamp(held.back + stick.back, -1, 1), runs: held.runs + Number(stick.runs) }; };
   /** What can be used around one's own character, and whoever passes by. */
-  const pinsAround = (body: Somebody | undefined, inUse: ReadonlyMap<PlaceId, number>, goal: PlaceId | undefined): Pin[] => {
+  const pinsAround = (body: Somebody | undefined, inUse: ReadonlyMap<PlaceId, number>): Pin[] => {
     const away = ({ root: { position: { x, z } } }: Touchable) => (body ? Math.hypot(x - body.pose.x, z - body.pose.z) : Infinity);
     const isClearOfFace = ({ root: { position: { x, z } } }: Touchable) => {
       if (!body) return true;
@@ -480,14 +467,14 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
       return Math.abs(ownX * toZ - ownZ * toX) / Math.hypot(toX, toZ) > CLEAR_OF_FACE;
     };
     const passing = critters.touchables().map((one): Pin => ({ key: one.id, isPassing: true, at: abovePlace(one), name: one.name, onPress: () => pressOn(one, { x: 0.5, y: 0.5 }) }));
-    const places = touchables.filter((one) => one.kind === "place" && one.id !== goal && !inUse.has(one.id as PlaceId) && ring?.around.id !== one.id && away(one) > PINS_FROM && away(one) < PINS_WITHIN && isInPicture(one.root.position, 0.5)).sort((a, b) => away(a) - away(b)).slice(0, MOST_PINS)
+    const places = touchables.filter((one) => one.kind === "place" && !inUse.has(one.id as PlaceId) && ring?.around.id !== one.id && away(one) > PINS_FROM && away(one) < PINS_WITHIN && isInPicture(one.root.position, 0.5)).sort((a, b) => away(a) - away(b)).slice(0, MOST_PINS)
       .map((one): Pin => ({ key: `${one.kind} ${one.id}`, isPassing: false, at: abovePlace(one), ...(away(one) < NAMED_WITHIN && isClearOfFace(one) && { name: one.name }), onPress: () => pressOn(one, { x: 0.5, y: 0.5 }) }));
     return [...passing, ...places];
   };
 
   return {
     canvas,
-    draw: (known: TownState, time: number, { focus, own, walked, socks = [], isRacing = false, waypoint, imagined }: Wishes = {}): Drawn => {
+    draw: (known: TownState, time: number, { focus, own, walked, socks = [], isRacing = false }: Wishes = {}): Drawn => {
       const at = performance.now();
       const seconds = clamp((at - lastFrame) / 1000, 1e-3, 0.1);
       lastFrame = at;
@@ -521,8 +508,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
       const unseen = spotsUnseen(places, isNearby);
       const isInSight = (spot: { readonly x: number; readonly z?: number; readonly beside?: number }) => !unseen.has(spot) && isNearby(mapOf(spot), ROOM_AROUND.scene);
       const staged = stage(town, time, places, scenes, (spot) => isInSight(spot) || Boolean(main && Math.abs(spot.x - main.x) < 12), strollers, terrain);
-      const model = imagined === undefined ? undefined : places.find(({ resident }) => resident.id === imagined)?.resident;
-      const staging = { ...staged, people: glide(model ? imaginedOf(model, staged.people) : staged.people, seconds, new Set(places.flatMap(({ resident, walking }) => (walking?.flying ? [resident.id] : [])))) };
+      const staging = { ...staged, people: glide(staged.people, seconds, new Set(places.flatMap(({ resident, walking }) => (walking?.flying ? [resident.id] : [])))) };
       if (walked) for (const { script: { cast } } of scenes) for (const id of cast) { const body = staging.people.find(({ key }) => key === `${id}#0`); if (body) walked.carried(id, body.pose, body.pose.yaw); }
 
       const swing = (often: number, wide: number) => (still ? 0 : Math.sin(t * often) * wide);
@@ -566,13 +552,10 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
       effects.show(height < 1 ? [...staging.effects, ...letOff, ...poked.effects] : [], camera.lens);
       const ownBody = own === undefined ? undefined : staging.people.find(({ id, key }) => id === own && bodies.has(key));
       showOwn(ownBody, goal && { ...goal, y: terrain?.heightAt(goal) ?? 0 }, t);
-      const awaited = waypoint?.who === undefined ? undefined : staging.people.find(({ id }) => id === waypoint.who);
-      const next = waypoint && (awaited?.pose ?? { ...waypoint, y: terrain?.heightAt(waypoint) ?? 0 });
-      showGoal(isMap() ? undefined : next, waypoint && (terrain?.heightAt(waypoint) ?? 0) || 0, t);
       rising = rising.filter(({ from }) => at - from < RISES_FOR * 1000);
 
       const now = camera.now();
-      touchables = [...built.touchables(), ...square.touchables, ...amusements.touchables, ...critters.touchables(), ...track.touchables, ...[...bodies].flatMap(([key, { touch }]) => (key === STATUE ? [] : [touch]))];
+      touchables = [...built.touchables(), ...square.touchables, ...amusements.touchables, ...critters.touchables(), ...track.touchables, ...[...bodies.values()].map(({ touch }) => touch)];
       if (pointedAt && !touchables.includes(pointedAt)) pointedAt = undefined;
       for (const one of touchables) if (one.kind === "critter") {
         /** A whale can fill the whole picture. */
@@ -583,7 +566,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
         settle(one, { seconds, time: t, isPointedAt: isPicked(one), isInTheWay, still });
       }
       isPrepared ||= prepare();
-      if (isPrepared && takes) { const { take, of } = takes; takes = undefined; develop(take, staging.people.find(({ id }) => id === of)); }
+      if (isPrepared && takes) { const take = takes; takes = undefined; develop(take, ownBody); }
       if (isPrepared) { renderer.render(scenery, camera.lens); hasShown(); }
 
       const near = (one: Bubble) => Math.hypot(one.at[0] - now.x, one.at[2] - now.z);
@@ -611,19 +594,18 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
         return one.kind === "person" ? { name: who?.resident.name ?? "Somebody new", note: who ? doing(who).told : "", at } : { name: one.name, note: one.note, at };
       };
       const titles = height === 1 ? [] : staging.titled.flatMap(({ who, name, job }): (Tag & { who: string })[] => { const one = staging.people.find(({ id }) => id === who); return one ? [{ who, name, note: job, at: [one.pose.x, topOf(one) + 0.3, one.pose.z] }] : []; });
-      const way = waypoint && next && ownBody && height < 0.5 ? { at: [next.x, awaited ? topOf(awaited) + WAYPOINT_OVER : next.y + WAYPOINT_AT, next.z] as const, label: waypoint.label, ...(!waypoint.isThere && { away: Math.hypot(next.x - ownBody.pose.x, next.z - ownBody.pose.z) }), onPress: () => onPress({ kind: "waypoint" }) } : undefined;
       /** A bubble has the name on it. */
-      const names = height > 0.5 ? [] : staging.people.filter(({ id }) => id !== STATUE).flatMap((one): (Named & { readonly away: number })[] => {
+      const names = height > 0.5 ? [] : staging.people.flatMap((one): (Named & { readonly away: number })[] => {
         const { id, key, pose: { x: left, z: deep } } = one;
         const away = ownBody ? Math.hypot(left - ownBody.pose.x, deep - ownBody.pose.z) : Infinity;
         const role = id === own ? "own" : players.has(id) ? "player" : "neighbour";
-        if (key !== `${id}#0` || !bodies.has(key) || bubbles.some(({ who }) => who === id) || (way && id === waypoint?.who) || (role === "neighbour" && away > KNOWS_WITHIN)) return [];
+        if (key !== `${id}#0` || !bodies.has(key) || bubbles.some(({ who }) => who === id) || (role === "neighbour" && away > KNOWS_WITHIN)) return [];
         return [{ who: id, name: role === "own" ? "You" : shortName(nameIn(town, id)), kind: role, away: role === "own" ? -1 : away, at: [left, topOf(one) + (role === "own" ? 0.75 * markerSize() : 0.22), deep] }];
       }).sort((a, b) => a.away - b.away).slice(0, NAMES_AT_ONCE);
       const overHead = ownBody ? rising.map(({ key, text, from }) => { const share = (at - from) / (RISES_FOR * 1000); return { key, text, share, at: [ownBody.pose.x, topOf(ownBody) + 0.7 + RISES * (1 - (1 - share) ** 2), ownBody.pose.z] as const }; }) : [];
       labels.show({
         faces: height === 1 ? [] : staging.people.filter(({ key }) => bodies.has(key)).map(faceOf), bubbles, titles, names, tag: marked && !isRinged(marked) && (height < 0.5 || marked.kind === "plot") ? tagFor(marked) : undefined, caption: caption && { ...caption, isIdea: told?.form === "idea" },
-        pins: height < 0.5 ? pinsAround(ownBody, inUse, waypoint?.place) : [], rising: overHead, ...(way && { waypoint: way }), pinned: ring && { element: ring.element, half: ring.half, at: middleOf(ring) },
+        pins: height < 0.5 ? pinsAround(ownBody, inUse) : [], rising: overHead, pinned: ring && { element: ring.element, half: ring.half, at: middleOf(ring) },
         height, markers: height > 0 ? markersIn({ town, time, scenes, streets, own, ownBody }) : [],
       }, camera.lens, camera.covered(), seconds);
 
@@ -646,7 +628,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
     /** The camera is still going to where it was sent. */
     isOnTheWay: () => camera.isTravelling(),
     /** With the next picture. */
-    photograph: (take: Take, of?: string) => { takes = { take, ...(of !== undefined && { of }) }; },
+    photograph: (take: Take) => { takes = take; },
     /** Which way somebody has to look to face the camera. */
     seenFrom: () => camera.now().yaw,
     /** Lets a few letters rise from one's own character. */

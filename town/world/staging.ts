@@ -6,7 +6,7 @@ import type { Piece, Sky, Thing } from "../drawing/vocabulary.ts";
 import { alongTheWay, isAsleep } from "../src/day.ts";
 import type { Gesture } from "../src/footing.ts";
 import type { Look } from "../src/look.ts";
-import { placeCalled, PLACES } from "../src/places.ts";
+import { PLACES } from "../src/places.ts";
 import { nameFrom, type Resident } from "../src/residents.ts";
 import { wareCalled } from "../src/shop.ts";
 import { FRONT, isOnSquare, LOTS, plotOf, plotX, WALKABLE } from "../src/street.ts";
@@ -21,7 +21,6 @@ import { flowing } from "./layers.ts";
 import type { Led } from "./gliding.ts";
 import { roadOf, mapOf, onMap } from "./map.ts";
 import { ridesOf } from "./riding.ts";
-import { statueOf } from "./statue.ts";
 import type { Terrain } from "./terrain.ts";
 
 export interface Somebody { /** One for every body, because a story can bring copies of somebody. */ readonly key: string; readonly id: string; readonly role: Role; readonly look: Look; /** What living things and trinkets are made from. */ readonly things: Things; readonly pose: Pose; readonly held?: Held; readonly led: Led }
@@ -322,10 +321,8 @@ export const stage = (town: TownState, time: number, places: readonly Whoabouts[
     return [{ key: `relic-${scene}-${i}`, design, broken: 0, at: standingThing(lerp(before.x, own.x, share), lerp(before.z, own.z, share), hops - taken * (design.height + 0.3)) }];
   });
 
-  const immortal = town.statue && isInSight(placeCalled("pedestal")!.spot) && residents.find(({ id }) => id === town.statue!.who);
-
   return {
-    people: immortal ? [...people, statueOf(immortal, people)] : people,
+    people,
     things: [
       ...relics.map((one) => ({ ...one, at: layOut(land, undefined).thing(one.at) })),
       ...played.flatMap(({ scene, played: { things } }) => things.map(({ id, design, at, broken }): Shown => ({ key: `${scene.id}-${id}`, scene: scene.id, design: broken ? shattered(design) : design, at: layOut(land, scene.beside).thing(at), broken }))),

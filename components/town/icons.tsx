@@ -35,4 +35,3 @@ export const ShopIcon = () => <Drawing size={24}><path d="M4 9.500 5.500 4h13L20
 export const UpIcon = () => <Drawing size={22}><path d="M11 18V4M5 10l6-6 6 6" /></Drawing>;
 export const DownIcon = () => <Drawing size={22}><path d="M11 4v14M5 12l6 6 6-6" /></Drawing>;
 export const TickIcon = () => <Drawing size={20}><path d="m4 10.500 4 4 8-9" /></Drawing>;
-export const PenIcon = () => <Drawing size={24}><path d="m4 20 1.200-5L16 4.200a2.300 2.300 0 0 1 3.300 0l.5.5a2.300 2.300 0 0 1 0 3.300L9 18.800zM14 6.200l3.800 3.800M13 20.500h7" /></Drawing>;

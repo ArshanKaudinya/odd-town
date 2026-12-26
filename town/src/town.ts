@@ -14,15 +14,14 @@ import { afterwards, bondsOf, bought, countedDeed, forgotten, lifeOf, unsaid, ty
 import { changed, readLook, type Look } from "./look.ts";
 import { asPlayed, firstTwelve, repaintedIn, weatherAt, weatherOf, type Falling, type Makeover, type Repainting } from "./makeovers.ts";
 import { list, record } from "./reading.ts";
-import { BUY, CHAT, FIND, furthered, UNVEILING, WEAR, type Feat } from "./petition.ts";
 import { placeAt, placeCalled, type PlaceId } from "./places.ts";
 import { nameFrom, readResident, shortName, type Resident } from "./residents.ts";
 import { lengthOf, readingSeconds, type Script, type Step } from "./script.ts";
 import { writeScene, type Sketch } from "./scenes/index.ts";
 import { play } from "./scenes/play.ts";
 import { powersOf, wareCalled } from "./shop.ts";
-import { pickedUp, SOCK, SOCKS_A_DAY } from "./socks.ts";
-import { inSeconds, SPRINT, sprinted } from "./sprint.ts";
+import { pickedUp, SOCKS_A_DAY } from "./socks.ts";
+import { inSeconds, sprinted } from "./sprint.ts";
 import { chaptersOf, chosenIn, helpedBy, SAGAS_KEPT, taskNow, type Chapter, type Past, type Story } from "./story.ts";
 import { believed, doorOf, inTheOpen, isOnSquare, LENGTH, LOTS, onGround, placeNear, plotOf, SIGNPOSTS, SQUARE, stretchAt, stretchName, within, type Spot } from "./street.ts";
 
@@ -72,7 +71,6 @@ export interface TownState extends Lives {
   readonly weather?: Falling;
   /** The story the whole town is in, once somebody has started one. */ readonly story?: Story;
   /** Stories that are over, the latest last. */ readonly sagas: readonly Past[];
-  /** Whose statue stands on the square: that of whoever was unveiled last. */ readonly statue?: { readonly who: string; readonly since: number };
 }
 
 /** The street kept itself to itself until somebody could watch. */
@@ -242,26 +240,14 @@ const permitted = ({ settlers }: Pick<TownState, "settlers">, { leaves = [], by,
   return leaves.filter((one) => (one.kind === "bond" ? isTheirs(one.a) && isTheirs(one.b) : isTheirs(one.who)));
 };
 /** Whoever has left town is nothing to anybody any more. */
-const left = ({ statue, ...town }: TownState, who: string): TownState => ({ ...forgotten(town, who), feelings: Object.fromEntries(Object.entries(town.feelings).filter(([pair]) => !pair.split(">").includes(who))), ...(statue && statue.who !== who && { statue }) });
-/** The favours it helps with, and what is written down about that. */
-const withGains = (town: TownState, who: string, { id, until }: Pick<Scene, "id" | "until">, feat: Feat): TownState => {
-  const { town: next, gains } = furthered(town, who, feat);
-  const signed = gains.filter(({ isSigned }) => isSigned);
-  const nameOf = (one: string) => everybodyIn(town).find((other) => other.id === one)!.name;
-  return signed.length ? { ...next, notes: [...next.notes, ...signed.map(({ favour }): Note => ({ id: `${id}-${favour.who}`, at: until, who: [who, favour.who], told: `${nameOf(favour.who)} signed for a statue of ${nameOf(who)}` }))] } : next;
-};
-const featOf = (life: Pick<Life, "done">, { deed, found, form, script: { cast } }: Scene): Feat => {
-  const isNewFind = [found, deedCalled(deed ?? "")?.group === "passing" ? deed : undefined].some((find) => find && !life.done[find]);
-  return { names: [...(deed ? [deed] : []), ...(form === "talk" ? [CHAT] : []), ...(isNewFind ? [FIND] : [])], ...(cast[1] && { with: cast[1] }) };
-};
+const left = (town: TownState, who: string): TownState => ({ ...forgotten(town, who), feelings: Object.fromEntries(Object.entries(town.feelings).filter(([pair]) => !pair.split(">").includes(who))) });
 /** The state once a scene has run its course. */
 const lived = (before: TownState, scene: Scene): TownState => {
   const isNew = scene.deed !== undefined && scene.by !== undefined && isFirstTime(lifeOf(before, scene.by), scene.deed);
   const changed = afterwards(before, [...permitted(before, scene), ...(isNew ? [{ kind: "coins", who: scene.by!, by: PAYS_FIRST_TIME } as const] : [])], { id: scene.id, time: scene.until });
   const counted = scene.deed && scene.by ? countedDeed(changed, scene.by, scene.deed, deedCalled(scene.deed)?.paysEvery ? scene.until : undefined) : changed;
   const story = before.story && helpedBy(before.story, scene);
-  const known = [scene.found, scene.form === "talk" ? CHAT : undefined, story !== before.story ? "story" : undefined].reduce((town, what) => (what && scene.by ? countedDeed(town, scene.by, what) : town), counted);
-  const state = scene.by && known.settlers.some(({ id }) => id === scene.by) ? withGains(known, scene.by, scene, featOf(lifeOf(before, scene.by), scene)) : known;
+  const state = [scene.found, scene.form === "talk" ? "chat" : undefined, story !== before.story ? "story" : undefined].reduce((town, what) => (what && scene.by ? countedDeed(town, scene.by, what) : town), counted);
   const kept = scene.keeps.map((thing, i): Relic => ({ thing, x: scene.x + i * 1.4, since: scene.until, scene: scene.id }));
   const heard = state.rumours.map((rumour) => (scene.because.includes(rumour.scene) && scene.form === "gossip" ? { ...rumour, told: rumour.told + 1, knownTo: [...new Set([...rumour.knownTo, ...scene.script.cast])], last: scene.until } : rumour));
   const fresh: Rumour[] = scene.whispers.length ? [{ scene: scene.id, told: 0, knownTo: scene.script.cast, last: scene.until }] : [];
@@ -277,7 +263,7 @@ const lived = (before: TownState, scene: Scene): TownState => {
     relics: [...state.relics.filter(({ since }) => scene.until - since < RELIC_LASTS), ...kept].slice(-RELICS_KEPT),
     rumours: [...heard, ...fresh].slice(-RUMOURS_KEPT),
     newcomers: newcomers.slice(-NEWCOMERS_KEPT),
-    ...(story && { story }), ...(scene.deed === UNVEILING && scene.by && { statue: { who: scene.by, since: scene.until } }),
+    ...(story && { story }),
   };
   return newcomers.slice(0, -NEWCOMERS_KEPT).reduce((town, { id }) => left(town, id), after);
 };
@@ -549,21 +535,21 @@ const ordered = (before: TownState, id: string, who: string, order: Order): Town
   const town = interrupted(stopped, before.time, ({ from, script }) => from > before.time && script.cast.includes(who));
   const { time } = town;
   const remade = (change: Partial<Resident>, told: string): TownState => ({ ...town, settlers: town.settlers.map((one) => (one.id === who ? { ...one, ...change } : one)), notes: [...town.notes, { id, at: time, who: [who], told: `${resident.name} ${told}` }] });
-  if (order.do === "wear") return withGains(remade({ look: { ...changed(resident.look, order.change), species: resident.look.species, madeOf: resident.look.madeOf } }, "changed clothes"), who, { id, until: time }, { names: [WEAR] });
+  if (order.do === "wear") return remade({ look: { ...changed(resident.look, order.change), species: resident.look.species, madeOf: resident.look.madeOf } }, "changed clothes");
   if (order.do === "build") return resident.house ? remade({ house: { ...resident.house, ...order.change } }, "did up the house") : town;
   if (order.do === "buy") {
     const [ware, life] = [wareCalled(order.ware), lifeOf(town, who)];
     if (life.owns?.includes(ware.id) || life.coins < ware.price) return before;
-    return withGains(bought(remade(ware.wears ? { look: { ...changed(resident.look, ware.wears), species: resident.look.species, madeOf: resident.look.madeOf } } : {}, `bought ${ware.called}`), who, ware), who, { id, until: time }, { names: [BUY] });
+    return bought(remade(ware.wears ? { look: { ...changed(resident.look, ware.wears), species: resident.look.species, madeOf: resident.look.madeOf } } : {}, `bought ${ware.called}`), who, ware);
   }
-  const recorded = (next: TownState, feat: string, told: string) => withGains({ ...next, notes: [...next.notes, { id, at: time, who: [who], told: `${resident.name} ${told}` }] }, who, { id, until: time }, { names: [feat] });
+  const recorded = (next: TownState, told: string): TownState => ({ ...next, notes: [...next.notes, { id, at: time, who: [who], told: `${resident.name} ${told}` }] });
   if (order.do === "sprint") {
     const run = sprinted(town, { who, pace: powersOf(lifeOf(town, who).owns, resident.look.garments).pace }, order.seconds, time);
-    return run ? recorded(run.town, SPRINT, `ran to the flag and back in ${inSeconds(order.seconds)}${run.isRecord ? ", faster than anybody before" : ""}`) : town;
+    return run ? recorded(run.town, `ran to the flag and back in ${inSeconds(order.seconds)}${run.isRecord ? ", faster than anybody before" : ""}`) : town;
   }
   if (order.do === "sock") {
     const picked = pickedUp(town, who, order, time);
-    return picked ? recorded(picked.town, SOCK, picked.found === SOCKS_A_DAY ? "found the last golden sock of the day" : "found a golden sock") : town;
+    return picked ? recorded(picked.town, picked.found === SOCKS_A_DAY ? "found the last golden sock of the day" : "found a golden sock") : town;
   }
   const start = Math.max(time, ...town.log.filter(({ until, script }) => until > time && script.cast.includes(who)).map(({ until }) => until));
   const { spot } = whereabouts(town, resident, start);

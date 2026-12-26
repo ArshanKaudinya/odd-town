@@ -5,7 +5,6 @@ import { HANDS } from "./deeds/hands.ts";
 import { MOVES, STOP } from "./deeds/moves.ts";
 import { PASSING } from "./deeds/passing.ts";
 import { PEOPLE } from "./deeds/people.ts";
-import { PETITION } from "./deeds/petition.ts";
 import { AT_PLACES } from "./deeds/places.ts";
 import { lifeOf, type Life } from "./lives.ts";
 import { placeCalled, type PlaceId } from "./places.ts";
@@ -15,9 +14,9 @@ import { secretFor, type Moment } from "./secrets.ts";
 
 export { GROUPS, type Deed, type Enacted, type Group } from "./deeds/deed.ts";
 
-/** What can be done at any time. What is done with those who only pass by, or for the petition, is not on any list. */
+/** What can be done at any time. What is done with those who only pass by is not on any list. */
 export const DEEDS: readonly Deed[] = [...PEOPLE, ...AT_PLACES, ...MOVES, STOP, ...HANDS];
-const BY_ID: ReadonlyMap<string, Deed> = new Map([...DEEDS, ...PASSING, ...PETITION].map((deed) => [deed.id, deed]));
+const BY_ID: ReadonlyMap<string, Deed> = new Map([...DEEDS, ...PASSING].map((deed) => [deed.id, deed]));
 export const deedCalled = (id: string): Deed | undefined => BY_ID.get(id);
 /** Everything there is to have done at least once. Holding is not much of an achievement. */
 export const ACHIEVEMENTS: readonly Deed[] = DEEDS.filter(({ id, group }) => group !== "hands" && id !== STOP.id);

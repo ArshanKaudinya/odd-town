@@ -19,7 +19,7 @@ const SETTLES_IN = 500;
 const QuickPicture = ({ one }: { one: Quick }) => { switch (one.kind) { case "deed": return <DeedPicture deed={one.deed} />; case "talk": return <TalkIcon />; case "secret": return <SecretIcon />; } };
 
 interface Props {
-  readonly town: LiveTown; readonly looks: Snapshot; readonly own: { readonly id: string; readonly name: string }; /** What they are on their way to do. */ readonly underWay?: Asked; readonly hunt: Hunting; readonly quick: QuickRow; readonly busy: boolean; readonly problem?: string; /** How many finds are in the book, for those who look for them. */ readonly found?: number;
+  readonly town: LiveTown; readonly looks: Snapshot; readonly own: { readonly id: string; readonly name: string }; /** What they are on their way to do. */ readonly underWay?: Asked; readonly hunt: Hunting; readonly quick: QuickRow; readonly busy: boolean; readonly problem?: string; /** How many finds are in the book. */ readonly found: number;
   readonly onDeed: Doing; readonly onTalk: (other: string) => void; readonly onDeeds: () => void; readonly onShop: () => void; readonly onFinds: () => void; readonly onYou: () => void;
 }
 /** Somebody's own character, what can be done right where they stand, and the way to everything else. The number keys press what is on offer. */
@@ -61,7 +61,7 @@ export const Dock = ({ town, looks, own: { id, name }, underWay, hunt: { hunting
         </div>
         <button type="button" className="lv-door" onClick={onDeeds}><DeedsIcon />Everything</button>
         <button type="button" className="lv-door is-shop" onClick={onShop}><ShopIcon />Shop</button>
-        {found !== undefined && <button type="button" className="lv-door" aria-label={`Your finds: ${found}`} onClick={onFinds}><FindsIcon />Finds{found > 0 && <i className="lv-count">{found}</i>}</button>}
+        <button type="button" className="lv-door" aria-label={`Your finds: ${found}`} onClick={onFinds}><FindsIcon />Finds{found > 0 && <i className="lv-count">{found}</i>}</button>
       </section>
     </>
   );

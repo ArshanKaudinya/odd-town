@@ -15,7 +15,7 @@ import type { Footfall } from "./company.ts";
 import type { LetOff } from "./toys.ts";
 
 /** What the page itself can ask for, next to whatever is poked. */
-export type SoundName = PokeSound | LetOff | `foot-${Footfall}` | "found" | "paid" | "press" | "step" | "signed" | "chapter" | "end";
+export type SoundName = PokeSound | LetOff | `foot-${Footfall}` | "found" | "paid" | "press" | "step";
 
 const SYLLABLE = 0.115;
 const BEAT = 0.42;
@@ -156,9 +156,6 @@ export const createSound = () => {
   };
   const quack = (at: number, loudness: number, pitch = 1) => nasal(at, 0.13, 300 * pitch, 210 * pitch, loudness, [900 * pitch, 1700 * pitch]);
   const hum = (at: number, seconds: number, from: number, to: number, loudness: number, type: OscillatorType = "sine") => tone(out, at, seconds, from, to, loudness, type, seconds * 0.4);
-  const chord = (at: number, notes: readonly number[], seconds: number, loudness: number) => { for (const f of notes) tone(page, at, seconds, f, f, loudness, "triangle", 0.02); };
-  /** Brass, more or less. */
-  const fanfare = (at: number, notes: readonly (readonly [after: number, pitch: number, seconds: number])[]) => { for (const [after, f, seconds] of notes) { tone(page, at + after, seconds, f, f, 0.07, "sawtooth", 0.015); tone(page, at + after, seconds, f * 2.003, f * 2.003, 0.025, "square", 0.02); } };
   let [risesTo, risenAt] = [0, -Infinity];
   const SOUNDS: Record<SoundName, (at: number) => void> = {
     confetti: NOISES["burst-confetti"]!, fireworks: NOISES["burst-fireworks"]!, splash, jet: (at) => { breath(at, 0.55, 0.3, 2600); breath(at + 0.05, 0.4, 0.2, 4800); },
@@ -167,9 +164,6 @@ export const createSound = () => {
     paid: (at) => chime(at, [1568, 2093, 1760, 2349], 0.06, page, 0.06), press: (at) => tone(page, at, 0.035, 720, 520, 0.05),
     /** A little higher each time, for as long as one follows close upon another. */
     step: (at) => { risesTo = at - risenAt < KEEPS_RISING ? Math.min(risesTo + 1, LADDER.length - 3) : 0; risenAt = at; chime(at, LADDER.slice(risesTo, risesTo + 3), 0.075, page, 0.09); },
-    signed: (at) => { for (const [after, pitch] of [[0, 3200], [0.09, 2500], [0.17, 3600], [0.29, 2300], [0.36, 3000]] as const) breath(at + after, 0.08, 0.14, pitch); tone(page, at + 0.62, 0.16, 180, 60, 0.45); chime(at + 0.7, [523, 659, 784, 1047], 0.1, page, 0.1); chord(at + 1.12, [523, 659, 784, 1319], 0.9, 0.055); },
-    chapter: (at) => { fanfare(at, [[0, 392, 0.14], [0.15, 392, 0.14], [0.3, 523, 0.3], [0.62, 659, 0.14], [0.78, 784, 0.7]]); chord(at + 0.78, [523, 659, 784], 1.2, 0.05); chime(at + 1.05, [1568, 2093, 2637], 0.09, page, 0.05); },
-    end: (at) => { fanfare(at, [[0, 523, 0.14], [0.15, 523, 0.14], [0.3, 523, 0.14], [0.45, 659, 0.35], [0.82, 587, 0.14], [0.98, 659, 0.14], [1.14, 784, 0.4], [1.56, 1047, 1.3]]); for (const [after, notes] of [[0.45, [262, 330, 392]], [1.14, [294, 392, 494]], [1.56, [262, 392, 523, 659]]] as const) chord(at + after, notes, 1.1, 0.06); chime(at + 1.9, [2093, 2637, 3136, 4186], 0.1, page, 0.045); },
     "foot-stone": (at) => tone(out, at, 0.05, 260 + Math.random() * 60, 130, 0.055), "foot-grass": (at) => breath(at, 0.07, 0.045, 1500 + Math.random() * 400), "foot-sand": (at) => breath(at, 0.11, 0.06, 2300 + Math.random() * 700), "foot-wood": (at) => { tone(out, at, 0.08, 210 + Math.random() * 40, 120, 0.12, "triangle"); },
     "foot-leap": (at) => tone(out, at, 0.16, 250, 620, 0.12), "foot-landing": (at) => { tone(out, at, 0.1, 190, 70, 0.22); breath(at, 0.07, 0.07, 900); },
     rustle: (at) => { for (const [after, pitch] of [[0, 2600], [0.09, 3400], [0.2, 2200]] as const) breath(at + after, 0.16, 0.12, pitch); },

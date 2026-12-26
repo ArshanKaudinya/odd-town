@@ -1,12 +1,11 @@
 import { MOST_COINS, POCKET_MONEY } from "../../../town/src/lives.ts";
-import { PAYS_A_SIGNATURE, PAYS_A_TASK } from "../../../town/src/petition.ts";
 import { PAYS_A_SOCK, PAYS_ALL_SOCKS } from "../../../town/src/socks.ts";
 import { deed, open, read, type Written } from "../guide.ts";
 
 export const MONEY: readonly Written[] = [
   {
     id: "get-money", question: "How do I get coins?", presses: [open("finds"), deed("withdraw"), deed("busk")],
-    answer: `You start with ${POCKET_MONEY}. Every signature pays ${PAYS_A_SIGNATURE}, and every step towards one pays ${PAYS_A_TASK}. Doing something for the first time pays, too. So do secrets, the cash machine by the bank once an hour, and the bandstand.`,
+    answer: `You start with ${POCKET_MONEY}. Secrets pay best, and the golden button at the bottom finds one for you. Doing something for the first time pays as well, the cash machine by the bank gives out more once an hour, and people pay you for playing the bandstand.`,
     asks: ["money", "get money", "earn money", "make money", "get rich", "how do i get money", "where is the money", "i need money", "i am broke", "i have no money", "i have no coins", "coins", "earn coins", "more coins", "gold", "cash", "bank", "cash machine", "atm", "how to be rich", "free coins", "fastest way to get coins", "rob the bank", "steal money"],
   },
   {
@@ -25,7 +24,7 @@ export const MONEY: readonly Written[] = [
     asks: ["real money", "can i cash out", "buy coins", "buy coins with real money", "in app purchases", "credit card", "is it gambling", "can i lose real money", "withdraw to my account", "microtransactions", "pay for coins", "crypto"],
   },
   {
-    id: "bank-is-empty", question: "Why does the bank not pay me?", presses: [deed("busk"), open("petition")],
+    id: "bank-is-empty", question: "Why does the bank not pay me?", presses: [deed("busk"), open("finds")],
     answer: "Because you have been there within the last hour. It pays once an hour, and it remembers. Playing the bandstand is worth it again after five minutes.",
     asks: ["come back later", "bank does not work", "cash machine is empty", "the machine gives me nothing", "why can i not take out money", "how often can i take out money", "when can i get money again", "atm not working", "too soon", "it says i was too soon", "bandstand pays nothing", "once an hour"],
   },

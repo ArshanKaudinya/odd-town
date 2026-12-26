@@ -39,7 +39,7 @@ export const ShopPanel = ({ town, life: { coins, owns = [] }, look, character: {
   return (
     <div className="lv-body">
       <div className="lv-purse-line"><p className="lv-want"><CoinIcon />{coinsText(coins)}</p><button type="button" className="lv-btn" disabled={busy} onClick={onEarn}>Earn more</button></div>
-      <p className="lv-soft">Whatever you buy is yours for good. Signatures and secrets pay best.</p>
+      <p className="lv-soft">Whatever you buy is yours for good. Secrets pay best.</p>
       <ul className="lv-wares">{WARE_IDS.map(wareCalled).map(cardOf)}</ul>
     </div>
   );

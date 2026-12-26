@@ -44,7 +44,7 @@ export const PLACES: readonly Place[] = [
   { id: "lucky-wheel", name: "the lucky wheel", note: "Two coins. Everybody wins, maybe.", at: { x: -10.6, z: 4.6 }, spot: { x: -9.5, z: 5.7 }, faces: BACK + 0.8 },
   { id: "cannon", name: "the cannon", note: "Very accurate. You land where you started.", at: { x: -36.4, z: 5.7 }, spot: { x: -36.4, z: 5.7 }, faces: 0, up: { height: 0.62, reach: 0.45 } },
   { id: "weather-machine", name: "the weather machine", note: "Please do not kick it. It remembers.", at: { x: -39.4, z: 0.2 }, spot: { x: -38.2, z: 1.2 }, faces: BACK + 0.87 },
-  { id: "pedestal", name: "the pedestal", note: "For whoever all twelve sign for.", at: { x: -17.6, z: -7.4 }, spot: { x: -17.6, z: -7.4 }, faces: 0, up: { height: 0.9, reach: 0.4 } },
+  { id: "pedestal", name: "the empty pedestal", note: "The statue is running late.", at: { x: -17.6, z: -7.4 }, spot: { x: -17.6, z: -7.4 }, faces: 0, up: { height: 0.9, reach: 0.4 } },
   { id: "clock-tower", name: "the town bell", note: "Rings the hour, or whenever you like.", at: { x: -20.6, z: -9.6 }, spot: { x: -20.3, z: -8.85 }, faces: BACK + 0.35 },
 ];
 export const placeCalled = (id: string | undefined): Place | undefined => PLACES.find((one) => one.id === id);
