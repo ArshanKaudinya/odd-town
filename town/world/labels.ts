@@ -257,12 +257,15 @@ export const createLabels = (host: HTMLElement, { onMarker }: { readonly onMarke
     point.applyMatrix4(lens.projectionMatrix);
     const [seenX, seenY] = [((point.x + 1) / 2) * size.width, ((1 - point.y) / 2) * size.height];
     const [half, height] = [waySize.width / 2, waySize.height];
-    const x = clamp(seenX, half + WAY_MARGIN, Math.max(half + WAY_MARGIN, size.width - covered.right - half - WAY_MARGIN));
+    let x = clamp(seenX, half + WAY_MARGIN, Math.max(half + WAY_MARGIN, size.width - covered.right - half - WAY_MARGIN));
     const boxAtY = (y: number): Box => ({ left: x - half, right: x + half, top: y - height, bottom: y });
     let y = clamp(seenY, height + WAY_MARGIN, size.height - WAY_MARGIN);
     /** Making way for one card may bring it before the next. */
     const inTheWay = captionBox.right > captionBox.left ? [...cards, captionBox] : cards;
     for (let i = 0; i < inTheWay.length; i++) for (const card of inTheWay) if (overlap(boxAtY(y), card)) y = card.top + card.bottom < size.height ? card.bottom + height + WAY_MARGIN : card.top - WAY_MARGIN;
+    /** With a card above and another below, there is only room beside them. */
+    const between = inTheWay.filter((card) => overlap(boxAtY(y), card));
+    if (between.length) x = x > size.width / 2 ? Math.min(...between.map(({ left }) => left)) - half - WAY_MARGIN : Math.max(...between.map(({ right }) => right)) + half + WAY_MARGIN;
     const [dx, dy] = [seenX - x, seenY - y];
     const isInside = Math.hypot(dx, dy) < WAY_MARGIN;
     way.classList.toggle("is-outside", !isInside);
