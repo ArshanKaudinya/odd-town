@@ -16,6 +16,8 @@ import { eventsFrom, type StoredEvent } from "../src/stored.ts";
 import type { Seeker } from "../src/secrets/needs.ts";
 import { chosenIn, nextChapterAt, taskNow, type Task, type Told } from "../src/story.ts";
 import { gestureWith, type GestureId, type KnownFooting } from "../src/footing.ts";
+import { roomOf, type Room } from "../src/room.ts";
+import { roomOfResident } from "../src/rooms-of-residents.ts";
 import { looseGooseAt, occasionAt, occasionsAfter, type Timed } from "../src/occasions.ts";
 import { placeAt, placeCalled, type PlaceId } from "../src/places.ts";
 import { doorOf, isTurned, LENGTH, LOTS, placeNear, PLOTS, plotId, plotOf, SIGNPOSTS, stretchName, type Ground } from "../src/street.ts";
@@ -44,7 +46,7 @@ const LONGEST_PICTURE = 0.1;
 /** Metres: out from the houses in front of a door, and before a sign. */
 const [DOORSTEP, BEFORE_SIGN] = [-1.6, 2.6];
 /** As a scene begins, so that nobody turns once more for it. */
-const [TO_THE_FRONT, TO_THE_RIGHT] = [0, Math.PI / 2];
+const [TO_THE_FRONT, TO_THE_RIGHT, TO_THE_BACK] = [0, Math.PI / 2, Math.PI];
 const NO_SOCKS: readonly Sock[] = [];
 /** Metres above the ground up to which somebody can pick something up, and seconds after the answer until a sock that the town knows nothing of lies there again. */
 const [WITHIN_REACH, SEEN_AGAIN_AFTER] = [1.2, 8];
@@ -192,6 +194,7 @@ export const openLive = ({ host, copy, own: ownAtFirst, onPress, walks, onWatchi
   /** Where everybody can be seen. */
   const placesNow = (town: TownState, time: number) => company.seen()?.places ?? placesIn(town, time);
   /** Gets one's own character there. Answers where they stand then, unless something else came up on the way. */
+  const doorstepOf = (whose: string): Point => { const { home } = everybodyIn(present()).find(({ id }) => id === whose)!; return onMap(doorOf(home).x, DOORSTEP); };
   const reach = async (target: Target): Promise<Ground | undefined> => {
     goLive();
     return (await company.approach(target, now())) ? roadOf(company.stopsAt()!) : undefined;
@@ -284,7 +287,8 @@ export const openLive = ({ host, copy, own: ownAtFirst, onPress, walks, onWatchi
     meet: (rows: readonly KnownFooting[]) => company.learn(rows), setWatchers: company.setWatchers, setSparing: company.setSparing,
     /** One's own character sets off at once, to somewhere on the map or to somebody's door. */
     walkTo: (to: Point) => { goLive(); void company.approach({ to: () => to, near: AT }, now()); },
-    walkToDoor: (whose: string) => { goLive(); const { home } = everybodyIn(present()).find(({ id }) => id === whose)!; const door = onMap(doorOf(home).x, DOORSTEP); void company.approach({ to: () => door, near: AT }, now()); },
+    walkToDoor: (whose: string) => { goLive(); void company.approach({ to: () => doorstepOf(whose), near: AT }, now()); },
+    getToDoor: (whose: string) => reach({ to: () => doorstepOf(whose), near: AT, faces: TO_THE_BACK }), doorstepOf: (whose: string) => doorstepOf(whose),
     /** Wherever they are, to somebody, to a place or to a sign, so that it can be done there. */
     getReady: () => reach({ to: () => company.ownSpot(), near: 1, faces: TO_THE_FRONT }),
     getToSomebody: (id: string) => reach({ to: () => company.spotOf(id), near: BESIDE, who: id }),
@@ -297,6 +301,8 @@ export const openLive = ({ host, copy, own: ownAtFirst, onPress, walks, onWatchi
     followJob: pursuits.follow,
     /** To the next thing to do for it. Whatever is there is picked up on the way past. */
     goOnWithJob: () => { const next = pursuits.following(); if (next) { goLive(); void company.approach({ to: () => next.goal, near: AT }, now()); } },
+    /** After the goose for as long as it is loose, wherever it runs. */
+    chaseGoose: () => { goLive(); void company.approach({ to: () => looseGooseAt(now()), near: AT }, now()); },
     /** Before the page is put away, the town hears what they still have in their pockets. */
     handIn: pursuits.handIn,
     /** Through the small door, to anywhere at all. */
@@ -352,6 +358,8 @@ export const openLive = ({ host, copy, own: ownAtFirst, onPress, walks, onWatchi
     /** Something that can still be shown again. Older ones are only in the written log. */
     sceneOf: (id: string): Moment | undefined => { const town = present(); const scene = town.log.find((one) => one.id === id); return scene && momentIn(town, scene); },
     lookOf: (id: string): Look | undefined => everybodyIn(present()).find((one) => one.id === id)?.look,
+    /** What is behind the front door of whoever lives there. */
+    roomOf: (id: string): Room => { const town = present(); return town.settlers.some((one) => one.id === id) ? roomOf(lifeOf(town, id)) : roomOfResident(id); },
     /** By lot or plot, or by who lives there. */
     houseOf: (id: string): House | undefined => { const time = now(); const town = history.at(time); return housesAt(town, time).get(town.settlers.find((one) => one.id === id)?.home ?? id); },
     snapshot: (): Snapshot => {

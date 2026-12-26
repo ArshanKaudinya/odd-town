@@ -28,7 +28,7 @@ export const CHARACTER: readonly Written[] = [
   {
     id: "be-taller", question: "Can I be taller, or rounder?", presses: [open("clothes")],
     answer: "Yes, and back again. Height, belly, head, legs, arms and ears each have a slider, next to the clothes. The shortest fits in a hat, and the tallest is mistaken for a lamp post.",
-    asks: ["change my height", "make me tall", "make me small", "be smaller", "be bigger", "long legs", "big head", "body shape", "make me fat", "make me thin", "size", "big ears", "grow", "shrink", "giant", "tiny"],
+    asks: ["change my height", "make me tall", "make me small", "be smaller", "be bigger", "long legs", "big head", "body shape", "make me fat", "make me thin", "size", "big ears", "grow", "giant", "tiny"],
   },
   {
     id: "which-animals", question: "What can I be?", presses: [read("change-animal"), read("make-character")],
@@ -83,7 +83,7 @@ export const CHARACTER: readonly Written[] = [
   {
     id: "change-the-house", question: "How do I change my house?", presses: [open("house"), read("put-up-a-sign")],
     answer: `Open your house and pick again, as often as you like and for nothing. There are ${HOUSE_STYLES.length} kinds, among them a castle, a teapot and a boot, and ${YARDS.length - 1} things for the yard. Walls, roof, door and trim take any colour.`,
-    asks: ["paint my house", "decorate my house", "build a house", "new house", "house colour", "change the roof", "my garden", "yard", "castle", "treehouse", "mushroom house", "design my home", "make my house bigger", "upgrade my house", "gnomes", "flamingos", "redecorate", "house style", "igloo", "front yard"],
+    asks: ["paint my house", "build a house", "new house", "house colour", "change the roof", "my garden", "yard", "castle", "treehouse", "mushroom house", "design my home", "make my house bigger", "upgrade my house", "gnomes", "flamingos", "redecorate", "house style", "igloo", "front yard"],
   },
   {
     id: "put-up-a-sign", question: "How do I put up a sign?", presses: [open("house"), read("who-checks-words")],

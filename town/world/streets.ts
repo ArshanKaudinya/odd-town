@@ -1,7 +1,6 @@
 /** Builds the town a street at a time. The streets nearest to the camera stand there in full: the houses people live in, the plots nobody has taken, and what stands in between. Of all others there are silhouettes. */
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { COLORS } from "../drawing/colors.ts";
 import { box } from "../drawing/block.ts";
 import { chanceFor } from "../src/chance.ts";
 import type { House } from "../src/house.ts";
@@ -14,11 +13,11 @@ import { barrel, bench, bicycle, bunting, cat, crates, flowerPatch, hedge, LAMP_
 import { CHIMNEY, DARK_LEAF, DARK_WOOD, FRONT_WALL, IRON, layHouse, LEAF, PERCH, WOOD } from "./houses.ts";
 import { manyOf, type Many } from "./many.ts";
 import { onMap, streetNear, streetZ } from "./map.ts";
-import { asScenery, isInk, outdoors } from "./outdoors.ts";
+import { asScenery, isInk, outdoors, recedeBeyond } from "./outdoors.ts";
 import { onlyShadow, withoutShadow } from "./shadows.ts";
 import { layFarTree, treeModel, type Tree } from "./plants.ts";
 import { laySilhouette } from "./silhouettes.ts";
-import { discard, fromBlocks, Solids } from "./solids.ts";
+import { CREAM, discard, fromBlocks, Solids } from "./solids.ts";
 import { isLawnTaken, placeCalled } from "../src/places.ts";
 import { touchable, touchablePlace, type Touchable } from "./touch.ts";
 import { layYard } from "./yards.ts";
@@ -28,7 +27,6 @@ const HOUSE_Z = FRONT - FRONT_WALL;
 const KERB = -2.55;
 /** Behind the houses, up to where the next street begins. */
 const [GARDEN, LAST_HEDGE] = [-9.2, -11.3];
-const CHALK = "#fbf3e0";
 /** How long may be spent on building before a picture. */
 const BUILDING_MS = 2.5;
 /** From the camera to the houses. A street that stands there in full is kept a little longer. */
@@ -74,19 +72,19 @@ const smokeFrom = (chimneys: readonly Chimney[]) => {
 };
 
 const COATS = ["#4a4350", "#e8a052", "#f4ead8", "#8f8a94"] as const;
+/** Metres: how wide and deep a plot is, and how broad the line around it. */
+const PLOT = { width: 4.6, depth: 3, line: 0.12 } as const;
+const PLOT_LINE = "#e9edbd";
+const layPlotLine = (to: Carving) => {
+  const { width, depth, line } = PLOT;
+  for (const side of [-1, 1]) to.slab(PLOT_LINE, [width, 0.04, line], [0, 0.02, (side * depth) / 2], { bare: true }).slab(PLOT_LINE, [line, 0.04, depth - line], [(side * (width - line)) / 2, 0.02, 0], { bare: true });
+};
+/** Quiet, because there are many of them: what matters is that it is free. */
 const freePlot = () => {
   const to = Carving.start();
-  for (let i = 0; i < 6; i++) for (const side of [-1.5, 1.5]) to.slab(CHALK, [0.44, 0.05, 0.12], [-2 + i * 0.8, 0.02, side], { bare: true });
-  for (let i = 0; i < 4; i++) for (const side of [-2.25, 2.25]) to.slab(CHALK, [0.12, 0.05, 0.42], [side, 0.02, -1.05 + i * 0.7], { bare: true });
-  for (const x of [-2.25, 2.25]) for (const z of [-1.5, 1.5]) to.crate(COLORS.tan, [0.11, 0.5, 0.11], [x, 0.25, z]);
-  to.bent("#e8604f", [[-2.25, 0.42, -1.5], [0, 0.34, -1.5], [2.25, 0.42, -1.5]], 0.018, { segments: 4, sides: 3, bare: true });
-  const stack = to.within([-1.35, 0, -0.55], [0, 0.35, 0]);
-  for (let i = 0; i < 5; i++) stack.crate(i % 2 ? "#c89250" : "#b98242", [1.25, 0.1, 0.24], [(i % 3) * 0.05, 0.06 + Math.floor(i / 2) * 0.11, (i % 2) * 0.27 - 0.12]);
-  to.crate("#c98a5e", [0.5, 0.26, 0.4], [1.4, 0.13, -0.7]).crate("#d99a6a", [0.44, 0.22, 0.36], [1.42, 0.36, -0.7]);
-  for (const side of [-0.42, 0.42]) to.crate("#8a5a43", [0.1, 1.25, 0.1], [0.2 + side, 0.62, 0.5]);
-  const [chance, sign] = [chanceFor("wild flowers"), fromBlocks([box("#fff6e2", [1.5, 0.62, 0.1], [0.2, 0.92, 0.6], { text: "FREE" })])];
-  for (const [x, z] of [[-1.5, 0.8], [1.3, 0.6], [0.2, -0.9]] as const) flowerPatch(to, x, z, chance);
-  return to.done().add(sign);
+  layPlotLine(to);
+  for (const side of [-0.42, 0.42]) to.crate("#8a5a43", [0.1, 0.7, 0.1], [side, 0.35, 0.5]);
+  return to.done().add(fromBlocks([box(CREAM, [1.5, 0.62, 0.1], [0, 0.62, 0.6], { text: "FREE" })]));
 };
 
 /** Whoever lives in one of the first houses, or works there. */
@@ -243,9 +241,8 @@ const layFarDressing = (to: Carving, { z, gaps, lampGaps }: Plan) => {
   }
 };
 const layFarPlot = (to: Carving) => {
-  for (const side of [-1.5, 1.5]) to.slab(CHALK, [4.6, 0.05, 0.14], [0, 0.03, side], { bare: true });
-  for (const side of [-2.25, 2.25]) to.slab(CHALK, [0.14, 0.05, 3], [side, 0.03, 0], { bare: true });
-  to.slab("#b98242", [1.3, 0.34, 0.5], [-1.35, 0.17, -0.5]).slab(DARK_WOOD, [0.94, 0.7, 0.08], [0.2, 0.35, 0.5], { bare: true }).slab("#fff6e2", [1.5, 0.62, 0.1], [0.2, 0.92, 0.6]);
+  layPlotLine(to);
+  to.slab(DARK_WOOD, [0.94, 0.7, 0.08], [0, 0.35, 0.5], { bare: true }).slab(CREAM, [1.5, 0.62, 0.1], [0, 0.93, 0.6]);
 };
 /** Some of the parts of a street as it is from far away: one mesh for each material, put together again whenever something in it changes. */
 const joinedParts = (parts: ReadonlyMap<string, THREE.Group>, { areShadows = false } = {}) => {
@@ -395,7 +392,9 @@ export const createStreets = ({ isSmall = false }: { readonly isSmall?: boolean 
         if (!job) break;
         if (job.steps.next().done) job = undefined;
       }
-      const clearUntil = (isSmall ? CLEAR_BEYOND_ON_SMALL : CLEAR_BEYOND) + from.lens.position.distanceTo(new THREE.Vector3(from.x, 0, from.z));
+      const lookedAt = from.lens.position.distanceTo(new THREE.Vector3(from.x, 0, from.z));
+      recedeBeyond(lookedAt);
+      const clearUntil = (isSmall ? CLEAR_BEYOND_ON_SMALL : CLEAR_BEYOND) + lookedAt;
       for (const street of streets) street.show(awayFrom(from.lens, street.stretch) < clearUntil);
     },
     close: () => { for (const street of streets) street.close(); },

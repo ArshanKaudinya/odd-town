@@ -27,7 +27,7 @@ const SOLID: Readonly<Partial<Record<PlaceId, readonly (readonly [x: number, z: 
   "cash-machine": [[0, 0, 0.4]], "letter-box": [[0, 0, 0.35]], mirror: [[0, 0, 0.45]], "phone-box": [[0, 0, 0.55]], lemonade: [[-0.6, 0, 0.55], [0.6, 0, 0.55]], flowers: [[0, 0, 0.8]],
   ices: [[-0.6, 0, 0.7], [0.6, 0, 0.7]], pies: [[0, -0.6, 0.7], [0, 0.6, 0.7]], fountain: [[0, 0, 2.8], [0, -2.4, 2]], "lucky-wheel": [[0, 0, 0.75]], "weather-machine": [[0, 0, 0.85]], "clock-tower": [[0, 0, 0.35]],
   "lost-property": [[-1.1, 0, 0.8], [0, 0, 0.8], [1.1, 0, 0.8]], lighthouse: [[0, 0, 3.3], [-4.1, 1.4, 1.7]], "spare-moon": [[0, 0, 1.5]], "echo-horn": [[0, 0, 1.2]], "model-town": [[-1, 0, 1.3], [1, 0, 1.3]],
-  "lone-door": [[-0.5, 0, 0.3], [0, 0, 0.3], [0.5, 0, 0.3]], "wrong-tree": [[0, 0, 0.9]], stairs: [[0, 0, 1], [-0.9, -0.9, 0.9]], "vending-machine": [[0, 0, 0.75]],
+  "lone-door": [[-0.5, 0, 0.3], [0, 0, 0.3], [0.5, 0, 0.3]], "wrong-tree": [[0, 0, 1.15]], "mushroom-ring": [[0, -2.25, 0.4]], stairs: [[0, 0, 1], [-0.9, -0.9, 0.9]], "vending-machine": [[0, 0, 0.75]],
   pond: [[-1.4, 0, 1.2], [0, 0, 1.55], [1.4, 0, 1.2]], campfire: [[0, 0, 0.65]], telescope: [[0, 0, 0.45]], chess: [[0, 0, 0.42]], piano: [[0, 0, 0.42]], "photo-board": [[-0.6, 0.2, 0.2], [0, 0.2, 0.2], [0.6, 0.2, 0.2]],
 };
 const LAMPS: readonly Point[] = [{ x: -41.4, z: 8 }, { x: -7.6, z: 8 }, { x: -8.4, z: -9.4 }];
@@ -104,16 +104,16 @@ export const createTerrain = (streets: number) => {
   const settle = (to: Point): Point => settled(to, false);
   /** Over the roofs nothing is in the way, but nobody flies off the picture. */
   const inTheAir = (at: Point): Point => nearestIn(AIR(last), at);
-  const isOpen = (at: Point) => apart(settle(at), at) < 0.02;
-  const isStraight = (from: Point, to: Point) => { const steps = Math.ceil(apart(from, to) / STEP); for (let i = 1; i < steps; i++) if (!isOpen({ x: lerp(from.x, to.x, i / steps), z: lerp(from.z, to.z, i / steps) })) return false; return true; };
+  const isOpen = (at: Point, isGhost = false) => apart(settled(at, isGhost), at) < 0.02;
+  const isStraight = (from: Point, to: Point, isGhost: boolean) => { const steps = Math.ceil(apart(from, to) / STEP); for (let i = 1; i < steps; i++) if (!isOpen({ x: lerp(from.x, to.x, i / steps), z: lerp(from.z, to.z, i / steps) }, isGhost)) return false; return true; };
 
   const [left, back] = [OUTSKIRTS.woods.x - OUTSKIRTS.woods.radius, Math.min(last + WALKABLE.back, -OUTSKIRTS.woods.radius)];
   const [wide, deep] = [Math.ceil((OUTSKIRTS.point.x + OUTSKIRTS.point.radius - left) / GRID) + 1, Math.ceil((SHORE + 12 - back) / GRID) + 1];
-  /** 0 is not known yet, 1 is open and 2 is not. */
-  const cells = new Uint8Array(wide * deep);
+  /** 0 is not known yet, 1 is open and 2 is not. The second ones are for whoever walks through walls. */
+  const [cells, ghostCells] = [new Uint8Array(wide * deep), new Uint8Array(wide * deep)];
   const middleOf = (cell: number): Point => ({ x: left + (cell % wide) * GRID, z: back + Math.floor(cell / wide) * GRID });
-  const isFree = (cell: number) => { if (!cells[cell]) cells[cell] = isOpen(middleOf(cell)) ? 1 : 2; return cells[cell] === 1; };
-  const freeNear = (at: Point): number | undefined => {
+  const isFree = (cell: number, isGhost: boolean) => { const known = isGhost ? ghostCells : cells; if (!known[cell]) known[cell] = isOpen(middleOf(cell), isGhost) ? 1 : 2; return known[cell] === 1; };
+  const freeNear = (at: Point, isGhost: boolean): number | undefined => {
     const [i, j] = [Math.round((at.x - left) / GRID), Math.round((at.z - back) / GRID)];
     let best: { readonly cell: number; readonly away: number } | undefined;
     for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) {
@@ -121,12 +121,12 @@ export const createTerrain = (streets: number) => {
       if (x < 0 || z < 0 || x >= wide || z >= deep) continue;
       const cell = z * wide + x;
       const away = apart(middleOf(cell), at);
-      if (isFree(cell) && (!best || away < best.away)) best = { cell, away };
+      if (isFree(cell, isGhost) && (!best || away < best.away)) best = { cell, away };
     }
     return best?.cell;
   };
   const NEXT = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, 1, Math.SQRT2], [-1, -1, Math.SQRT2]] as const;
-  const search = (from: number, to: number): Point[] | undefined => {
+  const search = (from: number, to: number, isGhost: boolean): Point[] | undefined => {
     const [gone, before] = [new Float32Array(wide * deep).fill(Infinity), new Int32Array(wide * deep).fill(-1)];
     const goal = middleOf(to);
     /** Cells by how long the way through them is at least, in steps of half a metre. */
@@ -142,10 +142,10 @@ export const createTerrain = (streets: number) => {
         const [x, z] = [i + di, j + dj];
         if (x < 0 || z < 0 || x >= wide || z >= deep) continue;
         /** Nobody cuts a corner. */
-        if (di && dj && !(isFree(j * wide + x) && isFree(z * wide + i))) continue;
+        if (di && dj && !(isFree(j * wide + x, isGhost) && isFree(z * wide + i, isGhost))) continue;
         const next = z * wide + x;
         const all = gone[cell]! + far * GRID;
-        if (all >= gone[next]! - 1e-3 || !isFree(next)) continue;
+        if (all >= gone[next]! - 1e-3 || !isFree(next, isGhost)) continue;
         gone[next] = all; before[next] = cell;
         put(next);
       }
@@ -154,20 +154,20 @@ export const createTerrain = (streets: number) => {
   };
 
   return {
-    settle, isOpen, inTheAir, throughWalls: (at: Point): Point => settled(at, true),
+    settle, isOpen: (at: Point) => isOpen(at), inTheAir, throughWalls: (at: Point): Point => settled(at, true),
     /** The corners of the shortest way there, without where it begins. It ends as near as one can get. */
-    wayTo: (from: Point, wanted: Point): readonly Point[] => {
+    wayTo: (from: Point, wanted: Point, isGhost = false): readonly Point[] => {
       const to = settle(wanted);
-      if (isStraight(from, to)) return [to];
-      const [a, b] = [freeNear(from), freeNear(to)];
-      const found = a === undefined || b === undefined ? undefined : search(a, b);
+      if (isStraight(from, to, isGhost)) return [to];
+      const [a, b] = [freeNear(from, isGhost), freeNear(to, isGhost)];
+      const found = a === undefined || b === undefined ? undefined : search(a, b, isGhost);
       if (!found) return [to];
       const all = [...found, to];
       const way: Point[] = [];
       let at = from;
       for (let i = 0; i < all.length; ) {
         let next = i;
-        while (next + 1 < all.length && isStraight(at, all[next + 1]!)) next++;
+        while (next + 1 < all.length && isStraight(at, all[next + 1]!, isGhost)) next++;
         way.push((at = all[next]!));
         i = next + 1;
       }

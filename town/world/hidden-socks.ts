@@ -2,22 +2,23 @@
 import * as THREE from "three";
 import { SOCKS_A_DAY, type Sock } from "../src/socks.ts";
 import { whenDrawn } from "./ambience.ts";
-import type { Pair } from "./carving.ts";
+import type { Carving, Pair } from "./carving.ts";
 import { discard } from "./solids.ts";
 import { createWorkshop } from "./workshop.ts";
 
 const [GOLD, PALE, WHITE] = ["#f4c03a", "#fff0b8", "#fffdf6"] as const;
-/** Toes to the right. */
-const OUTLINE: readonly Pair[] = [[-0.17, 0.8], [-0.19, 0.3], [-0.2, 0.12], [-0.1, 0], [0.3, 0], [0.42, 0.08], [0.41, 0.23], [0.28, 0.31], [0.16, 0.38], [0.15, 0.8]];
+/** Toes to the right, standing on y = 0. */
+export const SOCK_OUTLINE: readonly Pair[] = [[-0.17, 0.8], [-0.19, 0.3], [-0.2, 0.12], [-0.1, 0], [0.3, 0], [0.42, 0.08], [0.41, 0.23], [0.28, 0.31], [0.16, 0.38], [0.15, 0.8]];
 const STAR: readonly Pair[] = Array.from({ length: 8 }, (_, i): Pair => { const [angle, far] = [(i / 8) * Math.PI * 2, i % 2 ? 0.035 : 0.15]; return [Math.sin(angle) * far, Math.cos(angle) * far]; });
 const GLITTERS = 3;
+export const layGoldenSock = (to: Carving) => to.sawn(GOLD, SOCK_OUTLINE, 0.2, [0, 0, -0.1]).crate(PALE, [0.38, 0.15, 0.26], [-0.01, 0.8, 0], { bevel: 0.04 }).ball(PALE, [0.26, 0.26, 0.26], [0.33, 0.14, 0], { sides: 8 });
 
 export const createHiddenSocks = () => {
   const [root, shop] = [new THREE.Group(), createWorkshop()];
   const all = Array.from({ length: SOCKS_A_DAY }, () => {
     const stand = new THREE.Object3D();
     root.add(stand);
-    const sock = shop.one(stand, (to) => { to.sawn(GOLD, OUTLINE, 0.2, [0, 0, -0.1]).crate(PALE, [0.38, 0.15, 0.26], [-0.01, 0.8, 0], { bevel: 0.04 }).ball(PALE, [0.26, 0.26, 0.26], [0.33, 0.14, 0], { sides: 8 }); });
+    const sock = shop.one(stand, layGoldenSock);
     const stars = shop.several(stand, GLITTERS, (to) => { to.sawn(WHITE, STAR, 0.02, [0, 0, 0], { bare: true }); });
     return { stand, sock, stars };
   });

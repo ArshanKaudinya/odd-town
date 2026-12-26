@@ -43,13 +43,15 @@ const AROUND_SCENE = 3;
 const [TOLD_EVERY, STILL_PLAYING] = [240, 300];
 /** Beside somebody, and at a place. */
 export const [BESIDE, AT] = [1.35, 0.3];
+/** Metres from one picture to the next that nobody walks: they came out of a door. */
+const SOMEWHERE_ELSE = 2;
 /** Somebody they walk to may walk on. */
 const [LOOKS_AGAIN, HAS_MOVED, CLOSE_ENOUGH] = [0.4, 0.6, 3];
 const LEANS = 0.045;
 /** Seconds from the first bite until it works, and until all of it has worked. */
 const [BITES_FOR, SHRINKS_FOR] = [0.9, 0.5];
-/** Seconds without a step. */
-const HIDES_AFTER = 1;
+/** Seconds without a step, by when the bush has closed. */
+const HIDES_AFTER = 1.25;
 
 interface Shown { /** Above the ground. */ height: number; heading: number; speed: number; steps: number; stoodAt: number; leans: number }
 interface Other extends Shown { row: KnownFooting; at: Point; /** From where they must be to where they are seen. */ behind: Point; /** Something was just heard of them. */ isNews: boolean; gestureAt: number }
@@ -162,7 +164,7 @@ export const createCompany = ({ page, tell, keep, onLetOff, onFootfall }: Means)
   const seenAs = (id: string, shown: Shown, at: Point, given: { readonly known?: Gesture; readonly at: number } | undefined, time: number, ground: Terrain, { hides }: Powers): Stroller => {
     const known = given?.known;
     const isAtIt = known && time - given.at < known.seconds && (known.says !== undefined || known.leaps !== undefined || known.toy !== undefined || shown.speed < MOVES_FROM * 2);
-    return { x: at.x, z: at.z, y: ground.heightAt(at) * (1 - Math.min(1, shown.height / 3)), up: shown.height, heading: shown.heading, speed: shown.speed, steps: shown.steps, leans: shown.leans, size: sizeOf(id, time), since: Math.max(0, time - (isAtIt ? given.at : shown.stoodAt)), ...(isAtIt && { gesture: known }), ...(hides && time - shown.stoodAt > HIDES_AFTER && { isHidden: true }) };
+    return { x: at.x, z: at.z, y: ground.heightAt(at) * (1 - Math.min(1, shown.height / 3)), up: shown.height, heading: shown.heading, speed: shown.speed, steps: shown.steps, leans: shown.leans, size: sizeOf(id, time), since: Math.max(0, time - (isAtIt ? given.at : shown.stoodAt)), ...(isAtIt && { gesture: known }), ...(hides && !isAtIt && time - shown.stoodAt > HIDES_AFTER && { isHidden: true }) };
   };
 
   const stepOther = (one: Other, size: number, powers: Powers, { time, seconds }: Moment, ground: Terrain) => {
@@ -224,7 +226,7 @@ export const createCompany = ({ page, tell, keep, onLetOff, onFootfall }: Means)
     }
     if (away < errand.near) { walker.halt(); if (errand.who && away > 0.1) walker.turn(Math.atan2(to.x - at.x, to.z - at.z)); else if (errand.faces !== undefined) walker.turn(errand.faces); met = errand.who; return end(true); }
     const isLost = !errand.at || (time - errand.lookedAt > LOOKS_AGAIN && apart(errand.at, to) > HAS_MOVED);
-    if (isLost) { errand.at = to; errand.lookedAt = time; walker.follow(haunts ? [ground.settle(to)] : ground.wayTo(at, to)); } else if (!walker.isUnderWay()) end(away < CLOSE_ENOUGH);
+    if (isLost) { errand.at = to; errand.lookedAt = time; walker.follow(ground.wayTo(at, to, haunts)); } else if (!walker.isUnderWay()) end(away < CLOSE_ENOUGH);
   };
 
   const makeRoom = (seconds: number, ground: Terrain) => {
@@ -343,7 +345,10 @@ export const createCompany = ({ page, tell, keep, onLetOff, onFootfall }: Means)
         if (known?.shrinks && time - given!.at < known.seconds && !shrunk.has(id)) shrunk.set(id, { by: known.shrinks, at: given!.at });
         const stroller = own.gesture || !wet ? own : { ...own, ...wet };
         strollers.set(id, stroller);
-        if (known?.toy) users.push({ id, nth: given!.nth, toy: known.toy, since: time - given!.at, x: own.x, y: own.y + own.up, z: own.z, heading: own.heading });
+        const user = { id, nth: given?.nth ?? 0, x: own.x, y: own.y + own.up, z: own.z, heading: own.heading, size: own.size * one.resident.look.height };
+        if (known?.toy) users.push({ ...user, toy: known.toy, since: time - given!.at });
+        const before = last?.strollers.get(id);
+        if (known?.toy === "pocket-door" && before && apart(before, own) > SOMEWHERE_ELSE) toys.arrive(user, time);
         return { resident: one.resident, spot: { ...roadOf(stroller), inside: false }, since: stroller.since, pastime: { action: "stand", mood: "happy", told: isUp(stroller.up) ? "is in the air" : stroller.speed > MOVES_FROM ? "is out for a walk" : "is out and about", ...(one.pastime.holds && { holds: one.pastime.holds }) } };
       });
       toys.follow(time, users, places.flatMap(({ resident: { id }, scene, spot }) => {

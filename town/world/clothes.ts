@@ -3,6 +3,7 @@ import { clamp, lerp, smooth, type Vec3 } from "../drawing/geometry.ts";
 import type { GarmentKind } from "../src/look.ts";
 import { ANKLE, reachOf, type Torso } from "./anatomy.ts";
 import { SIDES, type Wearer } from "./body.ts";
+import { wearBush, wearCloud, wearSheet } from "./odd-clothes.ts";
 import { print, type Cloth } from "./patterns.ts";
 import { bowLoop, cord, sheet } from "./sheets.ts";
 import type { Solids, Tie } from "./solids.ts";
@@ -114,10 +115,27 @@ const drawArms = (wearer: Wearer) => {
   });
 };
 
+/** Where its craters are: around from its toes, how high, and how wide. */
+const CRATERS = [[0.15, 0.62, 0.105], [1.15, 0.42, 0.08], [-0.95, 0.5, 0.09], [2.5, 0.3, 0.07], [-2.2, 0.25, 0.08]] as const;
+/** Soft, round and far too large, with a sole that shines a little. */
+const drawSlipper = (foot: Solids, side: -1 | 1, color: string) => {
+  const [x, z] = [side * 0.035, 0.055];
+  const half: Vec3 = [0.155, 0.135, 0.245];
+  foot.ball(color, [half[0] * 2, half[1] * 2, half[2] * 2], [x, 0.012, z], { sides: 12 }).ball(lighter(color, 0.75), [half[0] * 2.08, 0.05, half[2] * 2.06], [x, -0.065, z], { sides: 14, lit: true, ...BARE });
+  for (const [around, rise, wide] of CRATERS) {
+    const [nx, ny, nz] = [Math.sin(around * side) * Math.cos(rise), Math.sin(rise), Math.cos(around) * Math.cos(rise)];
+    const at = (out: number): Vec3 => [x + nx * (half[0] + out), 0.012 + ny * (half[1] + out), z + nz * (half[2] + out)];
+    const [ax, ay, az] = [nx / half[0], ny / half[1], nz / half[2]];
+    const turn: Vec3 = [Math.atan2(-ay, az), Math.asin(ax / Math.hypot(ax, ay, az)), 0];
+    foot.lens(lighter(color, 0.5), [wide, wide, 0.02], at(-0.004), { turn }).lens(darker(color, 0.26), [wide * 0.72, wide * 0.72, 0.016], at(0.003), { turn });
+  }
+  foot.ring(lighter(color, 0.55), [0.1, 0.045], [0, 0.1, 0], { turn: [ACROSS, 0, 0] });
+};
 const drawLegs = (wearer: Wearer) => {
   const { look: { paint, garments }, anatomy: { hip, stance, girth }, puppet, feet, onLeg } = wearer;
   const [overalls, plainBoots, skates, springs] = (["overalls", "boots", "skates", "springs"] as const).map((kind) => garments.find((one) => one.kind === kind)?.color);
   const boots = skates ?? springs ?? plainBoots;
+  const slippers = garments.find((one) => one.kind === "moon-slippers")?.color;
   const color = overalls ?? paint.legs;
   const wide = 0.1 * (1 + girth * (girth > 0 ? 0.2 : 0.22));
   SIDES.forEach((side, i) => {
@@ -129,7 +147,8 @@ const drawLegs = (wearer: Wearer) => {
     if (!boots) s.tube(overalls ? paint.legs : darker(color, 0.16), [wide - 0.006, wide - 0.002, 0.05], [side * stance, ANKLE + 0.038, 0], { isOpen: true });
     const foot = puppet.on(feet[i]!);
     const shoe = boots ?? paint.shoes;
-    foot.ball(against(shoe, 0.42), [0.222, 0.075, 0.352], [0, -0.05, 0.052], { sides: 10, rows: 3 }).ball(shoe, [0.205, 0.165, 0.325], [0, -0.005, 0.045], { sides: 8 });
+    if (slippers) drawSlipper(foot, side, slippers);
+    else foot.ball(against(shoe, 0.42), [0.222, 0.075, 0.352], [0, -0.05, 0.052], { sides: 10, rows: 3 }).ball(shoe, [0.205, 0.165, 0.325], [0, -0.005, 0.045], { sides: 8 });
     if (boots) {
       s.add(cord((v) => [side * stance, lerp(top, ANKLE - 0.01, v), 0], (v) => wide + 0.016 - 0.008 * v, { along: 3, closed: "neither" }), boots, NOWHERE).tube(lighter(boots, 0.3), [wide + 0.03, wide + 0.026, 0.055], [side * stance, top, 0], { isOpen: true });
       if (!skates && !springs) foot.box(GOLD, [0.05, 0.042, 0.02], [0, 0.055, wide + 0.012], { radius: 0.008, ...BARE });
@@ -166,7 +185,7 @@ const dangling = ({ puppet, chest, seed }: Wearer, at: Vec3, sway = 1) => {
 /** Behind somebody: hung on their chest, right outside of all they wear. */
 const behind = ({ wearer: { puppet, chest }, torso }: Fitting, y: number) => { const [, base] = puppet.restOf(chest); return puppet.joint(chest, [0, y - base, torso.back(y)]); };
 
-const GARMENTS: Record<Exclude<GarmentKind, "gloves" | "boots" | "skates" | "springs">, (fitting: Fitting) => void> = {
+const GARMENTS: Record<Exclude<GarmentKind, "gloves" | "boots" | "skates" | "springs" | "moon-slippers" | "sheet">, (fitting: Fitting) => void> = {
   dress: (fitting) => {
     const { torso, color, s, printOn, wears } = fitting;
     const [from, to] = [torso.below(0.5), torso.at(0.95)];
@@ -489,23 +508,31 @@ const GARMENTS: Record<Exclude<GarmentKind, "gloves" | "boots" | "skates" | "spr
     torso.wear(y - 0.09, y + 0.09, () => 0.165, { isOpen: true });
     puppet.moves(({ drag: [left, up, ahead], time }) => { joint.rotation.set(ahead * 0.4, 0, -left * 0.4 + Math.sin(time * 1.8 + seed) * 0.02); joint.position.y = y - base + up * 0.25; });
   },
-  sheet: () => {}, cloud: () => {}, "moon-slippers": () => {}, bush: () => {},
+  bush: wearBush, cloud: wearCloud,
 };
-/** From the skin outwards. */
-const INSIDE_OUT = ["dress", "skirt", "overalls", "armour", "hoodie", "suspenders", "apron", "suit", "robe", "coat", "tutu", "poncho", "belt", "sash", "tie", "scarf", "bow-tie", "necklace", "medal", "cape", "backpack", "jetpack", "wings", "swim-ring", "moon-slippers", "bush", "sheet", "cloud"] as const satisfies readonly (keyof typeof GARMENTS)[];
+/** From the skin outwards: what is hidden under a sheet, and what is worn over one. */
+const INSIDE_OUT = ["dress", "skirt", "overalls", "armour", "hoodie", "suspenders", "apron", "suit", "robe", "coat", "tutu", "poncho", "belt", "sash", "tie", "scarf", "bow-tie", "necklace", "medal", "cape"] as const satisfies readonly (keyof typeof GARMENTS)[];
+const OUTERMOST = ["backpack", "jetpack", "wings", "swim-ring", "bush", "cloud"] as const satisfies readonly (keyof typeof GARMENTS)[];
 /** Something alive has no waist, no shoulders and its face on its front. */
 const NOT_FOR_THINGS: ReadonlySet<GarmentKind> = new Set(["hoodie", "suit", "armour", "overalls", "suspenders", "poncho", "robe", "coat", "dress"]);
 
 export const dress = (wearer: Wearer) => {
-  const { look: { garments, pattern }, anatomy: { torso, alive }, puppet, overLegs } = wearer;
+  const { look: { garments, pattern }, anatomy: { alive }, puppet, overLegs } = wearer;
   const s = puppet.on(puppet.body, overLegs);
   const wears = (kind: GarmentKind) => garments.some((one) => one.kind === kind);
-  const fittingIn = (color: string): Fitting => ({ wearer, torso, color, s, wears, printOn: (cloth) => print(s, cloth, pattern.kind, pattern.color) });
-  if (!alive) drawBasics(fittingIn(""));
-  for (const kind of INSIDE_OUT) {
-    const garment = garments.find((one) => one.kind === kind);
-    if (garment && !(alive && NOT_FOR_THINGS.has(kind))) GARMENTS[kind](fittingIn(garment.color));
+  const fittingIn = (color: string, on = wearer): Fitting => ({ wearer: on, torso: on.anatomy.torso, color, s, wears, printOn: (cloth) => print(s, cloth, pattern.kind, pattern.color) });
+  const putOn = (kinds: readonly (keyof typeof GARMENTS)[], on = wearer) => {
+    for (const kind of kinds) {
+      const garment = garments.find((one) => one.kind === kind);
+      if (garment && !(alive && NOT_FOR_THINGS.has(kind))) GARMENTS[kind](fittingIn(garment.color, on));
+    }
+  };
+  const covering = garments.find(({ kind }) => kind === "sheet");
+  if (covering) putOn(OUTERMOST, wearSheet({ wearer, color: covering.color }));
+  else {
+    if (!alive) drawBasics(fittingIn(""));
+    putOn(INSIDE_OUT); putOn(OUTERMOST);
+    drawArms(wearer);
   }
-  drawArms(wearer);
   drawLegs(wearer);
 };

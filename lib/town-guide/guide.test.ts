@@ -3,9 +3,9 @@ import { DEEDS, GROUPS, deedCalled } from "../../town/src/deeds.ts";
 import { placeCalled } from "../../town/src/places.ts";
 import { isSafe } from "../../town/src/safety.ts";
 import { ARTICLES, TOPICS, articleCalled, isFor, labelOf, questionsFor } from "./index.ts";
-import { DEED_FACTS, FIND_FACTS, PLACE_FACTS, RESIDENT_FACTS } from "./data.ts";
+import { DEED_FACTS, FIND_FACTS, JOB_FACTS, PLACE_FACTS, RESIDENT_FACTS } from "./data.ts";
 
-const FACTS = [...DEED_FACTS.map(({ fact }) => fact), ...PLACE_FACTS, ...RESIDENT_FACTS.map(({ fact }) => fact), ...FIND_FACTS.flatMap(({ hidden, found }) => [hidden, found])];
+const FACTS = [...DEED_FACTS.map(({ fact }) => fact), ...PLACE_FACTS, ...JOB_FACTS, ...RESIDENT_FACTS.map(({ fact }) => fact), ...FIND_FACTS.flatMap(({ hidden, found }) => [hidden, found])];
 const sentencesIn = (text: string) => text.split(/[.?!](?:”)?(?= |$)/).filter((one) => one.trim()).length;
 
 describe.each(ARTICLES.map((one) => [one.id, one] as const))("%s", (id, { question, answer, asks, presses }) => {

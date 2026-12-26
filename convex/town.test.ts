@@ -9,6 +9,10 @@ import { eventsFrom } from "../town/src/stored.ts";
 import { COUNTING, onTheHour, taskNow } from "../town/src/story.ts";
 import { everybodyIn, openTown, readTown, runTown } from "../town/src/town.ts";
 import { DEEDS } from "../town/src/deeds.ts";
+import { FIRST_ROOM } from "../town/src/room.ts";
+import { lifeOf } from "../town/src/lives.ts";
+import { occasionNumber, OCCASIONS } from "../town/src/occasions.ts";
+import { ODD_JOBS, PAYS_A_JOB, stepsOf } from "../town/src/odd-jobs.ts";
 import { FINALE, SAGAS } from "../town/src/sagas/index.ts";
 import { api, internal } from "./_generated/api";
 import schema from "./schema";
@@ -757,4 +761,45 @@ test("a copy is small, whatever happened, and holds the same town", async () => 
   const text = unpack(packed);
   expect(packed.byteLength).toBeLessThan(text.length / 3);
   expect(readTown(text).settlers.map(({ name }) => name)).toEqual(["Pip"]);
+});
+
+test("an odd job is done one step after the other, once, and leaves them something odd", async () => {
+  const site = setUp();
+  const { id } = await create(site);
+  const job = ODD_JOBS[0];
+  const before = lifeOf(await townIn(site), id).coins;
+  await expect(tell(site, { do: "job", job: job.id, step: 99 })).rejects.toThrow("Nobody has asked for that.");
+  await expect(tell(site, { do: "job", job: "job-nobody-has", step: 0 })).rejects.toThrow("Nobody has asked for that.");
+  for (const step of [1, 0, ...stepsOf(job).keys(), 0]) { later(20); await tell(site, { do: "job", job: job.id, step }); }
+  const { owns, coins, jobs } = lifeOf(await townIn(site), id);
+  expect({ owns, coins, jobs }).toEqual({ owns: [job.gives], coins: before + PAYS_A_JOB, jobs: { [job.id]: stepsOf(job).length } });
+});
+test("catches count while something is on, and up to what it pays", async () => {
+  const site = setUp();
+  const { id } = await create(site);
+  const shower = occasionNumber(Math.ceil(townTime(Date.now()) / 3600) * 2);
+  const { pays: { each, most } } = OCCASIONS.shower;
+  vi.setSystemTime(realTime(shower.from + 60));
+  const before = lifeOf(await townIn(site), id).coins;
+  await tell(site, { do: "caught", nth: shower.nth, total: 3 });
+  await expect(tell(site, { do: "caught", nth: shower.nth, total: most + 1 })).rejects.toThrow("That is over.");
+  later(20);
+  await tell(site, { do: "caught", nth: shower.nth, total: 5 });
+  expect(lifeOf(await townIn(site), id).coins).toBe(before + 5 * each);
+  vi.setSystemTime(realTime(shower.until + 120));
+  await expect(tell(site, { do: "caught", nth: shower.nth, total: 9 })).rejects.toThrow("That is over.");
+});
+test("a room keeps what somebody has, and nothing they have not paid for", async () => {
+  const site = setUp();
+  const { id } = await create(site);
+  const armchair = { kind: "armchair" as const, x: 5, z: 8, turns: 0 };
+  const pieces = [...FIRST_ROOM.pieces];
+  const room = { ...FIRST_ROOM, pieces: [...pieces, armchair] };
+  await tell(site, { do: "furnish", room });
+  expect(lifeOf(await townIn(site), id).room?.pieces).toEqual(pieces);
+  later(20);
+  await tell(site, { do: "acquire", furniture: "armchair" });
+  later(20);
+  await tell(site, { do: "furnish", room });
+  expect(lifeOf(await townIn(site), id).room?.pieces).toEqual([...pieces, armchair]);
 });

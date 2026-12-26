@@ -7,8 +7,12 @@ It is live at [oddtown.arshankaudinya.com](https://oddtown.arshankaudinya.com). 
 ## What there is to do
 
 - Walk, run, jump and fly about a 3D town with a thumb stick, a mouse or the keyboard.
-- Do any of 265 things: throw hands with Kevin, propose to Nell, go fishing, fly out of a cannon.
+- Do any of 278 things: throw hands with Kevin, propose to Nell, go fishing, fly out of a cannon.
 - Meet other people. Everybody sees everybody else move as it happens.
+- Do odd jobs for things that cannot walk, such as a lighthouse that is afraid of the dark. Each gives you something no shop has: a door that opens anywhere, a biscuit that makes you small, a sheet that lets you walk through houses.
+- Be there when something comes over the whole town: every hour it rains golden socks for 20 minutes, and on the half hour a goose gets loose, everybody shrinks, or gravity takes the day off.
+- Go into any house, and furnish your own.
+- Walk past the ends of Main Street, into the Wrong Woods and out to Nearly Point.
 - Vote on what happens next in a story that goes on every hour.
 - Find secrets, earn coins and spend them on wings, a water pistol or a puppy.
 - Race to the flag and back against everybody's best time, and look for five golden socks that hide somewhere else every day.

@@ -2,7 +2,8 @@
 import { useEffect, useEffectEvent, useState } from "react";
 import type { Thing } from "@/town/drawing/vocabulary";
 import type { House } from "@/town/src/house";
-import type { Look } from "@/town/src/look";
+import { changed, type Look } from "@/town/src/look";
+import { belongingCalled, isOnThem, type BelongingId } from "@/town/src/shop";
 import type { Framing } from "@/town/world/fitting-room";
 
 type Studio = Pick<typeof import("@/town/world/fitting-room"), "pictureOf" | "pictureOfHouse" | "pictureOfThing">;
@@ -38,3 +39,9 @@ const Shot = ({ picture }: { picture?: string }) => <i className={`lv-shot${pict
 export const LookPicture = ({ look, framing }: { look: Look; framing: Framing }) => <Shot picture={usePicture(framing + JSON.stringify(look), ({ pictureOf }) => pictureOf(look, framing))} />;
 export const HousePicture = ({ house }: { house: House }) => <Shot picture={usePicture(JSON.stringify(house), ({ pictureOfHouse }) => pictureOfHouse(house))} />;
 export const ThingPicture = ({ thing }: { thing: Thing }) => <Shot picture={usePicture(thing.id, ({ pictureOfThing }) => pictureOfThing(thing))} />;
+/** Something to own by itself, or on whoever would wear it. */
+export const BelongingPicture = ({ id, look }: { id: BelongingId; look: Look }) => {
+  const one = belongingCalled(id);
+  const alone = one.toy ?? one.pet;
+  return alone ? <ThingPicture thing={alone} /> : <LookPicture look={one.wears && !isOnThem(one, look.garments) ? changed(look, one.wears) : look} framing="body" />;
+};

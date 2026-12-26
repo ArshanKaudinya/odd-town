@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { dusk } from "./ambience.ts";
 import { Carving, type Pair, type Triple } from "./carving.ts";
-import { isInk } from "./outdoors.ts";
+import { isInk, PALES, receding, THINS } from "./outdoors.ts";
 import { createPosters, edgesOf, WHITE_SPOT, type Poster } from "./posters.ts";
 import { highlight } from "./solids.ts";
 
@@ -25,21 +25,23 @@ const paintFor = (outdoors: THREE.MeshToonMaterial) => {
 };
 /** The colour of a piece in this one is how much it is picked, from 0 to 1. */
 const inkFor = ({ uniforms: plain }: THREE.ShaderMaterial, { uniforms: picked }: THREE.ShaderMaterial) => new THREE.ShaderMaterial({
-  side: THREE.BackSide, fog: true, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ink: plain.ink!, width: plain.width!, scale: plain.scale!, pickedInk: picked.ink!, pickedWidth: picked.width! },
+  side: THREE.BackSide, fog: true, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ink: plain.ink!, width: plain.width!, scale: plain.scale!, receding, pickedInk: picked.ink!, pickedWidth: picked.width! },
   vertexShader: `uniform vec3 ink, pickedInk; uniform float width, pickedWidth, scale; varying vec3 vInk;
+${THINS}
 #include <batching_pars_vertex>
 #include <fog_pars_vertex>
 void main() {
 #include <batching_vertex>
 float isPicked = getBatchingColor(getIndirectIndex(gl_DrawID)).r; vInk = mix(ink, pickedInk, isPicked);
-mat4 at = modelViewMatrix * batchingMatrix; vec4 mvPosition = at * vec4(position, 1.); mvPosition.xyz += normalize(mat3(at) * normal) * mix(width, pickedWidth, isPicked) * scale * clamp(-mvPosition.z, 2., 70.); gl_Position = projectionMatrix * mvPosition;
+mat4 at = modelViewMatrix * batchingMatrix; vec4 mvPosition = at * vec4(position, 1.); mvPosition.xyz += normalize(mat3(at) * normal) * mix(width * thins(-mvPosition.z), pickedWidth, isPicked) * scale * clamp(-mvPosition.z, 2., 70.); vRecedes *= 1. - isPicked; gl_Position = projectionMatrix * mvPosition;
 #include <fog_vertex>
 }`,
-  fragmentShader: `varying vec3 vInk;
+  fragmentShader: `varying vec3 vInk; varying float vRecedes;
 #include <fog_pars_fragment>
 void main() { gl_FragColor = vec4(vInk, 1.);
 #include <colorspace_fragment>
 #include <fog_fragment>
+${PALES}
 }`,
 });
 const glowMaterial = () => new THREE.ShaderMaterial({

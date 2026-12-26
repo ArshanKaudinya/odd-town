@@ -56,7 +56,7 @@
 .t3.is-map .t3-mark:not(.is-hidden) { pointer-events: auto; } .t3-mark.is-hidden { opacity: 0; }
 .t3-mark span { font: 600 14px/1 var(--text); } .t3-mark span:empty { display: none; }
 .t3-mark:hover { background: var(--pop); }
-.t3-mark.is-own { background: var(--pop); } .t3-mark.is-square { background: #2b1628; color: #ffc873; } .t3-mark.is-square span { color: #fff6e2; } .t3-mark.is-square:hover { background: #4b2c47; }
+.t3-mark.is-own { background: var(--pop); } .t3-mark:is(.is-square, .is-land) { background: #2b1628; color: #ffc873; } .t3-mark.is-square span { color: #fff6e2; } .t3-mark:is(.is-square, .is-land):hover { background: #4b2c47; }
 .t3-mark.is-street { min-height: 30px; padding: 0 11px; border-width: 0; background: #fffdf8e6; font-size: 16px; } .t3-mark.is-street:hover { background: var(--pop); }
 .t3-mark.is-home { width: 38px; padding: 0; justify-content: center; }
 .t3-mark.is-home::after { content: ""; width: 18px; height: 16px; background: currentColor; clip-path: polygon(50% 0, 100% 50%, 86% 50%, 86% 100%, 60% 100%, 60% 66%, 40% 66%, 40% 100%, 14% 100%, 14% 50%, 0 50%); }
@@ -120,6 +120,15 @@
 .lv-stick { display: none; position: absolute; z-index: 3; left: 14px; bottom: calc(var(--cap-y) + 4px); width: 122px; height: 122px; border: 2px solid #fffdf8b0; border-radius: 50%; background: #2b162855; touch-action: none; user-select: none; -webkit-user-select: none; } .lv-stick i { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px; border: 2px solid #2b1628; border-radius: 50%; background: #fffdf8; pointer-events: none; }
 @media (hover: none) { .lv-stick { display: block; } .lv:has(.lv-stick):not(:has(.lv-ring), :has(.lv-meet)) .t3-cap { bottom: calc(var(--cap-y) + 136px); } } :is(.lv.is-map, .lv.is-panel, .lv:has(.lv-meet), .lv:has(.lv-ring)) .lv-stick { display: none; }
 .lv-here { position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); width: max-content; max-width: 100%; margin: 0 auto; animation: lv-open var(--quick) var(--ease); padding: 4px 14px 5px; border-radius: 99px; background: #2b1628; color: #fff6e2; font: 400 17px/1.2 var(--display); } .lv-here.is-asked { display: flex; align-items: center; gap: 9px; background: var(--pop); color: var(--on-pop); } .lv-here .lv-dots i { width: 6px; height: 6px; }
+
+/* odd jobs */
+.lv-here.is-job { gap: 6px; width: max-content; max-width: min(620px, 100%); padding: 6px 6px 6px 16px; border-radius: 20px; } .lv-here.is-job p { display: grid; gap: 2px; margin-right: 6px; } .lv-here.is-job b { font-weight: 400; } .lv-here.is-job p span { font: 500 14px/1.3 var(--text); } .lv-here .lv-stop { flex: none; } .lv-stop.is-quiet { background: none; color: inherit; }
+.lv-job { display: grid; gap: 1px; } .lv-job__gives { margin-top: 5px; font-weight: 600; }
+.lv-ways { display: flex; flex-wrap: wrap; gap: 8px; } .lv-ways .lv-btn { min-height: 44px; padding: 0 14px; font-size: 15px; }
+
+/* what comes over the whole town for a while */
+.lv-occasion { display: grid; gap: 5px; width: 380px; padding: 9px 16px 10px; } .lv-occasion.is-on { border: 3px solid var(--pop); } .lv-occasion > p:first-child { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; } .lv-occasion b { font: 400 21px/1.1 var(--display); } .lv-occasion .lv-when { font-size: 15px; white-space: nowrap; }
+.lv-occasion__hint { font-size: 14.5px; line-height: 1.3; color: var(--ink-soft); } .lv-occasion__caught { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-columns: auto; grid-auto-flow: column; align-items: center; gap: 12px; font-size: 14.5px; font-weight: 600; } .lv-occasion .lv-btn { min-height: 40px; padding: 0 14px; font-size: 15px; } .lv-occasion .lv-meter { height: 10px; }
 
 .lv-refusal { padding: 9px 16px; background: var(--alert-soft); color: var(--alert); font-weight: 600; font-size: 15px; animation: lv-open var(--quick) var(--ease); } .lv-refusal.is-kind { background: var(--pop-soft); color: var(--ink); }
 
@@ -397,18 +406,18 @@ button.lv-plot:hover i::before, .lv-plot.is-on i::before { color: var(--on-pop);
   .lv-offers .lv-tile { height: 90px; padding-inline: 1px; font-size: 12.5px; } .lv-offers .lv-tile > :is(.deed-picture, svg) { width: 36px; height: 36px; } .lv-offers .lv-tile > span { -webkit-line-clamp: 3; }
 }
 /* beside an open panel there is only room for the way to others */
-@container lv (max-width: 1000px) and (min-width: 760.01px) { .lv.is-panel :is(.lv-offers, .lv-aside, .lv-company) { display: none; } .lv.is-panel .lv-dock { grid-template-columns: minmax(0, 1fr); } .lv.is-panel .lv-id { gap: 4px; } }
+@container lv (max-width: 1240px) and (min-width: 760.01px) { .lv.is-panel :is(.lv-offers, .lv-aside, .lv-company) { display: none; } .lv.is-panel .lv-dock { grid-template-columns: minmax(0, 1fr); } .lv.is-panel .lv-id { gap: 4px; } }
 /* what has just come up has a row of its own, under the first card and beside the story */
 @container lv (min-width: 1240.01px) and (max-width: 1560px) { .lv-top { grid-template: "id side" auto "news side" 1fr / minmax(0, 1fr) auto; } .lv-id { justify-self: start; } }
 /* beside the camera */ @container lv (min-width: 760.01px) and (max-width: 1560px) { .lv-toast { margin-left: 64px; } }
 @container lv (max-width: 1240px) { .lv-make { grid-template-columns: minmax(0, 1fr) 560px; } .lv-door { min-width: 62px; } .lv-top { grid-template: "id side" auto "news news" auto / auto minmax(0, 1fr); } .lv-side { max-width: 100%; } }
 @container lv (min-width: 760.01px) { .lv.is-panel .lv-top { grid-template: "id side" auto "news news" auto / auto minmax(0, 1fr); } }
 @container lv (max-width: 1360px) and (min-width: 760.01px) { .lv.is-panel .lv-greetings:not(.is-open) > .is-spare, .lv.is-panel .lv-side, .lv.is-panel .lv-here:not(.is-asked) { display: none; } }
-@container lv (max-width: 1100px) and (min-width: 760.01px) { .lv.is-panel .lv-me__name { display: none; } .lv.is-panel .lv-offers { grid-template-columns: repeat(3, minmax(0, 1fr)) 44px; } .lv.is-panel .lv-offers > .lv-tile:nth-child(n + 4):not(:last-child) { display: none; } }
 @container lv (max-width: 760px) {
   .lv-top { left: 10px; right: 10px; top: 10px; grid-template: "id" auto "side" auto "news" auto / minmax(0, 1fr); gap: 8px; }
   .lv-id { gap: 12px; min-height: 48px; padding: 0 2px 0 14px; } .lv-id a { font-size: 21px; } .lv-id .lv-when { margin-left: auto; padding-right: 4px; font-size: 15px; }
   .lv-top > .lv-side { justify-items: stretch; }
+  .lv-occasion { width: auto; padding: 6px 14px 7px; gap: 3px; } .lv-occasion b { font-size: 18px; } .lv-occasion__hint, .lv-here.is-job p span { display: none; } .lv-here.is-job { padding-left: 14px; }
   .lv-story { width: auto; padding: 3px 5px 3px 14px; gap: 2px; } .lv-story__title b { font-size: 18px; } .lv-story__more { gap: 8px; padding: 0 9px 7px 0; } .lv-story .lv-task p { font-size: 15px; } .lv-story .lv-meter { height: 9px; }
   .lv-question { width: 100%; padding: 10px; } .lv-top:has(.lv-question) .lv-story, .lv-top:has(.lv-toast) .lv-story__more > :not(.lv-chose), .lv-top:has(.lv-toast) .lv-story__more:not(:has(.lv-chose)) { display: none; } .lv-lesson { width: auto; }
   .lv-then, .lv-toast { justify-self: stretch; } .lv-toast { padding-left: 14px; gap: 8px; font-size: 15px; justify-content: space-between; } .lv-toast .lv-btn { padding: 0 12px; }

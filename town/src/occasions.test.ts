@@ -2,14 +2,14 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { HOUR, MINUTE } from "./clock.ts";
 import { lifeOf } from "./lives.ts";
-import { fallingOn, isCounted, LASTS, looseGooseAt, OCCASIONS, occasionAt, occasionNumber, occasionsAfter, paidForCatches, type OccasionId } from "./occasions.ts";
+import { fallingOn, isCounted, looseGooseAt, OCCASIONS, occasionAt, occasionNumber, occasionsAfter, paidForCatches, type OccasionId } from "./occasions.ts";
 import { openTown } from "./town.ts";
 
 const WHO = "bea";
 const firstOf = (id: OccasionId) => Array.from({ length: 12 }, (_, nth) => occasionNumber(nth)).find((one) => one.id === id)!;
 
 test("it rains socks on every hour, for twenty minutes, and everything else gets its turn", () => {
-  for (const hour of [0, 5, 77]) { assert.equal(occasionAt(hour * HOUR + 1)?.id, "shower"); assert.equal(occasionAt(hour * HOUR + LASTS + 1), undefined); }
+  for (const hour of [0, 5, 77]) { assert.equal(occasionAt(hour * HOUR + 1)?.id, "shower"); assert.equal(occasionAt(hour * HOUR + OCCASIONS.shower.lasts + 1), undefined); }
   assert.deepEqual(new Set(occasionsAfter(0, 12).map(({ id }) => id)), new Set(Object.keys(OCCASIONS)));
   assert.ok(occasionsAfter(100, 3).every(({ from }, i, all) => from > 100 && (!i || from > all[i - 1]!.from)));
 });
@@ -19,7 +19,7 @@ test("socks lie about for a while on every street, and none are left once it is 
     assert.ok(lying.length >= 10 && new Set(lying.map(({ id }) => id)).size === lying.length);
     const later = new Map(fallingOn(stretch, 5 * MINUTE + 1).map((one) => [one.id, one]));
     assert.ok(lying.filter(({ id }) => later.has(id)).every((one) => later.get(one.id)!.x === one.x), "one of them moved");
-    assert.deepEqual(fallingOn(stretch, LASTS + 1), []);
+    assert.deepEqual(fallingOn(stretch, OCCASIONS.shower.lasts + 1), []);
   }
 });
 test("the goose runs without jumping from one spot to another", () => {

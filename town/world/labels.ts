@@ -22,7 +22,7 @@ export interface Labels {
 export interface Rising { readonly key: number; readonly text: string; readonly at: Spot3; readonly share: number }
 export type Destination = { readonly kind: "person"; readonly who: string } | { readonly kind: "street"; readonly stretch: number } | { readonly kind: "plot"; readonly plot: string } | { readonly kind: "spot"; readonly x: number; readonly z: number; readonly distance: number };
 export interface Marker {
-  readonly key: string; readonly kind: "own" | "square" | "home" | "street" | "happening"; readonly name: string; readonly note?: string;
+  readonly key: string; readonly kind: "own" | "square" | "land" | "home" | "street" | "happening"; readonly name: string; readonly note?: string;
   /** The places it may stand at, the best first. */ readonly spots: readonly Spot3[]; readonly leadsTo: Destination;
 }
 const MARGIN = 12;

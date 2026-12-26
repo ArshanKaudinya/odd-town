@@ -47,6 +47,11 @@ import type { Point, Terrain } from "./terrain.ts";
 import { settle, touchable, touchedBy, type Touchable } from "./touch.ts";
 import { createTrack } from "./track.ts";
 import { createHiddenSocks } from "./hidden-socks.ts";
+import { createLooseGoose } from "./loose-goose.ts";
+import { createOutskirts } from "./outskirts.ts";
+import { createPointer } from "./pointer.ts";
+import { createSockShower } from "./sock-shower.ts";
+import { createTokens } from "./tokens.ts";
 import { createWeather } from "./weather.ts";
 
 export type Pressed =
@@ -157,6 +162,8 @@ const target = () => {
   return group;
 };
 
+/** Metres a second at which the goose seems to run while nobody can catch it. */
+const ON_ITS_GUARD = 2.4;
 /** Metres around one's own character in which one hears what others are up to, and knows who everybody is. */
 const [HEARS_OF, KNOWS_WITHIN, NAMES_AT_ONCE] = [11, 7, 14];
 const listed = (names: readonly string[]) => { const known = names.length > 3 ? [...names.slice(0, 2), `${names.length - 2} others`] : names; return known.length > 1 ? `${known.slice(0, -1).join(", ")} and ${known.at(-1)}` : known[0] ?? ""; };
@@ -191,7 +198,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
   const fill = new THREE.HemisphereLight("#fff", "#c9a58d", 1.5);
   const [ownMarker, ownTarget] = [marker(), target()];
   scenery.add(sun, sun.target, fill, ownMarker, ownTarget, layOutSwatches());
-  const [sky, weather, effects, square, director] = [createSky(scenery, { isSmall }), createWeather(scenery, { isSmall }), createEffects(scenery), buildSquare(), createDirector(still)];
+  const [sky, weather, effects, square, director] = [createSky(scenery, { isSmall }), createWeather(scenery, { isSmall }), createEffects(scenery, { still }), buildSquare(), createDirector(still)];
   scenery.add(square.root);
 
   /** Nothing is drawn until the graphics card is ready for all of it, which it gets much sooner without having to draw in between. */
@@ -209,7 +216,10 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
   const amusements = createAmusements({ isSmall });
   const [critters, pets, pokes] = [createCritters({ isSmall }), createPets({ isSmall }), createPokes({ still })];
   const [track, hiddenSocks] = [createTrack(), createHiddenSocks()];
-  scenery.add(land.root, built.root, amusements.root, critters.root, pets.root, track.root, hiddenSocks.root);
+  const [outskirts, tokens, shower, goose, pointer] = [createOutskirts({ isSmall }), createTokens(), createSockShower(), createLooseGoose(), createPointer()];
+  /** Where the goose was in the picture before. */
+  let gooseBefore: Point | undefined;
+  scenery.add(land.root, built.root, amusements.root, critters.root, pets.root, track.root, hiddenSocks.root, outskirts.root, tokens.root, shower.root, goose.root, pointer.root);
   const glide = createGliding();
   const bodies = new Map<string, Body>();
   let making: { readonly key: string; readonly look: Look; readonly steps: Steps<Figure> } | undefined;
@@ -318,6 +328,12 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
   sizes.observe(host);
   resize();
 
+  /** It looks as cross as it gets for as long as it is on its guard. */
+  const showGoose = (at: OnTheRun | undefined, t: number, seconds: number, groundAt: (at: Point) => number) => {
+    const speed = at && gooseBefore ? Math.hypot(at.x - gooseBefore.x, at.z - gooseBefore.z) / seconds : 0;
+    gooseBefore = at;
+    goose.update(t, still, at && { x: at.x, y: groundAt(at), z: at.z, heading: at.heading, speed: at.isWary ? Math.max(speed, ON_ITS_GUARD) : speed });
+  };
   const layStreets = (town: TownState, time: number) => {
     land.makeRoomFor(Math.max(0, ...town.settlers.map(({ home }) => plotOf(home)?.stretch ?? 0)) + 2);
     streets = land.streets();
@@ -482,7 +498,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
 
   return {
     canvas,
-    draw: (known: TownState, time: number, { focus, own, walked, socks = [], isRacing = false }: Wishes = {}): Drawn => {
+    draw: (known: TownState, time: number, { focus, own, walked, socks = [], quarry, isRacing = false }: Wishes = {}): Drawn => {
       const at = performance.now();
       const seconds = clamp((at - lastFrame) / 1000, 1e-3, 0.1);
       lastFrame = at;
@@ -537,7 +553,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
         /** Somebody who is told to go straight on, to one side or back is seen from where they were. */
         const curves = wish ? -Math.min(0, held.back) * held.across : undefined;
         const beside = middleOfOthers(followed.scene ? castOf(followed.scene) : met && followed.resident.id === own ? [met] : [], followed.resident.id, staging.people);
-        steering.follow({ beside, at: { ...at, y: at.y - under }, height: 1.6 * followed.resident.look.height + under, isWalking: followed.walking !== undefined || (stroller?.speed ?? 0) > 0.5, isFlying, ...(curves !== undefined && { curves }), ...(isRacing && followed.resident.id === own && { keptAt: 0 }) }, seconds, terrain?.isUnderSky);
+        steering.follow({ beside, at: { ...at, y: at.y - under }, height: 1.6 * followed.resident.look.height * (stroller?.size ?? 1) + under, size: stroller?.size ?? 1, isWalking: followed.walking !== undefined || (stroller?.speed ?? 0) > 0.5, isFlying, ...(curves !== undefined && { curves }), ...(isRacing && followed.resident.id === own && { keptAt: 0 }) }, seconds, terrain?.isUnderSky);
       } else steering.glide(seconds);
       lightUp(time, seconds, main);
       const falling = weatherAt(town, time);
@@ -553,17 +569,26 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
         const ground = terrain?.heightAt(pose) ?? 0;
         return [{ who: id, x: pose.x, z: pose.z, yaw: pose.yaw, ground, up: Math.max(0, pose.y - ground), away: Math.hypot(pose.x - x, pose.z - z) }];
       }));
-      hiddenSocks.update(t, still, kind === "map" ? [] : socks, (at) => terrain?.heightAt(at) ?? 0);
+      const groundAt = (at: Point) => terrain?.heightAt(at) ?? 0;
+      const sought = kind === "map" ? undefined : quarry;
+      hiddenSocks.update(t, still, kind === "map" ? [] : socks, groundAt);
+      outskirts.update(t, still);
+      tokens.update(t, still, sought?.lying ?? [], groundAt);
+      shower.update(t, still, sought?.falling ?? [], groundAt);
+      showGoose(sought?.goose, t, seconds, groundAt);
       drawPeople(staging.people, t, seconds, given.kind === "person" ? new Set([given.who, ...(met && given.who === own ? [met] : []), ...(main ? castOf(main) : [])]) : kind === "action" && main ? new Set(castOf(main)) : undefined);
       drawThings(staging.things, seconds, main);
       const height = heightOf(camera.now().distance);
       effects.show(height < 1 ? [...staging.effects, ...letOff, ...poked.effects] : [], camera.lens);
       const ownBody = own === undefined ? undefined : staging.people.find(({ id, key }) => id === own && bodies.has(key));
+      const lifted = (at: Point) => ({ x: at.x, y: groundAt(at), z: at.z });
+      const goalNow = sought?.goal && lifted(sought.goal);
+      pointer.update(t, still, goalNow && ownBody && lifted(ownBody.pose), goalNow && lifted(sought?.corner ?? sought!.goal!), goalNow);
       showOwn(ownBody, goal && { ...goal, y: terrain?.heightAt(goal) ?? 0 }, t);
       rising = rising.filter(({ from }) => at - from < RISES_FOR * 1000);
 
       const now = camera.now();
-      touchables = [...built.touchables(), ...square.touchables, ...amusements.touchables, ...critters.touchables(), ...track.touchables, ...[...bodies.values()].map(({ touch }) => touch)];
+      touchables = [...built.touchables(), ...square.touchables, ...amusements.touchables, ...critters.touchables(), ...(sought?.goose ? [goose.touch] : []), ...track.touchables, ...[...bodies.values()].map(({ touch }) => touch)];
       if (pointedAt && !touchables.includes(pointedAt)) pointedAt = undefined;
       for (const one of touchables) if (one.kind === "critter") {
         /** A whale can fill the whole picture. */
@@ -596,7 +621,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
       const marked = pointedAt ?? touchables.find((one) => one.kind !== "person" && isPicked(one));
       const tagFor = (one: Touchable): Labels["tag"] => {
         const [id, { x: left, y: up, z: deep }] = [one.id.split("#")[0]!, one.root.position];
-        if (one.kind === "tree" || one.kind === "prop" || bubbles.some(({ who }) => who === id)) return undefined;
+        if (one.kind === "tree" || one.kind === "prop" || (one.kind === "person" && strollers.get(id)?.isHidden) || bubbles.some(({ who }) => who === id)) return undefined;
         const who = places.find(({ resident }) => resident.id === id);
         const at: Spot3 = [left, up + (one.kind === "person" ? 2.45 : one.kind === "plot" ? 2 : one.kind === "place" || one.kind === "critter" ? 2 * one.box.position.y + 0.35 : 6.4), deep + (one.kind === "house" ? 1.5 : 0)];
         return one.kind === "person" ? { name: who?.resident.name ?? "Somebody new", note: who ? doing(who).told : "", at } : { name: one.name, note: one.note, at };
@@ -607,7 +632,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
         const { id, key, pose: { x: left, z: deep } } = one;
         const away = ownBody ? Math.hypot(left - ownBody.pose.x, deep - ownBody.pose.z) : Infinity;
         const role = id === own ? "own" : players.has(id) ? "player" : "neighbour";
-        if (key !== `${id}#0` || !bodies.has(key) || bubbles.some(({ who }) => who === id) || (role === "neighbour" && away > KNOWS_WITHIN)) return [];
+        if (key !== `${id}#0` || !bodies.has(key) || (role !== "own" && strollers.get(id)?.isHidden) || bubbles.some(({ who }) => who === id) || (role === "neighbour" && away > KNOWS_WITHIN)) return [];
         return [{ who: id, name: role === "own" ? "You" : shortName(nameIn(town, id)), kind: role, away: role === "own" ? -1 : away, at: [left, topOf(one) + (role === "own" ? 0.75 * markerSize() : 0.22), deep] }];
       }).sort((a, b) => a.away - b.away).slice(0, NAMES_AT_ONCE);
       const overHead = ownBody ? rising.map(({ key, text, from }) => { const share = (at - from) / (RISES_FOR * 1000); return { key, text, share, at: [ownBody.pose.x, topOf(ownBody) + 0.7 + RISES * (1 - (1 - share) ** 2), ownBody.pose.z] as const }; }) : [];
@@ -647,7 +672,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
       picked = next && { kind: next.kind, id: next.kind === "person" ? `${next.id}#0` : next.id };
       for (const one of touchables) if (one.kind !== "place") highlight(one.root, isPicked(one));
     },
-    close: () => { controls.stop(); sizes.disconnect(); labels.remove(); sky.close(); weather.close(); effects.close(); discard(square.root); amusements.close(); critters.close(); pets.close(); track.close(); hiddenSocks.close(); land.close(); built.close(); bodies.forEach(({ figure }) => discard(figure.root)); renderer.dispose(); canvas.remove(); },
+    close: () => { controls.stop(); sizes.disconnect(); labels.remove(); sky.close(); weather.close(); effects.close(); discard(square.root); amusements.close(); critters.close(); pets.close(); track.close(); hiddenSocks.close(); outskirts.close(); tokens.close(); shower.close(); goose.close(); pointer.close(); land.close(); built.close(); bodies.forEach(({ figure }) => discard(figure.root)); renderer.dispose(); canvas.remove(); },
   };
 };
 export type World = ReturnType<typeof createWorld>;

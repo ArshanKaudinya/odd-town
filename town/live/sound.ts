@@ -160,6 +160,10 @@ export const createSound = () => {
   const SOUNDS: Record<SoundName, (at: number) => void> = {
     confetti: NOISES["burst-confetti"]!, fireworks: NOISES["burst-fireworks"]!, splash, jet: (at) => { breath(at, 0.55, 0.3, 2600); breath(at + 0.05, 0.4, 0.2, 4800); },
     bubbles: (at) => { for (let i = 0; i < 9; i++) tone(out, at + i * 0.21, 0.07, 480 + (i % 4) * 130, 900 + (i % 3) * 190, 0.07); },
+    crumbs: (at) => { for (const after of [0, 0.13, 0.22]) breath(at + after, 0.06, 0.28, 3200); }, poof: NOISES["burst-poof"]!,
+    beam: (at) => nasal(at + 0.1, 0.9, 98, 92, 0.16, [300, 700]), glint: (at) => tone(out, at, 0.35, 2637, 2637, 0.03),
+    magnet: (at) => { for (let i = 0; i < 10; i++) tone(out, at + i * 0.24, 0.2, 1200 + i * 70, 1500 + i * 70, 0.035, "triangle"); },
+    door: (at) => { tap(at); nasal(at + 0.4, 0.32, 180, 260, 0.07, [900, 1900]); thump(at + 1.62, 0.3); }, "door-out": (at) => { tone(out, at, 0.12, 380, 980, 0.18); thump(at + 0.93, 0.3); },
     found: (at) => { chime(at, [523, 659, 784], 0.09, page, 0.09); chime(at + 0.33, [1047, 1319], 0.02, page, 0.08); },
     paid: (at) => chime(at, [1568, 2093, 1760, 2349], 0.06, page, 0.06), press: (at) => tone(page, at, 0.035, 720, 520, 0.05),
     /** A little higher each time, for as long as one follows close upon another. */

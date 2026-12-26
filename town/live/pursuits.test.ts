@@ -30,7 +30,7 @@ test("what runs away does so until it is tired of it, and nothing is picked up f
   const { told, pursuits, at } = hunting();
   const job = ODD_JOBS.find(({ id }) => id === "job-cloud")!;
   pursuits.follow(job.id);
-  const [first, second] = job.errands[0].spots;
+  const [first, second] = job.errands[0].spots as readonly [Spot, Spot, ...Spot[]];
   assert.deepEqual([at(FAR_OFF, QUIET).lying[0]!.x, at(first, QUIET + 1, 5).lying[0]!.x, at(first, QUIET + 2).lying[0]!.x], [first.x, first.x, second.x]);
   assert.equal(told.length, 0);
 });

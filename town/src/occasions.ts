@@ -8,25 +8,24 @@ import type { Powers } from "./shop.ts";
 import { LENGTH } from "./street.ts";
 
 interface Occasion {
-  readonly title: string; /** While it is on. */ readonly told: string; /** What to do about it. */ readonly hint: string;
+  readonly title: string; /** Seconds. */ readonly lasts: number; /** While it is on. */ readonly told: string; /** What to do about it. */ readonly hint: string;
   /** Coins for each thing caught, how many of them pay, and what is told of whoever has caught all of those. */ readonly pays?: { readonly each: number; readonly most: number; readonly told: string };
   /** Times as tall. */ readonly size?: number; readonly gives?: Partial<Powers>;
 }
 export const OCCASIONS = {
-  shower: { title: "Golden sock shower", told: "It is raining golden socks", hint: "Run and pick them up before they go off.", pays: { each: 2, most: 25, told: "came out of the sock shower with full pockets" } },
-  goose: { title: "The goose is loose", told: "The goose is loose", hint: "Catch it on Main Street or the square. It pays to be let go.", pays: { each: 10, most: 5, told: "caught the goose until the goose was tired of it" } },
-  small: { title: "The small hour", told: "Everybody is small", hint: "It wears off. Have a look at the town from down there.", size: 0.42 },
-  floating: { title: "Gravity’s day off", told: "Gravity has the day off", hint: "Jump. Coming down takes a while.", gives: { leap: 4, floats: 1.9 } },
+  shower: { title: "Golden sock shower", lasts: 20 * MINUTE, told: "It is raining golden socks", hint: "They fall on every street and the square. Run over them before they go off.", pays: { each: 2, most: 25, told: "came out of the sock shower with full pockets" } },
+  goose: { title: "The goose is loose", lasts: 12 * MINUTE, told: "Somebody left the gate open", hint: "Catch it on Main Street or the square. It pays to be let go.", pays: { each: 10, most: 5, told: "caught the goose until the goose was tired of it" } },
+  small: { title: "The small hour", lasts: 8 * MINUTE, told: "Everybody is small", hint: "It wears off. Have a look at the town from down there.", size: 0.42 },
+  floating: { title: "Gravity’s day off", lasts: 8 * MINUTE, told: "Gravity has the day off", hint: "Jump. Coming down takes a while.", gives: { leap: 4, floats: 1.9 } },
 } as const satisfies Readonly<Record<string, Occasion>>;
 export type OccasionId = keyof typeof OCCASIONS;
 export const occasionCalled = (id: OccasionId): Occasion => OCCASIONS[id];
 
 /** On the hour it is always the same, so that people can come back for it. On the half hour it is one of the others. */
 const [ON_THE_HOUR, ON_THE_HALF] = ["shower", ["goose", "floating", "small"]] as const satisfies readonly [OccasionId, readonly OccasionId[]];
-export const LASTS = 20 * MINUTE;
 const EVERY = HOUR / 2;
 export interface Timed { readonly id: OccasionId; /** Which one since the town opened. */ readonly nth: number; readonly from: number; readonly until: number }
-export const occasionNumber = (nth: number): Timed => ({ id: nth % 2 ? ON_THE_HALF[((nth - 1) / 2) % ON_THE_HALF.length]! : ON_THE_HOUR, nth, from: nth * EVERY, until: nth * EVERY + LASTS });
+export const occasionNumber = (nth: number): Timed => { const [id, from]: readonly [OccasionId, number] = [nth % 2 ? ON_THE_HALF[((nth - 1) / 2) % ON_THE_HALF.length]! : ON_THE_HOUR, nth * EVERY]; return { id, nth, from, until: from + OCCASIONS[id].lasts }; };
 export const occasionAt = (time: number): Timed | undefined => { const now = occasionNumber(Math.floor(time / EVERY)); return time >= 0 && time < now.until ? now : undefined; };
 /** Seconds in which it comes over everybody, and wears off. */
 const COMES_OVER = 1.5;

@@ -1,7 +1,7 @@
 /** Finds the answers to a question, however it is put. Everything happens in the browser, at every letter. */
 import type { Neighbour } from "../town-words.ts";
 import { ARTICLES } from "./articles/index.ts";
-import { DEED_FACTS, FIND_FACTS, PLACE_FACTS, RESIDENT_FACTS } from "./data.ts";
+import { DEED_FACTS, FIND_FACTS, JOB_FACTS, PLACE_FACTS, RESIDENT_FACTS } from "./data.ts";
 import type { Answer, Press } from "./guide.ts";
 import { isGlue, kinOf, mistakesIn, stemsIn } from "./words.ts";
 
@@ -23,6 +23,7 @@ const nameless = (stems: readonly string[]) => stems.filter((stem) => !NAMES.has
 const SOURCES: readonly Source[] = [
   ...ARTICLES.map((one): Source => ({ answer: one, asks: [one.question, ...one.asks], worth: 1 })),
   ...DEED_FACTS.map(({ deed, fact }): Source => ({ answer: fact, asks: fact.asks, worth: OF_DEEDS, isWithSomebody: deed.needs === "somebody" })),
+  ...JOB_FACTS.map((fact): Source => ({ answer: fact, asks: fact.asks, worth: 1 })),
   ...PLACE_FACTS.map((fact): Source => ({ answer: fact, asks: fact.asks, worth: OF_PLACES })),
   ...RESIDENT_FACTS.map(({ resident, fact }): Source => ({ answer: fact, asks: fact.asks, worth: 1, person: resident.id })),
   ...FIND_FACTS.flatMap(({ id, hidden, found }): Source[] => [{ answer: hidden, asks: hidden.asks, worth: OF_FINDS, find: { id, isFound: false } }, { answer: found, asks: found.asks, worth: OF_FINDS, find: { id, isFound: true } }]),

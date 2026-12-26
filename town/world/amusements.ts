@@ -8,6 +8,7 @@ import { bulb, CREAM, hop, lit, NAVY, PINK, popped, RED, SIDES, starOutline, TAU
 import { AN_HOUR, dusk, roundsOf, seconds, whenDrawn } from "./ambience.ts";
 import { type Carving, type Pair, type Triple } from "./carving.ts";
 import { cannon, luckyWheel, pedestal, townBell, weatherMachine } from "./fairground.ts";
+import { echoHorn, loneDoor, lostProperty, modelTown, mushroomRing, nightLight, spareMoon, stairsToNothing, vendingMachine, wrongTree } from "./far-places.ts";
 import { blob } from "./flats.ts";
 import { barrel, bench, cat } from "./furniture.ts";
 import { BRASS, DARK_LEAF, DARK_WOOD, IRON, LEAF, LIGHT_LEAF, STONE, WOOD } from "./houses.ts";
@@ -613,6 +614,7 @@ const benchPlace: Make = (shop, root) => {
 const MAKES: Readonly<Partial<Record<PlaceId, Make>>> = {
   swings, sandpit, seesaw, hopscotch, piano: streetPiano, mirror: bendyMirror, "phone-box": phoneBox, "lucky-wheel": luckyWheel, cannon, "weather-machine": weatherMachine, pedestal, "clock-tower": townBell,
   "cash-machine": cashMachine, "letter-box": letterBox, flowers: flowerStall, ring: boxingRing, trampoline, "dance-floor": danceFloor, campfire, pond, telescope, chess: chessTable, "photo-board": photoBoard, bench: benchPlace,
+  "lost-property": lostProperty, lighthouse: nightLight, "spare-moon": spareMoon, "echo-horn": echoHorn, "model-town": modelTown, "lone-door": loneDoor, "mushroom-ring": mushroomRing, "wrong-tree": wrongTree, stairs: stairsToNothing, "vending-machine": vendingMachine,
 };
 /** What is further from the middle of a place than this has nothing to do with it. */
 const AROUND = 4;

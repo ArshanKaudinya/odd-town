@@ -15,6 +15,7 @@ export const MapIcon = () => <Drawing size={24}><path d="m3 6 6-2.500 6 2.500 6-
 export const TalkIcon = () => <Drawing size={24}><path d="M3.500 4.500h17v11.500H11L6.500 20v-4h-3z" /></Drawing>;
 export const CloseIcon = () => <Drawing size={22}><path d="m5 5 12 12M17 5 5 17" /></Drawing>;
 export const LifeIcon = () => <Drawing size={24}><path d="M4 8h16v11.500H4zM9 8V5.500A1.500 1.500 0 0 1 10.500 4h3A1.500 1.500 0 0 1 15 5.500V8M4 13h6M14 13h6M10 11.500h4v3h-4z" /></Drawing>;
+export const DoorIcon = () => <Drawing size={24}><path d="M6 20.500V4h9.500v16.500M3.500 20.500h17M15.500 6 19 7.500v13M12 12.500h.01" /></Drawing>;
 export const HomeIcon = () => <Drawing size={24}><path d="m3 11.500 9-8 9 8M5.500 9.500v11h13v-11M10 20.500V14h4v6.500" /></Drawing>;
 export const SquareIcon = () => <Drawing size={24}><path d="M4 20.500h16M6 17h12M12 17V9M8.500 9a3.500 3.500 0 0 1 7 0M12 5.500V3.500M6 12c0-1.500 1-2.500 2.500-3M18 12c0-1.500-1-2.500-2.500-3" /></Drawing>;
 export const FoldIcon = () => <Drawing size={22}><path d="m5 8 6 6 6-6" /></Drawing>;

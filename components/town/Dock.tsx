@@ -6,10 +6,12 @@ import type { LiveTown, Snapshot } from "@/town/live/engine";
 import { shortName } from "@/town/src/residents";
 import { DeedPicture } from "./deed-pictures";
 import { Face } from "./Face";
+import { JobLine, jobHere } from "./JobLine";
 import { CoinIcon, DeedsIcon, FindsIcon, OthersIcon, SecretIcon, ShopIcon, TalkIcon } from "./icons";
 import { isTyping } from "./typing";
 import type { Asked, Doing } from "./use-deeds";
 import type { Hunting } from "./use-hunt";
+import type { Helping } from "./use-odd-job";
 import type { QuickRow } from "./use-quick";
 import { doingLine, shortCard } from "./wording";
 
@@ -19,13 +21,14 @@ const SETTLES_IN = 500;
 const QuickPicture = ({ one }: { one: Quick }) => { switch (one.kind) { case "deed": return <DeedPicture deed={one.deed} />; case "talk": return <TalkIcon />; case "secret": return <SecretIcon />; } };
 
 interface Props {
-  readonly town: LiveTown; readonly looks: Snapshot; readonly own: { readonly id: string; readonly name: string }; /** What they are on their way to do. */ readonly underWay?: Asked; readonly hunt: Hunting; readonly quick: QuickRow; readonly busy: boolean; readonly problem?: string; /** How many finds are in the book. */ readonly found: number;
+  readonly town: LiveTown; readonly looks: Snapshot; readonly own: { readonly id: string; readonly name: string }; /** What they are on their way to do. */ readonly underWay?: Asked; readonly hunt: Hunting; readonly quick: QuickRow; readonly busy: boolean; readonly problem?: string; /** How many finds are in the book. */ readonly found: number; readonly job: Helping;
   readonly onDeed: Doing; readonly onTalk: (other: string) => void; readonly onDeeds: () => void; readonly onShop: () => void; readonly onFinds: () => void; readonly onYou: () => void;
 }
 /** Somebody's own character, what can be done right where they stand, and the way to everything else. The number keys press what is on offer. */
-export const Dock = ({ town, looks, own: { id, name }, underWay, hunt: { hunting, seek, stop }, quick: { row, secret, use, shuffle }, busy, problem, found, onDeed, onTalk, onDeeds, onShop, onFinds, onYou }: Props) => {
+export const Dock = ({ town, looks, own: { id, name }, underWay, hunt: { hunting, seek, stop }, quick: { row, secret, use, shuffle }, busy, problem, found, job, onDeed, onTalk, onDeeds, onShop, onFinds, onYou }: Props) => {
   const { ownLife: life, seeking, around, at } = looks;
   const who = town.portrait(id);
+  const offered = job.helping ? undefined : jobHere(looks);
   const here = hereCalled({ at, around: around.map(shortCard) });
   const buttons = useRef<HTMLDivElement>(null);
   const seen = useRef<readonly { readonly one: Quick; readonly from: number }[]>([]);
@@ -52,7 +55,7 @@ export const Dock = ({ town, looks, own: { id, name }, underWay, hunt: { hunting
   return (
     <>
       {problem && <p className="lv-card lv-refusal is-kind" role="alert">{problem}</p>}
-      {(hunting || underWay || here) && <p className={`lv-here${hunting || underWay ? " is-asked" : ""}`} role="status">{hunting ? <>{hunting.steps.length > 1 && `Secret, step ${Math.min(hunting.stepsDone + 1, hunting.steps.length)} of ${hunting.steps.length}: `}{hunting.steps[Math.min(hunting.stepsDone, hunting.steps.length - 1)]!.label}<button type="button" className="lv-stop" onClick={stop}>Stop</button></> : underWay ? <>{underWay.label}<span className="lv-dots" aria-hidden><i /><i /><i /></span></> : here}</p>}
+      {!hunting && !underWay && (looks.following || offered) ? <JobLine following={looks.following} offered={offered} onGo={town.goOnWithJob} onHelp={job.help} onStop={job.stop} /> : (hunting || underWay || here) && <p className={`lv-here${hunting || underWay ? " is-asked" : ""}`} role="status">{hunting ? <>{hunting.steps.length > 1 && `Secret, step ${Math.min(hunting.stepsDone + 1, hunting.steps.length)} of ${hunting.steps.length}: `}{hunting.steps[Math.min(hunting.stepsDone, hunting.steps.length - 1)]!.label}<button type="button" className="lv-stop" onClick={stop}>Stop</button></> : underWay ? <>{underWay.label}<span className="lv-dots" aria-hidden><i /><i /><i /></span></> : here}</p>}
       <section className="lv-card lv-dock" aria-label={name}>
         <button type="button" className="lv-me" aria-label={`${name}, ${coins} coins. ${doingLine(who)}`} onClick={onYou}><Face town={town} id={id} /><span className="lv-me__name"><b>{shortName(name)}</b><span className="lv-purse"><CoinIcon />{coins}</span></span></button>
         <div ref={buttons} className="lv-offers" role="group" aria-label="What to do here">

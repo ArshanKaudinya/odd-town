@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { HOUR } from "../src/clock.ts";
 import { lengthOf, type Step } from "../src/script.ts";
+import { OUTSKIRTS } from "../src/street.ts";
 import { runTown, openTown, scenesAt, type Scene } from "../src/town.ts";
 import { createCamera, createFollower, groundSeen, holding, onTheWay, tripBetween, type Aim, type View, type Watching } from "./camera.ts";
 import { meantBy } from "./controls.ts";
@@ -148,7 +149,7 @@ test("no view reaches past the town", () => {
     steering.goTo({ x, z }, distance);
     for (let i = 0; i < 200; i++) steering.glide(FRAME);
     const now = camera.now();
-    assert.ok(now.x > -50 && now.x < 105 && now.z > -65 && now.z < 38 && now.distance < 250, JSON.stringify(now));
+    assert.ok(now.x > OUTSKIRTS.woods.x - 15 && now.x < OUTSKIRTS.point.x + 15 && now.z > -65 && now.z < 38 && now.distance < 250, JSON.stringify(now));
   }
 });
 test("two fingers either turn the view or pinch it, once that is clear", () => {

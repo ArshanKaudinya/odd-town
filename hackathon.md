@@ -13,7 +13,7 @@
 - **Auth:** WorkOS AuthKit (development environment)
 - **AI models:** Gemma 4 and Qwen3 on Amazon Bedrock, only to judge whether words that people type are fit for everybody
 - **Started:** 2026-12-22T06:04:03Z
-- **Last updated:** 2026-12-26T20:38:29Z
+- **Last updated:** 2026-12-27T00:00:00Z
 
 ## Partner evidence
 
@@ -474,3 +474,18 @@ is about is in the works. Doing things where somebody stands, the quick answer t
 for the first time have stayed. Newcomers get six short lessons in place of the task card: walk, jump, do something, press anybody, find a
 secret, look into the shop (`lib/town-lessons.ts`). The errands from before have not come back. Whoever had signatures keeps the coins
 they earned. Played through the first minutes on a large screen and at phone size. The 725 page and server tests and 236 town tests pass.
+
+### 2026-12-27
+Made the town bigger and gave it things to explore. The island now goes on past both ends of Main Street: the Wrong Woods, where the trees
+have been put up by somebody who had only heard of trees, and Nearly Point, with a lighthouse that is afraid of the dark
+(`town/world/outskirts.ts`, `town/world/far-places.ts`). What is far away is drawn with thinner lines and paler colours, so that a full
+street is easier to look at (`town/world/outdoors.ts`).
+
+Eight odd jobs take the place of the old task (`town/src/odd-jobs.ts`). Each is a favour for a thing that cannot walk, takes two or three
+easy steps with a trail on the ground, and pays with an item no shop has: a door that opens anywhere, a biscuit that makes somebody
+small, a sheet for walking through houses (`town/world/contraptions.ts`). Every half hour something comes over the whole town for a
+while, worked out from the clock alone, so it costs no calls to the server: twenty minutes of golden socks on the hour, and in between
+a loose goose, a small hour or a day off for gravity (`town/src/occasions.ts`).
+
+Every house can be entered, and one's own can be furnished from 41 pieces (`town/src/room.ts`, `components/town/RoomView.tsx`). A room is
+saved once, when somebody is done with it.

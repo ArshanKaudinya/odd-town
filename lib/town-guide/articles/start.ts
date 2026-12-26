@@ -13,14 +13,14 @@ export const START: readonly Written[] = [
     asks: ["how to play", "how do you play", "how do i play this", "how do i begin", "start playing", "getting started", "first steps", "tutorial", "instructions", "rules", "how does it work", "i am new here", "beginner", "what do i do first", "where do i start", "guide", "manual", "help", "help me"],
   },
   {
-    id: "what-can-i-do", question: "What can I do here?", presses: [open("things"), open("finds"), open("story")],
-    answer: `There are ${DEEDS.length} things to have your character do, and the bar at the bottom always offers a few that fit the moment. Dance, throw a pie, go fishing, propose to a baker. The golden button finds a secret for you, and the book of finds has hints for whoever likes to look.`,
+    id: "what-can-i-do", question: "What can I do here?", presses: [open("things"), read("what-are-odd-jobs"), read("town-events")],
+    answer: `There are ${DEEDS.length} things to have your character do, and the bar at the bottom always offers a few that fit the moment. Dance, throw a pie, go fishing, propose to a baker. Things that can not walk need a hand and pay with something odd. Every half hour, something comes over the whole town.`,
     asks: ["what can i do", "what should i do", "what now", "what is there to do", "i am bored", "this is boring", "nothing to do", "give me ideas", "any ideas", "suggestions", "things to do", "activities", "list of things", "options", "what next", "something fun", "fun things", "what do people do here", "commands", "actions"],
   },
   {
     id: "can-i-win", question: "Can I win?", presses: [open("finds"), read("the-story"), read("get-money")],
     answer: "Nobody wins and nobody loses. There are secrets to find, a story to help along and people to get on with, or not. Some have a house and a rival by the first afternoon and call it a day.",
-    asks: ["is there a goal", "what is the goal", "what is the point", "what is the aim", "how do i win", "do i get points", "score", "levels", "level up", "next level", "how does it end", "can i lose", "game over", "can i die", "leaderboard", "how do i finish the game", "beat the game", "complete the game", "purpose", "quests", "missions", "tasks", "challenges", "daily quests", "goals", "to do list", "where are my quests"],
+    asks: ["is there a goal", "what is the goal", "what is the point", "what is the aim", "how do i win", "do i get points", "score", "levels", "level up", "next level", "how does it end", "can i lose", "game over", "can i die", "leaderboard", "how do i finish the game", "beat the game", "complete the game", "purpose", "challenges", "daily quests", "goals", "to do list", "where are my quests"],
   },
   {
     id: "does-it-cost", question: "Does it cost anything?", presses: [read("real-money"), read("need-account")],

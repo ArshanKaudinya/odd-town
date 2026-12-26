@@ -3,7 +3,7 @@ import { SECRETS } from "../town/src/secrets";
 import { learnedBy, LESSONS, nextLesson, NOTHING_YET, type Progress } from "./town-lessons";
 
 const lessonFor = (now: Partial<Progress>, { since = NOTHING_YET, from = 0 } = {}) => LESSONS[nextLesson(learnedBy({ ...NOTHING_YET, ...now }, since), from)]?.id;
-const everything: Progress = { walked: 80, jumps: 4, done: { twist: 2, hug: 1, [SECRETS[0]!.id]: 1 }, picks: 3, shopVisits: 1, owned: 1 };
+const everything: Progress = { walked: 80, jumps: 4, done: { twist: 2, hug: 1, [SECRETS[0]!.id]: 1 }, picks: 3, shopVisits: 1, owned: 1, jobs: 1 };
 
 test("somebody new begins with walking, and a step or two is not a walk", () => {
   expect([lessonFor({}), lessonFor({ walked: 2 }), lessonFor({ walked: 6 })]).toEqual(["walk", "walk", "jump"]);
@@ -15,7 +15,7 @@ test("whatever was done before its lesson came up is not asked for", () => {
 });
 test("somebody with a history only learns what is new to them", () => {
   expect(lessonFor({ done: everything.done, owned: 1 })).toBe("walk");
-  expect(lessonFor({ walked: 6, jumps: 1, done: everything.done, owned: 1 })).toBeUndefined();
+  expect(lessonFor({ walked: 6, jumps: 1, done: everything.done, owned: 1, jobs: 1 })).toBeUndefined();
 });
 test("anything done with somebody counts as choosing them, and so does a talk", () => {
   const upToThere = { walked: 6, jumps: 1 };

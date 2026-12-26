@@ -1,10 +1,12 @@
 /** Everything that flies about: hearts, smoke, fireworks, tears. Each particle is worked out from how long ago its effect began, so any moment can be shown again. */
 import * as THREE from "three";
 import { clamp, lerp, noise, smooth } from "../drawing/geometry.ts";
+import { BEAM, beamAt, doorAt, DOORS, type Doorway } from "../src/contraptions.ts";
 import type { Burst } from "../src/script.ts";
+import { createContraptions } from "./contraptions.ts";
 
 /** What people and things give off by themselves. */
-export type Trail = "dust" | "sweat" | "tears" | "impact" | "dizzy" | "speed" | "boom" | "twinkle" | "hit" | "clap" | "splat" | "brawl" | "bubbles" | "jet";
+export type Trail = "dust" | "sweat" | "tears" | "impact" | "dizzy" | "speed" | "boom" | "twinkle" | "hit" | "clap" | "splat" | "brawl" | "bubbles" | "jet" | "crumbs" | "beam" | "glint" | "magnet" | Doorway;
 export type EffectKind = Burst | Trail;
 export interface Effect3 {
   /** The same for as long as it is the same effect. It decides on every particle's luck. */ readonly key: string; readonly burst: EffectKind;
@@ -84,6 +86,17 @@ const firework = (moment: Moment, i: number): readonly Particle[] => {
 /** Metres a second. */
 const JET_SPEED = 12.5;
 const ANGLES = (count: number, i: number) => (i / count) * TAU;
+/** A lamp by day, and what is left of it on whoever stands in it. */
+const [LAMPLIGHT, GLOW] = ["#ffdf86", "#7d6530"];
+/** The light that falls out of a door while it stands open. Its solids are drawn by `createContraptions`. */
+const doorway = (kind: Doorway): Recipe => ({ lasts: DOORS[kind].lasts, particles: (m) => {
+  const { open, size, ahead } = doorAt(kind, m.since);
+  const [x, z] = [Math.sin(m.heading) * ahead * m.size, Math.cos(m.heading) * ahead * m.size];
+  return [
+    ...(open > 0.02 ? [{ shape: "halo" as const, color: GLOW, at: [x, 1.05 * size * m.size, z] as const, size: 3 * open * m.size }] : []),
+    ...many(9, (i) => { const k = (m.since - DOORS[kind].opens.until - i * 0.07) / 0.7; const side = m.luck(i) * 1.2 - 0.6; return k <= 0 || k >= 1 ? undefined : { shape: i % 3 ? "dot" : "star", color: i % 2 ? GOLD : "#fff6d8", at: [x + (Math.cos(m.heading) * side - Math.sin(m.heading) * k * 0.6) * m.size, (lerp(0.4, 1.7, m.luck(i, 1)) + k * 0.4) * m.size, z - (Math.sin(m.heading) * side + Math.cos(m.heading) * k * 0.6) * m.size], size: (i % 3 ? 0.09 : 0.22) * Math.sin(Math.PI * k) * m.size, tilt: k * 2 }; }),
+  ];
+} });
 const RECIPES: Record<EffectKind, Recipe> = {
   hearts: { lasts: 2.2, particles: (m) => many(13, (i) => {
     const now = m.since - m.luck(i, 11) * 0.55;
@@ -157,6 +170,18 @@ const RECIPES: Record<EffectKind, Recipe> = {
     const aside = (m.luck(i) - 0.5) * 0.5 * now;
     return { shape: "drop", color: from([WATER, "#a8e2f7", "#4aa9dc"], m.luck(i, 1)), at: [Math.sin(m.heading) * far + Math.cos(m.heading) * aside, 0.25 * Math.sin(now * 6.28) - 1.6 * now * now + (m.luck(i, 2) - 0.5) * 0.12, Math.cos(m.heading) * far - Math.sin(m.heading) * aside], size: lerp(0.2, 0.32, m.luck(i, 3)) * gone(now / 0.5, 0.75), tilt: Math.PI / 2 };
   }) },
+  crumbs: { lasts: 0.8, particles: (m) => spray(m, { count: 11, lasts: 0.75, shape: "ball", colors: ["#dcb47e", "#b98242", "#f0d6a4"], scale: 0.085, up: 1.5, out: 1.5, falls: 4.2 }) },
+  beam: { lasts: BEAM.lasts, particles: (m) => { const { strength } = beamAt(0, m.since); return [{ shape: "halo", color: LAMPLIGHT, at: [0, 0, 0], size: strength * m.size }]; } },
+  glint: { lasts: 0.5, particles: (m) => { const k = m.since / 0.5; return [{ shape: "halo", color: GLOW, at: [0, 0, 0.3], size: 2.2 * Math.sin(Math.PI * Math.sqrt(k)) * m.size }, ...many(3, (i) => ({ shape: "star", color: i ? GOLD : "#fff6d8", at: [(i - 1) * 0.42 * m.size, (0.32 + (i % 2) * 0.2) * m.size, 0.35], size: (i % 2 ? 0.3 : 0.2) * Math.sin(Math.PI * k) * m.size, tilt: k * 1.5 }))]; } },
+  /** Little sparks come from all sides, ever faster, and are gone where the magnet is. */
+  magnet: { lasts: 2.8, particles: (m) => many(40, (i) => {
+    const [now, life] = [m.since - i * 0.05, lerp(0.6, 0.85, m.luck(i))];
+    const k = now / life;
+    if (k <= 0 || k >= 1) return undefined;
+    const [angle, up, far] = [m.luck(i, 1) * TAU + k * k * 1.3, lerp(-0.5, 1.2, m.luck(i, 2)), lerp(1.3, 2.3, m.luck(i, 3)) * (1 - k * k)];
+    return { shape: i % 3 ? "star" : "dot", color: from([GOLD, "#ffe27a", "#ffb02e"], m.luck(i, 4)), at: [Math.cos(angle) * Math.cos(up) * far * m.size, Math.sin(up) * far * m.size, Math.sin(angle) * Math.cos(up) * far * m.size], size: (i % 3 ? lerp(0.17, 0.3, m.luck(i, 5)) : 0.1) * popped(now, 0.2) * (1 - 0.6 * k ** 4) * m.size, tilt: k * 5 + i };
+  }) },
+  door: doorway("door"), "door-out": doorway("door-out"),
   dust: { lasts: 0.55, particles: (m) => many(6, (i) => {
     const k = m.since / lerp(0.38, 0.55, m.luck(i));
     if (k >= 1) return undefined;
@@ -212,13 +237,17 @@ export const particlesOf = ({ key, burst, at: [x, y, z], since, size = 1, headin
   const seed = seedFor(key);
   return particles({ since, lasts: wanted ?? lasts, size, heading, luck: (i, salt = 0) => noise(seed + i * 1.618 + salt * 37.7) }).map((one) => ({ ...one, at: [x + one.at[0], y + one.at[1], z + one.at[2]] }));
 };
-/** How brightly fireworks and flashes light up the street, and from where. */
-const glowOf = (effects: readonly Effect3[]): { readonly at: Triple; readonly color: string; readonly strength: number } | undefined => effects.flatMap(({ key, burst, at, since }) => {
-  if (burst === "sparks" || burst === "boom") return since >= 0 && since < 0.3 ? [{ at: [at[0], at[1] + 0.5, at[2] + 1] as Triple, color: "#ffd98a", strength: 0.35 * (1 - since / 0.3) }] : [];
+interface Glow { readonly at: Triple; readonly color: string; readonly strength: number; /** Metres. */ readonly reaches: number }
+const LIGHTS_THE_STREET = 60;
+/** How brightly fireworks, flashes, beams and open doors light up what is around them, and from where. */
+const glowOf = (effects: readonly Effect3[]): Glow | undefined => effects.flatMap(({ key, burst, at, since, size = 1, heading = 0 }): readonly Glow[] => {
+  if (burst === "beam") { const now = beamAt(heading, since); return since < 0 || since >= BEAM.lasts ? [] : [{ at: [at[0] + Math.sin(now.heading) * 2.8 * size, at[1] + 0.4 * size, at[2] + Math.cos(now.heading) * 2.8 * size], color: LAMPLIGHT, strength: 0.2 * now.strength, reaches: 5 }]; }
+  if (burst === "door" || burst === "door-out") { const { open, ahead } = doorAt(burst, since); return since < 0 || since >= DOORS[burst].lasts || !open ? [] : [{ at: [at[0] + Math.sin(heading) * (ahead - 0.5) * size, at[1] + 1.2 * size, at[2] + Math.cos(heading) * (ahead - 0.5) * size], color: LAMPLIGHT, strength: 0.18 * open, reaches: 5 }]; }
+  if (burst === "sparks" || burst === "boom") return since >= 0 && since < 0.3 ? [{ at: [at[0], at[1] + 0.5, at[2] + 1] as Triple, color: "#ffd98a", strength: 0.35 * (1 - since / 0.3), reaches: LIGHTS_THE_STREET }] : [];
   if (burst !== "fireworks") return [];
   const seed = seedFor(key);
   const luck = (i: number, salt = 0) => noise(seed + i * 1.618 + salt * 37.7);
-  return Array.from({ length: SHELLS }, (_, i) => shellAt(i, luck)).filter(({ bursts }) => since >= bursts && since < bursts + 1.1).map((shell) => ({ at: [at[0] + shell.x, at[1] + shell.y, at[2] + shell.z + 2] as Triple, color: shell.color, strength: (1 - (since - shell.bursts) / 1.1) ** 2 }));
+  return Array.from({ length: SHELLS }, (_, i) => shellAt(i, luck)).filter(({ bursts }) => since >= bursts && since < bursts + 1.1).map((shell) => ({ at: [at[0] + shell.x, at[1] + shell.y, at[2] + shell.z + 2] as Triple, color: shell.color, strength: (1 - (since - shell.bursts) / 1.1) ** 2, reaches: LIGHTS_THE_STREET }));
 }).sort((a, b) => b.strength - a.strength)[0];
 
 /** Where each shape is drawn on the sheet, in cells of so many pixels. A shape of size 1 fills this much of its cell. */
@@ -282,7 +311,8 @@ const MOST_PARTICLES = 2600;
 const INK = "#2b1628";
 const GLOWS = 26;
 
-export const createEffects = (scene: THREE.Scene) => {
+export const createEffects = (scene: THREE.Scene, { still = false }: { /** The beam does not go round. */ readonly still?: boolean } = {}) => {
+  const contraptions = createContraptions(scene, { still });
   const sheet = drawSheet();
   const quad = new THREE.PlaneGeometry(1 / FILLS, 1 / FILLS);
   const layers = (Object.keys(PASSES) as Pass[]).map((pass) => {
@@ -301,7 +331,7 @@ export const createEffects = (scene: THREE.Scene) => {
     return { pass, mesh, cell, tint, most };
   });
   /** Always there, because a light that comes and goes makes every material start anew. */
-  const light = new THREE.PointLight("#fff", 0, 60, 1.1);
+  const light = new THREE.PointLight("#fff", 0, LIGHTS_THE_STREET, 1.1);
   scene.add(light);
   const [matrix, place, turn, own, size, color, facing] = [new THREE.Matrix4(), new THREE.Vector3(), new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Vector3(), new THREE.Color(), new THREE.Vector3()];
   const euler = new THREE.Euler();
@@ -328,8 +358,9 @@ export const createEffects = (scene: THREE.Scene) => {
       for (const { mesh, cell, tint } of layers) { mesh.visible = mesh.count > 0; if (mesh.visible) mesh.instanceMatrix.needsUpdate = cell.needsUpdate = tint.needsUpdate = true; }
       const glow = glowOf(effects);
       light.intensity = glow ? glow.strength * GLOWS : 0;
-      if (glow) { light.position.set(...glow.at); light.color.set(glow.color); }
+      if (glow) { light.position.set(...glow.at); light.color.set(glow.color); light.distance = glow.reaches; }
+      contraptions.show(effects);
     },
-    close: () => { for (const { mesh } of layers) { mesh.removeFromParent(); mesh.geometry.dispose(); (mesh.material as THREE.Material).dispose(); } light.removeFromParent(); sheet.dispose(); quad.dispose(); },
+    close: () => { contraptions.close(); for (const { mesh } of layers) { mesh.removeFromParent(); mesh.geometry.dispose(); (mesh.material as THREE.Material).dispose(); } light.removeFromParent(); sheet.dispose(); quad.dispose(); },
   };
 };

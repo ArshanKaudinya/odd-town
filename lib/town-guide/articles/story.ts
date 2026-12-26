@@ -8,7 +8,7 @@ export const STORY: readonly Written[] = [
   {
     id: "the-story", question: "What is the town’s story?", presses: [open("story"), read("how-to-vote"), read("the-next-chapter")],
     answer: `Something that happens to the whole town at once, such as an egg nobody ordered. It has ${NUMBERS[CHAPTERS_IN_A_SAGA]} chapters, one every hour on the square, and everybody sees the same one. Between two chapters the town decides how it goes on. When it is over, another one turns up.`,
-    asks: ["story", "the story", "what is the story about", "plot", "what is happening on the square", "chapter", "chapters", "what is that egg", "town story", "explain the story", "is there a story", "events", "special events", "what happens every hour", "show me the story"],
+    asks: ["story", "the story", "what is the story about", "plot", "what is happening on the square", "chapter", "chapters", "what is that egg", "town story", "explain the story", "is there a story", "special events", "what happens every hour", "show me the story"],
   },
   {
     id: "the-next-chapter", question: "When is the next chapter?", presses: [open("story"), read("missed-chapter")],

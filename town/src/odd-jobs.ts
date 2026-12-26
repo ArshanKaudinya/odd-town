@@ -75,7 +75,7 @@ export const jobCalled = (id: string): (OddJob & { readonly id: JobId }) | undef
 /** What something that can not walk wants done. */
 export const jobAt = (place: PlaceId) => jobCalled(ODD_JOBS.find(({ giver }) => giver === place)?.id ?? "");
 /** Everything there is to do for one, with the way back. */
-export const stepsOf = ({ errands, back, giver }: OddJob): readonly Errand[] => { const { name, spot } = placeCalled(giver)!; return [...errands, { told: back, hint: `Back at ${name}.`, spots: [spot] }]; };
+export const stepsOf = ({ errands, back, giver }: OddJob): readonly Errand[] => { const { name, spot } = placeCalled(giver)!; return [...errands, { told: back, hint: `${name[0]!.toUpperCase()}${name.slice(1)} is waiting.`, spots: [spot] }]; };
 /** How many steps of it somebody has done. */
 export const stepsDone = ({ jobs }: Pick<Life, "jobs">, id: string) => jobs?.[id] ?? 0;
 export const isDone = (life: Pick<Life, "jobs">, job: OddJob) => stepsDone(life, job.id) >= stepsOf(job).length;

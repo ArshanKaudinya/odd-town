@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ODD_JOBS } from "../src/odd-jobs.ts";
 import { PLACES } from "../src/places.ts";
-import { LENGTH } from "../src/street.ts";
+import { LENGTH, SQUARE } from "../src/street.ts";
 import { roadOf, mapOf, streetZ } from "./map.ts";
 import { createTerrain, type Point } from "./terrain.ts";
 
@@ -23,6 +23,16 @@ test("every place can be walked to from everywhere else, in a way that never lea
     const way = terrain.wayTo(from, spot);
     assert.ok(far(way.at(-1)!, spot) < 0.1, `${id} ends elsewhere`);
     [from, ...way.slice(0, -1)].forEach((one, i) => { for (let k = 0; k <= 1; k += 0.1) { const at = { x: one.x + (way[i]!.x - one.x) * k, z: one.z + (way[i]!.z - one.z) * k }; assert.ok(far(terrain.settle(at), at) < 0.12, `${id} goes through something at ${at.x.toFixed(1)}, ${at.z.toFixed(1)}`); } });
+  }
+});
+test("whoever walks through walls goes straight through houses, and still never off the land", () => {
+  const [behind, street] = [{ x: 20, z: streetZ(1) + 2 }, { x: 20, z: 2 }];
+  assert.deepEqual(terrain.wayTo(behind, street, true), [street]);
+  const town = [behind, street, { x: 20, z: -6 }, { x: SQUARE.left + 12, z: -5 }, { x: LENGTH - 2, z: streetZ(2) }];
+  for (const from of town) for (const { id, spot } of PLACES) {
+    const way = terrain.wayTo(from, spot, true);
+    assert.ok(far(way.at(-1)!, spot) < 0.1, `${id} ends elsewhere`);
+    [from, ...way.slice(0, -1)].forEach((one, i) => { for (let k = 0; k <= 1; k += 0.05) { const at = { x: one.x + (way[i]!.x - one.x) * k, z: one.z + (way[i]!.z - one.z) * k }; assert.ok(far(terrain.throughWalls(at), at) < 0.12, `${id} leaves the land at ${at.x.toFixed(1)}, ${at.z.toFixed(1)}`); } });
   }
 });
 test("nobody walks through houses, into the water or into the woods", () => {

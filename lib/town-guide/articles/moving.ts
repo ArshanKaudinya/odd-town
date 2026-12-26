@@ -54,17 +54,17 @@ export const MOVING: readonly Written[] = [
   {
     id: "the-cannon", question: "Why was I shot out of a cannon?", presses: [read("how-far"), open("map")],
     answer: "It happens to people who are expected somewhere further off than they could run in time. The town helps, and everybody lands on their feet. While you walk your character yourself, only the cannon on the square does it, and only if you ask.",
-    asks: ["cannon", "why did i fly", "flying through the air", "why is somebody flying", "teleport", "fast travel", "somebody was shot", "can i fly", "travel quickly", "get there faster", "why am i in the air"],
+    asks: ["cannon", "why did i fly", "flying through the air", "why is somebody flying", "somebody was shot", "can i fly", "travel quickly", "get there faster", "why am i in the air"],
   },
   {
     id: "how-far", question: "How far can I walk?", presses: [open("map"), read("the-square"), read("street-names")],
-    answer: "Anywhere outdoors: every street, the square, the lawn, the beach and the pier to its very end. The sea is for looking at. The map is quicker for a look, and your own feet are better for the gossip.",
-    asks: ["where can i go", "how big is the world", "edge of the town", "end of the road", "can i leave the town", "can i leave town", "outside the town", "invisible wall", "can i go to the sea", "explore", "is there more", "other towns", "open world", "how long is the road", "can i go into the water"],
+    answer: "Every street, the square, the lawn, the beach and the pier to its very end, and past both ends of Main Street into the Wrong Woods and out to Nearly Point. The sea is for looking at. The map is quicker for a look, and your own feet are better for the gossip.",
+    asks: ["where can i go", "how big is the world", "edge of the town", "end of the road", "can i leave the town", "can i leave town", "outside the town", "invisible wall", "can i go to the sea", "is there more", "other towns", "open world", "how long is the road", "can i go into the water"],
   },
   {
-    id: "go-inside", question: "Can I go into a house?", presses: [read("change-the-house"), read("how-far")],
-    answer: "Your character does, to work and to sleep, but nobody can look in after them. What goes on behind a door stays there. Everything there is to do is out on the street, where people can see it.",
-    asks: ["enter a house", "go inside", "open the door", "go into the bakery", "go in the shop", "inside of my house", "interior", "furniture", "can i go home", "enter a building", "decorate the inside", "knock on a door", "see inside", "rooms"],
+    id: "go-inside", question: "Can I go into a house?", presses: [open("inside"), read("furnish-my-room")],
+    answer: "Yes. Press any house where somebody lives and choose “Go in”, or press your own. Inside you can walk about and try out whatever stands there. Only the owner can move things, and people still say hello to you on the doorstep.",
+    asks: ["enter a house", "go inside", "open the door", "go into the bakery", "go in the shop", "inside of my house", "can i go home", "enter a building", "knock on a door", "see inside", "visit somebody at home", "look into a house"],
   },
   {
     id: "run-and-jump", question: "Can I run or jump?", presses: [open("shop"), { kind: "deed", id: "bounce" }, { kind: "deed", id: "race" }],

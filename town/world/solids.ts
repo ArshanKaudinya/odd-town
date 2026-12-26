@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import type { Block } from "../drawing/block.ts";
 import { clamp } from "../drawing/geometry.ts";
+import { PALES, receding, THINS } from "./outdoors.ts";
 
 export const INK = "#2b1628";
 export const CREAM = "#fbeed8";
@@ -24,9 +25,13 @@ export const lamplight = new THREE.MeshBasicMaterial({ vertexColors: true });
 const lineScale = { value: 0.00045 };
 /** Answers with a way to put it back. */
 export const setLineScale = (scale: number) => { const before = lineScale.value; lineScale.value = scale; return () => { lineScale.value = before; }; };
-const outline = (color: string, width: number) => new THREE.ShaderMaterial({
-  side: THREE.BackSide, uniforms: { ink: { value: new THREE.Color(color) }, width: { value: width }, scale: lineScale },
+/** People, and whatever is picked, are as clear from afar as from nearby. */
+const NEVER: typeof receding = { value: new THREE.Vector2(1e4, 2e4) };
+const outline = (color: string, width: number, recedes = NEVER) => new THREE.ShaderMaterial({
+  side: THREE.BackSide, fog: true, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ink: { value: new THREE.Color(color) }, width: { value: width }, scale: lineScale, receding: recedes },
   vertexShader: `uniform float width, scale;
+${THINS}
+#include <fog_pars_vertex>
 #include <common>
 #include <skinning_pars_vertex>
 void main() {
@@ -35,10 +40,18 @@ void main() {
 #include <skinnormal_vertex>
 #include <begin_vertex>
 #include <skinning_vertex>
-vec4 p = modelViewMatrix * vec4(transformed, 1.); p.xyz += normalize(normalMatrix * objectNormal) * width * scale * clamp(-p.z, 2., 70.); gl_Position = projectionMatrix * p; }`,
-  fragmentShader: "uniform vec3 ink; void main() { gl_FragColor = vec4(ink, 1.);\n#include <colorspace_fragment>\n}",
+vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.); mvPosition.xyz += normalize(normalMatrix * objectNormal) * width * thins(-mvPosition.z) * scale * clamp(-mvPosition.z, 2., 70.); gl_Position = projectionMatrix * mvPosition;
+#include <fog_vertex>
+}`,
+  fragmentShader: `uniform vec3 ink; varying float vRecedes;
+#include <fog_pars_fragment>
+void main() { gl_FragColor = vec4(ink, 1.);
+#include <colorspace_fragment>
+#include <fog_fragment>
+${PALES}
+}`,
 });
-const inkLine = outline(INK, 1.7);
+const inkLine = outline(INK, 1.7, receding);
 const pickedLine = outline("#FF7DAF", 6);
 const inkOnJoints = outline(INK, 1.7);
 const isLine = (one: THREE.Object3D): one is THREE.Mesh => one instanceof THREE.Mesh && (one.material === inkLine || one.material === inkOnJoints || one.material === pickedLine);

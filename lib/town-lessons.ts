@@ -7,9 +7,9 @@ export interface Progress {
   /** In metres. */ readonly walked: number; readonly jumps: number;
   /** How often they did each deed. */ readonly done: Readonly<Record<string, number>>;
   /** How often they picked somebody or something to do something with. */ readonly picks: number;
-  readonly shopVisits: number; /** What they have bought. */ readonly owned: number;
+  readonly shopVisits: number; /** What they have bought. */ readonly owned: number; /** Odd jobs they began. */ readonly jobs: number;
 }
-export const NOTHING_YET: Progress = { walked: 0, jumps: 0, done: {}, picks: 0, shopVisits: 0, owned: 0 };
+export const NOTHING_YET: Progress = { walked: 0, jumps: 0, done: {}, picks: 0, shopVisits: 0, owned: 0, jobs: 0 };
 
 interface Lesson {
   readonly id: string; readonly title: string; readonly text: string; /** Without a keyboard. */ readonly touch?: string;
@@ -28,6 +28,7 @@ export const LESSONS: readonly Lesson[] = [
   { id: "press", title: "Press anybody", text: "Or any house or thing you see, and choose what to do. No mouse? Press Everything, then With somebody.", touch: "Or any house or thing you see. You get to choose what to do with them.", count: ({ picks, done }) => picks + sumOf(done, takesTwo), goal: 1 },
   { id: "secret", title: "Find a secret", text: "Press the golden button. Your character does the rest, and it pays coins.", count: ({ done }) => foundBy({ done }).length, goal: 1 },
   { id: "shop", title: "Spend your coins", text: "Open the shop. It has wings, a water pistol and more.", count: ({ shopVisits, owned }) => shopVisits + owned, goal: 1 },
+  { id: "job", title: "Lend a hand", text: "The lighthouse is afraid of the dark. Open Finds and press Help on any odd job. You get something no shop has.", count: ({ jobs }) => jobs, goal: 1 },
 ];
 /** Which of the lessons somebody no longer needs. Whoever is taught again starts from what they had done by `since`. */
 export const learnedBy = (now: Progress, since: Progress): readonly boolean[] => LESSONS.map(({ count, goal }) => count(now) - count(since) >= goal);

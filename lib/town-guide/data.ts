@@ -1,8 +1,10 @@
 /** Answers that nobody has to write, because the town knows them already. */
 import { CRITTERS } from "../../town/src/critters.ts";
 import { DEEDS, type Deed } from "../../town/src/deeds.ts";
+import { ODD_JOBS, stepsOf, type OddJob } from "../../town/src/odd-jobs.ts";
 import { PLACES, placeCalled, type Place } from "../../town/src/places.ts";
 import { RESIDENTS, shortName, type Resident } from "../../town/src/residents.ts";
+import { belongingCalled } from "../../town/src/shop.ts";
 import { FINDS, type Find } from "../../town/src/secrets.ts";
 import { LOTS } from "../../town/src/street.ts";
 import { deed, open, place, read, type Answer, type Press } from "./guide.ts";
@@ -29,6 +31,16 @@ const aboutPlace = ({ id, name, note }: Place): Fact => {
   };
 };
 
+/** The way to something no shop has. */
+const aboutJob = (job: OddJob): Fact => {
+  const { called, label, about } = belongingCalled(job.gives);
+  return {
+    id: job.id, question: `How do I get ${called}?`, asks: [label, job.title, `how do i get ${called}`, `where do i find ${called}`],
+    answer: sentences(`From ${placeCalled(job.giver)!.name}, for an odd job.`, `${stepsOf(job).map(({ told }) => told).join(", then ")}.`, about),
+    presses: [open("finds"), place(job.giver)],
+  };
+};
+
 const STAND = "Dot’s stand";
 const lotCalled = (id: string) => (id === "stand" ? STAND : LOTS.find((one) => one.id === id)!.name);
 const aboutResident = ({ id, name, job, home, work, want, known, look }: Resident): Fact => {
@@ -48,6 +60,7 @@ export const aboutFind = ({ id, title, hint }: Find, isFound: boolean): Fact => 
 });
 
 export const DEED_FACTS = DEEDS.map((one) => ({ deed: one, fact: aboutDeed(one) }));
+export const JOB_FACTS = ODD_JOBS.map(aboutJob);
 export const PLACE_FACTS = PLACES.map(aboutPlace);
 export const RESIDENT_FACTS = RESIDENTS.map((one) => ({ resident: one, fact: aboutResident(one) }));
 export const FIND_FACTS = FINDS.map((one) => ({ id: one.id, hidden: aboutFind(one, false), found: aboutFind(one, true) }));

@@ -31,13 +31,13 @@ export const blob = (x: number, z: number, radius: number, sides: number, uneven
   return [x + Math.cos(angle) * out * long, z + Math.sin(angle) * out];
 });
 export const oblong = (left: number, right: number, back: number, front: number): Pair[] => [[left, back], [right, back], [right, front], [left, front]];
-/** A way through these points, so wide to each side of the middle. */
-export const ribbon = (solids: Solids, color: string, points: readonly Pair[], half: number, y: number) => {
+/** A way through these points, so wide to each side of the middle, and wider or narrower by up to half of `uneven`, in metres. */
+export const ribbon = (solids: Solids, color: string, points: readonly Pair[], half: number, y: number, uneven = 0.4) => {
   const sides = points.flatMap(([x, z], i): Triple[] => {
     const [before, after] = [points[Math.max(0, i - 1)]!, points[Math.min(points.length - 1, i + 1)]!];
     const [dx, dz] = [after[0] - before[0], after[1] - before[1]];
     const long = Math.hypot(dx, dz);
-    const out = (side: number) => side * (half + (bumps(x * 0.7 + side * 20, z * 0.7) - 0.5) * 0.4);
+    const out = (side: number) => side * (half + (bumps(x * 0.7 + side * 20, z * 0.7) - 0.5) * uneven);
     return [1, -1].map((side): Triple => [x + (dz / long) * out(side), y, z - (dx / long) * out(side)]);
   });
   solids.add(facingUp(sides, points.slice(1).flatMap((_, i) => [i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2])), color, [0, 0, 0], { bare: true });

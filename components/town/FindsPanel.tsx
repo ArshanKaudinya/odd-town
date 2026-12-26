@@ -1,9 +1,12 @@
 import { secretNow, type SecretNow } from "@/lib/town-secrets";
 import { CRITTERS } from "@/town/src/critters";
 import type { LifeNow } from "@/town/live/engine";
+import type { Look } from "@/town/src/look";
 import { FINDS, foundBy, SECRETS, type Find } from "@/town/src/secrets";
 import type { Seeker } from "@/town/src/secrets/needs";
+import { OddJobs } from "./OddJobs";
 import { SocksToday } from "./SocksToday";
+import type { Helping } from "./use-odd-job";
 
 const Found = ({ finds }: { finds: readonly Find[] }) => finds.map(({ id, title, hint }) => <li key={id} className="is-found"><b>{title}</b><p>{hint}</p></li>);
 /** The same step several times in a row is one line with a number. */
@@ -14,12 +17,13 @@ const linesOf = ({ steps, stepsDone }: SecretNow) => steps.reduce<readonly { rea
 const waitText = (seconds: number) => (seconds < 60 ? "Comes by in a moment" : `Comes by in ${Math.ceil(seconds / 60)} minutes`);
 
 interface Props {
-  /** The golden ones they have. */ readonly socks: LifeNow["socks"];
+  readonly look: Look; readonly job: Helping; readonly onHelp: Helping["help"];
+  readonly life: LifeNow;
   readonly busy: boolean;
   readonly seeking: Seeker; readonly time: number; readonly hunting?: SecretNow; readonly onSeek: (secret: SecretNow) => void; readonly onShow: (critter: string) => void;
 }
 /** Everything there is to find, with the way to it. */
-export const FindsPanel = ({ socks, busy, seeking, time, hunting, onSeek, onShow }: Props) => {
+export const FindsPanel = ({ look, job, onHelp, life, busy, seeking, time, hunting, onSeek, onShow }: Props) => {
   const { done } = seeking.life;
   const count = foundBy({ done }).length;
   const secrets = SECRETS.filter(({ id }) => !done[id]).map((one) => secretNow(one, seeking));
@@ -27,7 +31,8 @@ export const FindsPanel = ({ socks, busy, seeking, time, hunting, onSeek, onShow
   return (
     <div className="lv-body">
       <div className="lv-stack"><p className="lv-want">{count} of {FINDS.length} found</p><div className="lv-meter" aria-hidden><i style={{ width: `${(100 * count) / FINDS.length}%` }} /></div><p className="lv-soft">Secrets pay coins. Press Do it, and your character does the steps.</p></div>
-      <SocksToday life={{ socks }} time={time} />
+      <OddJobs life={life} look={look} job={job} onHelp={onHelp} />
+      <SocksToday life={life} time={time} />
       {passing.length > 0 && <section className="lv-stack"><h3>Passing by</h3><ul className="lv-finds">{passing.map(({ id, title, hint, wait }) => (
         <li key={id}><b>{title}</b><p>{hint}</p>{wait ? <span className="lv-soft">{waitText(wait)}</span> : <button type="button" className="lv-btn is-pop" onClick={() => onShow(id)}>Show me</button>}</li>
       ))}</ul></section>}

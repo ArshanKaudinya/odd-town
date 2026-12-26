@@ -1,7 +1,7 @@
 /** Where the picture is taken from: how to frame people, how the ground follows a hand, and how to get from one view to another. */
 import * as THREE from "three";
 import { clamp, lerp, smooth } from "../drawing/geometry.ts";
-import { LENGTH, SQUARE } from "../src/street.ts";
+import { LENGTH, OUTSKIRTS, SQUARE } from "../src/street.ts";
 import type { Spot } from "./controls.ts";
 import { streetNear, streetZ } from "./map.ts";
 
@@ -44,6 +44,8 @@ const [HILLS, HILLS_RISE, HIGHEST_HILL] = [8, 0.6, 24];
 const [WOODS, WOODS_RISE, HIGHEST_TREE] = [13, 0.5, 6];
 /** So many metres to each side of what is looked at should be seen, too. */
 const AROUND_IT = 4;
+/** Metres past the middle of what lies furthest out. */
+const ROAMS_PAST = 14;
 /** To the end of the pier. */
 const SEAWARD = 37;
 const FULL_TURN = Math.PI * 2;
@@ -55,8 +57,10 @@ const isTallIn = ({ width, height }: View) => width < height;
 const halfHeightAt = (distance: number, view: View) => { const [close, far] = LENSES[isTallIn(view) ? "tall" : "wide"]; return Math.tan((lerp(close, far, smooth(clamp((distance - CLOSE_UP) / (FROM_AFAR - CLOSE_UP)))) * Math.PI) / 360); };
 const lowestPitch = (distance: number) => lerp(LOWEST, LIFTED, smooth(clamp((distance - LIFTS_FROM) / (LIFTED_AT - LIFTS_FROM))));
 const pitchOf = ({ pitch, distance }: Aim) => Math.max(pitch, lowestPitch(distance));
+/** How far into the woods that is. Nearly Point and the Wrong Woods are open. */
+const intoTheWoods = ({ x, z }: Place) => Math.min(Math.max(SQUARE.left - x, x - LENGTH) - WOODS, ...Object.values(OUTSKIRTS).map((one) => Math.hypot(x - one.x, z - one.z) - one.radius));
 /** What the lens has to stay above. */
-const canopyAt = ({ x, z }: Place, streets: number) => Math.max(KNEE_HEIGHT, Math.min(HIGHEST_HILL, (streetZ(streets - 1) - HILLS - z) * HILLS_RISE), Math.min(HIGHEST_TREE, (Math.max(SQUARE.left - x, x - LENGTH) - WOODS) * WOODS_RISE));
+const canopyAt = (at: Place, streets: number) => Math.max(KNEE_HEIGHT, Math.min(HIGHEST_HILL, (streetZ(streets - 1) - HILLS - at.z) * HILLS_RISE), Math.min(HIGHEST_TREE, intoTheWoods(at) * WOODS_RISE));
 /** Where the lens is. */
 const lensOf = (aim: Aim, { streets }: View) => {
   const pitch = pitchOf(aim);
@@ -147,7 +151,7 @@ export const onTheWay = (from: Aim, to: Aim, share: number, { lift }: Trip): Aim
   };
 };
 
-export interface Followed { readonly at: Place & { readonly y?: number }; readonly height: number; readonly isWalking: boolean; readonly isFlying: boolean; /** For whoever is walked by hand: how much the keys go round, from -1 to 1, clockwise. The view only turns along with that, so that straight on stays straight on. */ readonly curves?: number; /** Whoever they are with. The view goes to one side of the two, so that nobody hides the other. */ readonly beside?: Place; /** In a race, the street stays the same way round: the view turns to this side and is kept there. */ readonly keptAt?: number }
+export interface Followed { readonly at: Place & { readonly y?: number }; readonly height: number; /** Times as tall as usual. */ readonly size?: number; readonly isWalking: boolean; readonly isFlying: boolean; /** For whoever is walked by hand: how much the keys go round, from -1 to 1, clockwise. The view only turns along with that, so that straight on stays straight on. */ readonly curves?: number; /** Whoever they are with. The view goes to one side of the two, so that nobody hides the other. */ readonly beside?: Place; /** In a race, the street stays the same way round: the view turns to this side and is kept there. */ readonly keptAt?: number }
 const [FOLLOWS_FROM, FOLLOWS_YAW] = [0.32, 0.5];
 const [NEAREST, ROOM_TO_WALK, ROOM_TO_FLY] = [0.55, 1.25, 1.8];
 /** Seconds. Whoever walks is seen this much behind the middle, with the way ahead in front of them. */
@@ -179,8 +183,8 @@ export const createFollower = () => {
     /** A hand turns the view. */
     choose: () => { untouchedFor = 0; },
     zoom: (by: number, furthest: number) => { if (room) share = clamp(share * by, Math.max(NEAREST, CLOSEST / room), furthest / room); },
-    next: ({ at: { x, y = 0, z }, height, isWalking, isFlying, curves, beside, keptAt }: Followed, { frame, yaw, seconds, still, eagerness, isClear = () => true }: { readonly frame: Frame; readonly yaw: number; readonly seconds: number; readonly still: boolean; /** Of the camera that is given this view. It arrives late by one over this. */ readonly eagerness: number; readonly isClear?: (place: Place) => boolean }): Partial<Aim> => {
-      const aim = framed({ x, z, width: 3.4, height }, { frame, yaw: 0, pitch: 0.15, closer: 1.65 * (isFlying ? ROOM_TO_FLY : isWalking ? ROOM_TO_WALK : 1) });
+    next: ({ at: { x, y = 0, z }, height, size = 1, isWalking, isFlying, curves, beside, keptAt }: Followed, { frame, yaw, seconds, still, eagerness, isClear = () => true }: { readonly frame: Frame; readonly yaw: number; readonly seconds: number; readonly still: boolean; /** Of the camera that is given this view. It arrives late by one over this. */ readonly eagerness: number; readonly isClear?: (place: Place) => boolean }): Partial<Aim> => {
+      const aim = framed({ x, z, width: 3.4 * size, height }, { frame, yaw: 0, pitch: 0.15, closer: 1.65 * (isFlying ? ROOM_TO_FLY : isWalking ? ROOM_TO_WALK : 1) });
       room = room === undefined ? aim.distance : room * (aim.distance / room) ** (1 - Math.exp(-seconds * 2));
       const k = 1 - Math.exp(-seconds * 4);
       if (before && seconds > 0 && Math.hypot(x - before.x, z - before.z) < FASTEST_WALK * seconds) going = { x: lerp(going.x, (x - before.x) / seconds, k), z: lerp(going.z, (z - before.z) / seconds, k) };
@@ -218,6 +222,8 @@ const [ABOVE_TOWN, ROAMS_BELOW, ROAMS_AT_LEAST] = [1.15, 0.75, 0.2];
 interface Push { readonly x: number; readonly z: number; readonly yaw: number; readonly pitch: number }
 const times = ({ x, z, yaw, pitch }: Push, k: number): Push => ({ x: x * k, z: z * k, yaw: yaw * k, pitch: pitch * k });
 const STILL: Push = { x: 0, z: 0, yaw: 0, pitch: 0 };
+/** Metres on the map from the middle of what lies furthest out to the end of its name. */
+const ROOM_FOR_A_NAME = 11;
 
 export const createCamera = () => {
   const lens = new THREE.PerspectiveCamera(LENSES.wide[0], 16 / 9, 0.8, 2400);
@@ -241,7 +247,7 @@ export const createCamera = () => {
     const shown = Math.min(view.streets, MOST_STREETS_ON_MAP);
     const first = clamp(streetNear(middle, view.streets) - Math.floor(shown / 2), 0, view.streets - shown);
     const [back, front] = [streetZ(first + shown - 1) - 10, streetZ(first) + 12];
-    const [left, right] = [first ? -8 : SQUARE.left, LENGTH + 8];
+    const [left, right] = first ? [-8, LENGTH + 8] : isTall() ? [SQUARE.left, LENGTH + 8] : [OUTSKIRTS.woods.x - ROOM_FOR_A_NAME, OUTSKIRTS.point.x + ROOM_FOR_A_NAME];
     const at = { x: (left + right) / 2, y: 0, z: (back + front) / 2, yaw: 0, pitch: isTall() ? 1.05 : 0.86 };
     return { ...at, distance: distanceFor([left, right].flatMap((x) => [back, front].map((z) => [x, 0, z] as const)), at, frameAt(FROM_AFAR)) * 1.04 };
   };
@@ -254,7 +260,7 @@ export const createCamera = () => {
     const middle = view.streets > MOST_STREETS_ON_MAP ? aim.z : all.z;
     return {
       ...aim, distance, y: clamp(aim.y, 0, 30), pitch: clamp(aim.pitch, LOWEST, HIGHEST),
-      x: clamp(aim.x, lerp(all.x, SQUARE.left - 4, room), lerp(all.x, LENGTH + 34, room)), z: clamp(aim.z, lerp(middle, streetZ(view.streets - 1) - HILLS, room), lerp(middle, SEAWARD, room)),
+      x: clamp(aim.x, lerp(all.x, OUTSKIRTS.woods.x - ROAMS_PAST, room), lerp(all.x, OUTSKIRTS.point.x + ROAMS_PAST, room)), z: clamp(aim.z, lerp(middle, streetZ(view.streets - 1) - HILLS, room), lerp(middle, SEAWARD, room)),
     };
   };
   const everywhere = (change: (aim: Aim) => Aim) => { [wanted, settled, now] = [change(wanted), change(settled), change(now)]; if (journey) journey = { ...journey, from: change(journey.from) }; };

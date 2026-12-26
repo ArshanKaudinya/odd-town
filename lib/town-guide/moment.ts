@@ -10,7 +10,7 @@ const FEW_COINS = 3;
 const [EVENING, MORNING] = [19, 6];
 const isNight = (time: number) => hourOf(time) >= EVENING || hourOf(time) < MORNING;
 const FOR_WATCHERS = ["what-is-this", "make-character", "need-account", "just-watch", "does-it-cost", "turn-the-camera", "who-lives-here"];
-const FOR_CHARACTERS = ["what-can-i-do", "get-money", "make-friends", "find-secrets", "how-to-marry", "change-clothes", "who-passes-by"];
+const FOR_CHARACTERS = ["what-can-i-do", "what-are-odd-jobs", "town-events", "furnish-my-room", "get-money", "find-secrets", "make-friends"];
 
 export const questionsFor = (now: Now | undefined, { hasCharacter, isTouch }: { readonly hasCharacter: boolean; /** Without a keyboard. */ readonly isTouch: boolean }): readonly Article[] => {
   const life = now?.ownLife;

@@ -3,7 +3,7 @@ import type { Action, Mood } from "../drawing/vocabulary.ts";
 import type { MoveName } from "./moves.ts";
 import { FASTEST_OF_ALL, type BelongingId } from "./shop.ts";
 
-export interface Gesture { readonly label: string; readonly seconds: number; readonly mood: Mood; readonly action?: Action; readonly move?: MoveName; readonly says?: string; /** Metres off the ground, and without stopping. */ readonly leaps?: number; /** Only for whoever owns it, who has it in hand meanwhile. */ readonly toy?: BelongingId }
+export interface Gesture { readonly label: string; readonly seconds: number; readonly mood: Mood; readonly action?: Action; readonly move?: MoveName; readonly says?: string; /** Metres off the ground, and without stopping. */ readonly leaps?: number; /** Only for whoever owns it, who has it in hand meanwhile. */ readonly toy?: BelongingId; /** How tall it leaves them, as a share of what they are, and for how many seconds. */ readonly shrinks?: { readonly to: number; readonly lasts: number } }
 /** What anybody can do or say in passing. It is seen at once, and leaves nothing on the record. */
 export const GESTURES = {
   hello: { label: "Hello", seconds: 3, mood: "delighted", action: "wave", says: "Hello!" },
@@ -27,6 +27,11 @@ export const GESTURES = {
   bubbles: { label: "Blow bubbles", seconds: 3, mood: "calm", move: "offer", toy: "bubble-wand" },
   squirt: { label: "Squirt", seconds: 1.1, mood: "sly", action: "point", toy: "water-pistol" },
   rockets: { label: "Fireworks", seconds: 2.6, mood: "delighted", action: "cheer", toy: "pocket-fireworks" },
+  shine: { label: "Shine", seconds: 4.8, mood: "proud", action: "stand", toy: "pocket-lighthouse" },
+  biscuit: { label: "Eat a biscuit", seconds: 2, mood: "delighted", move: "eat-up", toy: "biscuits", shrinks: { to: 0.4, lasts: 45 } },
+  /** Their hand is empty as soon as the door stands on the ground. */
+  "small-door": { label: "Open the door", seconds: 0.5, mood: "sly", action: "look-down", toy: "pocket-door" },
+  magnet: { label: "Hold up the magnet", seconds: 2.8, mood: "delighted", action: "look-up", toy: "sock-magnet" },
 } as const satisfies Readonly<Record<string, Gesture>>;
 export type GestureId = keyof typeof GESTURES;
 export const GESTURE_IDS = Object.keys(GESTURES) as readonly GestureId[];

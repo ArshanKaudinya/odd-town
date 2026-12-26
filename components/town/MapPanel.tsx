@@ -1,9 +1,12 @@
 import { useState } from "react";
 import type { Street } from "@/town/live/engine";
+import { OUTSKIRTS } from "@/town/src/street";
 import { FoldIcon, HomeIcon, SquareIcon } from "./icons";
 import { Plots } from "./PlotPicker";
+import { capital } from "./wording";
 
 const HOME_STREET = 0;
+const LANDS = [["woods", "Left of the square"], ["point", "Where Main Street ends"]] as const;
 const about = ({ stretch, plots }: Street) => {
   if (stretch === HOME_STREET) return "The first twelve";
   const houses = plots.filter(({ house }) => house).length;
@@ -13,9 +16,9 @@ const about = ({ stretch, plots }: Street) => {
 
 interface Props {
   readonly streets: readonly Street[]; /** The visitor's own plot, or the one they picked. */ readonly plot?: string;
-  readonly onHome?: () => void; readonly onSquare: () => void; readonly onStreet: (stretch: number) => void; /** For those who have not built yet. */ readonly onPlot?: (plot: string) => void;
+  readonly onHome?: () => void; readonly onSquare: () => void; readonly onStreet: (stretch: number) => void; readonly onLand: (land: keyof typeof OUTSKIRTS) => void; /** For those who have not built yet. */ readonly onPlot?: (plot: string) => void;
 }
-export const MapPanel = ({ streets, plot, onHome, onSquare, onStreet, onPlot }: Props) => {
+export const MapPanel = ({ streets, plot, onHome, onSquare, onStreet, onLand, onPlot }: Props) => {
   const [unfolded, setUnfolded] = useState<number>();
   return (
     <div className="lv-body lv-map">
@@ -25,6 +28,7 @@ export const MapPanel = ({ streets, plot, onHome, onSquare, onStreet, onPlot }: 
       </div>
       {onPlot && <p className="lv-soft">Unfold a street to pick your plot.</p>}
       <ul>
+        {LANDS.map(([land, where]) => <li key={land} className="lv-street"><button type="button" className="lv-street__go" onClick={() => onLand(land)}><b>{capital(OUTSKIRTS[land].name)}</b><span>{where}</span></button></li>)}
         {streets.map((street) => {
           const isUnfolded = street.stretch === unfolded;
           return (
