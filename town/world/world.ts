@@ -31,7 +31,7 @@ import { createDirector, type Shot } from "./directing.ts";
 import type { Burst } from "../src/script.ts";
 import { createEffects, type Effect3, type EffectKind } from "./effects.ts";
 import { buildFigure, createFigure, type Figure } from "./figure.ts";
-import { claimGraphics } from "./graphics.ts";
+import { GRAPHICS } from "./graphics.ts";
 import { lightAt, type PartOfDay } from "./hours.ts";
 import { createLand } from "./island.ts";
 import { createLabels, type Box, type Bubble, type Destination, type Labels, type Named, type Pin, type Spot3, type Tag } from "./labels.ts";
@@ -215,17 +215,15 @@ const rememberChanges = () => {
 };
 const spokenBy = ({ name, text, x, z, up }: Said, groundAt: (at: Point) => number, isForThem: boolean): Bubble => ({ who: `thing ${name}`, name, text, at: [x, groundAt({ x, z }) + up, z], isForThem });
 
-const GRAPHICS = { antialias: true, powerPreference: "high-performance" } as const;
-
-export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, onPartOfDay }: Listeners) => {
+/** `canvas` already has its graphics. */
+export const createWorld = (host: HTMLElement, canvas: HTMLCanvasElement, { onPress, onPoke, onWatching, onPartOfDay }: Listeners) => {
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const isSmall = Math.min(screen.width, screen.height) < SMALL_SCREEN;
   const mostPeople = isSmall ? MOST_ON_SMALL : MOST_PEOPLE;
-  const canvas = Object.assign(document.createElement("canvas"), { tabIndex: 0 });
+  canvas.tabIndex = 0;
   canvas.setAttribute("role", "application");
   canvas.setAttribute("aria-label", "The live town. Arrow keys walk your character about, with shift they run. Q and E turn, plus and minus move closer and further.");
   Object.assign(canvas.style, { position: "absolute", inset: "0", width: "100%", height: "100%", display: "block", touchAction: "none", cursor: "grab", outlineOffset: "-4px" });
-  claimGraphics(canvas, GRAPHICS);
   const renderer = new THREE.WebGLRenderer({ canvas, ...GRAPHICS });
   host.append(canvas);
   renderer.shadowMap.enabled = true;

@@ -7,7 +7,7 @@ import type { LiveTown, Opening, PartOfDay, Pressed, Snapshot, Watching } from "
 import type { Means } from "@/town/live/company";
 import { createHearsay } from "@/town/live/hearsay";
 import { CROWD } from "@/town/src/footing";
-import { NoGraphics } from "@/town/world/graphics";
+import { claimsGraphics } from "@/town/world/graphics";
 import { tabStorage } from "./storage";
 import { useQueryOr } from "./use-query-or";
 import { useVisitor } from "./visitor";
@@ -102,9 +102,12 @@ export const useLiveTown = (own: string | undefined) => {
     let left = false;
     const step = <Done,>(done: Done) => { if (!left) setStepsDone((steps) => steps + 1); return done; };
     const open = async () => {
+      /** Before anything else is, because every small picture on the page needs graphics too. */
+      const canvas = document.createElement("canvas");
+      if (!claimsGraphics(canvas)) { setFailure("no-graphics"); return; }
       const [engine, copy] = await Promise.all([import("@/town/live/engine").then(step), fetch(`/town/copy?${tabStorage.read(TAKEN_DOWN) ?? ""}`).then((answer) => { if (!answer.ok) throw new Error(`no copy of the town: ${answer.status}`); return answer.json() as Promise<{ at: number; state: string; takenDown: number } | null>; }).then(step), document.fonts.load(SIGN_FONT).then(step)]);
       if (left || !stage.current) return;
-      opened = engine.openLive({ host: stage.current, copy: copy?.state, onPress: (pressed) => onPressRef.current(pressed), walks: { page: PAGE, tell: (footing) => walksRef.current.tell(footing), keep: (road) => walksRef.current.keep(road) }, onWatching: setWatching, onPartOfDay: setPart, deliver: (found) => deliverRef.current(found) });
+      opened = engine.openLive({ host: stage.current, canvas, copy: copy?.state, onPress: (pressed) => onPressRef.current(pressed), walks: { page: PAGE, tell: (footing) => walksRef.current.tell(footing), keep: (road) => walksRef.current.keep(road) }, onWatching: setWatching, onPartOfDay: setPart, deliver: (found) => deliverRef.current(found) });
       step(opened);
       caughtUpTo.current = copy?.at ?? 0;
       await Promise.all([catchUp(opened), opened.whenShown]);
@@ -115,11 +118,7 @@ export const useLiveTown = (own: string | undefined) => {
       setTown(opened);
       setWatching(AT_FIRST);
     };
-    open().catch((error) => {
-      const isWithoutGraphics = error instanceof NoGraphics;
-      if (!isWithoutGraphics) console.error("the town could not be opened:", error);
-      if (!left) setFailure(isWithoutGraphics ? "no-graphics" : "out-of-reach");
-    });
+    open().catch((error) => { console.error("the town could not be opened:", error); if (!left) setFailure("out-of-reach"); });
     return () => { left = true; opened?.close(); setStepsDone(0); };
   }, [catchUp]);
 
