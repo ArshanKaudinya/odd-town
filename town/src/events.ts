@@ -31,7 +31,7 @@ export type Order =
   /** They have picked up one of the golden socks of a day. */
   | { readonly do: "sock"; readonly day: number; readonly nth: number }
   /** They have done the next step of an odd job. */
-  | { readonly do: "job"; readonly job: string; readonly step: number }
+  | { readonly do: "job"; readonly job: string; readonly step: number; /** The answer they gave on the way, if it is one to remember. */ readonly chose?: number }
   /** All that they have caught so far, the nth time that something came over the town. */
   | { readonly do: "caught"; readonly nth: number; readonly total: number }
   | { readonly do: "acquire"; readonly furniture: FurnitureId }

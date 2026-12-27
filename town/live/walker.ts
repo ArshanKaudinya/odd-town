@@ -29,7 +29,7 @@ export const createWalker = (start: Point, facing = 0) => {
   let way: readonly Point[] = [];
   /** The way they turn to while they stand. */
   let turnsTo: number | undefined;
-  let [nearest, stuckFor] = [Infinity, 0];
+  let [nearest, stuckFor, neverRuns] = [Infinity, 0, false];
   const halt = () => { way = []; };
   return {
     now: () => ({ x, z, heading, vx, vz }),
@@ -37,8 +37,8 @@ export const createWalker = (start: Point, facing = 0) => {
     /** Where they come to a stop if they are told nothing else. */
     stopsAt: (): Point => { const on = speed ** 2 / (2 * SLOWS_DOWN); return { x: x + Math.sin(heading) * on, z: z + Math.cos(heading) * on }; },
     goal: () => way.at(-1),
-    /** Along these corners, to the last of them. */
-    follow: (next: readonly Point[]) => { way = next; turnsTo = undefined; [nearest, stuckFor] = [Infinity, 0]; },
+    /** Along these corners, to the last of them, at a run if that is far and nobody would mind. */
+    follow: (next: readonly Point[], strolls = false) => { way = next; neverRuns = strolls; turnsTo = undefined; [nearest, stuckFor] = [Infinity, 0]; },
     halt,
     /** Turns on the spot, a little with every step. */
     turn: (to: number) => { turnsTo = to; },
@@ -61,7 +61,7 @@ export const createWalker = (start: Point, facing = 0) => {
       const [dx, dz] = to ? [to.x - x, to.z - z] : [wish?.x ?? 0, wish?.z ?? 0];
       const long = Math.hypot(dx, dz);
       const isGoing = long > 0.02;
-      const top = to ? Math.min(left > RUNS_FROM || speed > strolls + 0.4 ? runs : strolls, Math.sqrt(2 * SLOWS_DOWN * 0.45 * left)) : (wish?.runs ? runs : strolls) * Math.min(1, long);
+      const top = to ? Math.min(!neverRuns && (left > RUNS_FROM || speed > strolls + 0.4) ? runs : strolls, Math.sqrt(2 * SLOWS_DOWN * 0.45 * left)) : (wish?.runs ? runs : strolls) * Math.min(1, long);
       const turn = isGoing ? turnedTo(heading, Math.atan2(dx, dz)) : turnsTo === undefined ? 0 : turnedTo(heading, turnsTo);
       if (turn) heading += clamp(turn * (1 - Math.exp(-TURNS * seconds)), -TURNS_AT_MOST * seconds, TURNS_AT_MOST * seconds);
       const off = Math.abs(turn);

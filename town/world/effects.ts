@@ -6,7 +6,7 @@ import type { Burst } from "../src/script.ts";
 import { createContraptions } from "./contraptions.ts";
 
 /** What people and things give off by themselves. */
-export type Trail = "dust" | "sweat" | "tears" | "impact" | "dizzy" | "speed" | "boom" | "twinkle" | "hit" | "clap" | "splat" | "brawl" | "bubbles" | "jet" | "crumbs" | "beam" | "glint" | "magnet" | Doorway;
+export type Trail = "dust" | "sweat" | "tears" | "impact" | "dizzy" | "speed" | "boom" | "twinkle" | "hit" | "clap" | "splat" | "brawl" | "bubbles" | "jet" | "crumbs" | "beam" | "glint" | "magnet" | "wave-back" | Doorway;
 export type EffectKind = Burst | Trail;
 export interface Effect3 {
   /** The same for as long as it is the same effect. It decides on every particle's luck. */ readonly key: string; readonly burst: EffectKind;
@@ -14,7 +14,7 @@ export interface Effect3 {
   /** 1 fits a grown-up. */ readonly size?: number; /** Which way it is thrown, as a yaw. */ readonly heading?: number; /** Seconds, for a cloud that is there until somebody ends it. */ readonly lasts?: number;
 }
 type Triple = readonly [number, number, number];
-const SHAPES = ["ball", "heart", "star", "note", "drop", "coin", "bill", "spike", "question", "exclamation", "zed", "anger", "streak", "square", "dot", "halo"] as const;
+const SHAPES = ["ball", "heart", "star", "note", "drop", "coin", "bill", "spike", "question", "exclamation", "zed", "anger", "streak", "square", "dot", "halo", "glove"] as const;
 type Shape = (typeof SHAPES)[number];
 /** Too small or too bright for an ink line. */
 const BARE: ReadonlySet<Shape> = new Set(["streak", "square", "dot", "halo"]);
@@ -181,6 +181,8 @@ const RECIPES: Record<EffectKind, Recipe> = {
     const [angle, up, far] = [m.luck(i, 1) * TAU + k * k * 1.3, lerp(-0.5, 1.2, m.luck(i, 2)), lerp(1.3, 2.3, m.luck(i, 3)) * (1 - k * k)];
     return { shape: i % 3 ? "star" : "dot", color: from([GOLD, "#ffe27a", "#ffb02e"], m.luck(i, 4)), at: [Math.cos(angle) * Math.cos(up) * far * m.size, Math.sin(up) * far * m.size, Math.sin(angle) * Math.cos(up) * far * m.size], size: (i % 3 ? lerp(0.17, 0.3, m.luck(i, 5)) : 0.1) * popped(now, 0.2) * (1 - 0.6 * k ** 4) * m.size, tilt: k * 5 + i };
   }) },
+  /** Somebody very large says hello, too. */
+  "wave-back": { lasts: 3.5, particles: (m) => { const [comes, goes] = [popped(m.since, 0.45), gone(m.since / 3.5, 0.9)]; return m.since >= 3.5 ? [] : [{ shape: "glove", color: "#e8604f", at: [0, (1 - comes * goes) * 1.6 * m.size, 0], size: 2.5 * Math.min(1, comes * goes + 0.01) * m.size, tilt: Math.sin(m.since * 6) * 0.32 * smooth((m.since - 0.4) / 0.3) }]; } },
   door: doorway("door"), "door-out": doorway("door-out"),
   dust: { lasts: 0.55, particles: (m) => many(6, (i) => {
     const k = m.since / lerp(0.38, 0.55, m.luck(i));
@@ -251,7 +253,7 @@ const glowOf = (effects: readonly Effect3[]): Glow | undefined => effects.flatMa
 }).sort((a, b) => b.strength - a.strength)[0];
 
 /** Where each shape is drawn on the sheet, in cells of so many pixels. A shape of size 1 fills this much of its cell. */
-const [CELL, ACROSS, FILLS] = [192, 4, 0.7];
+const [CELL, ACROSS, FILLS] = [160, 5, 0.7];
 type Pen = CanvasRenderingContext2D;
 /** Black is the ink around a shape, blue the ink within it, and lighter greys are its colour and its shade. */
 const [OUTER, INNER, FULL, SHADED] = ["#000000", "#0000ff", "#ffffff", "#a0a0a0"];
@@ -285,6 +287,7 @@ const drawings = (): Record<Shape, (pen: Pen) => void> => ({
   anger: brushed(0.13, new Path2D("M-.12-.46C-.1-.2-.2-.1-.46-.12"), new Path2D("M.12-.46C.1-.2 .2-.1 .46-.12"), new Path2D("M-.12 .46C-.1 .2-.2 .1-.46 .12"), new Path2D("M.12 .46C.1 .2 .2 .1 .46 .12")),
   streak: filled(polygon([[-0.5, 0], [-0.1, -0.085], [0.42, -0.1], [0.5, 0], [0.42, 0.1], [-0.1, 0.085]]), undefined, 0),
   square: filled(polygon([[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]]), undefined, 0), dot: filled(round(0, 0, 0.5), undefined, 0),
+  glove: (pen) => { filled(new Path2D("M-.17 .28C-.2 .1-.3 .04-.4-.1-.47-.22-.33-.3-.25-.18L-.17-.09-.2-.36C-.2-.48-.07-.49-.06-.37L-.03-.17-.02-.42C-.01-.53 .12-.53 .12-.42L.1-.17 .17-.36C.21-.47 .33-.43 .3-.31L.23 .06C.2 .16 .19 .2 .18 .28Z"), round(-0.08, -0.06, 0.4), 0.03)(pen); filled(polygon([[-0.22, 0.28], [0.23, 0.28], [0.25, 0.46], [-0.24, 0.46]]), undefined, 0.03)(pen); },
   halo: (pen) => { const light = pen.createRadialGradient(0, 0, 0, 0, 0, 0.5); light.addColorStop(0, "#ffffff"); light.addColorStop(0.14, "#6a6a6a"); light.addColorStop(0.5, "#141414"); light.addColorStop(1, "#000000"); pen.fillStyle = light; pen.fill(round(0, 0, 0.5)); },
 });
 const drawSheet = () => {

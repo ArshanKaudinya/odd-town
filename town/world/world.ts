@@ -16,9 +16,10 @@ import { faceOf, topOf } from "./acting.ts";
 import type { Steps } from "./carving.ts";
 import { createAmusements } from "./amusements.ts";
 import { hourOf } from "../src/clock.ts";
-import { lifeOf } from "../src/lives.ts";
+import { lifeOf, type Life } from "../src/lives.ts";
 import { hasPet } from "../src/shop.ts";
-import type { Token } from "../src/odd-jobs.ts";
+import type { Token } from "../src/beats.ts";
+import { changedBy } from "../src/odd-jobs.ts";
 import type { Sock } from "../src/socks.ts";
 import { createCritters } from "./critters.ts";
 import { createPets } from "./pets.ts";
@@ -26,7 +27,8 @@ import { createPokes, type PokeSound } from "./pokes.ts";
 import { createCamera, type Aim, type Covered, type Watching } from "./camera.ts";
 import { listen, type Held, type Spot } from "./controls.ts";
 import { createDirector, type Shot } from "./directing.ts";
-import { createEffects, type Effect3 } from "./effects.ts";
+import type { Burst } from "../src/script.ts";
+import { createEffects, type Effect3, type EffectKind } from "./effects.ts";
 import { buildFigure, createFigure, type Figure } from "./figure.ts";
 import { lightAt, type PartOfDay } from "./hours.ts";
 import { createLand } from "./island.ts";
@@ -69,12 +71,19 @@ export interface Seen {
   /** What they have let off. */ readonly effects: readonly Effect3[];
 }
 /** Something that is to be picked up, by what it is. */
-export interface Lying extends Point { readonly key: string; readonly token: Token }
+export interface Lying extends Point {
+  /** Stays the same wherever it goes. */ readonly key: string; readonly token: Token; /** Metres above the ground, and which way it looks. Without that, it looks about. */ readonly up?: number; readonly yaw?: number;
+  /** It goes from spot to spot smoothly, and does not leap. */ readonly glides?: boolean; /** Nothing on the ground points it out. */ readonly isTaken?: boolean;
+}
+/** Something in town says that, so many metres above the ground. */
+export interface Said extends Point { readonly name: string; readonly text: string; readonly up: number }
 /** A golden sock out of the sky. */
 export interface Dropped extends Point { readonly id: string; /** Seconds until it is down, and until it is gone. */ readonly lands: number; readonly left: number }
 export interface OnTheRun extends Point { readonly heading: number; /** Somebody has only just let go of it. */ readonly isWary: boolean }
 /** Everything there is to pick up or to catch. */
-export interface Quarry { readonly lying: readonly Lying[]; readonly falling: readonly Dropped[]; readonly goose?: OnTheRun; /** Where the next thing to do is, and the next corner on the way there. */ readonly goal?: Point; readonly corner?: Point }
+/** Something went off there so many seconds ago. */
+export interface Popped extends Point { readonly key: string; readonly burst: Burst | "dust"; readonly since: number }
+export interface Quarry { readonly lying: readonly Lying[]; readonly said?: Said; readonly popped?: readonly Popped[]; readonly falling: readonly Dropped[]; readonly goose?: OnTheRun; /** Where the next thing to do is, and the next corner on the way there. */ readonly goal?: Point; readonly corner?: Point }
 /** By a thumb: how far to the right and to the bottom of the picture, up to 1. */
 export interface Pushed { readonly across: number; readonly back: number; readonly runs: boolean }
 /** Which way the keys point on the map, with a length of up to 1. */
@@ -174,6 +183,16 @@ const middleOfOthers = (cast: readonly string[], who: string, people: readonly S
 /** Without anybody who is walked by hand. */
 const asItIs = (town: TownState, time: number): Partial<Seen> & Omit<Seen, "terrain"> => { const scenes = scenesAt(town, time); return { town, scenes, places: placesIn(town, time, scenes), strollers: new Map(), players: new Set(), effects: [] }; };
 
+/** Metres above the ground, for whatever does not come from over their head. */
+const POPS_AT: Partial<Record<EffectKind, number>> = { dust: 0.05, splash: 0.3, fireworks: 0, poof: 0.9 };
+const NOTHING_CHANGED: ReadonlyMap<PlaceId, number> = new Map();
+/** Worked out again only once something has become of them. */
+const rememberChanges = () => {
+  let [known, changed]: [Life | undefined, ReadonlyMap<PlaceId, number>] = [undefined, NOTHING_CHANGED];
+  return (life: Life | undefined) => { if (life !== known) [known, changed] = [life, life ? changedBy(life) : NOTHING_CHANGED]; return changed; };
+};
+const spokenBy = ({ name, text, x, z, up }: Said, groundAt: (at: Point) => number): Bubble => ({ who: `thing ${name}`, name, text, at: [x, groundAt({ x, z }) + up, z] });
+
 export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, onPartOfDay }: Listeners) => {
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const isSmall = Math.min(screen.width, screen.height) < SMALL_SCREEN;
@@ -213,7 +232,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
   let ring: Ring | undefined;
   let streets = 1;
   const [land, built] = [createLand({ isSmall }), createStreets({ isSmall })];
-  const amusements = createAmusements({ isSmall });
+  const [amusements, changesFor] = [createAmusements({ isSmall }), rememberChanges()];
   const [critters, pets, pokes] = [createCritters({ isSmall }), createPets({ isSmall }), createPokes({ still })];
   const [track, hiddenSocks] = [createTrack(), createHiddenSocks()];
   const [outskirts, tokens, shower, goose, pointer] = [createOutskirts({ isSmall }), createTokens(), createSockShower(), createLooseGoose(), createPointer()];
@@ -563,7 +582,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
       showSigns(town, time);
       square.update(seconds, time, still);
       const inUse = new Map(scenes.flatMap(({ place, from }) => (place ? [[place, time - from] as const] : [])));
-      amusements.update(seconds, time, still, inUse, staging.people.map(({ pose }) => pose));
+      amusements.update(seconds, time, still, { inUse, people: staging.people.map(({ pose }) => pose), changed: changesFor(own === undefined ? undefined : lifeOf(town, own)) });
       const poked = pokes.current(performance.now() / 1000);
       critters.update(seconds, time, still, poked.flights);
       pets.update(seconds, t, still, kind === "map" ? [] : staging.people.flatMap(({ id, key, pose }) => {
@@ -581,7 +600,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
       drawPeople(staging.people, t, seconds, given.kind === "person" ? new Set([given.who, ...(met && given.who === own ? [met] : []), ...(main ? castOf(main) : [])]) : kind === "action" && main ? new Set(castOf(main)) : undefined);
       drawThings(staging.things, seconds, main);
       const height = heightOf(camera.now().distance);
-      effects.show(height < 1 ? [...staging.effects, ...letOff, ...poked.effects] : [], camera.lens);
+      effects.show(height < 1 ? [...staging.effects, ...letOff, ...poked.effects, ...(sought?.popped ?? []).map((one): Effect3 => ({ key: one.key, burst: one.burst, since: one.since, at: [one.x, groundAt(one) + (POPS_AT[one.burst] ?? 1.7), one.z] }))] : [], camera.lens);
       const ownBody = own === undefined ? undefined : staging.people.find(({ id, key }) => id === own && bodies.has(key));
       const lifted = (at: Point) => ({ x: at.x, y: groundAt(at), z: at.z });
       const goalNow = sought?.goal && lifted(sought.goal);
@@ -612,7 +631,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
         const covered = staging.people.filter(({ pose }) => Math.abs(pose.x - headX) < now.distance * BUBBLE_REACH && pose.z >= headZ - 0.5 && pose.z < headZ + 3);
         const top = Math.max(...covered.map((one) => topOf(one) + (one.id === own ? 0.75 : 0.3)));
         return [{ who, name, text, at: [headX, top, headZ] }];
-      }).concat(poked.bubbles).sort((a, b) => near(a) - near(b)).slice(0, BUBBLES_AT_ONCE);
+      }).concat(poked.bubbles, sought?.said ? [spokenBy(sought.said, groundAt)] : []).sort((a, b) => near(a) - near(b)).slice(0, BUBBLES_AT_ONCE);
       const nameOf = (id: string) => (id === own ? "You" : shortName(nameIn(town, id)));
       /** Whoever walks about sees what others are up to right there. */
       const beside = ownBody && !main ? scenes.map((scene) => { const spot = mapOf(scene); return { scene, away: Math.hypot(spot.x - ownBody.pose.x, spot.z - ownBody.pose.z) }; }).filter(({ away }) => away < HEARS_OF).sort((a, b) => a.away - b.away)[0]?.scene : undefined;

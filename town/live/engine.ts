@@ -15,6 +15,7 @@ import { RELEASE } from "../src/scenes/index.ts";
 import { eventsFrom, type StoredEvent } from "../src/stored.ts";
 import type { Seeker } from "../src/secrets/needs.ts";
 import { chosenIn, nextChapterAt, taskNow, type Task, type Told } from "../src/story.ts";
+import type { Token } from "../src/beats.ts";
 import { gestureWith, type GestureId, type KnownFooting } from "../src/footing.ts";
 import { roomOf, type Room } from "../src/room.ts";
 import { roomOfResident } from "../src/rooms-of-residents.ts";
@@ -31,7 +32,7 @@ import type { Point } from "../world/terrain.ts";
 import { createWorld, type Drawn, type Pressed, type Ring, type Take } from "../world/world.ts";
 import { AT, BESIDE, createCompany, type Means, type Practice, type Target } from "./company.ts";
 import { createPursuits, droppedAround, type Deliver, type Following } from "./pursuits.ts";
-import { createSound } from "./sound.ts";
+import { createSound, type SoundName } from "./sound.ts";
 
 export type { Following, Practice, Sprint, Take };
 /** Races are timed by the clock of the page. The town's own jumps a little whenever it is set. */
@@ -200,8 +201,10 @@ export const openLive = ({ host, copy, own: ownAtFirst, onPress, walks, onWatchi
     return (await company.approach(target, now())) ? roadOf(company.stopsAt()!) : undefined;
   };
 
+  /** What some things sound like when somebody startles them, or is caught by them. */
+  const STARTLED: Partial<Record<Token, SoundName>> = { doorbell: "bicycle", cloud: "sniff", sheet: "clonk" };
   const pursuits = createPursuits({
-    deliver, onStartled: () => sound.play("press"),
+    deliver, onStartled: (token) => sound.play(token === undefined ? "press" : STARTLED[token] ?? "press"), onPop: (burst) => sound.play(burst === "dust" ? "rustle" : "found"), onGesture: (gesture) => company.gesture(gesture, now()),
     onFound: (found, wanted) => { sound.play("found"); if (wanted > 1) world.rise(`${found}/${wanted}`); },
     onCaught: (coins) => { sound.play("step"); world.rise(`+${coins}`); },
   });
@@ -217,7 +220,7 @@ export const openLive = ({ host, copy, own: ownAtFirst, onPress, walks, onWatchi
     if (past) return undefined;
     const at = company.ownSpot();
     if (own === undefined || !at || !town.settlers.some(({ id }) => id === own)) { const goose = looseGooseAt(time); return { lying: [], falling: droppedAround({ z: streetZ(drawn?.stretch ?? 0) }, company.streets(), time), ...(goose && { goose: { ...goose, isWary: false } }) }; }
-    const quarry = pursuits.next({ life: lifeOf(town, own), at, height: company.isBusy() ? Infinity : company.ownHeight(), attracts: company.attracts(), streets: company.streets() }, time, seconds);
+    const quarry = pursuits.next({ life: lifeOf(town, own), at, speed: Math.hypot(at.vx, at.vz), height: company.isBusy() ? Infinity : company.ownHeight(), attracts: company.attracts(), streets: company.streets() }, time, seconds);
     return { ...quarry, ...(quarry.goal && { corner: cornerTo(quarry.goal, at, time) }) };
   };
 
@@ -300,7 +303,9 @@ export const openLive = ({ host, copy, own: ownAtFirst, onPress, walks, onWatchi
     /** The odd job whose next step is shown. */
     followJob: pursuits.follow,
     /** To the next thing to do for it. Whatever is there is picked up on the way past. */
-    goOnWithJob: () => { const next = pursuits.following(); if (next) { goLive(); void company.approach({ to: () => next.goal, near: AT }, now()); } },
+    goOnWithJob: () => { const { goal, isShy } = pursuits.following() ?? {}; if (goal) { goLive(); void company.approach({ to: () => goal, near: AT, strolls: isShy }, now()); } },
+    /** What they say to something that asks them, counted from 0. */
+    answerJob: pursuits.answer,
     /** After the goose for as long as it is loose, wherever it runs. */
     chaseGoose: () => { goLive(); void company.approach({ to: () => looseGooseAt(now()), near: AT }, now()); },
     /** Before the page is put away, the town hears what they still have in their pockets. */

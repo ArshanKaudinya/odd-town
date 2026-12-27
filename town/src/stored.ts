@@ -29,7 +29,7 @@ export interface StoredEvent {
 const ON_THE_PAVEMENT = -0.9;
 const groundFrom = (value: unknown): Ground => { const { x, z, beside } = record(value); const { inside: _, ...ground } = believed({ x: number(x, 0), z: number(z, ON_THE_PAVEMENT), ...(typeof beside === "number" && { beside }) }); return ground; };
 const orderFrom = (value: unknown): Order | undefined => {
-  const { do: what, action, mood, text, other, change, hat, outfit, top, choice, deed, always, reply, feels, warmth, yes, chat, ware, seconds, day, nth, job, step, total, furniture, room } = record(value);
+  const { do: what, action, mood, text, other, change, hat, outfit, top, choice, deed, always, reply, feels, warmth, yes, chat, ware, seconds, day, nth, job, step, chose, total, furniture, room } = record(value);
   const felt = oneOf(MOODS, mood, "happy");
   switch (what) {
     case "go": return { do: "go", ...groundFrom(value) };
@@ -46,7 +46,7 @@ const orderFrom = (value: unknown): Order | undefined => {
     case "buy": return isWare(ware) ? { do: "buy", ware } : undefined;
     case "sprint": return { do: "sprint", seconds: number(seconds, Infinity) };
     case "sock": return { do: "sock", day: number(day, -1), nth: number(nth, -1) };
-    case "job": return { do: "job", job: String(job ?? ""), step: number(step, -1) };
+    case "job": return { do: "job", job: String(job ?? ""), step: number(step, -1), ...(typeof chose === "number" && { chose }) };
     case "caught": return { do: "caught", nth: number(nth, -1), total: number(total, 0) };
     case "acquire": return isFurniture(furniture) ? { do: "acquire", furniture } : undefined;
     case "furnish": return { do: "furnish", room: readRoom(room) };

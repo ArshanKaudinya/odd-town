@@ -3,6 +3,7 @@ import { COLORS, shade } from "../../drawing/colors.ts";
 import { lerp } from "../../drawing/geometry.ts";
 import type { Carving, Pair, Triple } from "../carving.ts";
 import { BRASS, DARK_WOOD, IRON, WOOD } from "../houses.ts";
+import { LENGTH, LOTS } from "../../src/street.ts";
 import { bump } from "../layers.ts";
 import { arc, CEILING, eyes, FLAT, grown, held, letters, NEVER, oval, puffs, ringing, rounded, share, SIDES, type Model } from "./craft.ts";
 
@@ -403,6 +404,34 @@ export const echoJar: Model = {
         word.position.set(...at);
         word.rotation.z = 0.12 * Math.sin(since * 5 + i);
       }
+    };
+  },
+};
+
+/** Metres of it for a metre of the town, and how tall a table it stands on. */
+const [AS_SMALL, STANDS_AT] = [0.021, 0.62];
+export const smallestTown: Model = {
+  use: { lasts: 5, peak: 1.5, doing: ["look-down", "delighted"] },
+  build: ({ part }) => {
+    part((to) => {
+      to.crate(WOOD, [1.62, 0.1, 1.06], [0, STANDS_AT, 0], { bevel: 0.025 }).slab("#8dbb55", [1.52, 0.02, 0.96], [0, STANDS_AT + 0.055, 0], { bare: true }).slab("#f0dcaa", [1.52, 0.02, 0.16], [0, STANDS_AT + 0.062, 0.12], { bare: true }).slab("#4fb0c4", [1.52, 0.02, 0.16], [0, STANDS_AT + 0.062, 0.4], { bare: true });
+      for (const x of SIDES) for (const z of SIDES) to.crate(DARK_WOOD, [0.09, STANDS_AT - 0.04, 0.09], [x * 0.7, (STANDS_AT - 0.04) / 2, z * 0.42], { bevel: 0.015 });
+      for (const { x, width, height, wall, roof } of LOTS) {
+        const [w, h, left] = [width * AS_SMALL, height * AS_SMALL * 1.5, (x - LENGTH / 2) * AS_SMALL];
+        to.slab(wall, [w, h, 0.09], [left, STANDS_AT + 0.06 + h / 2, -0.06]).sawn(roof, [[-w * 0.6, 0], [w * 0.6, 0], [0, w * 0.6]], 0.11, [left, STANDS_AT + 0.06 + h, -0.06]);
+      }
+    });
+    /** This, in there, and in front of it whoever looks at it. */
+    const smallest = part((to) => { to.crate(WOOD, [0.13, 0.05, 0.09], [0, 0.03, 0], { bevel: 0.01 }).slab("#8dbb55", [0.11, 0.012, 0.07], [0, 0.058, 0], { bare: true }).cone("#f4c62f", [0.022, 0.06, 7], [0.1, 0.03, 0.05], {}).ball("#f3c9a5", [0.036, 0.036, 0.036], [0.1, 0.075, 0.05], { sides: 6 }); }, [0.62, STANDS_AT + 0.06, -0.3]);
+    const cloud = part((to) => { to.ball("#fffdf6", [0.2, 0.09, 0.11], [0, 0, 0], { sides: 7 }).ball("#fffdf6", [0.12, 0.1, 0.1], [0.03, 0.04, 0], { sides: 6 }); });
+    /** It has found the way in here, too. */
+    const hand = part((to) => { to.crate("#e8604f", [0.17, 0.17, 0.08], [0, 0.12, 0], { bevel: 0.03 }).crate("#fbeed8", [0.19, 0.07, 0.1], [0, 0.23, 0], { bevel: 0.015 }).ball("#e8604f", [0.06, 0.13, 0.06], [0.11, 0.12, 0], { sides: 7 }); for (let i = 0; i < 3; i++) to.ball("#e8604f", [0.055, 0.15, 0.07], [(i - 1) * 0.055, 0, 0], { sides: 7 }); });
+    return ({ since, time }) => {
+      const comes = held(since, 0.3, 4.4, 0.4);
+      cloud.position.set(Math.sin(time * 0.17) * 0.6, STANDS_AT + 0.5 + 0.02 * Math.sin(time * 1.3), -0.06);
+      grown(hand, comes);
+      hand.position.set(0.2 * Math.sin(since * 2.2), STANDS_AT + 0.32 + 0.5 * (1 - comes) + 0.05 * Math.sin(since * 6), 0.1);
+      smallest.position.y = STANDS_AT + 0.06 + 0.05 * comes * Math.max(0, Math.sin(since * 9));
     };
   },
 };

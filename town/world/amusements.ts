@@ -639,15 +639,15 @@ export const createAmusements = ({ isSmall = false }: { readonly isSmall?: boole
   return {
     root,
     touchables: all.map(({ touch }): Touchable => touch),
-    /** `activity` holds for every place in use how many seconds ago that began, and `people` where everybody has their feet. `time` is the town's. */
-    update: (passed: number, time: number, still: boolean, activity: ReadonlyMap<PlaceId, number>, people: readonly Feet[] = []) => {
+    /** `inUse` holds for every place how many seconds ago somebody began to use it, `people` where everybody has their feet, and `changed` what whoever watches has changed there for good. `time` is the town's. */
+    update: (passed: number, time: number, still: boolean, { inUse, people = [], changed }: { readonly inUse: ReadonlyMap<PlaceId, number>; readonly people?: readonly Feet[]; readonly changed?: ReadonlyMap<PlaceId, number> }) => {
       const t = still ? 0 : time % AN_HOUR;
       const eased = still ? 1 : Math.min(1, passed * 10);
       for (const one of all) {
         const { place: { id, at }, touch, move } = one;
-        const used = activity.get(id);
+        const used = inUse.get(id);
         const feet = people.flatMap(({ x, y, z }) => (Math.abs(x - at.x) < AROUND && Math.abs(z - at.z) < AROUND ? [{ x: x - at.x, y, z: z - at.z }] : []));
-        move?.({ t, used, flying: still ? undefined : used, eased, feet });
+        move?.({ t, used, flying: still ? undefined : used, eased, feet, helped: changed?.get(id) });
         if (one.wasPicked !== touch.isPicked) made.pick(touch.root, (one.wasPicked = touch.isPicked));
       }
     },

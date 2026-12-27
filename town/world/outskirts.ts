@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { shade } from "../drawing/colors.ts";
 import { chanceFor } from "../src/chance.ts";
+import { spotsOf } from "../src/beats.ts";
 import { ODD_JOBS } from "../src/odd-jobs.ts";
 import { PLACES } from "../src/places.ts";
 import { OUTSKIRTS, SQUARE } from "../src/street.ts";
@@ -88,7 +89,7 @@ const POINT_WAYS: readonly Way[] = [
 ];
 const bends = ({ through }: Way): Pair[] => { const line = new THREE.CatmullRomCurve3(through.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, "centripetal"); return line.getPoints(through.length * 5).map(({ x, z }): Pair => [x, z]); };
 
-const SPOTS: readonly Pair[] = [...PLACES.map(({ spot }) => spot), ...ODD_JOBS.flatMap(({ errands }) => errands.flatMap(({ spots }) => spots))].map(({ x, z }): Pair => [x, z]);
+const SPOTS: readonly Pair[] = [...PLACES.map(({ spot }) => spot), ...ODD_JOBS.flatMap(({ legs }) => legs.flatMap(({ beats }) => beats.flatMap(spotsOf)))].map(({ x, z }): Pair => [x, z]);
 const [AROUND_A_PLACE, AROUND_A_SPOT, BESIDE_A_WAY] = [3.9, 2, 1.4];
 /** Nothing tall stands so near in front of whatever people come to see: metres to each side, and to the front. */
 const VIEW: Pair = [2.1, 11];
