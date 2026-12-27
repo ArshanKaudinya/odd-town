@@ -147,6 +147,19 @@ export const slideAt = (at: Point): Nearest | undefined => {
   const [endX, endZ] = SLIDE.at(-1)!;
   return on.away <= SLIDE_HALF && Math.hypot(at.x - endX, at.z - endZ) > SLIDE_HALF && !LEVELS.some(({ line, half }) => nearestOn(line, at).away <= half - 0.4) ? on : undefined;
 };
+/** Metres in which the slide hardly bends. */
+const NEARLY_STRAIGHT = 0.5;
+/** Where somebody on the slide is so many metres later, if they stay as far to one side. At the end of it they stop. */
+export const furtherDown = (from: Point, metres: number): Point => {
+  let at = from;
+  for (let gone = 0; gone < metres; gone += NEARLY_STRAIGHT) {
+    const on = slideAt(at);
+    if (!on) break;
+    const [far, aside] = [Math.min(NEARLY_STRAIGHT, metres - gone), (at.z - on.z) * on.dx - (at.x - on.x) * on.dz];
+    at = { x: on.x + on.dx * far - on.dz * aside, z: on.z + on.dz * far + on.dx * aside };
+  }
+  return at;
+};
 /** The nearest spot there that somebody can stand on. */
 export const standsOnMountain = (at: Point): Point => {
   let best: Nearest & { readonly half: number } | undefined;

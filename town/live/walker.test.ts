@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { SLIDE, slideAt } from "../src/mountain.ts";
 import { createTerrain } from "../world/terrain.ts";
 import { createWalker, turnedTo } from "./walker.ts";
 
@@ -33,6 +34,13 @@ test("whoever steps onto the slide goes down it to the lawn by themselves, faste
   assert.ok(terrain.heightAt(last) < 0.1 && last.vx === 0 && last.vz === 0, `ends at ${last.x.toFixed(1)}, ${last.z.toFixed(1)}`);
   walk(walker, 1, () => ({ x: -1, z: 0 }));
   assert.ok(walker.now().x < last.x - 2);
+});
+test("whoever comes onto the slide over its edge is not thrown to the middle", () => {
+  const on = slideAt({ x: SLIDE[8]![0], z: SLIDE[8]![1] })!;
+  const edge = [1.1, 1, 0.9, 0.8].map((aside) => ({ x: on.x - on.dz * aside, z: on.z + on.dx * aside })).find((at) => slideAt(at))!;
+  const walker = createWalker(edge, 0);
+  const [first] = walk(walker, DT);
+  assert.ok(Math.hypot(first!.x - edge.x, first!.z - edge.z) < 0.1);
 });
 test("they slide along a wall instead of stopping at it", () => {
   const walker = createWalker({ x: 20, z: 0 });

@@ -166,3 +166,28 @@ test("whoever comes by a friend's link starts right beside them, wherever they h
   const spot = ben.company.ownSpot()!;
   assert.ok(Math.hypot(spot.x - friend.x, spot.z - friend.z) < 2 * BESIDE);
 });
+test("whoever goes down the slide sits all the way, for themselves and for whoever sees them", async () => {
+  clock = AT_NOON;
+  const [ann, ben] = [player("ann"), player("ben")];
+  ann.company.next({ town, time: clock, seconds: DT });
+  ann.company.appearAt({ x: -47.6, z: -55.2 }, clock);
+  const [own, seen]: { isSliding: boolean; since: number }[][] = [[], []];
+  let furthest = 0;
+  for (let i = 0; i < 60 * 7; i++) {
+    clock += DT;
+    const mine = ann.company.next({ town, time: clock, seconds: DT, wish: i < 48 ? { x: 1, z: 0, runs: false } : undefined }).strollers.get("ann")!;
+    await settle();
+    const heard = ann.said.findLast(({ at }) => at < clock - 0.12);
+    if (heard) ben.company.learn([row("ann", heard)]);
+    const theirs = ben.company.next({ town, time: clock, seconds: DT }).strollers.get("ann");
+    own!.push({ isSliding: mine.isSliding ?? false, since: mine.since });
+    if (!theirs) continue;
+    seen!.push({ isSliding: theirs.isSliding ?? false, since: theirs.since });
+    if (i > 60) furthest = Math.max(furthest, Math.hypot(theirs.x - mine.x, theirs.z - mine.z));
+  }
+  for (const pictures of [own!, seen!]) {
+    assert.equal(pictures.filter(({ isSliding }, i) => isSliding !== (pictures[i - 1]?.isSliding ?? false)).length, 2, "they get up on the way");
+    assert.ok(Math.max(...pictures.filter(({ isSliding }) => isSliding).map(({ since }) => since)) > 2.5, "they never get to sit down");
+  }
+  assert.ok(furthest < 3, `${furthest.toFixed(1)} m off`);
+});

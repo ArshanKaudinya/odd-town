@@ -60,7 +60,9 @@ export const createWalker = (start: Point, facing = 0) => {
         speed = Math.min(FASTEST_EVER, speed + (GAINS * drops + 1) * seconds);
         heading += turnedTo(heading, Math.atan2(dx, dz)) * (1 - Math.exp(-turns * seconds));
         const asked = wish ? wish.x * -dz + wish.z * dx : 0;
-        const aside = clamp((x - slide.x) * -dz + (z - slide.z) * dx + asked * LEANS * seconds, -LEANS_TO, LEANS_TO);
+        const [leaning, most] = [(x - slide.x) * -dz + (z - slide.z) * dx, LEANS * seconds];
+        /** Whoever comes onto it at its edge is not thrown to the middle. */
+        const aside = leaning + clamp(clamp(leaning + asked * most, -LEANS_TO, LEANS_TO) - leaning, -most, most);
         const far = speed * seconds;
         x = slide.x + dx * far - dz * aside; z = slide.z + dz * far + dx * aside;
         [vx, vz] = [(x - before.x) / seconds, (z - before.z) / seconds];
