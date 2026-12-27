@@ -76,7 +76,7 @@ export interface Lying extends Point {
   /** It goes from spot to spot smoothly, and does not leap. */ readonly glides?: boolean; /** Nothing on the ground points it out. */ readonly isTaken?: boolean;
 }
 /** Something in town says that, so many metres above the ground. */
-export interface Said extends Point { readonly name: string; readonly text: string; readonly up: number }
+export interface Said extends Point { readonly name: string; readonly text: string; readonly up: number; /** It does not go about, so whoever hears it looks there. */ readonly standsThere: boolean }
 /** A golden sock out of the sky. */
 export interface Dropped extends Point { readonly id: string; /** Seconds until it is down, and until it is gone. */ readonly lands: number; readonly left: number }
 export interface OnTheRun extends Point { readonly heading: number; /** Somebody has only just let go of it. */ readonly isWary: boolean }
@@ -185,6 +185,8 @@ const asItIs = (town: TownState, time: number): Partial<Seen> & Omit<Seen, "terr
 
 /** Metres above the ground, for whatever does not come from over their head. */
 const POPS_AT: Partial<Record<EffectKind, number>> = { dust: 0.05, splash: 0.3, fireworks: 0, poof: 0.9 };
+/** Metres from which the picture turns to whatever talks to them. */
+const LOOKS_THERE_WITHIN = 9;
 const NOTHING_CHANGED: ReadonlyMap<PlaceId, number> = new Map();
 /** Worked out again only once something has become of them. */
 const rememberChanges = () => {
@@ -573,7 +575,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
         const under = isFlying ? 0 : Math.max(0, at.y);
         /** Somebody who is told to go straight on, to one side or back is seen from where they were. */
         const curves = wish ? -Math.min(0, held.back) * held.across : undefined;
-        const beside = middleOfOthers(followed.scene ? castOf(followed.scene) : met && followed.resident.id === own ? [met] : [], followed.resident.id, staging.people);
+        const beside = middleOfOthers(followed.scene ? castOf(followed.scene) : met && followed.resident.id === own ? [met] : [], followed.resident.id, staging.people) ?? (followed.resident.id === own && quarry?.said?.standsThere && Math.hypot(quarry.said.x - at.x, quarry.said.z - at.z) < LOOKS_THERE_WITHIN ? quarry.said : undefined);
         steering.follow({ beside, at: { ...at, y: at.y - under }, height: 1.6 * followed.resident.look.height * (stroller?.size ?? 1) + under, size: stroller?.size ?? 1, isWalking: followed.walking !== undefined || (stroller?.speed ?? 0) > 0.5, isFlying, ...(curves !== undefined && { curves }), ...(isRacing && followed.resident.id === own && { keptAt: 0 }) }, seconds, terrain?.isUnderSky);
       } else steering.glide(seconds);
       lightUp(time, seconds, main);

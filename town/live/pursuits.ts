@@ -14,7 +14,7 @@ import { createBeats, type Scene } from "./beats.ts";
 import { createTalk } from "./talk.ts";
 
 /** The step they are at, for whoever reads about it. */
-export interface Following extends Pick<Scene, "told" | "hint" | "found" | "wanted" | "answers" | "isShy"> { readonly job: OddJob; readonly step: number; readonly of: number; readonly goal?: Spot }
+export interface Following extends Pick<Scene, "told" | "hint" | "found" | "wanted" | "answers" | "bestWalked"> { readonly job: OddJob; readonly step: number; readonly of: number; readonly goal?: Spot }
 export interface Hunter { readonly life: Life; readonly at: Spot; /** Metres a second. */ readonly speed: number; /** Metres above the ground. */ readonly height: number; /** From how far golden socks come to them by themselves. */ readonly attracts: number; readonly streets: number }
 export type Deliver = Extract<Order, { readonly do: "job" | "caught" }>;
 
@@ -40,12 +40,12 @@ const TOKEN_NAMES: Readonly<Record<Token, string>> = { firefly: "A firefly", key
 const capital = (text: string) => `${text[0]!.toUpperCase()}${text.slice(1)}`;
 /** Who says it, and where that is just now. Whatever has gone is heard from where they are themselves. */
 const saidBy = ([by, text]: Line, at: Spot, lying: readonly Lying[]): Said => {
-  if (typeof by !== "string") return { name: by.name, text, x: by.x, z: by.z, up: by.up };
+  if (typeof by !== "string") return { name: by.name, text, x: by.x, z: by.z, up: by.up, standsThere: true };
   const place = placeCalled(by);
-  if (place) { const [dx, up, dz] = MOUTHS[by] ?? [0, USUALLY_UP, 0]; return { name: capital(place.name), text, x: place.at.x + dx, z: place.at.z + dz, up }; }
+  if (place) { const [dx, up, dz] = MOUTHS[by] ?? [0, USUALLY_UP, 0]; return { name: capital(place.name), text, x: place.at.x + dx, z: place.at.z + dz, up, standsThere: true }; }
   const token = by as Token;
   const one = lying.find((other) => other.token === token) ?? { ...at, up: USUALLY_UP };
-  return { name: TOKEN_NAMES[token], text, x: one.x, z: one.z, up: (one.up ?? 0) + (SPEAKS_AT[token] ?? 1.4) };
+  return { name: TOKEN_NAMES[token], text, x: one.x, z: one.z, up: (one.up ?? 0) + (SPEAKS_AT[token] ?? 1.4), standsThere: false };
 };
 const apart = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
 

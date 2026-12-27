@@ -44,7 +44,7 @@ const playing = (job: OddJob, { pace, answers = 0, life = readyFor(job) }: { rea
       if (now && told.length === before && !said) seen.push(now);
       if (now?.answers.length) pursuits.answer(answers);
       const far = goal ? Math.hypot(goal.x - where.x, goal.z - where.z) : 0;
-      speed = far > 0.3 ? (pace === "as shown" ? (now?.isShy ? WALKS : RUNS) : pace) : 0;
+      speed = far > 0.3 ? (pace === "as shown" ? (now?.bestWalked ? WALKS : RUNS) : pace) : 0;
       if (goal && speed) { const by = Math.min(1, (speed * DT) / far); where = { x: where.x + (goal.x - where.x) * by, z: where.z + (goal.z - where.z) * by }; }
     }
   };

@@ -12,7 +12,7 @@ export interface Player { readonly at: Spot; /** Metres a second. */ readonly sp
 /** What there is to see and to do just now. */
 export interface Scene {
   readonly told: string; readonly hint: string; readonly found: number; readonly wanted: number; readonly lying: readonly Lying[]; readonly goal?: Spot;
-  /** What they can answer, if they are asked something. */ readonly answers: readonly string[]; /** Whoever is after it has to walk. */ readonly isShy: boolean;
+  /** What they can answer, if they are asked something. */ readonly answers: readonly string[]; /** Running makes it harder. */ readonly bestWalked: boolean;
 }
 export interface Listeners {
   readonly onFound: (found: number, wanted: number) => void; readonly onStartled: (token: Token) => void; readonly onPop: (burst: Burst | "dust", at: Spot) => void;
@@ -104,7 +104,7 @@ export const createBeats = (talk: Talk, { onFound, onStartled, onPop, onGesture,
     return { ...one, x, z, yaw: Math.atan2(at.x - x, at.z - z) };
   };
 
-  interface Turn { readonly isOver?: boolean; /** Before anything else that is to be said. */ readonly says?: readonly Line[]; readonly goal?: Spot; readonly lying?: readonly Lying[]; readonly found?: number; readonly wanted?: number; readonly told?: string; readonly hint?: string; readonly answers?: readonly string[]; readonly isShy?: boolean }
+  interface Turn { readonly isOver?: boolean; /** Before anything else that is to be said. */ readonly says?: readonly Line[]; readonly goal?: Spot; readonly lying?: readonly Lying[]; readonly found?: number; readonly wanted?: number; readonly told?: string; readonly hint?: string; readonly answers?: readonly string[]; readonly bestWalked?: boolean }
   /** Goes on with one beat. `nth` is how many of a kind are along already. */
   const play = (beat: Beat, now: Progress, { at, speed, isLow }: Player, time: number, seconds: number, nth: (token: Token) => number): Turn => {
     switch (beat.kind) {
@@ -128,7 +128,7 @@ export const createBeats = (talk: Talk, { onFound, onStartled, onPop, onGesture,
         if (isHeard && now.hops < spots.length - 1 && apart(at, spots[now.hops]!) < STARTLED_WITHIN[startledBy]) { onStartled(token); talk.say(says[now.hops++] ?? []); }
         const spot = spots[now.hops]!;
         if (isLow && apart(at, spot) < WITHIN_REACH) { onFound(1, 1); return { isOver: true }; }
-        return { goal: spot, lying: [{ key: `${token} ${nth(token)}`, token, ...spot }], isShy: startledBy === "runners" };
+        return { goal: spot, lying: [{ key: `${token} ${nth(token)}`, token, ...spot }], bestWalked: startledBy === "runners" };
       }
       case "wait": {
         const { spot, seconds: lasts, comes = [], says = [], digs } = beat;
@@ -169,7 +169,7 @@ export const createBeats = (talk: Talk, { onFound, onStartled, onPop, onGesture,
         }
         return { goal: to, lying: [{ key: `${token} ${nth(token)}`, token, ...now.token, glides: true, isTaken: true, yaw: Math.atan2(at.x - now.token.x, at.z - now.token.z) }] };
       }
-      case "carry": return apart(at, beat.to) < THERE && isLow ? { isOver: true } : { goal: beat.to };
+      case "carry": return apart(at, beat.to) < THERE && isLow ? { isOver: true } : { goal: beat.to, bestWalked: true };
       case "ask": {
         const isAsked = isLow && apart(at, beat.spot) < ASKED_WITHIN;
         const chosen = answered === undefined || !isAsked ? undefined : beat.answers[answered];
@@ -230,7 +230,7 @@ export const createBeats = (talk: Talk, { onFound, onStartled, onPop, onGesture,
     }
     const { told, hint } = beat;
     return {
-      told: turn.told ?? told, hint: turn.hint ?? hint, found: turn.found ?? 0, wanted: turn.wanted ?? 1, answers: turn.answers ?? [], isShy: turn.isShy ?? false, ...(turn.goal && { goal: turn.goal }),
+      told: turn.told ?? told, hint: turn.hint ?? hint, found: turn.found ?? 0, wanted: turn.wanted ?? 1, answers: turn.answers ?? [], bestWalked: turn.bestWalked ?? false, ...(turn.goal && { goal: turn.goal }),
       lying: [...(turn.lying ?? []), ...(turn.isOver && !isLast ? [] : standing(beat.beside ?? [], nth).map((one) => looksAt(one, player.at))), ...standing(grown, () => 0), ...along(now, player.at)],
     };
   };
