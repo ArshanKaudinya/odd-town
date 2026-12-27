@@ -58,7 +58,7 @@ export const MOVING: readonly Written[] = [
   },
   {
     id: "how-far", question: "How far can I walk?", presses: [open("map"), read("the-square"), read("street-names")],
-    answer: "Every street, the square, the lawn, the beach and the pier to its very end, and past both ends of Main Street into the Wrong Woods and out to Nearly Point. The sea is for looking at. On the map, the button beside the woods and the point walks you there. For the rest, your own feet are better for the gossip.",
+    answer: "Every street, the square, the lawn, the beach and the pier to its very end, and past both ends of Main Street into the Wrong Woods and out to Nearly Point. Behind the square a path goes up the Late Riser, all the way to its nightcap. The sea is for looking at. On the map, the button beside each of these walks you there. For the rest, your own feet are better for the gossip.",
     asks: ["where can i go", "how big is the world", "edge of the town", "end of the road", "can i leave the town", "can i leave town", "outside the town", "invisible wall", "can i go to the sea", "is there more", "other towns", "open world", "how long is the road", "can i go into the water"],
   },
   {

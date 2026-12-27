@@ -43,8 +43,8 @@ export const ODD: readonly Written[] = [
     asks: ["goose", "the goose", "loose goose", "the goose is loose", "where is the goose", "goose is too fast", "catch a goose", "why does the goose run", "goose chase", "goose got away", "angry goose", "chase the goose"],
   },
   {
-    id: "new-land", question: "What is beyond Main Street?", presses: [place("mushroom-ring"), place("lighthouse"), open("map")],
-    answer: "The Wrong Woods, left of the square, where a tree grows upside down and four mushrooms avoid a meeting. At the other end lies Nearly Point, with a lighthouse, a lost property office and a door without a house. You can walk to both, and the map shows them.",
+    id: "new-land", question: "What is beyond Main Street?", presses: [place("mushroom-ring"), place("lighthouse"), read("the-mountain")],
+    answer: "The Wrong Woods, left of the square, where a tree grows upside down and four mushrooms avoid a meeting. At the other end lies Nearly Point, with a lighthouse, a lost property office and a door without a house. Behind the square sleeps the Late Riser, which is a mountain. You can walk to all three, and the map shows them.",
     asks: ["explore", "wrong woods", "the woods", "nearly point", "the point", "what is behind the square", "end of main street", "is there more map", "bigger map", "exploring", "where can i explore", "new area", "new places", "how big is the map", "lighthouse", "upside down tree", "edge of the map", "forest"],
   },
   {

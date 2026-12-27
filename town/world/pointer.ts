@@ -1,12 +1,13 @@
 /** Shows the way to one spot: a few chevrons on the ground from one's own feet, and a column of light where it ends. */
 import * as THREE from "three";
-import { clamp, lerp } from "../drawing/geometry.ts";
+import { clamp } from "../drawing/geometry.ts";
 import { stopwatch } from "./amusement.ts";
 import { createBeams } from "./beams.ts";
 import { discard, INK, Solids } from "./solids.ts";
 
 /** In metres on the map, with the ground there as `y`. */
 export interface Waypoint { readonly x: number; readonly y: number; readonly z: number }
+type HeightAt = (at: { readonly x: number; readonly z: number }) => number;
 
 const GOLD = "#ffc93c";
 const CHEVRONS = 4;
@@ -51,22 +52,26 @@ export const createPointer = () => {
   arrow.add(new Solids().cone(GOLD, [0.34, 0.6, 4], [0, 0, 0], { turn: [Math.PI, 0, 0] }).done(false));
   root.add(chevrons, beams.root, arrow);
   const passedBy = stopwatch();
-  const [at, spot, turn, size, UP] = [new THREE.Matrix4(), new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3(), new THREE.Vector3(0, 1, 0)];
+  const [at, spot, turn, size] = [new THREE.Matrix4(), new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3()];
+  /** Round the way it goes first, and then up or down with the ground. */
+  const lies = new THREE.Euler(0, 0, 0, "YXZ");
   let yaw: number | undefined;
 
-  const lead = (t: number, passed: number, still: boolean, from: Waypoint | undefined, to: Waypoint | undefined) => {
+  const lead = (t: number, passed: number, still: boolean, heightAt: HeightAt, from: Waypoint | undefined, to: Waypoint | undefined) => {
     const away = from && to ? Math.hypot(to.x - from.x, to.z - from.z) : 0;
     chevrons.visible = away > NEAR;
     if (!chevrons.visible) { yaw = undefined; return; }
     const wanted = Math.atan2(to!.x - from!.x, to!.z - from!.z);
     yaw = yaw === undefined || still ? wanted : yaw + Math.atan2(Math.sin(wanted - yaw), Math.cos(wanted - yaw)) * (1 - Math.exp(-passed * TURNS));
-    turn.setFromAxisAngle(UP, yaw);
     /** They never go past what they lead to. */
     const reach = Math.min(REACHES, away - STARTS_AT);
     for (let i = 0; i < CHEVRONS; i++) {
       const k = (((still ? 0.12 : t / TAKES) + i / CHEVRONS) % 1);
       const out = STARTS_AT + k * reach;
-      spot.set(from!.x + Math.sin(yaw) * out, lerp(from!.y, to!.y, out / away) + CLEAR_OF_GROUND, from!.z + Math.cos(yaw) * out);
+      const groundAfter = (more: number) => heightAt({ x: from!.x + Math.sin(yaw!) * (out + more), z: from!.z + Math.cos(yaw!) * (out + more) });
+      const [behind, ahead] = [groundAfter(-CHEVRON.tip), groundAfter(CHEVRON.tip)];
+      spot.set(from!.x + Math.sin(yaw) * out, (behind + ahead) / 2 + CLEAR_OF_GROUND, from!.z + Math.cos(yaw) * out);
+      turn.setFromEuler(lies.set(-Math.atan2(ahead - behind, 2 * CHEVRON.tip), yaw, 0));
       chevrons.setMatrixAt(i, at.compose(spot, turn, size.setScalar(Math.min(1, k * 5, (1 - k) * 3) + 1e-3)));
     }
     chevrons.instanceMatrix.needsUpdate = true;
@@ -85,8 +90,8 @@ export const createPointer = () => {
   return {
     root,
     /** `to` is the next corner on the way, and `goal` where it ends. */
-    update: (t: number, still: boolean, from: Waypoint | undefined, to: Waypoint | undefined, goal?: Waypoint) => {
-      lead(t, passedBy(t), still, from, to);
+    update: (t: number, still: boolean, heightAt: HeightAt, from: Waypoint | undefined, to: Waypoint | undefined, goal?: Waypoint) => {
+      lead(t, passedBy(t), still, heightAt, from, to);
       mark(t, still, from, goal);
       root.visible = chevrons.visible || beams.root.visible;
     },

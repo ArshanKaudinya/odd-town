@@ -131,7 +131,8 @@ const madeWay = (spot: Place, around: readonly Around[]): Place => around.reduce
   const deep = Math.hypot(dx / GROUND.wide, dz / (dz < 0 ? GROUND.back : GROUND.front));
   if (deep >= 1 || !holds) return at;
   const out = lerp(1, (0.84 + 0.16 * deep) / Math.max(deep, 0.04), holds);
-  return { x: scene.x + dx * out, z: clamp(middle + dz * out, isOnSquare(scene.x) ? -9 : WALKABLE.back, WALKABLE.front) };
+  const z = middle + dz * out;
+  return { x: scene.x + dx * out, z: scene.beside === undefined ? clamp(z, isOnSquare(scene.x) ? -9 : WALKABLE.back, WALKABLE.front) : z };
 }, spot);
 
 /** Whoever stands in front of a scene goes to one side of it, in the order in which they stood, so that the camera looks through between them. */

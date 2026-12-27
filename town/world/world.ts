@@ -568,7 +568,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
       } else steering.glide(seconds);
       lightUp(time, seconds, main);
       const falling = weatherAt(town, time);
-      weather.show({ falling, design: falling?.of && designOf(falling.of), around: camera.now(), time, still });
+      weather.show({ falling, design: falling?.of && designOf(falling.of), around: { ...camera.now(), ground: mountainHeight(camera.now()) }, time, still });
       showSigns(town, time);
       square.update(seconds, time, still);
       const inUse = new Map(scenes.flatMap(({ place, from }) => (place ? [[place, time - from] as const] : [])));
@@ -595,7 +595,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
       const ownBody = own === undefined ? undefined : staging.people.find(({ id, key }) => id === own && bodies.has(key));
       const lifted = (at: Point) => ({ x: at.x, y: groundAt(at), z: at.z });
       const goalNow = sought?.goal && lifted(sought.goal);
-      pointer.update(t, still, goalNow && ownBody && lifted(ownBody.pose), goalNow && lifted(sought?.corner ?? sought!.goal!), goalNow);
+      pointer.update(t, still, groundAt, goalNow && ownBody && lifted(ownBody.pose), goalNow && lifted(sought?.corner ?? sought!.goal!), goalNow);
       showOwn(ownBody, goal && { ...goal, y: terrain?.heightAt(goal) ?? 0 }, t);
       rising = rising.filter(({ from }) => at - from < RISES_FOR * 1000);
 

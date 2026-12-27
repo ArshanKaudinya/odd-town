@@ -37,7 +37,9 @@ export const coastOf = (streets: number) => {
     const hills = rounded(x, z, [-6, LENGTH + 8], [back - HILL_COUNTRY, back], 22);
     const [headland, woods, mountain] = [HEADLAND, WRONG_WOODS, MOUNTAIN].map((one) => Math.hypot(x - one.x, z - one.z) - one.radius) as [number, number, number];
     const neck = rounded(x, z, [WRONG_WOODS.x + 10, SQUARE.left], [-10, 12], 6);
-    return melted(melted(melted(melted(melted(town, square, 12), hills, 14), headland, 20), melted(woods, neck, 8), 8), mountain, 12) - bumps(x * 0.045 + 3, z * 0.045 + 9) * 7 - bumps(x * 0.13, z * 0.13) * 1.6;
+    /** Without it, the sea comes in between the mountain and the first streets. */
+    const meadow = rounded(x, z, [MOUNTAIN.x + 14, -4], [MOUNTAIN.z - 12, -8], 12);
+    return melted(melted(melted(melted(melted(town, square, 12), hills, 14), headland, 20), melted(woods, neck, 8), 8), melted(mountain, meadow, 12), 12) - bumps(x * 0.045 + 3, z * 0.045 + 9) * 7 - bumps(x * 0.13, z * 0.13) * 1.6;
   };
 };
 type Coast = ReturnType<typeof coastOf>;

@@ -57,12 +57,12 @@ const inBands = (face: Corners, at: (corner: Triple) => number, visit: (piece: C
 const [RIM, TRODDEN, TRODDEN_RIM, IN_SNOW, IN_SNOW_RIM] = [0.2, "#dcc8a0", "#bba27a", "#cddae4", "#a8bccc"];
 /** No path is as straight as it was meant to be. */
 const wobble = (x: number, z: number) => (bumps(x * 0.8, z * 0.8) - 0.5) * 0.22;
-const layGround = (to: Solids) => {
+const layGround = (to: Solids, paths: Solids) => {
   const known = new Map<number, number>();
   /** Neighbouring faces share their corners. */
   const off = ([x, , z]: Triple) => { const key = Math.round(x * 100) * 1e5 + Math.round(z * 100); const found = known.get(key) ?? offThePath({ x, z }) + wobble(x, z); known.set(key, found); return found; };
-  const faces = new Map<string, number[]>();
-  const paint = (face: Corners, color: string) => { const list = faces.get(color) ?? faces.set(color, []).get(color)!; for (let i = 2; i < face.length; i++) list.push(...face[0]!, ...face[i - 1]!, ...face[i]!); };
+  const [open, trodden] = [new Map<string, number[]>(), new Map<string, number[]>()];
+  const paint = (face: Corners, color: string, faces = open) => { const list = faces.get(color) ?? faces.set(color, []).get(color)!; for (let i = 2; i < face.length; i++) list.push(...face[0]!, ...face[i - 1]!, ...face[i]!); };
   const [a, b, up] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   mountainFaces((bends) => {
     const corners = bends.map(([x, z, y]): Triple => [x, y, z]) as unknown as readonly [Triple, Triple, Triple];
@@ -70,7 +70,7 @@ const layGround = (to: Solids) => {
     const [, raised] = cut(corners, ([, y]) => y - LIES_FROM);
     const [path, beside] = cut(raised, off);
     const [rim, face] = cut(beside, (corner) => off(corner) - RIM);
-    for (const [part, below, above] of [[path, TRODDEN, IN_SNOW], [rim, TRODDEN_RIM, IN_SNOW_RIM]] as const) { const [low, high] = cut(part, ([, y]) => y - SNOW_LINE); paint(low, below); paint(high, above); }
+    for (const [part, below, above] of [[path, TRODDEN, IN_SNOW], [rim, TRODDEN_RIM, IN_SNOW_RIM]] as const) { const [low, high] = cut(part, ([, y]) => y - SNOW_LINE); paint(low, below, trodden); paint(high, above, trodden); }
     up.crossVectors(a.set(q[0] - p[0], q[1] - p[1], q[2] - p[2]), b.set(r[0] - p[0], r[1] - p[1], r[2] - p[2])).normalize();
     const [hem, sewn] = cut(face, ([, y]) => y - LIES_FROM - HEM);
     const [quilt, out] = cut(sewn, ([x, y]) => y - quiltTop(x) + TURNED_DOWN);
@@ -86,10 +86,10 @@ const layGround = (to: Solids) => {
     paint(hem, SHEET_FOLD); paint(shaded, SHEET_FOLD); paint(sheet, SHEET);
     paint(low, up.y > LEVEL_ENOUGH ? MOSS : rock); paint(high, up.y > TOO_STEEP ? SNOW : rock);
   });
-  for (const [color, points] of faces) {
+  for (const [solids, faces] of [[to, open], [paths, trodden]] as const) for (const [color, points] of faces) {
     const shape = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(points, 3));
     shape.computeVertexNormals();
-    to.add(shape, color, [0, 0, 0]);
+    solids.add(shape, color, [0, 0, 0]);
   }
 };
 
@@ -224,14 +224,14 @@ const snoring = () => {
 /** Metres from the lens to its middle from where on it has no lines round it. */
 const LINED = 125;
 export const createMountain = ({ isSmall = false }: { readonly isSmall?: boolean } = {}) => {
-  const solids = new Solids();
-  layGround(solids); layWay(solids); laySlide(solids); layCap(solids, isSmall ? 12 : 18);
+  const [solids, paths] = [new Solids(), new Solids()];
+  layGround(solids, paths); layWay(paths); laySlide(solids); layCap(solids, isSmall ? 12 : 18);
   const details = Carving.start();
   layFace(details); laySnowman(details); laySigns(details); laySlippers(details);
-  const near = asScenery(joinedCopies([outdoors(solids.done()), details.done()].map((model) => ({ model, places: [new THREE.Matrix4()] }))));
-  const bare = near.children.find((one): one is THREE.Mesh => one instanceof THREE.Mesh && !isInk(one.material))!;
-  bare.castShadow = false;
-  const land = new THREE.LOD().addLevel(near, 0).addLevel(bare.clone(), LINED);
+  const near = asScenery(joinedCopies([outdoors(solids.done()), outdoors(paths.done(false), "trodden"), details.done()].map((model) => ({ model, places: [new THREE.Matrix4()] }))));
+  const bare = near.children.filter((one): one is THREE.Mesh => one instanceof THREE.Mesh && !isInk(one.material)).slice(0, 2);
+  for (const one of bare) one.castShadow = false;
+  const land = new THREE.LOD().addLevel(near, 0).addLevel(new THREE.Group().add(...bare.map((one) => one.clone())), LINED);
   land.position.set(RISER.x, 0, RISER.z);
   for (const { object } of land.levels) object.position.set(-RISER.x, 0, -RISER.z);
   const snores = snoring();
