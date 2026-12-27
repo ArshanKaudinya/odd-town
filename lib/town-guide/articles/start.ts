@@ -10,7 +10,7 @@ export const START: readonly Written[] = [
   {
     id: "first-steps", question: "How do I start?", presses: [open("lessons"), read("how-to-walk"), read("make-character")],
     answer: "Somebody ready-made is waiting on the first card. Press “Move in” and you are them, or press “Make your own”. From then on, one card says what comes next, beginning with a lighthouse that needs a hand. Follow the gold arrows with W, A, S and D or the arrow keys, or press “Take me there”. “Leave it” and “Skip” put it away, and pressing the button here brings it back.",
-    asks: ["how to play", "how do you play", "how do i play this", "how do i begin", "start playing", "getting started", "first steps", "tutorial", "instructions", "rules", "how does it work", "i am new here", "beginner", "what do i do first", "where do i start", "guide", "manual", "help", "help me"],
+    asks: ["how to play", "how do you play", "how do i play this", "how do i begin", "start playing", "getting started", "first steps", "tutorial", "show me round", "show me round again", "instructions", "rules", "how does it work", "i am new here", "beginner", "what do i do first", "where do i start", "guide", "manual", "help", "help me"],
   },
   {
     id: "what-can-i-do", question: "What can I do here?", presses: [open("things"), read("what-are-odd-jobs"), read("town-events")],
