@@ -36,3 +36,5 @@ export const ShopIcon = () => <Drawing size={24}><path d="M4 9.500 5.500 4h13L20
 export const UpIcon = () => <Drawing size={22}><path d="M11 18V4M5 10l6-6 6 6" /></Drawing>;
 export const DownIcon = () => <Drawing size={22}><path d="M11 4v14M5 12l6 6 6-6" /></Drawing>;
 export const TickIcon = () => <Drawing size={20}><path d="m4 10.500 4 4 8-9" /></Drawing>;
+/** The glove that waves over whoever needs a hand. */
+export const HandIcon = () => <Drawing size={24}><path d="M7.500 20.500v-5L4.500 11.800a1.500 1.500 0 0 1 2.400-1.800l1.600 1.800V5.500a1.500 1.500 0 0 1 3 0V10v-6a1.500 1.500 0 0 1 3 0v6-4.500a1.500 1.500 0 0 1 3 0V14c0 2-.7 3-1.500 4v2.500zM7.500 17.800H16" /></Drawing>;

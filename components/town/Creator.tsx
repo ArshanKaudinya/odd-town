@@ -1,8 +1,5 @@
 "use client";
-import { useAction } from "convex/react";
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
-import { api } from "@/convex/_generated/api";
-import { keepPass } from "@/lib/town-pass";
 import { useEscape } from "@/lib/use-escape";
 import type { LiveTown, Street } from "@/town/live/engine";
 import { changed, type LookChange } from "@/town/src/look";
@@ -13,10 +10,10 @@ import { HouseTab } from "./HouseTab";
 import { BodyIcon, CloseIcon, DiceIcon, HairIcon, HomeIcon, LifeIcon, PaintIcon, PersonIcon, ShirtIcon, UndoIcon } from "./icons";
 import { LifeTab } from "./LifeTab";
 import { BodyTab, ClothesTab, ColoursTab, FaceTab } from "./LookTabs";
-import { anybody, keptDraft, makingOf, type Draft } from "./making";
+import { anybody, keptDraft, type Draft } from "./making";
 import { Agreement, Passport } from "./Passport";
 import { addressOf, placeOf, PlotPicker } from "./PlotPicker";
-import { useRefusals } from "./use-refusals";
+import { useMovingIn, type Arrival } from "./use-moving-in";
 import { useNameProblem, WhoTab } from "./WhoTab";
 import { article, plainName } from "./wording";
 
@@ -28,12 +25,11 @@ const STAMP_SHOWS = 1500;
 interface Props {
   /** Stands still behind this. */ readonly town: LiveTown | null;
   readonly visitor: string | null; readonly isSignedIn: boolean; readonly time: number; /** Unknown until the town is open. */ readonly streets?: readonly Street[]; readonly plot?: string;
-  readonly onPlot: (plot: string) => void; readonly onClose: () => void; readonly onMade: (made: { readonly id: string; readonly home: string; readonly name: string; /** Whether this device will know them next time. */ readonly isKept: boolean }) => void;
+  readonly onPlot: (plot: string) => void; readonly onClose: () => void; readonly onMade: (made: Arrival) => void;
 }
 /** Where somebody makes the one character they will be. What they have so far is always kept. */
 export const Creator = ({ town, visitor, isSignedIn, time, streets = [], plot, onPlot, onClose, onMade }: Props) => {
-  const create = useAction(api.town.characters.create);
-  const refusals = useRefusals(time);
+  const moving = useMovingIn({ visitor, isSignedIn, time });
   const [draft, setDraft] = useState<Draft>(() => keptDraft.read() ?? anybody());
   const [before, setBefore] = useState<Draft>();
   const [step, setStep] = useState<Step>("who");
@@ -45,7 +41,7 @@ export const Creator = ({ town, visitor, isSignedIn, time, streets = [], plot, o
   const heading = useRef<HTMLHeadingElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const problem = useNameProblem(draft.name);
-  const isBusy = refusals.busy || isStamped;
+  const isBusy = moving.busy || isStamped;
   useEffect(() => keptDraft.write(draft), [draft]);
   useEffect(() => { town?.setCovered(true); return () => town?.setCovered(false); }, [town]);
   useEffect(() => { heading.current?.focus(); }, [isLeaving]);
@@ -60,25 +56,21 @@ export const Creator = ({ town, visitor, isSignedIn, time, streets = [], plot, o
   const goBack = () => { if (before) setDraft(before); setBefore(undefined); };
   const at = STEPS.findIndex(([one]) => one === step);
   const next = STEPS[at + 1];
-  const address = addressOf(streets, plot);
+  const address = plot === undefined ? undefined : addressOf(streets, plot);
   /** Every word in a passport has to be there before it is printed. */
   const missing: { readonly step: Step; readonly what: string } | undefined = problem ? { step: "who", what: problem } : !draft.job.trim() ? { step: "life", what: "They need a job. Any job." } : !draft.want.trim() ? { step: "life", what: "Everybody wants something. What do they want?" } : undefined;
   const [isWarned, setWarned] = useState(false);
   const finish = () => { if (missing) { setWarned(true); setStep(missing.step); } else { setWarned(false); setLeaving(true); setDeed({ action: "wave", at: performance.now() }); } };
 
   const settle = useEffectEvent(onMade);
-  const [made, setMade] = useState<Parameters<Props["onMade"]>[0]>();
+  const [made, setMade] = useState<Arrival>();
   useEffect(() => { if (!made) return; const timer = setTimeout(() => settle(made), STAMP_SHOWS); return () => clearTimeout(timer); }, [made]);
   const accept = async () => {
-    if (!visitor || isBusy) return;
-    const tidy = { ...draft, name: name.trim(), job: job.trim(), want: draft.want.trim(), house: { ...house, sign: house.sign.trim() } };
-    const settled = await refusals.attempt(() => create({ visitor, making: makingOf(tidy), home: address?.id }));
-    if (!settled) return;
-    setHome(settled.done.home);
+    const arrival = await moving.moveIn(draft, address?.id);
+    if (!arrival) return;
+    setHome(arrival.home);
     setDeed({ action: "cheer", at: performance.now() });
-    keptDraft.forget();
-    const isKept = isSignedIn || (await keepPass(visitor).catch((error) => { console.error("could not keep the town pass:", error); return false; }));
-    setMade({ ...settled.done, name: tidy.name, isKept });
+    setMade(arrival);
   };
 
   const tabs: Readonly<Record<Step, () => ReactNode>> = {
@@ -109,8 +101,8 @@ export const Creator = ({ town, visitor, isSignedIn, time, streets = [], plot, o
           </div>
         </>}
         {isLeaving && <>
-          <div ref={body} className="lv-body"><Passport draft={draft} place={(home === undefined ? address?.place : placeOf(streets, home)) ?? "The first free plot"} isSignedIn={isSignedIn} isStamped={isStamped} title={heading} /></div>
-          <div className="lv-base"><Agreement name={shortName(name.trim())} isSignedIn={isSignedIn} isBusy={isBusy} problem={refusals.problem} onAccept={() => void accept()} onBack={() => setLeaving(false)} /></div>
+          <div ref={body} className="lv-body"><Passport draft={draft} place={(home === undefined ? address?.place : placeOf(streets, home)) ?? "The next free plot"} isSignedIn={isSignedIn} isStamped={isStamped} title={heading} /></div>
+          <div className="lv-base"><Agreement isSignedIn={isSignedIn} isBusy={isBusy} problem={moving.problem} onAccept={() => void accept()} onBack={() => setLeaving(false)} /></div>
         </>}
       </div>
     </div>

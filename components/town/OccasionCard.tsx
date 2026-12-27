@@ -4,10 +4,11 @@ import { coinsText, countdown } from "./wording";
 
 /** Seconds before it begins that people are told, so that they can be there. */
 const TOLD_AHEAD = 180;
+export const isTold = ({ now, next: [coming] }: OccasionNow) => now !== undefined || (coming !== undefined && coming.in <= TOLD_AHEAD);
 /** What is over the whole town just now, or will be in a moment. */
 export const OccasionCard = ({ occasion: { now, next: [coming] }, canCatch, onChase }: { readonly occasion: OccasionNow; /** Whoever only watches has no pockets. */ readonly canCatch: boolean; /** Runs after the goose. */ readonly onChase: () => void }) => {
   if (!now) {
-    if (!coming || coming.in > TOLD_AHEAD) return null;
+    if (!coming) return null;
     return <section className="lv-card lv-occasion" aria-label="Coming up"><p><b>{occasionCalled(coming.id).title}</b><span className="lv-when">in {countdown(coming.in)}</span></p></section>;
   }
   const { title, hint, pays } = occasionCalled(now.id);

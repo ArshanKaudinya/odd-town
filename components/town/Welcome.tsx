@@ -2,31 +2,62 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { signInLink } from "@/lib/sign-in";
 import type { LiveTown } from "@/town/live/engine";
+import { isKnownName } from "@/town/src/making";
 import { shortName } from "@/town/src/residents";
-import { DeedPicture } from "./deed-pictures";
+import { DiceIcon } from "./icons";
+import { anybody, anyName, keptDraft, type Draft } from "./making";
+import { keptBy } from "./Passport";
 import { LookPicture } from "./pictures";
+import { useMovingIn, type Arrival } from "./use-moving-in";
+import { useNameProblem } from "./WhoTab";
+import { article, capital, plainName } from "./wording";
 
 /** They look over the edge of the card, because somebody new is always worth a look. */
 const NOSY = ["dot", "gus", "agnes", "tobias"];
-/** What people come for, three at a time: something with somebody, something in town, something of their own. */
-const EXAMPLES = [
-  [["fight", "people", "Throw hands with Kevin"], ["withdraw", "places", "Go to the bank"], ["breakdance", "moves", "Breakdance"]],
-  [["propose", "people", "Propose to Nell"], ["human-cannon", "places", "Fly out of a cannon"], ["hold-rubber-duck", "hands", "Always hold a duck"]],
-  [["pie", "people", "Throw a pie at the mayor"], ["bounce", "places", "Try the trampoline"], ["moonwalk", "moves", "Moonwalk"]],
-] as const;
-const EXAMPLES_LAST = 3500;
 
-export const Welcome = ({ town, friend, unfinished, isSignedIn, livesHere, onMake, onWatch }: { town: LiveTown | null; /** The name of whoever sent them the link. */ friend?: string; /** The character of this browser, whose account is signed out. */ livesHere?: string; /** The name of a character that was left half made. */ unfinished?: string; isSignedIn: boolean; onMake: () => void; onWatch: () => void }) => {
-  const [turn, setTurn] = useState(0);
-  useEffect(() => { const timer = setInterval(() => setTurn((now) => (now + 1) % EXAMPLES.length), EXAMPLES_LAST); return () => clearInterval(timer); }, []);
+interface Props {
+  readonly town: LiveTown | null; readonly visitor: string | null; readonly time: number; readonly isSignedIn: boolean; /** Free when it was picked on the map. */ readonly plot?: string;
+  /** The name of whoever sent them the link. */ readonly friend?: string; /** The character of this browser, whose account is signed out. */ readonly livesHere?: string;
+  readonly onMade: (made: Arrival) => void; /** They want to see to every button themselves. */ readonly onMake: () => void; readonly onWatch: () => void;
+}
+/** Somebody ready to move in as they are, with one press. */
+const Ready = ({ visitor, time, isSignedIn, plot, onMade, onMake }: Pick<Props, "visitor" | "time" | "isSignedIn" | "plot" | "onMade" | "onMake">) => {
+  const [draft, setDraft] = useState<Draft>(() => keptDraft.read() ?? anybody());
+  const { moveIn, busy, problem: refusal } = useMovingIn({ visitor, isSignedIn, time });
+  const { name, look, job, want } = draft;
+  const nameProblem = useNameProblem(name);
+  useEffect(() => keptDraft.write(draft), [draft]);
+  const isTakenByChance = nameProblem !== undefined && isKnownName(name);
+  if (isTakenByChance) setDraft({ ...draft, name: anyName() });
+  const problem = isTakenByChance ? undefined : nameProblem ?? refusal;
+  /** A name somebody typed is theirs, and stays. */
+  const surprise = () => setDraft({ ...anybody(), ...(!isKnownName(name) && { name }) });
+  const settle = () => { void moveIn(draft, plot).then((made) => { if (made) onMade(made); }); };
   return (
-    <section className="lv-card lv-hello" aria-labelledby="lv-hello">
-      <div className="lv-nosy" aria-hidden>{NOSY.map((id) => { const look = town?.lookOf(id); return look && <LookPicture key={id} look={look} framing="head" />; })}</div>
-      <h2 id="lv-hello">{livesHere ? `${shortName(livesHere)} is waiting for you.` : friend ? `${shortName(friend)} lives here. Move in.` : "This town never stops. Move in."}</h2>
-      <p>{livesHere ? "Everybody has one character here. Sign in, and you are yours again." : friend ? `Make a character, and you start right beside ${shortName(friend)}. Whatever you see, press it and see what happens.` : "Make a character and walk about. Whatever you see, press it and see what happens."}</p>
-      <ul key={turn} className="lv-examples">{EXAMPLES[turn]!.map(([id, group, label]) => <li key={id}><DeedPicture deed={{ id, group }} /><span>{label}</span></li>)}</ul>
-      {livesHere ? <a className="lv-btn is-pop is-wide is-huge" href={signInLink("/")}>Sign in as {shortName(livesHere)}</a> : <button type="button" className="lv-btn is-pop is-wide is-huge" onClick={onMake}>{unfinished ? `Carry on with ${shortName(unfinished)}` : "Make your character"}</button>}
-      <div className="lv-row is-centred"><button type="button" className="lv-link" onClick={onWatch}>Just watch</button>{!isSignedIn && !livesHere && <a className="lv-link" href={signInLink("/")}>I live here already</a>}<Link className="lv-link" href="/things-to-do">Things to do</Link></div>
-    </section>
+    <>
+      <div className="lv-ready">
+        <LookPicture look={look} framing="body" />
+        <div>
+          <b>{name}</b>
+          <span>{capital(article(plainName(look.species).toLowerCase()))}, {job}.</span>
+          <span>Wants {want}.</span>
+          <button type="button" className="lv-btn" disabled={busy} onClick={surprise}><DiceIcon />Somebody else</button>
+        </div>
+      </div>
+      {problem && <p className="lv-note is-kind" role="alert">{problem}</p>}
+      <div className="lv-stack">
+        <button type="button" className="lv-btn is-pop is-wide is-huge" disabled={busy || nameProblem !== undefined} onClick={settle}>{busy ? "Moving in" : `Move in as ${shortName(name)}`}</button>
+        <button type="button" className="lv-btn is-tall is-wide" disabled={busy} onClick={onMake}>Make your own</button>
+      </div>
+      <p className="lv-hello__terms">{keptBy(isSignedIn)} Only clothes, colours, hair and the house can change.</p>
+    </>
   );
 };
+export const Welcome = ({ town, friend, livesHere, onWatch, ...ready }: Props) => (
+  <section className="lv-card lv-hello" aria-labelledby="lv-hello">
+    <div className="lv-nosy" aria-hidden>{NOSY.map((id) => { const look = town?.lookOf(id); return look && <LookPicture key={id} look={look} framing="head" />; })}</div>
+    <h2 id="lv-hello">{livesHere ? `${shortName(livesHere)} is waiting for you.` : friend ? `${shortName(friend)} lives here. Move in.` : "This town never stops. Move in."}</h2>
+    {livesHere ? <><p>Everybody has one character here. Sign in, and you are yours again.</p><a className="lv-btn is-pop is-wide is-huge" href={signInLink("/")}>Sign in as {shortName(livesHere)}</a></> : <Ready {...ready} />}
+    <div className="lv-row is-centred"><button type="button" className="lv-link" onClick={onWatch}>Just watch</button>{!ready.isSignedIn && !livesHere && <a className="lv-link" href={signInLink("/")}>I live here already</a>}<Link className="lv-link" href="/things-to-do">Things to do</Link></div>
+  </section>
+);
