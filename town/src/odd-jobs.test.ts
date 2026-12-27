@@ -68,7 +68,8 @@ test("an answer is remembered with its step, also in what is stored, and nothing
   assert.equal(changedBy(lifeOf(readTown(asText(town, town.time)), WHO)).get(job.giver), 1);
 });
 test("every job leads to another that is there, and all of them lead to the last", () => {
-  let [at, seen]: [OddJob, Set<string>] = [ODD_JOBS[0], new Set()];
+  const seen = new Set<string>();
+  let at: OddJob = ODD_JOBS[0];
   while (at.sendsTo && !seen.has(at.id)) { seen.add(at.id); at = jobCalled(at.sendsTo.job)!; }
   assert.equal(at.id, LAST_JOB.id);
   assert.equal(seen.size, ODD_JOBS.length);

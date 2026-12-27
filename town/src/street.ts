@@ -42,7 +42,7 @@ export const SQUARE = { left: -42, right: -8, back: -12, front: 7, x: -25 } as c
 /** Where the signs stand that people choose from. */
 export const SIGNPOSTS = [{ x: -25, z: -3.4 }, { x: -34, z: -2.6 }, { x: -16, z: -2.6 }] as const;
 /** Where a chapter leaves what it was about, seen between two signs. */
-export const SHOWN_AT = { x: -29.5, z: -4.6 } as const;
+export const SHOWN_AT = { x: -29.9, z: -4.4 } as const;
 export const isOnSquare = (x: number) => x < -4;
 /** How far from the houses people can walk. */
 export const WALKABLE = { back: -2.2, front: 6 } as const;
