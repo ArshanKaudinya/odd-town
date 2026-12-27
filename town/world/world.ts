@@ -7,7 +7,7 @@ import { chanceFor } from "../src/chance.ts";
 import type { Look } from "../src/look.ts";
 import { housesAt, weatherAt } from "../src/makeovers.ts";
 import type { PlaceId } from "../src/places.ts";
-import { chosenIn } from "../src/story.ts";
+import { chosenIn, showpieceOf } from "../src/story.ts";
 import { deedCalled } from "../src/deeds.ts";
 import { shortName } from "../src/residents.ts";
 import { LENGTH, OUTSKIRTS, plotOf, plotX, stretchAt, type Land } from "../src/street.ts";
@@ -39,6 +39,7 @@ import { heightOf, markersIn } from "./markers.ts";
 import { createPace } from "./pace.ts";
 import { createSky } from "./sky.ts";
 import { discard, fromBlocks, highlight, lamplight, setLineScale, Solids } from "./solids.ts";
+import { createShowpiece } from "./showpiece.ts";
 import { buildSquare } from "./square.ts";
 import { createGliding } from "./gliding.ts";
 import { doing, nameIn, placesIn, skyOf, stage, type Shown, type Somebody, type Stroller, type Whoabouts } from "./staging.ts";
@@ -220,7 +221,8 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
   const [ownMarker, ownTarget] = [marker(), target()];
   scenery.add(sun, sun.target, fill, ownMarker, ownTarget, layOutSwatches());
   const [sky, weather, effects, square, director] = [createSky(scenery, { isSmall }), createWeather(scenery, { isSmall }), createEffects(scenery, { still }), buildSquare(), createDirector(still)];
-  scenery.add(square.root);
+  const showpiece = createShowpiece();
+  scenery.add(square.root, showpiece.root);
 
   /** Nothing is drawn until the graphics card is ready for all of it, which it gets much sooner without having to draw in between. */
   let isPrepared = false;
@@ -583,6 +585,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
       weather.show({ falling, design: falling?.of && designOf(falling.of), around: camera.now(), time, still });
       showSigns(town, time);
       square.update(seconds, time, still);
+      showpiece.update(town.story && showpieceOf(town.story, time), seconds, time, still);
       const inUse = new Map(scenes.flatMap(({ place, from }) => (place ? [[place, time - from] as const] : [])));
       amusements.update(seconds, time, still, { inUse, people: staging.people.map(({ pose }) => pose), changed: changesFor(own === undefined ? undefined : lifeOf(town, own)) });
       const poked = pokes.current(performance.now() / 1000);
@@ -602,7 +605,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
       drawPeople(staging.people, t, seconds, given.kind === "person" ? new Set([given.who, ...(met && given.who === own ? [met] : []), ...(main ? castOf(main) : [])]) : kind === "action" && main ? new Set(castOf(main)) : undefined);
       drawThings(staging.things, seconds, main);
       const height = heightOf(camera.now().distance);
-      effects.show(height < 1 ? [...staging.effects, ...letOff, ...poked.effects, ...(sought?.popped ?? []).map((one): Effect3 => ({ key: one.key, burst: one.burst, since: one.since, at: [one.x, groundAt(one) + (POPS_AT[one.burst] ?? 1.7), one.z] }))] : [], camera.lens);
+      effects.show(height < 1 ? [...staging.effects, ...letOff, ...poked.effects, ...(showpiece.cheer ? [showpiece.cheer] : []), ...(sought?.popped ?? []).map((one): Effect3 => ({ key: one.key, burst: one.burst, since: one.since, at: [one.x, groundAt(one) + (POPS_AT[one.burst] ?? 1.7), one.z] }))] : [], camera.lens);
       const ownBody = own === undefined ? undefined : staging.people.find(({ id, key }) => id === own && bodies.has(key));
       const lifted = (at: Point) => ({ x: at.x, y: groundAt(at), z: at.z });
       const goalNow = sought?.goal && lifted(sought.goal);
@@ -697,7 +700,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
       picked = next && { kind: next.kind, id: next.kind === "person" ? `${next.id}#0` : next.id };
       for (const one of touchables) if (one.kind !== "place") highlight(one.root, isPicked(one));
     },
-    close: () => { controls.stop(); sizes.disconnect(); labels.remove(); sky.close(); weather.close(); effects.close(); discard(square.root); amusements.close(); critters.close(); pets.close(); track.close(); hiddenSocks.close(); outskirts.close(); tokens.close(); shower.close(); goose.close(); pointer.close(); land.close(); built.close(); bodies.forEach(({ figure }) => discard(figure.root)); renderer.dispose(); canvas.remove(); },
+    close: () => { controls.stop(); sizes.disconnect(); labels.remove(); sky.close(); weather.close(); effects.close(); discard(square.root); discard(showpiece.root); amusements.close(); critters.close(); pets.close(); track.close(); hiddenSocks.close(); outskirts.close(); tokens.close(); shower.close(); goose.close(); pointer.close(); land.close(); built.close(); bodies.forEach(({ figure }) => discard(figure.root)); renderer.dispose(); canvas.remove(); },
   };
 };
 export type World = ReturnType<typeof createWorld>;

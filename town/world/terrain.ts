@@ -1,7 +1,7 @@
 /** Where somebody can walk, in metres on the map: every street, the ground at both ends of them, the square, and the lawn down to the beach and the pier. Whoever walks into something slides along it. */
 import { clamp, lerp } from "../drawing/geometry.ts";
 import { placeCalled, type PlaceId } from "../src/places.ts";
-import { LENGTH, OUTSKIRTS, SQUARE, WALKABLE } from "../src/street.ts";
+import { LENGTH, OUTSKIRTS, SHOWN_AT, SQUARE, WALKABLE } from "../src/street.ts";
 import { beachHeight, coastOf, lawnEdgeOf, onBeach, PALMS, PARASOLS, PIER, WAYS_OUT } from "./island.ts";
 import { BESIDE, streetZ } from "./map.ts";
 import { OBSTACLES } from "./outskirts.ts";
@@ -73,7 +73,7 @@ export const createTerrain = (streets: number) => {
   const boxes = [...rows, ...FLOWER_BEDS, ...railings].map((one) => grown(one, GIRTH));
   const rounds: readonly Round[] = [
     ...Object.entries(SOLID).flatMap(([id, parts]) => { const { at } = placeCalled(id)!; return parts.map(([x, z, r]) => ({ x: at.x + x, z: at.z + z, r })); }),
-    ...LAMPS.map((one) => ({ ...one, r: 0.18 })), ...OBSTACLES.map(([x, z, r]) => ({ x, z, r })), ...[...PALMS, ...PARASOLS].map(([x, metres]) => ({ x, z: onBeach(coast, x, metres)[2], r: 0.25 })),
+    ...LAMPS.map((one) => ({ ...one, r: 0.18 })), { ...SHOWN_AT, r: 1.1 }, ...OBSTACLES.map(([x, z, r]) => ({ x, z, r })), ...[...PALMS, ...PARASOLS].map(([x, metres]) => ({ x, z: onBeach(coast, x, metres)[2], r: 0.25 })),
   ].map((one) => ({ ...one, r: one.r + GIRTH }));
   const isInside = (at: Point) => open.some((one) => isIn(one, at)) || OUT_THERE.some((one) => within(one, at));
   const isOnPier = (at: Point) => isIn(pier, at) || isIn(pierEnd, at);
