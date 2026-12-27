@@ -124,6 +124,16 @@ test("with somebody else, the view goes to where neither hides the other, and no
   assert.ok(Math.abs(Math.sin(watch(1.3, { x: 1.3, z: 0 }, () => true))) < 0.5);
   assert.ok(Math.cos(watch(2.2, { x: 1.3, z: 0 }, ({ z }) => z > -2)) > 0.8, "behind the houses");
 });
+test("whatever talks to somebody from where it stands is seen over their shoulder", () => {
+  for (const from of [-2.6, -1.2, 0, 0.5, 1.6, 3]) {
+    const follower = createFollower();
+    follower.begin(0);
+    let yaw = from;
+    for (let i = 0; i < 400; i++) yaw = follower.next({ at: { x: 0, z: 0 }, height: 1.6, isWalking: false, isFlying: false, beside: { x: 0, z: -2, talks: true } }, { frame: { up: 0.3, across: 0.5 }, yaw, seconds: FRAME, still: false, eagerness: 4 }).yaw!;
+    const off = Math.abs(Math.atan2(Math.sin(yaw), Math.cos(yaw)));
+    assert.ok(off > 0.25 && off < 1.05, `${off} from ${from}`);
+  }
+});
 test("a view that a hand has chosen is left alone for a while", () => {
   const seen = following();
   seen.walk(4, { x: 1.4, z: 0 });

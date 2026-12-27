@@ -575,7 +575,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
         const under = isFlying ? 0 : Math.max(0, at.y);
         /** Somebody who is told to go straight on, to one side or back is seen from where they were. */
         const curves = wish ? -Math.min(0, held.back) * held.across : undefined;
-        const beside = middleOfOthers(followed.scene ? castOf(followed.scene) : met && followed.resident.id === own ? [met] : [], followed.resident.id, staging.people) ?? (followed.resident.id === own && quarry?.said?.standsThere && Math.hypot(quarry.said.x - at.x, quarry.said.z - at.z) < LOOKS_THERE_WITHIN ? quarry.said : undefined);
+        const beside = middleOfOthers(followed.scene ? castOf(followed.scene) : met && followed.resident.id === own ? [met] : [], followed.resident.id, staging.people) ?? (followed.resident.id === own && quarry?.said?.standsThere && Math.hypot(quarry.said.x - at.x, quarry.said.z - at.z) < LOOKS_THERE_WITHIN ? { ...quarry.said, talks: true } : undefined);
         steering.follow({ beside, at: { ...at, y: at.y - under }, height: 1.6 * followed.resident.look.height * (stroller?.size ?? 1) + under, size: stroller?.size ?? 1, isWalking: followed.walking !== undefined || (stroller?.speed ?? 0) > 0.5, isFlying, ...(curves !== undefined && { curves }), ...(isRacing && followed.resident.id === own && { keptAt: 0 }) }, seconds, terrain?.isUnderSky);
       } else steering.glide(seconds);
       lightUp(time, seconds, main);

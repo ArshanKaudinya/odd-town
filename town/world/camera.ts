@@ -151,7 +151,7 @@ export const onTheWay = (from: Aim, to: Aim, share: number, { lift }: Trip): Aim
   };
 };
 
-export interface Followed { readonly at: Place & { readonly y?: number }; readonly height: number; /** Times as tall as usual. */ readonly size?: number; readonly isWalking: boolean; readonly isFlying: boolean; /** For whoever is walked by hand: how much the keys go round, from -1 to 1, clockwise. The view only turns along with that, so that straight on stays straight on. */ readonly curves?: number; /** Whoever they are with. The view goes to one side of the two, so that nobody hides the other. */ readonly beside?: Place; /** In a race, the street stays the same way round: the view turns to this side and is kept there. */ readonly keptAt?: number }
+export interface Followed { readonly at: Place & { readonly y?: number }; readonly height: number; /** Times as tall as usual. */ readonly size?: number; readonly isWalking: boolean; readonly isFlying: boolean; /** For whoever is walked by hand: how much the keys go round, from -1 to 1, clockwise. The view only turns along with that, so that straight on stays straight on. */ readonly curves?: number; /** Whoever they are with. The view goes to one side of the two, so that nobody hides the other. */ readonly beside?: Place & { /** It is a thing that talks from where it stands, often a large one, and is seen over their shoulder instead. */ readonly talks?: boolean }; /** In a race, the street stays the same way round: the view turns to this side and is kept there. */ readonly keptAt?: number }
 const [FOLLOWS_FROM, FOLLOWS_YAW] = [0.32, 0.5];
 const [NEAREST, ROOM_TO_WALK, ROOM_TO_FLY] = [0.55, 1.25, 1.8];
 /** Seconds. Whoever walks is seen this much behind the middle, with the way ahead in front of them. */
@@ -166,6 +166,8 @@ const [COMES_ROUND, CURVES] = [0.75, 1.25];
 const KEEPS = 2.2;
 /** Radians off the side of two people from which both are seen well. */
 const SIDEWAYS_ENOUGH = 0.45;
+/** Radians off straight behind somebody from which they are seen over the shoulder, along with whatever talks to them, and how far off that will do. */
+const [OVER_THE_SHOULDER, NEAR_THE_SHOULDER] = [0.65, 0.35];
 /** Seconds until a turn is as quick as it gets. */
 const TURNS_SOFTLY = 0.35;
 /** Stays with one person. It eases round behind them while they walk, unless a hand has just chosen another view or they come towards it. */
@@ -194,9 +196,10 @@ export const createFollower = () => {
       const seenFrom = (turn: number): Place => ({ x: x + SIN(turn) * distance, z: z + COS(turn) * distance });
       const toTheSide = () => {
         const line = Math.atan2(beside!.x - x, beside!.z - z);
-        const sides = [line + Math.PI / 2, line - Math.PI / 2].filter((turn) => isClear(seenFrom(turn))).map((turn) => Math.atan2(SIN(turn - yaw), COS(turn - yaw)));
+        const [from, off, enough] = beside!.talks ? [line + Math.PI, OVER_THE_SHOULDER, NEAR_THE_SHOULDER] : [line, Math.PI / 2, SIDEWAYS_ENOUGH];
+        const sides = [from + off, from - off].filter((turn) => isClear(seenFrom(turn))).map((turn) => Math.atan2(SIN(turn - yaw), COS(turn - yaw)));
         const nearest = sides.sort((a, b) => Math.abs(a) - Math.abs(b))[0] ?? 0;
-        return Math.abs(nearest) < SIDEWAYS_ENOUGH ? 0 : clamp(nearest * 1.6, -CURVES, CURVES);
+        return Math.abs(nearest) < enough ? 0 : clamp(nearest * 1.6, -CURVES, CURVES);
       };
       if (keptAt !== undefined) return { x: x + going.x / eagerness, y: aim.y + y, z, distance, yaw: yaw + Math.atan2(SIN(keptAt - yaw), COS(keptAt - yaw)) * (still ? 1 : 1 - Math.exp(-seconds * KEEPS)) };
       const wish = still || untouchedFor < HANDS_OFF ? 0 : beside && !isWalking && curves === undefined ? toTheSide() : curves !== undefined ? -curves * CURVES : isWalking && walksFor > SETS_OFF ? SIN(Math.atan2(going.x, going.z) + Math.PI - yaw) * COMES_ROUND : 0;

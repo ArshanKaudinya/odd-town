@@ -302,8 +302,13 @@ export const openLive = ({ host, copy, own: ownAtFirst, onPress, walks, onWatchi
     stop: company.stop,
     /** The odd job whose next step is shown. */
     followJob: pursuits.follow,
-    /** To the next thing to do for it. Whatever is there is picked up on the way past. */
-    goOnWithJob: () => { const { goal, bestWalked } = pursuits.following() ?? {}; if (goal) { goLive(); void company.approach({ to: () => goal, near: AT, strolls: bestWalked }, now()); } },
+    /** To the next thing to do for it, and on until they have to do something themselves. Whatever is there is picked up on the way past. */
+    goOnWithJob: () => {
+      const next = pursuits.following();
+      if (!next?.goal) return;
+      goLive();
+      void company.approach({ to: () => { const now = pursuits.following(); return now?.job === next.job && now.step === next.step ? now.goal : undefined; }, near: AT, strolls: () => pursuits.following()?.bestWalked ?? false }, now());
+    },
     /** What they say to something that asks them, counted from 0. */
     answerJob: pursuits.answer,
     /** After the goose for as long as it is loose, wherever it runs. */

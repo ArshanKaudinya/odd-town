@@ -154,11 +154,11 @@ export const ODD_JOBS = [
     id: "job-sheet", giver: "lost-property", title: "Handed in, still moving", asks: "Somebody left a sheet here. Now the sheet has left, too.", gives: "spare-sheet",
     legs: [
       { told: "Catch the sheet", beats: [
-        { kind: "chase", told: "Catch the sheet", hint: "It was last seen on the lawn below the telescope.", token: "sheet", startledBy: "anybody", spots: [at(67, 11.6), at(55, 12), at(72, 3.6), at(80.6, 9)],
+        { kind: "chase", told: "Catch the sheet", hint: "It was last seen on the lawn below the telescope.", token: "sheet", startledBy: "anybody", spots: [at(67, 11.6), at(55, 12), at(72, 3.6), at(105.4, 16.8)],
           says: [[["sheet", "Boo?"]], [["sheet", "That was a good one. You may say so."]], [["sheet", "You have not screamed once. It is rude."]]], ends: [["sheet", "Caught. Good. My turn."], ["sheet", "Three. Two. Two and a half."]] },
       ] },
       { told: "Hand it in at the lost property", beats: [
-        { kind: "tag", told: "Run to the lost property", hint: "Now it is after you! It only wants to say one word.", token: "sheet", from: at(80.6, 9), to: spotAt("lost-property"), says: [["sheet", "BOO!"], ["sheet", "Boo. Again. I am so happy."], ["sheet", "You could run, you know."]],
+        { kind: "tag", told: "Run to the lost property", hint: "Now it is after you! It only wants to say one word.", token: "sheet", from: at(105.4, 16.8), to: spotAt("lost-property"), says: [["sheet", "BOO!"], ["sheet", "Boo. Again. I am so happy."], ["sheet", "You could run, you know."]],
           pops: "exclamation", ends: [["lost-property", "Stop. Form a queue. Whose sheet is this?"]] },
         { kind: "ask", told: "Who is under there?", hint: "There are two eyes and no feet.", spot: spotAt("lost-property"), isKept: true, beside: [{ token: "sheet", ...at(84.2, 1) }], answers: [
           { label: "Lift the sheet", does: "hello", says: [["lost-property", "There is nobody under it."], ["sheet", "Yes? That is my name."]] },
