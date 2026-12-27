@@ -359,7 +359,7 @@ export const openLive = ({ host, copy, own: ownAtFirst, onPress, walks, onWatchi
     /** Seen at once by everybody who is there. */
     gesture: (id: GestureId) => { goLive(); company.gesture(id, now()); },
     /** For whoever has wings. */
-    rise: () => { goLive(); company.rise(now()); }, land: () => company.land(now()),
+    climb: (way: 1 | 0 | -1) => { if (way) goLive(); company.climb(way, now()); }, land: () => company.land(now()),
     push: world.push,
     /** They were told to do something, and are seen to have heard it. */
     heard: () => { if (own !== undefined) world.hop(own); },

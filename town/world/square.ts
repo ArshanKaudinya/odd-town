@@ -15,7 +15,9 @@ import { asScenery, outdoors } from "./outdoors.ts";
 import { lamplight, Solids } from "./solids.ts";
 import { touchable, touchablePlace, type Touchable } from "./touch.ts";
 
-const [MIDDLE_Z, TOWER_Z] = [-0.6, -14.4];
+const MIDDLE_Z = -0.6;
+/** Metres, up to the tip of its flagpole. */
+export const CLOCK_TOWER = { x: SQUARE.x, z: -14.4, height: 14.7 } as const;
 const SIDES = [-1, 1] as const;
 const [PAVING, PALE, WARM, COOL, BORDER] = ["#dcc8a0", "#ece0c6", "#d3a983", "#a9b8a6", "#b79f78"];
 
@@ -38,7 +40,7 @@ const paving = () => {
   const chance = chanceFor("paving");
   /** The border lies lower than the road, which so runs into the square without a line across it. */
   flat(solids, BORDER, [rounded(0.5, 5)], -0.02); flat(solids, PAVING, [rounded(0.15, 4.7)], 0.004);
-  flat(solids, PAVING, [blob(SQUARE.x, TOWER_Z, 3.4, 20, 0.02)], 0.003);
+  flat(solids, PAVING, [blob(SQUARE.x, CLOCK_TOWER.z, 3.4, 20, 0.02)], 0.003);
   flat(solids, PALE, slabs(6.1, 7.2, 30, (i) => i % 2 === 0), 0.012); flat(solids, WARM, slabs(6.1, 7.2, 30, (i) => i % 2 === 1), 0.012);
   flat(solids, PALE, slabs(3.6, 5.9, 20, (i) => i % 2 === 0), 0.012); flat(solids, "#e4d3ae", slabs(3.6, 5.9, 20, (i) => i % 2 === 1), 0.012);
   flat(solids, COOL, [slice(0, 3.4, 0, Math.PI * 2 - 0.001)], 0.012);
@@ -155,7 +157,7 @@ const furnishings = () => {
   const chance = chanceFor("square");
   for (const [x, z] of [...poles, [-42.6, 7] as const]) to.turned(STONE, [[0.3, 0], [0.24, 0.3], [0, 0.3]], [x, 0, z], { sides: 8 }).tube("#fbf6ea", [0.06, 0.08, 5.6], [x, 2.9, z], { sides: 7 }).ball(BRASS, [0.26, 0.26, 0.26], [x, 5.75, z], { sides: 8 });
   const tops = poles.map(([x, z]): Triple => [x, 5.6, z]);
-  const eaves: Triple = [SQUARE.x, 10.2, TOWER_Z + 1.9];
+  const eaves: Triple = [SQUARE.x, 10.2, CLOCK_TOWER.z + 1.9];
   for (const top of tops) bunting(small, [eaves[0] + Math.sign(top[0] - SQUARE.x) * 1.8, eaves[1], eaves[2]], top, 1.1);
   bunting(small, tops[0]!, [-42.6, 5.6, 7], 1);
   for (const [x, z, yaw] of [[-31, -11.7, 0], [-19, -11.7, 0], [-41.6, 1.2, Math.PI / 2], [-41.6, 4.4, Math.PI / 2]] as const) bench(to, [x, 0, z], yaw);
@@ -221,7 +223,7 @@ const springy = (k: number) => 1 + 2.4 * (k - 1) ** 3 + 1.4 * (k - 1) ** 2;
 export const buildSquare = () => {
   const root = new THREE.Group();
   const [spouting, tower, stage] = [fountain(), clockTower(), bandstand()];
-  tower.root.position.set(SQUARE.x, 0, TOWER_Z);
+  tower.root.position.set(SQUARE.x, 0, CLOCK_TOWER.z);
   /** What can be used there. */
   const usable = (id: PlaceId, model: THREE.Object3D, size: Triple, yaw = 0) => { const place = placeCalled(id)!; model.position.set(place.at.x, 0, place.at.z); model.rotation.y = yaw; return touchablePlace(place, model, size); };
   const places = [usable("fountain", spouting, [6.4, 4.6, 6.4]), usable("bandstand", stage, [5.8, 5, 5.8], 0.5), ...CARTS.map(({ id, yaw, ...one }) => usable(id, cart(one), [2.6, 3.3, 1.7], yaw))];

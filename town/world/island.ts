@@ -149,7 +149,17 @@ const mountain = (solids: Solids, [x, z]: Pair, radius: number, height: number, 
 const HILLS: readonly (readonly [x: number, behind: number, radius: number, height: number, color: string])[] = [[-1, 27, 13, 6, DEEP_GRASS], [17, 20, 11, 4, FRESH_GRASS], [36, 24, 14, 6.5, GRASS], [54, 21, 12, 5, FRESH_GRASS], [68, 28, 13, 7.5, DEEP_GRASS], [26, 35, 15, 9, DEEP_GRASS]];
 /** How high the ground is somewhere in the hills. */
 const hillAt = (x: number, z: number, back: number) => HILLS.reduce((top, [hx, behind, radius, height]) => { const far = Math.hypot(x - hx, z - (back - behind)) / radius; return far < 1 ? Math.max(top, height * Math.sqrt(1 - far * far)) : top; }, 0);
-const MILL = { x: 68, behind: 28 } as const;
+const MOUNTAINS: readonly (readonly [x: number, behind: number, radius: number, height: number])[] = [[22, 38, 17, 27], [44, 37, 14, 19], [6, 38, 11, 14]];
+/** How much further out than its radius a mountain may bulge. */
+const BULGES = 1.2;
+/** Its sails reach that far to each side, and over the trees around it by so many metres. */
+const MILL = { x: 68, behind: 28, reach: 4.8, over: 4.5 } as const;
+/** How high the hills and the mountains behind the last street are at a place, and the mill as far as no tree is as tall. */
+export const wildsOf = (streets: number) => {
+  const back = streetZ(streets - 1);
+  const mill = hillAt(MILL.x, back - MILL.behind, back) + MILL.over;
+  return (x: number, z: number) => MOUNTAINS.reduce((top, [mx, behind, radius, height]) => Math.max(top, height * (1 - (Math.hypot(x - mx, z - back + behind) / (radius * BULGES)) ** 0.8)), Math.hypot(x - MILL.x, z - back + MILL.behind) < MILL.reach ? mill : hillAt(x, z, back));
+};
 
 const windmill = () => {
   const to = Carving.start();
@@ -313,7 +323,7 @@ const groundFor = function* (streets: number, isSmall: boolean): Steps<THREE.Gro
   roads(solids, streets);
   yield;
   for (const [x, behind, radius, height, color] of HILLS) solids.add(turnedShape(Array.from({ length: 8 }, (_, i): Pair => [Math.cos((i / 7) * (Math.PI / 2)) * radius, Math.sin((i / 7) * (Math.PI / 2)) * height]), 22), color, [x, LAWN, back - behind]);
-  mountain(solids, [22, back - 38], 17, 27, 1); mountain(solids, [44, back - 37], 14, 19, 2); mountain(solids, [6, back - 38], 11, 14, 3);
+  MOUNTAINS.forEach(([x, behind, radius, height], i) => mountain(solids, [x, back - behind], radius, height, i + 1));
   const land = withoutShadow(outdoors(solids.done()));
   yield;
   const mill = windmill();

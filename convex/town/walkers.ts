@@ -1,6 +1,6 @@
 /** Where everybody is who is walked about by hand just now. It is only of use for as long as they are here, so none of it goes on the record. */
 import { ConvexError, v } from "convex/values";
-import { FASTEST_EVER, gestureCalled, GONE_AFTER, HEARD_WITHIN, LEVELS } from "../../town/src/footing.ts";
+import { CEILING, FASTEST_EVER, gestureCalled, GONE_AFTER, HEARD_WITHIN } from "../../town/src/footing.ts";
 import { roadOf } from "../../town/world/map.ts";
 import type { Stood } from "../../town/src/events.ts";
 import type { Doc } from "../_generated/dataModel";
@@ -25,7 +25,7 @@ export const walk = mutation({
   args: { visitor: v.string(), page: v.string(), ...footingFields }, returns: v.null(),
   handler: async (ctx, { visitor, page, ...footing }) => {
     const { x, z, vx, vz, heading, left, up = 0, gesture } = footing;
-    const isSound = [x, z, vx, vz, heading, left, up].every(Number.isFinite) && up >= 0 && up <= LEVELS.at(-1)! && Math.max(Math.abs(x), Math.abs(z)) < FURTHEST && Math.hypot(vx, vz) <= FASTEST_EVER + 0.5 && page.length <= 40 && (!gesture || (gestureCalled(gesture.id) !== undefined && Number.isFinite(gesture.nth)));
+    const isSound = [x, z, vx, vz, heading, left, up].every(Number.isFinite) && up >= 0 && up <= CEILING && Math.max(Math.abs(x), Math.abs(z)) < FURTHEST && Math.hypot(vx, vz) <= FASTEST_EVER + 0.5 && page.length <= 40 && (!gesture || (gestureCalled(gesture.id) !== undefined && Number.isFinite(gesture.nth)));
     if (!isSound) throw new ConvexError("Nobody can walk like that.");
     const { resident } = await ownCharacter(ctx, visitor);
     const at = timeNow();

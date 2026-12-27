@@ -9,7 +9,7 @@ import { OBSTACLES } from "./outskirts.ts";
 /** What steps are heard on. */
 export type Surface = "stone" | "grass" | "sand" | "wood";
 export interface Point { readonly x: number; readonly z: number }
-interface Box { readonly left: number; readonly right: number; readonly back: number; readonly front: number }
+export interface Box { readonly left: number; readonly right: number; readonly back: number; readonly front: number }
 interface Round extends Point { readonly r: number }
 
 /** From somebody's middle to whatever they bump into. */
@@ -44,8 +44,11 @@ const within = ({ x, z, r }: Round, at: Point) => Math.hypot(at.x - x, at.z - z)
 const nearestWithin = ({ x, z, r }: Round, at: Point): Point => { const far = Math.hypot(at.x - x, at.z - z); return far <= r ? at : { x: x + ((at.x - x) / far) * r, z: z + ((at.z - z) / far) * r }; };
 const grown = ({ left, right, back, front }: Box, by: number): Box => ({ left: left - by, right: right + by, back: back - by, front: front + by });
 
-/** How far out somebody can fly. */
-const AIR = (last: number): Box => ({ left: OUTSKIRTS.woods.x - 22, right: OUTSKIRTS.point.x + 22, back: last - 30, front: SHORE + 30 });
+/** How far out somebody can fly: round everything there is to land on, over the hills and out to sea. */
+export const airOver = (streets: number): Box => {
+  const lands = Object.values(OUTSKIRTS);
+  return { left: Math.min(...lands.map(({ x, radius }) => x - radius)) - 12, right: Math.max(...lands.map(({ x, radius }) => x + radius)) + 12, back: Math.min(streetZ(streets - 1) - 58, ...lands.map(({ z, radius }) => z - radius - 12)), front: SHORE + 30 };
+};
 /** Off the ends of Main Street, where the land is flat right up to its edge. */
 const OUT_THERE: readonly Round[] = Object.values(OUTSKIRTS).map(({ x, z, radius }) => ({ x, z, r: radius - 1 }));
 const EDGE = 0.7;
@@ -103,7 +106,8 @@ export const createTerrain = (streets: number) => {
   };
   const settle = (to: Point): Point => settled(to, false);
   /** Over the roofs nothing is in the way, but nobody flies off the picture. */
-  const inTheAir = (at: Point): Point => nearestIn(AIR(last), at);
+  const air = airOver(streets);
+  const inTheAir = (at: Point): Point => nearestIn(air, at);
   const isOpen = (at: Point, isGhost = false) => apart(settled(at, isGhost), at) < 0.02;
   const isStraight = (from: Point, to: Point, isGhost: boolean) => { const steps = Math.ceil(apart(from, to) / STEP); for (let i = 1; i < steps; i++) if (!isOpen({ x: lerp(from.x, to.x, i / steps), z: lerp(from.z, to.z, i / steps) }, isGhost)) return false; return true; };
 
@@ -181,6 +185,8 @@ export const createTerrain = (streets: number) => {
       return isIn(grown(pier, GIRTH), at) || isIn(grown(pierEnd, GIRTH), at) ? Math.max(sand, PIER.y + 0.06) : sand;
     },
     surfaceAt: (at: Point): Surface => (isOnPier(at) ? "wood" : isOutThere(at) ? "grass" : at.z < LAWN_FROM ? "stone" : -coast(at.x, at.z) > SAND_FROM ? "grass" : "sand"),
+    /** Whether it is in the water, or over the edge of the land. */
+    isOffLand: (at: Point) => (isOutThere(at) ? overTheEdge : inTheWater)(at.x, at.z) > 0,
     /** Whether nothing as tall as a house is there. */
     isUnderSky: (at: Point) => !rows.some((one) => isIn(one, at)),
   };
