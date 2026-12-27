@@ -13,7 +13,7 @@
 - **Auth:** WorkOS AuthKit (development environment)
 - **AI models:** Gemma 4 and Qwen3 on Amazon Bedrock, only to judge whether words that people type are fit for everybody
 - **Started:** 2026-12-22T06:04:03Z
-- **Last updated:** 2026-12-27T04:53:30Z
+- **Last updated:** 2026-12-27T14:08:38Z
 
 ## Partner evidence
 
@@ -498,3 +498,19 @@ house and belongings.
 Released it, and found on the live site that the map showed Kettle Lane when asked for Nearly Point: its place on the map was read as a
 distance along the road. The camera that follows the action made the same mistake there. Both are put right, and a test now films every
 place in town (`town/world/camera.test.ts`).
+
+Made flying free and the start short, gave the odd jobs stories, and put a mountain behind the square. One press on Fly now leaps over
+the roofs, holding it goes up to 42 metres, and one press lands on the nearest open ground; whoever flies towards something tall rises
+over it by themselves (`town/live/flight.ts`, `town/world/skyline.ts`). Moving in takes one press, the first odd job starts by itself, and
+one card always shows the next step (`components/town/NextCard.tsx`, `lib/town-guidance.ts`).
+
+The odd jobs were all "go there, fetch it, come back". Now each is a small story made of short stretches of play: stand still until
+fireflies take somebody for a lamp, creep up on a cloud that hears boots, run from a sheet that only wants to say boo. At the end there
+is something to answer, and whoever was helped remembers it (`town/src/beats.ts`, `town/live/beats.ts`). Two jobs are new, and the last of
+the ten turns up only after all the others. What a chapter of the hourly story is about stands on the square and grows with every
+hand that helps (`town/world/showpiece.ts`).
+
+The Late Riser is a mountain that is still asleep, under a patchwork quilt and a nightcap, with a path up and a slide down
+(`town/src/mountain.ts`, `town/world/mountain.ts`). The ground, the paths and the camera all follow its height.
+
+Ran the old and the new rules over the same events for 72 hours of town time, and both ended up with exactly the same town.
