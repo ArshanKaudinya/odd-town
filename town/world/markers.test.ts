@@ -29,6 +29,14 @@ test("the map tells the square, the streets and a handful of happenings, and not
   assert.ok(markers.filter(({ kind }) => kind === "happening").length <= 4);
   assert.equal(new Set(markers.map(({ key }) => key)).size, markers.length);
 });
+test("the map tells who needs a hand and where the next thing to do is", () => {
+  const time = 15 * HOUR;
+  const town = runTown(openTown(), time, []);
+  const seen = { town, time, scenes: scenesAt(town, time), streets: 3 };
+  const told = markersIn({ ...seen, askers: [{ id: "job-dark", title: "Dark", x: 90, z: 4 }], goal: { x: 8, z: 10 } }).filter(({ kind }) => kind === "asker" || kind === "goal");
+  assert.deepEqual(told.map(({ key }) => key), ["goal", "job-dark"]);
+  assert.ok(markersIn(seen).every(({ kind }) => kind !== "asker" && kind !== "goal"));
+});
 test("the street makes way for the map on the way up", () => {
   assert.equal(heightOf(20), 0);
   assert.equal(heightOf(120), 1);

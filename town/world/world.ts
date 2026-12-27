@@ -51,6 +51,7 @@ import { createLooseGoose } from "./loose-goose.ts";
 import { createOutskirts } from "./outskirts.ts";
 import { createPointer } from "./pointer.ts";
 import { createSockShower } from "./sock-shower.ts";
+import { createRaisedHands } from "./raised-hands.ts";
 import { createTokens } from "./tokens.ts";
 import { createWeather } from "./weather.ts";
 
@@ -75,6 +76,8 @@ export interface Dropped extends Point { readonly id: string; /** Seconds until 
 export interface OnTheRun extends Point { readonly heading: number; /** Somebody has only just let go of it. */ readonly isWary: boolean }
 /** Everything there is to pick up or to catch. */
 export interface Quarry { readonly lying: readonly Lying[]; readonly falling: readonly Dropped[]; readonly goose?: OnTheRun; /** Where the next thing to do is, and the next corner on the way there. */ readonly goal?: Point; readonly corner?: Point }
+/** Something that can not walk and needs a hand, where it is to be found. */
+export interface Asker extends Point { /** The job it has. */ readonly id: string; readonly title: string }
 /** By a thumb: how far to the right and to the bottom of the picture, up to 1. */
 export interface Pushed { readonly across: number; readonly back: number; readonly runs: boolean }
 /** Which way the keys point on the map, with a length of up to 1. */
@@ -86,7 +89,7 @@ export interface Walked {
   /** A scene has somebody there, and that is where they walk on from. */ readonly carried: (id: string, at: Point, yaw: number) => void;
 }
 /** `focus` is a scene to stay with, whatever else is going on. `own` is the character of whoever watches. */
-export interface Wishes { readonly focus?: string; readonly own?: string; readonly walked?: Walked; /** The golden socks they have yet to find. */ readonly socks?: readonly Sock[]; /** What they are after. */ readonly quarry?: Quarry; /** They run along the street, which is seen from the front all the while. */ readonly isRacing?: boolean }
+export interface Wishes { readonly focus?: string; readonly own?: string; readonly walked?: Walked; /** The golden socks they have yet to find. */ readonly socks?: readonly Sock[]; /** What they are after. */ readonly quarry?: Quarry; readonly askers?: readonly Asker[]; /** They run along the street, which is seen from the front all the while. */ readonly isRacing?: boolean }
 /** Something of the page's that stays at somebody or something in the town, centred there. */
 export interface Ring { readonly element: HTMLElement; readonly around: { readonly kind: Touchable["kind"]; readonly id: string }; /** Pixels to each side. */ readonly half: { readonly across: number; readonly up: number } }
 export interface Listeners {
@@ -216,10 +219,10 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
   const amusements = createAmusements({ isSmall });
   const [critters, pets, pokes] = [createCritters({ isSmall }), createPets({ isSmall }), createPokes({ still })];
   const [track, hiddenSocks] = [createTrack(), createHiddenSocks()];
-  const [outskirts, tokens, shower, goose, pointer] = [createOutskirts({ isSmall }), createTokens(), createSockShower(), createLooseGoose(), createPointer()];
+  const [outskirts, tokens, shower, goose, pointer, raisedHands] = [createOutskirts({ isSmall }), createTokens(), createSockShower(), createLooseGoose(), createPointer(), createRaisedHands()];
   /** Where the goose was in the picture before. */
   let gooseBefore: Point | undefined;
-  scenery.add(land.root, built.root, amusements.root, critters.root, pets.root, track.root, hiddenSocks.root, outskirts.root, tokens.root, shower.root, goose.root, pointer.root);
+  scenery.add(land.root, built.root, amusements.root, critters.root, pets.root, track.root, hiddenSocks.root, outskirts.root, tokens.root, shower.root, goose.root, pointer.root, raisedHands.root);
   const glide = createGliding();
   const bodies = new Map<string, Body>();
   let making: { readonly key: string; readonly look: Look; readonly steps: Steps<Figure> } | undefined;
@@ -500,7 +503,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
 
   return {
     canvas,
-    draw: (known: TownState, time: number, { focus, own, walked, socks = [], quarry, isRacing = false }: Wishes = {}): Drawn => {
+    draw: (known: TownState, time: number, { focus, own, walked, socks = [], quarry, askers = [], isRacing = false }: Wishes = {}): Drawn => {
       const at = performance.now();
       const seconds = clamp((at - lastFrame) / 1000, 1e-3, 0.1);
       lastFrame = at;
@@ -586,6 +589,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
       const lifted = (at: Point) => ({ x: at.x, y: groundAt(at), z: at.z });
       const goalNow = sought?.goal && lifted(sought.goal);
       pointer.update(t, still, goalNow && ownBody && lifted(ownBody.pose), goalNow && lifted(sought?.corner ?? sought!.goal!), goalNow);
+      raisedHands.update(t, still, kind === "map" ? [] : askers, camera.lens.position, ownBody?.pose, groundAt);
       showOwn(ownBody, goal && { ...goal, y: terrain?.heightAt(goal) ?? 0 }, t);
       rising = rising.filter(({ from }) => at - from < RISES_FOR * 1000);
 
@@ -641,7 +645,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
       labels.show({
         faces: height === 1 ? [] : staging.people.filter(({ key }) => bodies.has(key)).map(faceOf), bubbles, titles, names, tag: marked && !isRinged(marked) && (height < 0.5 || marked.kind === "plot") ? tagFor(marked) : undefined, caption: caption && { ...caption, isIdea: told?.form === "idea" },
         pins: height < 0.5 ? pinsAround(ownBody, inUse) : [], rising: overHead, pinned: ring && { element: ring.element, half: ring.half, at: middleOf(ring) },
-        height, markers: height > 0 ? markersIn({ town, time, scenes, streets, own, ownBody }) : [],
+        height, markers: height > 0 ? markersIn({ town, time, scenes, streets, own, ownBody, askers, goal: quarry?.goal }) : [],
       }, camera.lens, camera.covered(), seconds);
 
       const middle = main && kind !== "map" ? main.x : onRoad(now.x, now.z, streets);
@@ -675,7 +679,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
       picked = next && { kind: next.kind, id: next.kind === "person" ? `${next.id}#0` : next.id };
       for (const one of touchables) if (one.kind !== "place") highlight(one.root, isPicked(one));
     },
-    close: () => { controls.stop(); sizes.disconnect(); labels.remove(); sky.close(); weather.close(); effects.close(); discard(square.root); amusements.close(); critters.close(); pets.close(); track.close(); hiddenSocks.close(); outskirts.close(); tokens.close(); shower.close(); goose.close(); pointer.close(); land.close(); built.close(); bodies.forEach(({ figure }) => discard(figure.root)); renderer.dispose(); canvas.remove(); },
+    close: () => { controls.stop(); sizes.disconnect(); labels.remove(); sky.close(); weather.close(); effects.close(); discard(square.root); amusements.close(); critters.close(); pets.close(); track.close(); hiddenSocks.close(); outskirts.close(); tokens.close(); shower.close(); goose.close(); pointer.close(); raisedHands.close(); land.close(); built.close(); bodies.forEach(({ figure }) => discard(figure.root)); renderer.dispose(); canvas.remove(); },
   };
 };
 export type World = ReturnType<typeof createWorld>;
