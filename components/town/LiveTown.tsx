@@ -148,7 +148,7 @@ export const LiveTown = () => {
   const mine = useQuery(api.town.characters.mine, visitor ? { visitor } : "skip");
   const other = useQuery(api.town.characters.other, visitor ? { visitor } : "skip");
   const [decidesLater, setDecidesLater] = useState(false);
-  const { stage, town, looks, failed, progress, watching, part, viewers, isSparing, isOld, knowsWhoIsWhere, onPressRef } = useLiveTown(mine?.id);
+  const { stage, town, looks, failure, progress, watching, part, viewers, isSparing, isOld, knowsWhoIsWhere, onPressRef } = useLiveTown(mine?.id);
   const sound = useSound(town);
   const character = useOwnCharacter(visitor, looks?.time ?? 0);
   useEffect(() => { if (hasPass()) askForPass().catch((error) => console.error("could not renew the town pass:", error)); }, []);
@@ -257,7 +257,7 @@ export const LiveTown = () => {
   const isBeside = Boolean(panel) && !isAtFoot(panel);
   /** Whoever just moved in with a browser that will not know them again. */
   const forgotten = arrival?.isKept ? undefined : arrival;
-  const isWelcome = mine === null && other !== undefined && !arrival && !failed && !(watchesNow ?? watchedBefore);
+  const isWelcome = mine === null && other !== undefined && !arrival && !failure && !(watchesNow ?? watchedBefore);
   const isIn = Boolean(town && looks) && !isWelcome;
   useEffect(() => {
     const [all, box] = [root.current, stage.current?.parentElement];
@@ -435,7 +435,7 @@ export const LiveTown = () => {
       {visiting !== undefined && town && own && ownLook && looks?.ownLife && <RoomView key={visiting} house={{ name: visiting === own.id ? "Your house" : `${shortName(town.portrait(visiting)?.name ?? "Somebody")}’s house`, isOwn: visiting === own.id, room: town.roomOf(visiting) }} look={ownLook} life={looks.ownLife}
         onAcquire={(furniture) => void character.tell({ do: "acquire", furniture }).then((isTheirs) => { if (isTheirs) town.sound.play("paid"); })} onFurnish={(room) => void character.tell({ do: "furnish", room: { ...room, pieces: [...room.pieces] } })} onLeave={leave} onSound={(what) => town.sound.play(ROOM_SOUNDS[what])} />}
       {taken && own && looks && <Photo photo={taken} onAgain={() => takePhoto(signedAs(own.name))} onClose={closePhoto} />}
-      <Opening isReady={Boolean(looks)} hasFailed={failed} progress={progress} onEnter={() => setHasEntered(true)} />
+      <Opening isReady={Boolean(looks)} failure={failure} progress={progress} onEnter={() => setHasEntered(true)} />
     </main>
   );
 };

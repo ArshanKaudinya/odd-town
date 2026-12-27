@@ -7,6 +7,7 @@ import type { LiveTown, Opening, PartOfDay, Pressed, Snapshot, Watching } from "
 import type { Means } from "@/town/live/company";
 import { createHearsay } from "@/town/live/hearsay";
 import { CROWD } from "@/town/src/footing";
+import { NoGraphics } from "@/town/world/graphics";
 import { tabStorage } from "./storage";
 import { useQueryOr } from "./use-query-or";
 import { useVisitor } from "./visitor";
@@ -34,6 +35,8 @@ const AT_FIRST: Watching = { kind: "action" };
 
 const NOBODYS: Means = { page: PAGE, tell: async () => {}, keep: () => {} };
 
+/** Why the town did not open. */
+export type Failure = "no-graphics" | "out-of-reach";
 type Close = FunctionReturnType<typeof api.town.walkers.near>;
 type OnPress = (pressed: Pressed | undefined) => void;
 const onHiding = (tell: () => void) => { document.addEventListener("visibilitychange", tell); return () => document.removeEventListener("visibilitychange", tell); };
@@ -63,7 +66,7 @@ export const useLiveTown = (own: string | undefined) => {
   const [looks, setLooks] = useState<Snapshot | null>(null);
   /** It has heard at least once where everybody is who is walked about. */
   const [knowsWhoIsWhere, setKnowsWhoIsWhere] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<Failure>();
   const [stepsDone, setStepsDone] = useState(0);
   const [watching, setWatching] = useState<Watching>(AT_FIRST);
   const [part, setPart] = useState<PartOfDay>("day");
@@ -112,7 +115,11 @@ export const useLiveTown = (own: string | undefined) => {
       setTown(opened);
       setWatching(AT_FIRST);
     };
-    open().catch((error) => { console.error("the town could not be opened:", error); if (!left) setFailed(true); });
+    open().catch((error) => {
+      const isWithoutGraphics = error instanceof NoGraphics;
+      if (!isWithoutGraphics) console.error("the town could not be opened:", error);
+      if (!left) setFailure(isWithoutGraphics ? "no-graphics" : "out-of-reach");
+    });
     return () => { left = true; opened?.close(); setStepsDone(0); };
   }, [catchUp]);
 
@@ -184,7 +191,7 @@ export const useLiveTown = (own: string | undefined) => {
     return () => clearTimeout(timer);
   }, [isOld]);
 
-  return { stage, town, looks, failed, progress: stepsDone / STEPS_TO_OPEN, watching, part, viewers, isSparing, isOld, knowsWhoIsWhere, onPressRef };
+  return { stage, town, looks, failure, progress: stepsDone / STEPS_TO_OPEN, watching, part, viewers, isSparing, isOld, knowsWhoIsWhere, onPressRef };
 };
 /** Answers what people press in the picture. Apart from the town itself, because the answer depends on what is going on in it. */
 export const useOnPress = (onPressRef: RefObject<OnPress>, onPress: OnPress) => { useEffect(() => { onPressRef.current = onPress; }, [onPressRef, onPress]); };
