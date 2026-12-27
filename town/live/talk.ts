@@ -27,6 +27,7 @@ export const createTalk = () => {
       }
       return saying?.line;
     },
+    hasMore: () => waiting.length > 0,
     /** Seconds since the last word. */
     quietFor: (time: number) => (saying || waiting.length ? 0 : time - quietSince),
     hush: () => { [waiting, saying] = [[], undefined]; },

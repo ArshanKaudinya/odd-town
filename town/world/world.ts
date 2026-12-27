@@ -191,7 +191,7 @@ const rememberChanges = () => {
   let [known, changed]: [Life | undefined, ReadonlyMap<PlaceId, number>] = [undefined, NOTHING_CHANGED];
   return (life: Life | undefined) => { if (life !== known) [known, changed] = [life, life ? changedBy(life) : NOTHING_CHANGED]; return changed; };
 };
-const spokenBy = ({ name, text, x, z, up }: Said, groundAt: (at: Point) => number): Bubble => ({ who: `thing ${name}`, name, text, at: [x, groundAt({ x, z }) + up, z] });
+const spokenBy = ({ name, text, x, z, up }: Said, groundAt: (at: Point) => number, isForThem: boolean): Bubble => ({ who: `thing ${name}`, name, text, at: [x, groundAt({ x, z }) + up, z], isForThem });
 
 export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, onPartOfDay }: Listeners) => {
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -624,14 +624,15 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
       if (isPrepared) { renderer.render(scenery, camera.lens); hasShown(); }
 
       const near = (one: Bubble) => Math.hypot(one.at[0] - now.x, one.at[2] - now.z);
-      const bubbles = height === 1 ? [] : staging.spoken.flatMap(({ who, name, text }): Bubble[] => {
+      const overheard = height === 1 ? [] : staging.spoken.flatMap(({ who, name, text }): Bubble[] => {
         const speaker = staging.people.find(({ id }) => id === who);
         if (!speaker || !bodies.has(speaker.key)) return [];
         const { x: headX, z: headZ } = speaker.pose;
         const covered = staging.people.filter(({ pose }) => Math.abs(pose.x - headX) < now.distance * BUBBLE_REACH && pose.z >= headZ - 0.5 && pose.z < headZ + 3);
         const top = Math.max(...covered.map((one) => topOf(one) + (one.id === own ? 0.75 : 0.3)));
         return [{ who, name, text, at: [headX, top, headZ] }];
-      }).concat(poked.bubbles, sought?.said ? [spokenBy(sought.said, groundAt)] : []).sort((a, b) => near(a) - near(b)).slice(0, BUBBLES_AT_ONCE);
+      }).concat(poked.bubbles).sort((a, b) => near(a) - near(b));
+      const bubbles = [...(sought?.said ? [spokenBy(sought.said, groundAt, ownBody !== undefined && isInPicture(ownBody.pose, 0.5))] : []), ...overheard].slice(0, BUBBLES_AT_ONCE);
       const nameOf = (id: string) => (id === own ? "You" : shortName(nameIn(town, id)));
       /** Whoever walks about sees what others are up to right there. */
       const beside = ownBody && !main ? scenes.map((scene) => { const spot = mapOf(scene); return { scene, away: Math.hypot(spot.x - ownBody.pose.x, spot.z - ownBody.pose.z) }; }).filter(({ away }) => away < HEARS_OF).sort((a, b) => a.away - b.away)[0]?.scene : undefined;

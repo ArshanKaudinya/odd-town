@@ -22,7 +22,7 @@ const [DASHES_FOR, LEAPS] = [0.5, 0.9];
 /** Seconds to swell up when it comes, and to shrink when it goes. */
 const [COMES, GOES] = [0.4, 0.25];
 /** How eagerly it gets to where it belongs, and how it turns there. Further away than this it is simply there. */
-const [GLIDES, TURNS, ELSEWHERE] = [9, 8, 7];
+const [GLIDES, TURNS, ELSEWHERE] = [15, 8, 7];
 const [WHITE, SKY, DROP] = ["#fffdf6", "#cfe3ee", "#5fb0dc"] as const;
 const LIGHT = { count: MOST_AT_ONCE, radius: 0.62, height: 1.7, color: "#ffc93c" } as const;
 

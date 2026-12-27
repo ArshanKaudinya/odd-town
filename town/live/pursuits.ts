@@ -5,7 +5,7 @@ import type { GestureId } from "../src/footing.ts";
 import type { Life } from "../src/lives.ts";
 import { changedBy, isDone, isOffered, jobCalled, jobGivenAt, stepsDone, stepsOf, type OddJob } from "../src/odd-jobs.ts";
 import { catchesOf, fallingOn, looseGooseAt, occasionAt, occasionCalled, WARY_FOR, type Timed } from "../src/occasions.ts";
-import { placeCalled, PLACES } from "../src/places.ts";
+import { placeCalled, PLACES, type PlaceId } from "../src/places.ts";
 import type { Burst } from "../src/script.ts";
 import { STRIDE } from "../src/street.ts";
 import { mapOf, streetNear } from "../world/map.ts";
@@ -23,7 +23,7 @@ const [WITHIN_REACH, CAUGHT_WITHIN] = [1.2, 1.45];
 /** Seconds after which nothing is left of what went off. */
 const WATCHED_FOR = 8;
 /** Metres from which something they helped greets them, and from which it has seen them off. */
-const [GREETS_WITHIN, SEEN_OFF] = [4, 9];
+const [GREETS_WITHIN, SEEN_OFF] = [7, 12];
 /** Metres a second at which a sock is drawn to a magnet. */
 const DRAWN_AT = 9;
 /** Seconds between two times that the town hears of catches, and until something it was told and never answered can be done again. */
@@ -66,6 +66,10 @@ export const createPursuits = ({ deliver, onFound, onCaught, onStartled, onPop, 
   let now: Following | undefined;
   let [asked, clock]: [{ readonly job: string; readonly step: number } | undefined, number] = [undefined, 0];
   let popped: readonly (Omit<Popped, "since"> & { readonly from: number })[] = [];
+  /** Whoever was in it stays for the last words of a job. */
+  let parting: readonly Lying[] = [];
+  /** Which of those they have helped they are with. */
+  let greeted: PlaceId | undefined;
   const talk = createTalk();
   const beats = createBeats(talk, {
     onFound, onStartled, onGesture,
@@ -79,22 +83,25 @@ export const createPursuits = ({ deliver, onFound, onCaught, onStartled, onPop, 
 
   /** The town answers a moment later, and nobody waits for that. */
   const stepOf = (life: Life, job: OddJob, time: number) => Math.max(stepsDone(life, job.id), handedIn?.job === job.id && time - handedIn.at < ANSWERS_WITHIN ? handedIn.step + 1 : 0);
+  const nextAfter = ({ id, sendsTo }: OddJob, life: Life) => { const next = sendsTo && jobCalled(sendsTo.job); return next && isOffered({ jobs: { ...life.jobs, [id]: Infinity } }, next) ? [sendsTo.says] : []; };
+  const bid = (job: OddJob, life: Life, lying: readonly Lying[]) => { [parting, greeted] = [lying.map((one) => ({ ...one, isTaken: true })), job.giver]; talk.goOn(nextAfter(job, life)); };
   const work = ({ life, at, speed, height }: Hunter, time: number, seconds: number): Pick<Quarry, "lying" | "goal"> => {
     now = undefined;
     const job = followed === undefined ? undefined : jobCalled(followed);
-    if (!job || !isOffered(life, job)) return NOTHING_LIES;
+    if (talk.quietFor(time)) parting = [];
+    if (!job || !isOffered(life, job)) return { lying: parting };
     const step = stepOf(life, job, time);
-    if (step >= stepsOf(job).length) return NOTHING_LIES;
+    if (step >= stepsOf(job).length) return { lying: parting };
     [asked, clock] = [{ job: job.id, step }, time];
     const scene = beats.next(job, step, { at, speed, isLow: height < OUT_OF_REACH }, time, seconds);
     if (!scene) return NOTHING_LIES;
     const { lying, goal, ...told } = scene;
+    if (handedIn?.at === time && step === stepsOf(job).length - 1) bid(job, life, lying);
     now = { job, step, of: stepsOf(job).length, ...told, ...(goal && { goal }) };
     return { lying, ...(goal && { goal }) };
   };
 
   /** Whoever they have helped has something to say whenever they come by. */
-  let greeted: string | undefined;
   const greetings = new Map<string, number>();
   const greet = ({ life, at }: Hunter, time: number) => {
     if (greeted && apart(placeCalled(greeted)!.spot, at) > SEEN_OFF) greeted = undefined;
@@ -106,8 +113,7 @@ export const createPursuits = ({ deliver, onFound, onCaught, onStartled, onPop, 
     const nth = greetings.get(place.id) ?? 0;
     greetings.set(place.id, nth + 1);
     const lines = job.later[changedBy(life).get(place.id)!] ?? job.later[0]!;
-    const next = job.sendsTo && jobCalled(job.sendsTo.job);
-    talk.goOn([lines[nth % lines.length]!, ...(next && isOffered(life, next) ? [job.sendsTo!.says] : [])]);
+    talk.goOn([lines[nth % lines.length]!, ...nextAfter(job, life)]);
   };
 
   const hand = (order: Deliver) => { void deliver(order).catch(() => {}); };
@@ -142,7 +148,7 @@ export const createPursuits = ({ deliver, onFound, onCaught, onStartled, onPop, 
 
   return {
     /** Nothing calls it off. */
-    follow: (job: string | undefined) => { if (job !== followed) talk.hush(); followed = job; now = undefined; },
+    follow: (job: string | undefined) => { if (job !== undefined && job !== followed) talk.hush(); followed = job; now = undefined; },
     followed: () => followed,
     /** To what they are asked just now, counted from 0. */
     answer: beats.answer,

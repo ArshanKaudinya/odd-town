@@ -21,7 +21,7 @@ export interface Answer { readonly label: string; /** What their own character d
 
 interface Told {
   readonly told: string; readonly hint: string;
-  /** As it begins, one after the other while it goes on, and once it is over. */ readonly opens?: readonly Line[]; readonly chatter?: readonly Line[]; readonly ends?: readonly Line[];
+  /** One after the other while it goes on, and once it is over. */ readonly chatter?: readonly Line[]; readonly ends?: readonly Line[];
   readonly brings?: Company; /** Whatever no longer comes along afterwards. */ readonly leaves?: readonly Token[];
   /** What stands about as long as it goes on. */ readonly beside?: readonly Standing[]; /** What stands there from then on, until the job is done. */ readonly grows?: readonly Standing[];
   readonly pops?: Burst;

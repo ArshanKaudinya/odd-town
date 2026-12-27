@@ -39,9 +39,9 @@ const playing = (job: OddJob, { pace, answers = 0, life = readyFor(job) }: { rea
   const go = (isEnough: () => boolean) => {
     for (; !isEnough() && time < QUIET + 400;) {
       const before = told.length;
-      const { goal } = tick();
+      const { goal, said } = tick();
       const now = pursuits.following();
-      if (now && told.length === before) seen.push(now);
+      if (now && told.length === before && !said) seen.push(now);
       if (now?.answers.length) pursuits.answer(answers);
       const far = goal ? Math.hypot(goal.x - where.x, goal.z - where.z) : 0;
       speed = far > 0.3 ? (pace === "as shown" ? (now?.isShy ? WALKS : RUNS) : pace) : 0;

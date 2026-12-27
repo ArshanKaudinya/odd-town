@@ -34,10 +34,14 @@ const MOST_SPILLED = 6;
 const COAX = { behind: 1.6, from: 2.8, forgets: 5.5, hears: 2.6 } as const;
 /** How something that is after somebody runs: metres a second, with a spurt now and then, and how long it is pleased with itself. */
 const TAG = { pace: 5.4, spurt: 8.6, every: 5, spurts: 0.9, touches: 0.9, gloats: 2.8, lagsAtMost: 13 } as const;
-/** Metres between two who follow in a line, and from one footprint to the next. */
-const [APART, FOOTPRINT, FOOTPRINTS] = [0.95, 0.25, 48];
+/** Metres that the first who follows is behind, that each one after that is further back, and that they are to the left and the right in turn, so that nobody walks in front of the picture. */
+const [BEHIND, APART, ASIDE] = [0.55, 0.5, 0.85];
+/** From one footprint to the next. */
+const [FOOTPRINT, FOOTPRINTS] = [0.25, 32];
 /** Metres above the ground, and between two in a pile. */
 const [OVERHEAD, PILED, BESIDE] = [2.15, 0.16, 0.85];
+/** Metres that whoever stands about keeps from them. */
+const MAKES_ROOM = 1.35;
 /** Metres from which nobody walked here. */
 const JUMPED = 4;
 
@@ -49,7 +53,7 @@ const towards = (from: Spot, to: Spot, metres: number): Spot => { const by = Mat
 interface Progress { found: readonly number[]; hops: number; calm: number; said: number; remarks: number; hasRefused: boolean; token?: Spot; until: number }
 const fresh = (): Progress => ({ found: [], hops: 0, calm: 0, said: 0, remarks: 0, hasRefused: false, until: 0 });
 /** The same for a step. It is kept when they leave for something else and come back. */
-interface Underway { nth: number; progress: Progress; hasBegun: boolean; chose?: number; readonly grown: Standing[]; isOver: boolean }
+interface Underway { nth: number; progress: Progress; chose?: number; readonly grown: Standing[]; isOver: boolean }
 
 type Along = Pick<Company, "token" | "how"> & { readonly nths: readonly number[] };
 const allOf = ({ token, how, count }: Company): Along => ({ token, how, nths: [...Array(count).keys()] });
@@ -67,9 +71,11 @@ export const createBeats = (talk: Talk, { onFound, onStartled, onPop, onGesture,
     if (!footprints[0] || apart(footprints[0], at) > FOOTPRINT) footprints = [{ x: at.x, z: at.z }, ...footprints.slice(0, FOOTPRINTS - 1)];
   };
   const behind = (at: Spot, nth: number): { readonly spot: Spot; readonly yaw: number } => {
-    const ahead = nth ? behindAt(at, (nth - 1) * APART + APART / 2) : at;
-    const spot = behindAt(at, (nth + 1) * APART);
-    return { spot, yaw: Math.atan2(ahead.x - spot.x, ahead.z - spot.z) };
+    const metres = BEHIND + nth * APART;
+    const [ahead, on] = [behindAt(at, metres - BEHIND), behindAt(at, metres)];
+    const [long, side] = [Math.max(1e-6, apart(ahead, on)), nth % 2 ? -ASIDE : ASIDE];
+    const spot = { x: on.x - ((ahead.z - on.z) / long) * side, z: on.z + ((ahead.x - on.x) / long) * side };
+    return { spot, yaw: Math.atan2(at.x - spot.x, at.z - spot.z) };
   };
   const behindAt = (at: Spot, metres: number): Spot => {
     let [left, from] = [metres, at];
@@ -91,7 +97,14 @@ export const createBeats = (talk: Talk, { onFound, onStartled, onPop, onGesture,
   };
   const standing = (all: readonly Standing[], before: (token: Token) => number): Lying[] => { const counted = new Map<Token, number>(); return all.map(({ token, x, z }) => { const nth = counted.get(token) ?? before(token); counted.set(token, nth + 1); return { key: `${token} ${nth}`, token, x, z, isTaken: true, glides: true }; }); };
 
-  interface Turn { readonly isOver?: boolean; readonly goal?: Spot; readonly lying?: readonly Lying[]; readonly found?: number; readonly wanted?: number; readonly told?: string; readonly hint?: string; readonly answers?: readonly string[]; readonly isShy?: boolean }
+  /** Whoever stands about looks at them, and makes room. */
+  const looksAt = (one: Lying, at: Spot): Lying => {
+    const away = apart(one, at);
+    const { x, z } = away >= MAKES_ROOM ? one : away > 0.05 ? { x: at.x + ((one.x - at.x) * MAKES_ROOM) / away, z: at.z + ((one.z - at.z) * MAKES_ROOM) / away } : { x: at.x, z: at.z - MAKES_ROOM };
+    return { ...one, x, z, yaw: Math.atan2(at.x - x, at.z - z) };
+  };
+
+  interface Turn { readonly isOver?: boolean; /** Before anything else that is to be said. */ readonly says?: readonly Line[]; readonly goal?: Spot; readonly lying?: readonly Lying[]; readonly found?: number; readonly wanted?: number; readonly told?: string; readonly hint?: string; readonly answers?: readonly string[]; readonly isShy?: boolean }
   /** Goes on with one beat. `nth` is how many of a kind are along already. */
   const play = (beat: Beat, now: Progress, { at, speed, isLow }: Player, time: number, seconds: number, nth: (token: Token) => number): Turn => {
     switch (beat.kind) {
@@ -101,14 +114,13 @@ export const createBeats = (talk: Talk, { onFound, onStartled, onPop, onGesture,
         const reached = isLow ? left.find((i) => apart(at, spots[i]!) < (token ? WITHIN_REACH : THERE)) : undefined;
         if (reached !== undefined) {
           now.found = [...now.found, reached];
-          const said = beat.kind === "gather" ? beat.says?.slice(now.found.length - 1, now.found.length) : beat.says?.[reached];
-          talk.say(said ?? []);
           if (token) onFound(now.found.length, spots.length);
         }
+        const says = reached === undefined ? [] : (beat.kind === "gather" ? beat.says?.slice(now.found.length - 1, now.found.length) : beat.says?.[reached]) ?? [];
         const remaining = left.filter((i) => i !== reached);
-        if (!remaining.length) return { isOver: true };
+        if (!remaining.length) return { isOver: true, says };
         const lying = token ? remaining.map((i): Lying => ({ key: `${token} ${nth(token) + i}`, token, ...spots[i]! })) : [];
-        return { goal: nearest(at, remaining.map((i) => spots[i]!)), lying, found: now.found.length, wanted: spots.length };
+        return { goal: nearest(at, remaining.map((i) => spots[i]!)), lying, found: now.found.length, wanted: spots.length, says };
       }
       case "chase": {
         const { spots, token, startledBy, says } = beat;
@@ -161,8 +173,10 @@ export const createBeats = (talk: Talk, { onFound, onStartled, onPop, onGesture,
       case "ask": {
         const isAsked = isLow && apart(at, beat.spot) < ASKED_WITHIN;
         const chosen = answered === undefined || !isAsked ? undefined : beat.answers[answered];
-        if (chosen) { onGesture(chosen.does); talk.say(chosen.says); if (chosen.pops) onPop(chosen.pops, at); return { isOver: true }; }
-        return isAsked ? { answers: beat.answers.map(({ label }) => label) } : { goal: beat.spot };
+        if (chosen) { onGesture(chosen.does); if (chosen.pops) onPop(chosen.pops, at); return { isOver: true, says: chosen.says }; }
+        if (!isAsked) return { goal: beat.spot };
+        /** First they hear what it is about. */
+        return { answers: talk.hasMore() ? [] : beat.answers.map(({ label }) => label) };
       }
     }
   };
@@ -181,28 +195,28 @@ export const createBeats = (talk: Talk, { onFound, onStartled, onPop, onGesture,
   const next = (job: OddJob, step: number, player: Player, time: number, seconds: number): Scene | undefined => {
     const leg = job.legs[step]!;
     const key = `${job.id} ${step}`;
-    const underway = steps.get(key) ?? { nth: 0, progress: fresh(), hasBegun: false, grown: gardens.get(job.id) ?? [], isOver: false };
+    const underway = steps.get(key) ?? { nth: 0, progress: fresh(), grown: gardens.get(job.id) ?? [], isOver: false };
     steps.set(key, underway);
     gardens.set(job.id, underway.grown);
     const beat = underway.isOver ? undefined : leg.beats[underway.nth];
     if (!beat) return undefined;
     const { progress, grown } = underway;
-    if (!underway.hasBegun) { underway.hasBegun = true; talk.goOn(beat.opens ?? []); }
     const company = companyOf(job, step, underway.nth);
     const nth = (token: Token) => company.find((one) => one.token === token)?.count ?? 0;
     if (beat.kind === "carry") spill(beat, progress, grown, player, seconds);
     const turn = play(beat, progress, player, time, seconds, nth);
     const remark = beat.chatter?.[progress.remarks];
     if (remark && !turn.isOver && talk.quietFor(time) > REMARKS_AFTER) { progress.remarks++; talk.goOn([remark]); }
+    const isLast = turn.isOver && step === job.legs.length - 1 && underway.nth === leg.beats.length - 1;
+    talk.say([...(turn.says ?? []), ...(turn.isOver ? beat.ends ?? [] : [])]);
     if (turn.isOver) {
       if (beat.kind === "ask" && beat.isKept) underway.chose = answered;
       if (beat.pops) onPop(beat.pops, player.at);
       for (const one of beat.grows ?? []) if (grown.length < MOST_SPILLED) grown.push(one);
-      talk.goOn(beat.ends ?? []);
-      Object.assign(underway, { nth: underway.nth + 1, progress: fresh(), hasBegun: false });
+      Object.assign(underway, { nth: underway.nth + 1, progress: fresh() });
       if (underway.nth === leg.beats.length) {
         underway.isOver = true;
-        if (step === job.legs.length - 1) { talk.goOn([[job.giver, job.thanks]]); gardens.delete(job.id); }
+        if (isLast) gardens.delete(job.id);
         onOver(underway.chose);
       }
     }
@@ -217,7 +231,7 @@ export const createBeats = (talk: Talk, { onFound, onStartled, onPop, onGesture,
     const { told, hint } = beat;
     return {
       told: turn.told ?? told, hint: turn.hint ?? hint, found: turn.found ?? 0, wanted: turn.wanted ?? 1, answers: turn.answers ?? [], isShy: turn.isShy ?? false, ...(turn.goal && { goal: turn.goal }),
-      lying: [...(turn.lying ?? []), ...(turn.isOver ? [] : standing(beat.beside ?? [], nth)), ...standing(grown, () => 0), ...along(now, player.at)],
+      lying: [...(turn.lying ?? []), ...(turn.isOver && !isLast ? [] : standing(beat.beside ?? [], nth).map((one) => looksAt(one, player.at))), ...standing(grown, () => 0), ...along(now, player.at)],
     };
   };
 

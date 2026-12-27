@@ -21,7 +21,7 @@ const spotAt = (id: PlaceId): Spot => { const { x, z } = placeCalled(id)!.spot; 
 /** Somebody behind a front door on Main Street, who does not come out. */
 const behindDoor = (id: string, name: string): Voice => ({ name, x: lotX(id), z: -1.9, up: 2.5 });
 const [BAKERY, TOWN_HALL, NEWSPAPER] = [behindDoor("bakery", "The bakery"), behindDoor("townhall", "The town hall"), behindDoor("paper", "The newspaper")];
-const [PIER_END, THE_DARK] = [at(50.6, 34.4), at(104.5, 3.4)];
+const [PIER_END, THE_DARK] = [at(50.6, 34.4), at(104.6, 8.2)];
 const FLOWER_BED: Voice = { name: "The flower bed", x: -33, z: 8.3, up: 1.3 };
 const ABOVE: Voice = { name: "Somebody above", x: 92.6, z: -2.4, up: 4.4 };
 
@@ -39,9 +39,9 @@ export const ODD_JOBS = [
           ends: [["lighthouse", "You came. With light. Now look round my other side."], ["lighthouse", "Something stands there every night. I have never dared."]] },
         { kind: "gather", told: "Look round the other side", hint: "Something small and dark is standing there.", token: "dark", spots: [THE_DARK],
           ends: [["dark", "Not in my eyes, please."], ["dark", "I am the dark. I am only small."], ["dark", "I come for the company. It is so nice and bright here."]] },
-        { kind: "ask", told: "They are afraid of each other", hint: "Both of them are looking at you.", spot: at(104.2, 5.2), isKept: true, beside: [{ token: "dark", ...THE_DARK }], answers: [
-          { label: "Introduce them", does: "hello", pops: "hearts", says: [["lighthouse", "Oh. You are shorter than I thought."], ["dark", "You are taller."]] },
-          { label: "Lend it a firefly", does: "yes", pops: "sparks", says: [["firefly", "I will stay. I like a quiet house."], ["dark", "It is warm. Do I have to give it back?"]] },
+        { kind: "ask", told: "They are afraid of each other", hint: "Both of them are looking at you.", spot: at(104.2, 9.9), isKept: true, beside: [{ token: "dark", ...THE_DARK }], answers: [
+          { label: "Introduce them", does: "hello", pops: "hearts", says: [["lighthouse", "Oh. You are shorter than I thought."], ["dark", "You are taller. May I sit by your door?"]] },
+          { label: "Lend it a firefly", does: "yes", pops: "sparks", says: [["firefly", "I will stay. I like a quiet house."], ["dark", "It is warm. Come, we sit by the door."]] },
         ] },
       ] },
     ],
