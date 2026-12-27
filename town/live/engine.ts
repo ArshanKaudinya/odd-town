@@ -166,16 +166,16 @@ const storyIn = (town: TownState, time: number, own: string | undefined): StoryN
 };
 
 export interface Opening {
-  readonly host: HTMLElement; /** The last copy of the town, as text. */ readonly copy?: string; /** The visitor's own character. */ readonly own?: string;
+  readonly host: HTMLElement; /** One that has claimed its graphics. */ readonly canvas: HTMLCanvasElement; /** The last copy of the town, as text. */ readonly copy?: string; /** The visitor's own character. */ readonly own?: string;
   readonly onPress: (pressed: Pressed | undefined) => void; /** How everybody else hears where one's own character is. */ readonly walks: Omit<Means, "onLetOff" | "onFootfall">; readonly onWatching: (watching: Watching) => void; /** Tells the town what they have found or caught. Settles once it has answered. */ readonly deliver: (found: Deliver | Extract<Order, { readonly do: "sock" }>) => Promise<void>; readonly onPartOfDay: (part: PartOfDay) => void;
 }
-export const openLive = ({ host, copy, own: ownAtFirst, onPress, walks, onWatching, onPartOfDay, deliver }: Opening) => {
+export const openLive = ({ host, canvas, copy, own: ownAtFirst, onPress, walks, onWatching, onPartOfDay, deliver }: Opening) => {
   const opening = copy ? readTown(copy) : openTown();
   const already = [...opening.settlers, ...opening.newcomers].map(({ id }) => id);
   const history = createHistory(opening);
   const stored = new Map<string, StoredEvent>();
   const sound = createSound();
-  const world = createWorld(host, { onPress, onPoke: (name) => sound.play(name), onWatching, onPartOfDay });
+  const world = createWorld(host, canvas, { onPress, onPoke: (name) => sound.play(name), onWatching, onPartOfDay });
   const company = createCompany({ ...walks, onLetOff: (what) => sound.play(what), onFootfall: (what) => sound.play(`foot-${what}`) });
   company.setOwn(ownAtFirst);
   let own = ownAtFirst;

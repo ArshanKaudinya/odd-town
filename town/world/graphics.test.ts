@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { claimGraphics, NoGraphics } from "./graphics.ts";
+import { claimsGraphics, GRAPHICS } from "./graphics.ts";
 
 const canvasWith = (graphics: object | null) => {
   const asked: unknown[][] = [];
@@ -8,12 +8,12 @@ const canvasWith = (graphics: object | null) => {
   return { asked, getContext };
 };
 
-test("a browser without 3D graphics is told apart from a town that is broken", () => {
-  assert.throws(() => claimGraphics(canvasWith(null), {}), NoGraphics);
+test("a browser without 3D graphics has none to claim", () => {
+  assert.equal(claimsGraphics(canvasWith(null)), false);
 });
 
-test("graphics are claimed once, as they were wanted", () => {
+test("graphics are claimed once, as the town wants them", () => {
   const canvas = canvasWith({});
-  claimGraphics(canvas, { antialias: true, powerPreference: "high-performance" });
-  assert.deepEqual(canvas.asked, [["webgl2", { antialias: true, powerPreference: "high-performance" }]]);
+  assert.equal(claimsGraphics(canvas), true);
+  assert.deepEqual(canvas.asked, [["webgl2", GRAPHICS]]);
 });
