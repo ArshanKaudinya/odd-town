@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { chanceFor } from "../src/chance.ts";
 import { CEILING, type Footing, type KnownFooting } from "../src/footing.ts";
 import { HOUR } from "../src/clock.ts";
 import type { TownEvent } from "../src/events.ts";
@@ -9,7 +10,7 @@ import { OUTSKIRTS, SQUARE } from "../src/street.ts";
 import { openTown, runTown, type TownState } from "../src/town.ts";
 import { onMap } from "../world/map.ts";
 import { createSkyline } from "../world/skyline.ts";
-import { createTerrain, type Point } from "../world/terrain.ts";
+import { airOver, createTerrain, type Point } from "../world/terrain.ts";
 import { createCompany } from "./company.ts";
 import { restsAt, soar, type Loft } from "./flight.ts";
 
@@ -180,4 +181,28 @@ test("they are lifted over raised ground, and land on top of it", () => {
 });
 test("letting go does not throw them back", () => {
   for (const climbs of [-7, -3, 0, 3, 7]) assert.ok((restsAt({ altitude: 20, climbs, isAloft: true }) - 20) * climbs >= 0);
+});
+test("whatever is pressed, in whatever order, they are never inside anything and can always land", async () => {
+  const { ann, start, goOn, now } = flight();
+  await start();
+  const air = airOver(3);
+  const luck = chanceFor("flight", 7);
+  for (let press = 0; press < 160; press++) {
+    ann.climb(luck.pick([1, 1, 0, -1] as const), now());
+    if (luck.pick([0, 0, 0, 0, 1])) ann.land(now());
+    const turn = luck.between(0, Math.PI * 2);
+    const wish = luck.pick([true, true, false]) ? { x: Math.sin(turn), z: Math.cos(turn), runs: luck.pick([true, false]) } : undefined;
+    const lasts = luck.between(0.05, 1.6);
+    for (let t = 0; t < lasts; t += DT) {
+      await goOn(DT, wish);
+      const at = ann.ownSpot()!;
+      assert.ok(at.x >= air.left && at.x <= air.right && at.z >= air.back && at.z <= air.front, "they left the picture");
+      assert.ok(!ann.isUp() || altitudeOf(ann) >= clearance(at) - 1.5, `${altitudeOf(ann).toFixed(1)} m high where ${clearance(at)} is needed, at ${at.x.toFixed(1)}, ${at.z.toFixed(1)}`);
+      assert.ok(ann.isUp() || terrain.isOpen(at), `they stand in something at ${at.x.toFixed(1)}, ${at.z.toFixed(1)}`);
+    }
+  }
+  ann.climb(0, now());
+  ann.land(now());
+  await goOn(20);
+  assert.ok(!ann.isUp());
 });

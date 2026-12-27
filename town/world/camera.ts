@@ -157,7 +157,7 @@ export const onTheWay = (from: Aim, to: Aim, share: number, { lift }: Trip): Aim
 
 export interface Followed { readonly at: Place & { readonly y?: number }; readonly height: number; /** Times as tall as usual. */ readonly size?: number; readonly isWalking: boolean; readonly isFlying: boolean; /** Metres a second upwards. */ readonly climbs?: number; /** For whoever is walked by hand: how much the keys go round, from -1 to 1, clockwise. The view only turns along with that, so that straight on stays straight on. */ readonly curves?: number; /** Whoever they are with. The view goes to one side of the two, so that nobody hides the other. */ readonly beside?: Place; /** In a race, the street stays the same way round: the view turns to this side and is kept there. */ readonly keptAt?: number }
 const [FOLLOWS_FROM, FOLLOWS_YAW] = [0.32, 0.5];
-const [NEAREST, ROOM_TO_WALK, ROOM_TO_FLY] = [0.55, 1.25, 2.1];
+const [NEAREST, ROOM_TO_WALK, ROOM_TO_FLY] = [0.55, 1.25, 1.9];
 /** Whoever flies is seen from nearly level with them, with the way ahead behind them, and from further up while they sink, with the ground under them. */
 const [LEVEL_WITH_THEM, FROM_ABOVE, SINKING] = [0.17, 0.46, -2.2];
 /** How quickly it tilts, and how near is near enough, in radians. */
