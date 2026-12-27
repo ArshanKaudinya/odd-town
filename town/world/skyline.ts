@@ -1,4 +1,5 @@
-/** How high somebody has to fly to get over whatever is at a place: roofs, treetops, hills and the lighthouse. */
+/** How high somebody has to fly to get over whatever is at a place: roofs, treetops, hills, the lighthouse and the mountain. */
+import { NIGHTCAP } from "../src/mountain.ts";
 import type { PlaceId } from "../src/places.ts";
 import { placeCalled } from "../src/places.ts";
 import { wildsOf } from "./island.ts";
@@ -15,7 +16,7 @@ const [WAVES, PUDDLES] = [-0.9, 0.6];
 const BESIDE_THE_WAY = 2.6;
 /** What is taller than that, and metres to each side of its middle. */
 const PLACES = [["lighthouse", 14.8, 6], ["wrong-tree", 5, 2.6]] as const satisfies readonly (readonly [PlaceId, number, number])[];
-const LANDMARKS = [...PLACES.map(([id, height, reach]) => ({ ...placeCalled(id)!.at, height, reach })), { ...CLOCK_TOWER, reach: 3 }];
+const LANDMARKS = [...PLACES.map(([id, height, reach]) => ({ ...placeCalled(id)!.at, height, reach })), { ...CLOCK_TOWER, reach: 3 }, { x: NIGHTCAP.x, z: NIGHTCAP.z, height: NIGHTCAP.top, reach: NIGHTCAP.radius + 0.6 }];
 
 export const createSkyline = (streets: number, ground: Pick<Terrain, "settle" | "heightAt" | "isUnderSky" | "isOffLand">): Clearance => {
   const wilds = wildsOf(streets);

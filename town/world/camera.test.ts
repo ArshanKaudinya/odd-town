@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { HOUR } from "../src/clock.ts";
+import { mountainHeight, NIGHTCAP } from "../src/mountain.ts";
 import { groundOf, PLACES } from "../src/places.ts";
 import { lengthOf, type Step } from "../src/script.ts";
 import { OUTSKIRTS } from "../src/street.ts";
@@ -12,7 +13,7 @@ import { mapOf, onMap } from "./map.ts";
 import { placesIn, stage } from "./staging.ts";
 import { createSteering } from "./steering.ts";
 
-const VIEW: View = { width: 1440, height: 900, covered: { right: 0, bottom: 0, top: 0 }, streets: 4 };
+const VIEW: View = { width: 1440, height: 900, covered: { right: 0, bottom: 0, top: 0 }, streets: 4, ground: 0, downwards: 0 };
 const AIM: Aim = { x: 30, y: 1.6, z: -2, yaw: 0.4, pitch: 0.5, distance: 26 };
 const FRAME = 1 / 60;
 const isClose = (a: number, b: number, by = 1e-6) => assert.ok(Math.abs(a - b) < by, `${a} is not ${b}`);
@@ -269,4 +270,30 @@ test("a house far below whoever flies hides nothing, and one beside whoever walk
   assert.ok(!camera.isBlockedBy({ x: 30, z: 6 }, house));
   const { camera: below } = flownTo({ x: 30, y: 1, z: -4 });
   assert.ok(below.isBlockedBy({ x: 30, z: 6 }, house));
+});
+test("nothing jumps when somebody takes off from the summit, flies off the edge and lands below", () => {
+  const { camera, steering } = steered();
+  steering.watch({ kind: "person", who: "ann" });
+  const seen = (x: number, z: number, up: number, isFlying: boolean) => { steering.follow({ at: { x, y: up + (isFlying ? mountainHeight({ x, z }) : 0), z }, height: 1.6, isWalking: isFlying, isFlying }, FRAME); return camera.lens.position.clone(); };
+  let before = seen(-50.4, -55.2, 0, false);
+  for (let i = 0; i < 200; i++) before = seen(-50.4, -55.2, 0, false);
+  const ground = mountainHeight({ x: -50.4, z: -55.2 });
+  for (let i = 0; i < 900; i++) {
+    const share = Math.min(1, i / 600);
+    const [x, z, altitude] = [-50.4 - share * 5, -55.2 + share * 40, ground * (1 - share) + 6 * Math.sin(share * Math.PI)];
+    const isFlying = share > 0 && share < 1;
+    const now = seen(x, z, isFlying ? altitude - mountainHeight({ x, z }) : 0, isFlying);
+    assert.ok(now.distanceTo(before) < 0.6, `${now.distanceTo(before).toFixed(2)} m at once, ${share.toFixed(2)} of the way`);
+    before = now;
+  }
+});
+test("the lens stays above the ground of the mountain, and never in the nightcap", () => {
+  const camera = createCamera();
+  for (const [x, z] of [[-50.4, -55.2], [-54, -37.6], [-71, -34.5], [-39.6, -42], [-36.8, -53.6]] as const) for (let yaw = 0; yaw < 6.2; yaw += 0.2) for (const distance of [9, 14, 24]) {
+    camera.aim({ x, y: 1.2, z, yaw, pitch: 0.25, distance });
+    for (let i = 0; i < 40; i++) camera.move(0.1, 8);
+    const { x: left, y, z: deep } = camera.lens.position;
+    assert.ok(y > mountainHeight({ x: left, z: deep }) + 0.5, `in the rock at ${left.toFixed(1)}, ${deep.toFixed(1)}`);
+    assert.ok(y > NIGHTCAP.top - 3 || Math.hypot(left - NIGHTCAP.x, deep - NIGHTCAP.z) > NIGHTCAP.radius, `in the nightcap, seen from ${yaw.toFixed(1)}`);
+  }
 });

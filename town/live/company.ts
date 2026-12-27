@@ -157,16 +157,16 @@ export const createCompany = ({ page, tell, keep, onLetOff, onFootfall }: Means)
     const at = walker!.now();
     if (leaps !== isLeaping) { onFootfall?.(leaps ? "leap" : "landing"); if (!leaps) puff(1.3, time, ground); }
     isLeaping = leaps;
-    if (leaps || ownShown.isAloft || Math.floor(ownShown.steps * 2) === Math.floor(stepsBefore * 2)) return;
+    if (leaps || ownShown.isAloft || ground.slideAt(at) || Math.floor(ownShown.steps * 2) === Math.floor(stepsBefore * 2)) return;
     onFootfall?.(ground.surfaceAt(at));
     if (ownShown.speed > RAISES_DUST_FROM) puff(0.8, time, ground);
   };
   /** What stops somebody on their feet. */
-  const onFoot = (ground: Terrain, { haunts }: Powers): Pick<Terrain, "settle"> => (haunts ? { settle: ground.throughWalls } : ground);
+  const onFoot = (ground: Terrain, { haunts }: Powers): Pick<Terrain, "settle" | "slideAt"> => (haunts ? { settle: ground.throughWalls, slideAt: ground.slideAt } : ground);
   /** In the air, only what is taller than they are high is in their way. It stops them where they are, at `from`. */
-  const aloft = (ground: Terrain, powers: Powers, altitude: number, from: Point): Pick<Terrain, "settle"> => {
+  const aloft = (ground: Terrain, powers: Powers, altitude: number, from: Point): Pick<Terrain, "settle" | "slideAt"> => {
     let at = from;
-    return { settle: (to) => {
+    return { slideAt: () => undefined, settle: (to) => {
       const next = ground.inTheAir(to);
       if (altitude >= terrain!.clearance(next)) return (at = next);
       const open = onFoot(ground, powers).settle(next);
@@ -192,7 +192,7 @@ export const createCompany = ({ page, tell, keep, onLetOff, onFootfall }: Means)
   const seenAs = (id: string, shown: Shown, at: Point, given: { readonly known?: Gesture; readonly at: number } | undefined, time: number, ground: Terrain, { hides }: Powers): Stroller => {
     const known = given?.known;
     const isAtIt = known && time - given.at < known.seconds && (known.says !== undefined || known.leaps !== undefined || known.toy !== undefined || shown.speed < MOVES_FROM * 2);
-    return { x: at.x, z: at.z, y: ground.heightAt(at), up: heightOf(shown, at, ground), climbs: shown.climbs, landed: Math.max(0, time - shown.landedAt), heading: shown.heading, speed: shown.speed, steps: shown.steps, leans: shown.leans, size: sizeOf(id, time), since: Math.max(0, time - (isAtIt ? given.at : shown.stoodAt)), ...(isAtIt && { gesture: known }), ...(hides && !isAtIt && time - shown.stoodAt > HIDES_AFTER && { isHidden: true }) };
+    return { x: at.x, z: at.z, y: ground.heightAt(at), ...(!shown.isAloft && ground.slideAt(at) && { isSliding: true }), up: heightOf(shown, at, ground), climbs: shown.climbs, landed: Math.max(0, time - shown.landedAt), heading: shown.heading, speed: shown.speed, steps: shown.steps, leans: shown.leans, size: sizeOf(id, time), since: Math.max(0, time - (isAtIt ? given.at : shown.stoodAt)), ...(isAtIt && { gesture: known }), ...(hides && !isAtIt && time - shown.stoodAt > HIDES_AFTER && { isHidden: true }) };
   };
 
   const stepOther = (one: Other, size: number, powers: Powers, { time, seconds }: Moment, ground: Terrain) => {

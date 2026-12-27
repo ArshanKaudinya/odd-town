@@ -1,7 +1,7 @@
 /** What stands about in town and can be used. Where somebody does it, and which way they look, is the same for everybody. */
 import { LOTS, SQUARE, standingAt, type Spot } from "./street.ts";
 
-export const PLACE_IDS = ["cash-machine", "letter-box", "lemonade", "ices", "pies", "flowers", "fountain", "bandstand", "ring", "trampoline", "dance-floor", "campfire", "pond", "telescope", "chess", "photo-board", "bench", "swings", "sandpit", "piano", "seesaw", "hopscotch", "mirror", "phone-box", "lucky-wheel", "cannon", "weather-machine", "pedestal", "clock-tower", "lost-property", "lighthouse", "spare-moon", "echo-horn", "model-town", "lone-door", "mushroom-ring", "wrong-tree", "stairs", "vending-machine"] as const;
+export const PLACE_IDS = ["cash-machine", "letter-box", "lemonade", "ices", "pies", "flowers", "fountain", "bandstand", "ring", "trampoline", "dance-floor", "campfire", "pond", "telescope", "chess", "photo-board", "bench", "swings", "sandpit", "piano", "seesaw", "hopscotch", "mirror", "phone-box", "lucky-wheel", "cannon", "weather-machine", "pedestal", "clock-tower", "lost-property", "lighthouse", "spare-moon", "echo-horn", "model-town", "lone-door", "mushroom-ring", "wrong-tree", "stairs", "vending-machine", "big-toe", "snooze", "snore", "pillows", "bobble"] as const;
 export type PlaceId = (typeof PLACE_IDS)[number];
 export interface Place {
   readonly id: PlaceId; /** As it stands in a sentence. */ readonly name: string; /** One dry line about it. */ readonly note: string;
@@ -56,6 +56,11 @@ export const PLACES: readonly Place[] = [
   { id: "wrong-tree", name: "the tree", note: "Planted by the book. The book was upside down.", at: { x: -86, z: 2.6 }, spot: { x: -84.2, z: 3.9 }, faces: -2.2 },
   { id: "stairs", name: "the stairs", note: "Twelve steps up. Whatever was there has moved.", at: { x: -71.6, z: 9 }, spot: { x: -70.2, z: 10.7 }, faces: -2.4 },
   { id: "vending-machine", name: "the vending machine", note: "There is no plug. Nobody has told it.", at: { x: -92.4, z: -5.8 }, spot: { x: -91, z: -4.4 }, faces: -2.4 },
+  { id: "big-toe", name: "the foot of the mountain", note: "There is only the one. The other is under the covers.", at: { x: -56.5, z: -26 }, spot: { x: -55.9, z: -23.4 }, faces: BACK + 0.2 },
+  { id: "snooze", name: "the alarm clock", note: "Set for the end of the ice age. Somebody keeps pressing it.", at: { x: -73, z: -35.4 }, spot: { x: -71.6, z: -33.3 }, faces: BACK + ASLANT },
+  { id: "snore", name: "the cave", note: "In for three seconds, out for three. Mostly onions.", at: { x: -54, z: -40.3 }, spot: { x: -53.2, z: -37.9 }, faces: BACK + 0.35 },
+  { id: "pillows", name: "the pillows", note: "For the way down. Please return them to the top.", at: { x: -54, z: -55.9 }, spot: { x: -52.9, z: -54.1 }, faces: BACK + 0.5 },
+  { id: "bobble", name: "the summit", note: "The highest point in Oddtown. It is wool.", at: { x: -48.8, z: -57.6 }, spot: { x: -49.7, z: -55.5 }, faces: BACK - 0.4 },
 ];
 export const placeCalled = (id: string | undefined): Place | undefined => PLACES.find((one) => one.id === id);
 /** Where it is used, as the town writes it down. Some places are a long way off the road. */

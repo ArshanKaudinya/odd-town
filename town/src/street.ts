@@ -49,7 +49,7 @@ export const onGround = (x: number, z: number): Spot => (isOnSquare(x)
   ? { x: Math.min(SQUARE.right, Math.max(SQUARE.left + 1, x)), z: Math.min(SQUARE.front - 1, Math.max(SQUARE.back + 1, z)), inside: false }
   : { x: within(stretchAt(x), x, 0.6), z: Math.min(WALKABLE.front, Math.max(WALKABLE.back, z)), inside: false });
 /** Metres off the road. Nothing anybody can stand on is further away. */
-const FURTHEST_OFF = 64;
+const FURTHEST_OFF = 80;
 /** Exactly there, on the road of a stretch or off it. */
 export const standingAt = (stretch: number, x: number, z: number): Ground => { const on = onGround(x, z); return stretchAt(on.x) === stretch && Math.hypot(on.x - x, on.z - z) < 0.01 ? { x, z } : { x, z, beside: stretch }; };
 /** What somebody else says of where they stand, as far as it can be true. */
@@ -80,11 +80,16 @@ export const inTheOpen = (spot: Spot): Spot => {
 };
 /** Metres from the houses of Main Street. */
 const [LAWN_FROM, SAND_FROM] = [8, 16];
-/** Off the ends of Main Street. */
-export const LANDS = ["woods", "point"] as const;
+/** Off the ends of Main Street, and behind the square. */
+export const LANDS = ["riser", "woods", "point"] as const;
 export type Land = (typeof LANDS)[number];
+interface Outskirt { readonly name: string; readonly x: number; readonly z: number; readonly radius: number; /** Where whoever walks there arrives. */ readonly arrival: { readonly x: number; readonly z: number } }
 /** Where they are, in metres on the map. They stay there however far the town grows. */
-export const OUTSKIRTS = { woods: { name: "the Wrong Woods", x: -78, z: -1, radius: 24 }, point: { name: "Nearly Point", x: LENGTH + 34, z: 5, radius: 21 } } as const satisfies Readonly<Record<Land, { readonly name: string; readonly x: number; readonly z: number; readonly radius: number }>>;
+export const OUTSKIRTS = {
+  woods: { name: "the Wrong Woods", x: -78, z: -1, radius: 24, arrival: { x: -78, z: -1 } },
+  riser: { name: "the Late Riser", x: -53, z: -48, radius: 30, arrival: { x: -46.8, z: -19.4 } },
+  point: { name: "Nearly Point", x: LENGTH + 34, z: 5, radius: 21, arrival: { x: LENGTH + 34, z: 5 } },
+} as const satisfies Readonly<Record<Land, Outskirt>>;
 const outskirtsAt = (x: number, z: number) => Object.values(OUTSKIRTS).find((one) => Math.hypot(x - one.x, z - one.z) < one.radius);
 export const placeNear = ({ x, z = 0, beside }: { readonly x: number; readonly z?: number; readonly beside?: number }) => {
   const outside = beside === 0 && outskirtsAt(x, z);

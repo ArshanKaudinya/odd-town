@@ -1,12 +1,12 @@
 /** The land the town stands on. It reaches as far back as there are streets, and ends in beaches, cliffs and hills. */
 import * as THREE from "three";
 import { shade } from "../drawing/colors.ts";
-import { clamp, lerp, smooth } from "../drawing/geometry.ts";
+import { bumps, clamp, lerp, smooth } from "../drawing/geometry.ts";
 import { chanceFor } from "../src/chance.ts";
 import { isTurned, LENGTH, OUTSKIRTS, SQUARE } from "../src/street.ts";
 import { dusk, roundsOf, whenDrawn } from "./ambience.ts";
 import { Carving, crateShape, turnedShape, type Pair, type Steps, type Triple } from "./carving.ts";
-import { blob, bumps, flat, oblong, ribbon } from "./flats.ts";
+import { blob, flat, oblong, ribbon } from "./flats.ts";
 import { WOOD } from "./houses.ts";
 import { joinedCopies, manyOf, placed } from "./many.ts";
 import { BETWEEN_STREETS, streetZ } from "./map.ts";
@@ -21,7 +21,7 @@ const [ROAD, ROAD_EDGE, PAVEMENT, PAVEMENT_EDGE] = ["#dcc8a0", "#bba27a", "#ece0
 /** People walk on y = 0, which is the top of the road. */
 const [LAWN, PATCH, EDGE, TOP] = [-0.045, -0.03, -0.015, 0];
 
-const { point: HEADLAND, woods: WRONG_WOODS } = OUTSKIRTS;
+const { point: HEADLAND, woods: WRONG_WOODS, riser: MOUNTAIN } = OUTSKIRTS;
 const [HILL_COUNTRY, BEACH] = [50, 11];
 const rounded = (x: number, z: number, [left, right]: Pair, [back, front]: Pair, radius: number) => {
   const [dx, dz] = [Math.abs(x - (left + right) / 2) - (right - left) / 2 + radius, Math.abs(z - (back + front) / 2) - (front - back) / 2 + radius];
@@ -35,9 +35,11 @@ export const coastOf = (streets: number) => {
     const town = rounded(x, z, [-26, LENGTH + 28], [back - 21, 21], 16);
     const square = rounded(x, z, [SQUARE.left - 13, -8], [SQUARE.back - 15, 21], 15);
     const hills = rounded(x, z, [-6, LENGTH + 8], [back - HILL_COUNTRY, back], 22);
-    const [headland, woods] = [HEADLAND, WRONG_WOODS].map((one) => Math.hypot(x - one.x, z - one.z) - one.radius) as [number, number];
+    const [headland, woods, mountain] = [HEADLAND, WRONG_WOODS, MOUNTAIN].map((one) => Math.hypot(x - one.x, z - one.z) - one.radius) as [number, number, number];
     const neck = rounded(x, z, [WRONG_WOODS.x + 10, SQUARE.left], [-10, 12], 6);
-    return melted(melted(melted(melted(town, square, 12), hills, 14), headland, 20), melted(woods, neck, 8), 8) - bumps(x * 0.045 + 3, z * 0.045 + 9) * 7 - bumps(x * 0.13, z * 0.13) * 1.6;
+    /** Without it, the sea comes in between the mountain and the first streets. */
+    const meadow = rounded(x, z, [MOUNTAIN.x + 14, -4], [MOUNTAIN.z - 12, -8], 12);
+    return melted(melted(melted(melted(melted(town, square, 12), hills, 14), headland, 20), melted(woods, neck, 8), 8), melted(mountain, meadow, 12), 12) - bumps(x * 0.045 + 3, z * 0.045 + 9) * 7 - bumps(x * 0.13, z * 0.13) * 1.6;
   };
 };
 type Coast = ReturnType<typeof coastOf>;
@@ -48,7 +50,8 @@ const steepness = (x: number, z: number, back: number) => {
   const atHills = clamp((back - 14 - z) / 10);
   const atHeadland = clamp((x - LENGTH - 20) / 7) * clamp((z + 22) / 8);
   const atWoods = clamp((SQUARE.left - 14 - x) / 6);
-  return Math.max(byChance * (1 - atFront), atHills, atHeadland, atWoods);
+  const atMountain = clamp((MOUNTAIN.z + 12 - z) / 8) * clamp((-20 - x) / 6);
+  return Math.max(byChance * (1 - atFront), atHills, atHeadland, atWoods, atMountain);
 };
 /** How far from the water the lawn ends, and the beach or the cliff begins. */
 const lawnEnds = (steep: number) => lerp(9.6, 2.2, steep);
@@ -132,8 +135,10 @@ const roads = (solids: Solids, streets: number) => {
 };
 /** From the square to the woods, and from Main Street to the point. */
 export const WAYS_OUT = [{ left: WRONG_WOODS.x + 14, right: SQUARE.left + 2, back: -3.4, front: 5.6 }, { left: LENGTH + 11, right: HEADLAND.x - 10, back: -3, front: 7 }] as const;
-/** Where nothing may grow, because people walk or houses stand there. */
-const isBuiltUp = (x: number, z: number, back: number) => (x > -12.5 && x < LENGTH + 12.5 && z > back - 8.5 && z < 9) || (x > SQUARE.left - 2 && x < -4 && z > SQUARE.back - 8 && z < 9) || [HEADLAND, WRONG_WOODS].some((one) => Math.hypot(x - one.x, z - one.z) < one.radius + 4) || WAYS_OUT.some(({ left, right, back: far, front }) => x > left && x < right && z > far - 1 && z < front + 1) || (z > 6 && x < LENGTH + 14);
+/** Where the way from the square comes up to the mountain. */
+const BEFORE_THE_MOUNTAIN = { left: -64, right: -36, back: -34, front: -10 } as const;
+/** Where nothing may grow, because people walk, houses stand or a mountain lies there. */
+const isBuiltUp = (x: number, z: number, back: number) => (x > -12.5 && x < LENGTH + 12.5 && z > back - 8.5 && z < 9) || (x > SQUARE.left - 2 && x < -4 && z > SQUARE.back - 8 && z < 9) || [HEADLAND, WRONG_WOODS].some((one) => Math.hypot(x - one.x, z - one.z) < one.radius + 4) || Math.hypot(x - MOUNTAIN.x, z - MOUNTAIN.z) < MOUNTAIN.radius + 2 || [...WAYS_OUT, BEFORE_THE_MOUNTAIN].some(({ left, right, back: far, front }) => x > left && x < right && z > far - 1 && z < front + 1) || (z > 6 && x < LENGTH + 14);
 const mountain = (solids: Solids, [x, z]: Pair, radius: number, height: number, seed: number) => {
   const [sides, rows] = [15, 7];
   const chance = chanceFor("mountain", seed);
@@ -337,7 +342,7 @@ const groundFor = function* (streets: number, isSmall: boolean): Steps<THREE.Gro
   const small = [seaside(coast), rocks(shore)];
   yield;
   const root = asScenery(new THREE.Group().add(land, yield* woods(coast, back, isSmall ? REACH_ON_SMALL : REACH), mill, light, jetty, ...small, meadow(coast, back, isSmall ? TUFTS_ON_SMALL : TUFTS)));
-  yield* chartShore(coast, { left: SQUARE.left - 95, right: LENGTH + 95, back: back - HILL_COUNTRY - 45, front: 66 });
+  yield* chartShore(coast, { left: SQUARE.left - 95, right: LENGTH + 95, back: Math.min(back - HILL_COUNTRY, MOUNTAIN.z - MOUNTAIN.radius) - 45, front: 66 });
   return root;
 };
 /** How long may be spent on new land before a picture. */
