@@ -398,9 +398,9 @@ export const createCamera = () => {
       if (out < 0.1) return false;
       const along = ((x - now.x) * dx + (z - now.z) * dz) / out;
       if (along > out + radius + BACKS_INTO) return false;
-      /** What is lower than the line from the lens to their feet hides nothing. */
-      const feet = Math.max(0, now.y - DOWN_TO_THEIR_FEET);
-      const isTallEnough = height > lerp(feet, eye.y - view.ground, along / out);
+      /** What does not reach the line from the lens to their feet hides nothing. */
+      const feet = view.ground + Math.max(0, now.y - DOWN_TO_THEIR_FEET);
+      const isTallEnough = mountainHeight({ x, z }) + height > lerp(feet, eye.y, along / out);
       /** What is right beside them would often sink for nothing. */
       if (along < deep + 1) return goesThrough(now, eye, { x, z }, radius, deep) && isTallEnough;
       const aside = Math.abs((x - now.x) * dz - (z - now.z) * dx) / out;

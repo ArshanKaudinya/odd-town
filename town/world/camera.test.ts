@@ -271,6 +271,17 @@ test("a house far below whoever flies hides nothing, and one beside whoever walk
   const { camera: below } = flownTo({ x: 30, y: 1, z: -4 });
   assert.ok(below.isBlockedBy({ x: 30, z: 6 }, house));
 });
+test("on the summit things stand in the way as they do on the lawn, and a tree far below does not", () => {
+  const camera = createCamera();
+  const at = { x: -50.4, z: -55.2 };
+  camera.aim({ ...at, y: 1, yaw: 0, pitch: 0.25, distance: 16 });
+  for (let i = 0; i < 300; i++) camera.move(FRAME, 3);
+  const [near, below] = [{ x: at.x, z: at.z + 3 }, { x: at.x, z: at.z + 9 }];
+  assert.ok(mountainHeight(near) > 20 && mountainHeight(below) < 17);
+  const tree = { radius: 1.5, height: 7 };
+  assert.equal(camera.isBlockedBy(near, tree), true);
+  assert.equal(camera.isBlockedBy(below, tree), false);
+});
 test("nothing jumps when somebody takes off from the summit, flies off the edge and lands below", () => {
   const { camera, steering } = steered();
   steering.watch({ kind: "person", who: "ann" });
