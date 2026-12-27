@@ -1,6 +1,7 @@
 "use client";
 import NextImage from "next/image";
 import { useEffect, useEffectEvent, useState } from "react";
+import type { Failure } from "@/lib/live-town";
 import { PRODUCT } from "@/lib/product";
 import "./Opening.css";
 
@@ -16,6 +17,11 @@ const POSTERS: readonly Poster[] = [
 const posterAt = (turn: number) => POSTERS[turn % POSTERS.length]!;
 const picturesOf = ({ id }: Poster) => [`/posters/${id}-back.avif`, `/posters/${id}-hero.avif`] as const;
 const fetched = (address: string) => { const picture = new Image(); picture.fetchPriority = "low"; picture.src = address; return picture.decode(); };
+
+const EXCUSES: Readonly<Record<Failure, { readonly title: string; readonly advice: string }>> = {
+  "no-graphics": { title: "This browser can’t draw the town", advice: "The town is in 3D, and 3D graphics are switched off or missing here. Switch on graphics acceleration in the browser’s settings, or come by with another browser or your phone." },
+  "out-of-reach": { title: "The town would not open", advice: "It is still going on without you. Check your connection, then try again." },
+};
 
 /** Milliseconds. The last two are the same as in opening.css. */
 const [BEAT, SHOWS_AT_LEAST, LETS_IN_AFTER, REVEALS_FOR] = [2400, 1200, 4000, 1250];
@@ -37,19 +43,19 @@ const PosterSheet = ({ poster, turn }: { readonly poster: Poster; readonly turn:
 };
 
 interface Props {
-  /** The town can be shown. */ readonly isReady: boolean; readonly hasFailed: boolean;
+  /** The town can be shown. */ readonly isReady: boolean; readonly failure: Failure | undefined;
   /** How much of the work of opening the town is done, from 0 to 1. */ readonly progress: number;
   /** Called while the press that let somebody in still counts as one, so sound may start. */ readonly onEnter: () => void;
 }
 /** What is on the screen until the town is: posters of the people who live there. */
-export const Opening = ({ isReady, hasFailed, progress, onEnter }: Props) => {
+export const Opening = ({ isReady, failure, progress, onEnter }: Props) => {
   const [turn, setTurn] = useState(0);
   const [hasShown, setHasShown] = useState(false);
   const [isKeen, setKeen] = useState(false);
   const [step, setStep] = useState<"waiting" | "revealing" | "gone">("waiting");
   const isOpen = isReady && hasShown;
   const enter = () => { if (step !== "waiting") return; setStep("revealing"); onEnter(); };
-  const press = () => { if (hasFailed) return; if (isOpen) enter(); else setKeen(true); };
+  const press = () => { if (failure) return; if (isOpen) enter(); else setKeen(true); };
   const letIn = useEffectEvent(enter);
   const pressKey = useEffectEvent(({ key, metaKey, ctrlKey, altKey }: KeyboardEvent) => { if (!metaKey && !ctrlKey && !altKey && !NOT_A_PRESS.has(key)) press(); });
 
@@ -75,7 +81,7 @@ export const Opening = ({ isReady, hasFailed, progress, onEnter }: Props) => {
     <section className={`op${step === "revealing" ? " is-revealing" : ""}`} aria-label="On the way in" onClick={press}>
       <div className="op-posters" aria-hidden>{[turn - 1, turn].filter((one) => one >= 0).map((one) => <PosterSheet key={one} poster={posterAt(one)} turn={one} />)}</div>
       <p className="op-mark" aria-hidden>{PRODUCT.name}</p>
-      {hasFailed ? <div className="op-failed" role="alert"><b>The town would not open</b><p>It is still going on without you. Check your connection, then try again.</p><button type="button" className="lv-btn is-pop" onClick={() => location.reload()}>Try again</button></div>
+      {failure ? <div className="op-failed" role="alert"><b>{EXCUSES[failure].title}</b><p>{EXCUSES[failure].advice}</p><button type="button" className="lv-btn is-pop" onClick={() => location.reload()}>Try again</button></div>
         : <div className="op-foot">
           <p className={isOpen ? "lv-hide" : "op-state"} role="status">{isOpen ? "The town is open." : isKeen ? "Straight in, once it opens" : "Opening the town"}</p>
           {isOpen && <button type="button" className="op-enter">Press to step in</button>}
