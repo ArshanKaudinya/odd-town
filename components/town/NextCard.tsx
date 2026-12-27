@@ -56,7 +56,7 @@ export const NextCard = ({ next, look, following, pace, walking, onGo, onAnswer,
       const { job, told, hint, found, wanted, answers, goal } = following;
       const says = { asks: `“${job.asks}”`, hint, arrows: "Follow the gold arrows at your feet.", carried: "Lost? One press, and you walk there by yourself." }[pace?.hint ?? "hint"];
       return (
-        <Card over={<>For {placeCalled(job.giver)!.name}{pace && pace.away >= 1 && <span> · {Math.round(pace.away)} m</span>}</>} title={told} count={wanted > 1 ? `${found} of ${wanted}` : undefined}
+        <Card over={<>For {placeCalled(job.giver)!.name}{pace && pace.away >= 1 && <span aria-hidden> · {Math.round(pace.away)} m</span>}</>} title={told} count={wanted > 1 ? `${found} of ${wanted}` : undefined}
           act={goal && { label: "Take me there", onPress: onGo }} choices={answers.map((label, i) => ({ label, onPress: () => onAnswer(i) }))} beckons={pace?.hint === "arrows" || pace?.hint === "carried"} quiet={{ label: "Leave it", name: `Leave it: ${job.title}`, onPress: onLeave }}>
           <span>{says}</span>{walking && <HowTo {...walking} />}
         </Card>
