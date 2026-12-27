@@ -13,7 +13,7 @@
 - **Auth:** WorkOS AuthKit (development environment)
 - **AI models:** Gemma 4 and Qwen3 on Amazon Bedrock, only to judge whether words that people type are fit for everybody
 - **Started:** 2026-12-22T06:04:03Z
-- **Last updated:** 2026-12-26T21:40:32Z
+- **Last updated:** 2026-12-27T04:53:30Z
 
 ## Partner evidence
 
@@ -494,3 +494,7 @@ Played all eight odd jobs, the sock shower, the goose and a house from the insid
 computer's and a phone's screen. With the processor slowed down six times, the street, the map, the lighthouse and a furnished room all
 still showed about 60 pictures a second. Loaded a copy of the live town under the new rules, and everybody in it kept their looks,
 house and belongings.
+
+Released it, and found on the live site that the map showed Kettle Lane when asked for Nearly Point: its place on the map was read as a
+distance along the road. The camera that follows the action made the same mistake there. Both are put right, and a test now films every
+place in town (`town/world/camera.test.ts`).

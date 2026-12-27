@@ -7,7 +7,6 @@ import { GETS_THERE } from "../src/script.ts";
 import type { Scene } from "../src/town.ts";
 import { cuesIn, topOf } from "./acting.ts";
 import { overTheShoulder, shotFor, type Aim, type Frame, type Subject } from "./camera.ts";
-import { onMap } from "./map.ts";
 import type { Shown, Somebody } from "./staging.ts";
 
 export interface Shot { readonly aim: Aim; /** How quickly the camera gets there. */ readonly eagerness: number }
@@ -67,7 +66,7 @@ export const createDirector = (still: boolean) => {
     const cast = people.filter(({ id, pose }) => names.has(id) && Math.abs(pose.x - middle.x) < 7.5 && Math.abs(pose.z - middle.z) < 8);
     const props = things.filter(({ scene: owner, at }) => owner === scene.id && Math.abs(at[3]! - middle.x) < 6 && at[7]! < 5);
     const place = placeCalled(scene.place);
-    const site = place && { ...onMap(place.at.x, place.at.z), half: place.up?.reach ?? PLACE.half, top: PLACE.top + (place.up?.height ?? 0) };
+    const site = place && { ...place.at, half: place.up?.reach ?? PLACE.half, top: PLACE.top + (place.up?.height ?? 0) };
     /** The box that all of them stand in. */
     const around = (who: readonly Somebody[], what: readonly Shown[] = [], where: typeof site = undefined): Subject => {
       const boxes = [

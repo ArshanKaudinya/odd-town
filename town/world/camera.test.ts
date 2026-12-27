@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { HOUR } from "../src/clock.ts";
+import { groundOf, PLACES } from "../src/places.ts";
 import { lengthOf, type Step } from "../src/script.ts";
 import { OUTSKIRTS } from "../src/street.ts";
 import { runTown, openTown, scenesAt, type Scene } from "../src/town.ts";
 import { createCamera, createFollower, groundSeen, holding, onTheWay, tripBetween, type Aim, type View, type Watching } from "./camera.ts";
 import { meantBy } from "./controls.ts";
 import { createDirector } from "./directing.ts";
-import { onMap } from "./map.ts";
+import { mapOf, onMap } from "./map.ts";
 import { placesIn, stage } from "./staging.ts";
 import { createSteering } from "./steering.ts";
 
@@ -173,6 +174,15 @@ test("the director always knows where to look", () => {
     }
   }
   assert.ok(filmed > 20);
+});
+test("whatever is done at a place is filmed there, also past the ends of Main Street", () => {
+  const [from, steps] = [15 * HOUR, [{ kind: "act", who: "kevin", action: "wave", mood: "happy" }] as const satisfies readonly Step[]];
+  for (const place of PLACES) {
+    const { x, z, beside } = groundOf(place);
+    const scene: Scene = { id: "scene", from, until: from + lengthOf(steps), title: "A test", x, z, ...(beside !== undefined && { beside }), place: place.id, form: "idea", script: { cast: ["kevin"], things: [], newcomers: [], steps }, told: "", whispers: [], because: [], feelings: [], keeps: [], settles: [], byViewer: true };
+    const { aim } = createDirector(false).film({ scene, middle: mapOf(scene), time: from, people: [], things: [], frame: { up: 0.3, across: 0.5 } });
+    assert.ok(Math.hypot(aim.x - place.at.x, aim.z - place.at.z) < 1, `${place.id} is at ${place.at.x}, ${place.at.z}, and ${aim.x}, ${aim.z} is filmed`);
+  }
 });
 test("the camera comes closer for what two people do to each other", () => {
   const [from, cast] = [15 * HOUR, ["kevin", "odile", "gus", "dot"]];

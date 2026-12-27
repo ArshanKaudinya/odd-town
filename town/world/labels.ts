@@ -1,6 +1,7 @@
 /** The words over the picture: what people say, who somebody is and what is going on, and from high up the markers of the map. */
 import * as THREE from "three";
 import { clamp } from "../drawing/geometry.ts";
+import type { Land } from "../src/street.ts";
 import type { Covered } from "./camera.ts";
 
 export type Spot3 = readonly [x: number, y: number, z: number];
@@ -20,7 +21,7 @@ export interface Labels {
 }
 /** Rises from somebody and fades, `share` from 0 to 1. */
 export interface Rising { readonly key: number; readonly text: string; readonly at: Spot3; readonly share: number }
-export type Destination = { readonly kind: "person"; readonly who: string } | { readonly kind: "street"; readonly stretch: number } | { readonly kind: "plot"; readonly plot: string } | { readonly kind: "spot"; readonly x: number; readonly z: number; readonly distance: number };
+export type Destination = { readonly kind: "person"; readonly who: string } | { readonly kind: "street"; readonly stretch: number } | { readonly kind: "land"; readonly land: Land } | { readonly kind: "plot"; readonly plot: string } | { readonly kind: "spot"; readonly x: number; readonly z: number; readonly distance: number };
 export interface Marker {
   readonly key: string; readonly kind: "own" | "square" | "land" | "home" | "street" | "happening"; readonly name: string; readonly note?: string;
   /** The places it may stand at, the best first. */ readonly spots: readonly Spot3[]; readonly leadsTo: Destination;

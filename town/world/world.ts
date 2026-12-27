@@ -10,7 +10,7 @@ import type { PlaceId } from "../src/places.ts";
 import { chosenIn } from "../src/story.ts";
 import { deedCalled } from "../src/deeds.ts";
 import { shortName } from "../src/residents.ts";
-import { LENGTH, plotOf, plotX, stretchAt } from "../src/street.ts";
+import { LENGTH, OUTSKIRTS, plotOf, plotX, stretchAt, type Land } from "../src/street.ts";
 import { scenesAt, type Scene, type TownState } from "../src/town.ts";
 import { faceOf, topOf } from "./acting.ts";
 import type { Steps } from "./carving.ts";
@@ -237,11 +237,13 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
 
   const goToPlot = (plot: string) => { const place = plotOf(plot); if (!place) return; const { x, z } = onMap(plotX(place)); steering.goTo({ x, z: z - 3 }, 19); };
   const goToStreet = (stretch: number) => steering.goTo({ x: LENGTH / 2, z: streetZ(stretch) - 3 }, 40, 0.5);
+  const goToLand = (land: Land) => steering.goTo(OUTSKIRTS[land], 30);
   const lead = (to: Destination) => {
     switch (to.kind) {
       case "person": watch({ kind: "person", who: to.who }); break;
       case "plot": goToPlot(to.plot); break;
       case "street": goToStreet(to.stretch); break;
+      case "land": goToLand(to.land); break;
       case "spot": steering.goTo(to, to.distance); break;
     }
     onPress(undefined);
@@ -650,8 +652,9 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
     watching,
     watch,
     lookAt: (road: number, distance = 24) => steering.goTo(onMap(road), distance),
-    lookAtSpot: ({ x, z }: { readonly x: number; readonly z: number }) => steering.goTo(onMap(x, z), LANDS_AT / 2),
+    /** On the map. */ lookAtSpot: (spot: { readonly x: number; readonly z: number }) => steering.goTo(spot, LANDS_AT / 2),
     lookAtStreet: goToStreet,
+    lookAtLand: goToLand,
     lookAtPlot: goToPlot,
     zoom: (by: number) => steering.zoom(by),
     push: (by: Pushed) => { stick = by; },

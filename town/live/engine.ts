@@ -345,10 +345,11 @@ export const openLive = ({ host, copy, own: ownAtFirst, onPress, walks, onWatchi
     hold: world.hold,
     watch: (watching: Watching) => { attended = undefined; world.watch(watching); },
     attend: (scene: string) => { goLive(); attended = scene; world.watch({ kind: "action" }); },
-    zoom: world.zoom, cover: world.cover, pick: world.pick, visit: world.lookAt, visitStreet: world.lookAtStreet, visitPlot: world.lookAtPlot,
-    /** Shows somebody who passes by, for as long as they do. */
+    zoom: world.zoom, cover: world.cover, pick: world.pick, visit: world.lookAt, visitStreet: world.lookAtStreet, visitLand: world.lookAtLand, visitPlot: world.lookAtPlot,
+    /** On the map. */
     lookAtSpot: (spot: { readonly x: number; readonly z: number }) => { goLive(); world.lookAtSpot(spot); },
-    visitPassing: (id: string) => { const spot = CRITTERS.find((one) => one.id === id)?.at(now()); if (spot) { goLive(); world.lookAtSpot(spot); } },
+    /** Shows somebody who passes by, for as long as they do. */
+    visitPassing: (id: string) => { const spot = CRITTERS.find((one) => one.id === id)?.at(now()); if (spot) { goLive(); world.lookAtSpot(onMap(spot.x, spot.z)); } },
     /** The spot on the road in the middle of the picture. */
     lookingAt: () => drawn?.x ?? LENGTH / 2,
     /** The same on the map, from left to right. */

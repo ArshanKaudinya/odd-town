@@ -80,8 +80,11 @@ export const inTheOpen = (spot: Spot): Spot => {
 };
 /** Metres from the houses of Main Street. */
 const [LAWN_FROM, SAND_FROM] = [8, 16];
-/** Two pieces of land off the ends of Main Street, in metres on the map, that stay where they are however far the town grows. */
-export const OUTSKIRTS = { woods: { name: "the Wrong Woods", x: -78, z: -1, radius: 24 }, point: { name: "Nearly Point", x: LENGTH + 34, z: 5, radius: 21 } } as const;
+/** Off the ends of Main Street. */
+export const LANDS = ["woods", "point"] as const;
+export type Land = (typeof LANDS)[number];
+/** Where they are, in metres on the map. They stay there however far the town grows. */
+export const OUTSKIRTS = { woods: { name: "the Wrong Woods", x: -78, z: -1, radius: 24 }, point: { name: "Nearly Point", x: LENGTH + 34, z: 5, radius: 21 } } as const satisfies Readonly<Record<Land, { readonly name: string; readonly x: number; readonly z: number; readonly radius: number }>>;
 const outskirtsAt = (x: number, z: number) => Object.values(OUTSKIRTS).find((one) => Math.hypot(x - one.x, z - one.z) < one.radius);
 export const placeNear = ({ x, z = 0, beside }: { readonly x: number; readonly z?: number; readonly beside?: number }) => {
   const outside = beside === 0 && outskirtsAt(x, z);
