@@ -113,7 +113,6 @@ const ROOM_AROUND = { person: 7, scene: 14 } as const;
 const [SMALL_SCREEN, MOST_ON_SMALL] = [500, 22];
 const [MOST_PEOPLE, SHOWN_WITHIN] = [44, 110];
 const BUBBLES_AT_ONCE = 5;
-/** Metres from one's own character to the places that are pointed out, and to those that are named. */
 /** Metres. What they stand at is named at the bottom of the page already. */
 const PINS_FROM = 2.6;
 /** Metres above the ground from which nothing down there can be used. */
@@ -124,6 +123,7 @@ const FLIES_FROM = 1;
 const HOUSES_HIDE_BELOW = 8;
 /** A name this close to one's own character, as seen, would lie across their face. */
 const CLEAR_OF_FACE = 2.2;
+/** Metres from one's own character to the places that are pointed out, and to those that are named, how many of them there are, and how high up. */
 const [PINS_WITHIN, NAMED_WITHIN, MOST_PINS, TALLEST_PINNED] = [16, 5, 7, 2.3];
 /** Metres above the ground. */
 const RING_AT = 1.3;
@@ -145,10 +145,9 @@ const [PHOTO_TALL, PHOTO_WIDE] = [1800, 4096];
 /** Metres. */
 const USUAL_HEIGHT = 1.8;
 const SHADOW = { near: 14, far: 78 } as const;
-/** How much of the picture things can hide when they stand in front of the camera. */
 /** Metres from the middle of a creature to its side. */
 const FILLS_PICTURE = 1.2;
-/** The highest there are, a tower for example. */
+/** How much of the picture things can hide when they stand in front of the camera, at the most: a house can be a tower. */
 const HIDES = { house: { radius: 3, height: 9, deep: 2.2 }, tree: { radius: 1.1, height: 4 }, prop: { radius: 0.4, height: 2.6 }, sign: { radius: 2.5, height: 5.6, deep: 0.3 } } as const;
 const CALM = 2.2;
 /** Bubbles stay clear of the heads this near to whoever speaks, as a share of how far away the camera is. */
@@ -451,7 +450,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
   };
 
   const [picture, room, projection] = [new THREE.Frustum(), new THREE.Sphere(), new THREE.Matrix4()];
-  const isInPicture = ({ x, z }: { readonly x: number; readonly z: number }, metres: number) => { room.center.set(x, 1, z); room.radius = metres; return picture.intersectsSphere(room); };
+  const isInPicture = ({ x, z }: { readonly x: number; readonly z: number }, metres: number) => { room.center.set(x, mountainHeight({ x, z }) + 1, z); room.radius = metres; return picture.intersectsSphere(room); };
   /** The spots of those who are out of the picture, or further from its middle than the ones there is room for. */
   const spotsUnseen = (places: readonly Whoabouts[], isNearby: (at: { readonly x: number; readonly z: number }, room: number) => boolean): ReadonlySet<object> => {
     const { x, z } = camera.now();
@@ -595,12 +594,12 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
       amusements.update(seconds, time, still, inUse, staging.people.map(({ pose }) => pose));
       const poked = pokes.current(performance.now() / 1000);
       critters.update(seconds, time, still, poked.flights);
+      const groundAt = (at: Point) => terrain?.heightAt(at) ?? 0;
       pets.update(seconds, t, still, kind === "map" ? [] : staging.people.flatMap(({ id, key, pose }) => {
         if (key !== `${id}#0` || !hasPet(lifeOf(town, id).owns)) return [];
-        const ground = terrain?.heightAt(pose) ?? 0;
+        const ground = groundAt(pose);
         return [{ who: id, x: pose.x, z: pose.z, yaw: pose.yaw, ground, up: Math.max(0, pose.y - ground), away: Math.hypot(pose.x - x, pose.z - z) }];
-      }));
-      const groundAt = (at: Point) => terrain?.heightAt(at) ?? 0;
+      }), groundAt);
       const sought = kind === "map" ? undefined : quarry;
       hiddenSocks.update(t, still, kind === "map" ? [] : socks, groundAt);
       mountain.update(t, still);
