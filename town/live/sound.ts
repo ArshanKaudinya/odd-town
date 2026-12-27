@@ -247,8 +247,10 @@ export const createSound = () => {
     speaker.onstatechange = tell;
     document.addEventListener("visibilitychange", hush);
   };
+  /** A phone can refuse, in the middle of a call for example. The sound is off then, and the next press tries again. */
+  const wake = () => { speaker?.resume().catch((error: unknown) => console.warn("the sound could not start:", error)); };
   /** Nobody wants to hear a town that they are not looking at. */
-  const hush = () => { if (isWanted) void (document.hidden ? speaker?.suspend() : speaker?.resume()); };
+  const hush = () => { if (!isWanted) return; if (document.hidden) void speaker?.suspend(); else wake(); };
 
   return {
     /** Browsers only allow sound from inside a press, and it comes in softly. */
@@ -256,7 +258,7 @@ export const createSound = () => {
       if (isClosed) return;
       if (!speaker) open();
       if (!isWanted) { isWanted = true; swing(door.gain, 1, COMES_IN); tell(); }
-      void speaker!.resume();
+      wake();
     },
     turnOff: () => {
       if (!speaker || !isWanted) return;
