@@ -30,7 +30,7 @@ export const ODD: readonly Written[] = [
   {
     id: "during-an-odd-job", question: "What happens during an odd job?", presses: [read("what-are-odd-jobs"), read("follow-the-trail")],
     answer: "Things talk back, and most of them turn out to be something else. Some only come once you stand still, some take to their heels when you run, and some have to be carried without spilling. Now and then one asks you something. No answer is wrong, but yours is remembered. What you did for them stays done, and shows in town for you.",
-    asks: ["it wants me to stand still", "it asks me something", "which answer is right", "wrong answer", "can i fail an odd job", "it does not come out", "how do i carry it", "it spills", "something follows me", "who is following me", "the lighthouse talks", "do my answers matter", "does anything change"],
+    asks: ["it wants me to stand still", "it asks me something", "which answer is right", "wrong answer", "can i fail an odd job", "it does not come out", "the mountain stopped snoring", "where are the sheep", "how do i carry it", "it spills", "something follows me", "who is following me", "the lighthouse talks", "do my answers matter", "does anything change"],
   },
   {
     id: "sock-shower", question: "What is the golden sock shower?", presses: [read("town-events"), read("golden-socks")],
@@ -54,7 +54,7 @@ export const ODD: readonly Written[] = [
   },
   {
     id: "furnish-my-room", question: "How do I furnish my house?", presses: [open("inside"), read("go-inside"), read("get-money")],
-    answer: `Press your house and go in, then press “Furnish”. There are ${FURNITURE_IDS.length} pieces to put wherever you like, and wallpaper and floors cost nothing. What you buy is yours for good, and every odd job also leaves you a piece that is not for sale. Everybody can come in and look.`,
+    answer: `Press your house and go in, then press “Decorate”. There are ${FURNITURE_IDS.length} pieces to put wherever you like, and wallpaper and floors cost nothing. What you buy is yours for good, and every odd job also leaves you a piece that is not for sale. Everybody can come in and look.`,
     asks: ["decorate my house", "furniture", "decorate the inside", "decorate my room", "interior", "interior design", "wallpaper", "carpet", "buy furniture", "put a sofa in my house", "move furniture", "my room", "build my house", "rooms", "bed", "piano in my house", "sell furniture", "how do i place furniture"],
   },
 ];

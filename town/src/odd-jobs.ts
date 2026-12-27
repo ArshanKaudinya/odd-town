@@ -222,21 +222,25 @@ export const ODD_JOBS = [
       { told: "Collect the sheep on the way up", beats: [
         { kind: "gather", told: "Collect four sheep on the way up", hint: "They stand about on the path up the mountain. A foot can not sleep without them.", token: "sheep", spots: [at(-51.5, -28.7), at(-63, -30.5), at(-70, -34.4), at(-61.5, -37.8)],
           says: [["sheep", "One."], ["sheep", "Two."], ["sheep", "Four."], ["sheep", "Three. Four was early."]], brings: { token: "sheep", count: 4, how: "follows" },
-          ends: [["sheep", "Where is Five? There has always been a Five."], ["sheep", "Something white and very round sits at the top. That will be Five."]] },
+          ends: [["sheep", "Where is Five? Five is the round white one, right at the top."]] },
       ] },
       { told: "Fetch Five from the top", beats: [
-        { kind: "creep", told: "Walk on while it snores", hint: "As long as it snores, it hears nothing.", to: at(-54, -44.8), hush: { told: "Stand still", hint: "It has stopped snoring. That means that it is listening." },
+        { kind: "creep", told: "Walk on while it snores", hint: "As long as it snores, it hears nothing.", to: at(-60.6, -45.6), hush: { told: "Stand still", hint: "It has stopped snoring. That means that it is listening." },
           snores: [[THE_MOUNTAIN, "Hhhhnnnnk."], [THE_MOUNTAIN, "Shhhhnnnrrr."], [THE_MOUNTAIN, "Hhhhnnn. Onions."]],
           stirs: [[THE_MOUNTAIN, "Mm? Who is walking on my knee?"], ["sheep", "Nobody. We are a blanket."], [THE_MOUNTAIN, "Five more minutes. Or years."], ["sheep", "Baa. I mean, creak."]],
           ends: [["sheep", "It never heard us. We are very quiet for wool."]] },
-        { kind: "visit", told: "Ask Five to come along", hint: "It is white, round and made of wool, at the very top.", spots: [spotAt("bobble")], ends: [["bobble", "I am not a sheep. I am the end of a nightcap. I do get asked."], ["sheep", "Then who is Five?"], ["sheep", "Why is everybody looking at you?"]] },
+        { kind: "visit", told: "Ask Five to come along", hint: "It is white, round and made of wool, at the very top.", spots: [spotAt("bobble")], ends: [["bobble", "I am not a sheep. I am the end of a nightcap. I do get asked."]] },
+        { kind: "ask", told: "Then who is Five?", hint: "All four of them are looking at you.", spot: spotAt("bobble"), answers: [
+          { label: "Not me", does: "no", says: [["sheep", "That is just what Five would say."]] },
+          { label: "Baa", does: "yes", says: [["sheep", "There. We knew that voice at once."]] },
+        ] },
       ] },
       { told: "Come and be counted", beats: [
-        { kind: "ride", told: "Slide down to the foot", hint: "You are Five. The slide begins right beside the summit.", past: at(-42, -55.9), to: spotAt("big-toe"), says: [["sheep", "Baaaaaaaaa!"], ["sheep", "Three! Four! Two! Who is driving?"]],
+        { kind: "ride", told: "Slide down to the foot", hint: "You are Five. The slide begins right beside the summit.", past: at(-42, -55.9), to: spotAt("big-toe"), says: [["sheep", "Baaaaaaaaa!"], ["sheep", "Who is driving?"]],
           ends: [["big-toe", "One. Two. Four. Three."], ["big-toe", "And a Five on two legs. I had always imagined that one differently."]] },
         { kind: "ask", told: "It is nearly asleep", hint: "It only needs one last thing.", spot: spotAt("big-toe"), isKept: true, answers: [
           { label: "Tuck it in", does: "yes", pops: "zzz", says: [["big-toe", "Not so tight. Oh. Nobody has ever done the left side."]] },
-          { label: "Sing to it", does: "dance", pops: "notes", says: [["big-toe", "I know that one. It has no end. I never"], ["sheep", "It has gone. In the middle of a word."]] },
+          { label: "Sing to it", does: "dance", pops: "notes", says: [["big-toe", "I know that one. It has no end. I nev"], ["sheep", "It has gone. In the middle of a word."]] },
         ] },
       ] },
     ],

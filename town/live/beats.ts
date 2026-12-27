@@ -52,7 +52,7 @@ const nearest = (at: Spot, spots: readonly Spot[]) => spots.reduce((best, one) =
 const towards = (from: Spot, to: Spot, metres: number): Spot => { const by = Math.min(1, metres / Math.max(1e-6, apart(from, to))); return { x: lerp(from.x, to.x, by), z: lerp(from.z, to.z, by) }; };
 
 /** How far they are with the beat they are at. */
-interface Progress { found: readonly number[]; hops: number; calm: number; said: number; remarks: number; hasRefused: boolean; token?: Spot; until: number }
+interface Progress { found: readonly number[]; hops: number; calm: number; /** When it went quiet enough to begin. */ from?: number; said: number; remarks: number; hasRefused: boolean; token?: Spot; until: number }
 const fresh = (): Progress => ({ found: [], hops: 0, calm: 0, said: 0, remarks: 0, hasRefused: false, until: 0 });
 /** The same for a step. It is kept when they leave for something else and come back. */
 interface Underway { nth: number; progress: Progress; chose?: number; readonly grown: Standing[]; isOver: boolean }
@@ -175,7 +175,10 @@ export const createBeats = (talk: Talk, { onFound, onStartled, onPop, onSnore, o
       case "creep": {
         const { to, snores, stirs, hush } = beat;
         if (isLow && apart(at, to) < THERE) return { isOver: true };
-        const into = time % (CREEP.snores + CREEP.hushes) - CREEP.snores;
+        /** What was said before is heard out first. */
+        now.from ??= talk.quietFor(time) ? time : undefined;
+        if (now.from === undefined) return { goal: to, bestWalked: true };
+        const into = (time - now.from) % (CREEP.snores + CREEP.hushes) - CREEP.snores;
         if (into < 0) {
           if (time > now.until) { now.until = time - into; onSnore(); talk.say([snores[now.said++ % snores.length]!]); }
           return { goal: to, bestWalked: true };
