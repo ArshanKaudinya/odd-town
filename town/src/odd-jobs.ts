@@ -240,7 +240,7 @@ export const ODD_JOBS = [
           ends: [["big-toe", "One. Two. Four. Three."], ["big-toe", "And a Five on two legs. I had always imagined that one differently."]] },
         { kind: "ask", told: "It is nearly asleep", hint: "It only needs one last thing.", spot: spotAt("big-toe"), isKept: true, answers: [
           { label: "Tuck it in", does: "yes", pops: "zzz", says: [["big-toe", "Not so tight. Oh. Nobody has ever done the left side."]] },
-          { label: "Sing to it", does: "dance", pops: "notes", says: [["big-toe", "I know that one. It has no end. I never"], ["sheep", "It has gone. In the middle of a word."]] },
+          { label: "Sing to it", does: "dance", pops: "notes", says: [["big-toe", "I know that one. It has no end. I nev"], ["sheep", "It has gone. In the middle of a word."]] },
         ] },
       ] },
     ],
