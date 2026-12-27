@@ -28,6 +28,11 @@ export const ODD: readonly Written[] = [
     asks: ["lost in a quest", "where is the next step", "i do not know where to go", "i am lost", "show me the way", "the trail", "what is the trail", "arrows on the ground", "quest marker", "it runs away from me", "the cloud runs away", "can not catch the doorbell", "stop the odd job"],
   },
   {
+    id: "during-an-odd-job", question: "What happens during an odd job?", presses: [read("what-are-odd-jobs"), read("follow-the-trail")],
+    answer: "Things talk back, and most of them turn out to be something else. Some only come once you stand still, some take to their heels when you run, and some have to be carried without spilling. Now and then one asks you something. No answer is wrong, but yours is remembered. What you did for them stays done, and shows in town for you.",
+    asks: ["it wants me to stand still", "it asks me something", "which answer is right", "wrong answer", "can i fail an odd job", "it does not come out", "how do i carry it", "it spills", "something follows me", "who is following me", "the lighthouse talks", "do my answers matter", "does anything change"],
+  },
+  {
     id: "sock-shower", question: "What is the golden sock shower?", presses: [read("town-events"), read("golden-socks")],
     answer: `On every full hour it rains golden socks on every street and the square, for ${minutes(shower)} minutes. Run over one before it goes off and it pays ${shower.pays.each} coins, up to ${shower.pays.each * shower.pays.most} each time. The sock magnet draws them to you.`,
     asks: ["golden sock shower", "golden stock shower", "sock rain", "raining socks", "socks fall from the sky", "socks from the sky", "when does it rain socks", "how many coins from the shower", "shower", "coin rain", "falling socks", "catch falling socks"],

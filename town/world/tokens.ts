@@ -1,7 +1,7 @@
 /** What lies, floats or stands about for the odd jobs until somebody comes for it. All of it is drawn in one go. */
 import * as THREE from "three";
 import { clamp, lerp, smooth } from "../drawing/geometry.ts";
-import type { Token } from "../src/odd-jobs.ts";
+import type { Token } from "../src/beats.ts";
 import { CREAM, hop, NAVY, popped, RED, SIDES, stopwatch, TAU, TEAL, YELLOW } from "./amusement.ts";
 import { whenDrawn } from "./ambience.ts";
 import { createBeams } from "./beams.ts";
@@ -9,24 +9,27 @@ import { turnedShape, type Carving, type Pair, type Triple } from "./carving.ts"
 import { eyes } from "./critters.ts";
 import { SOCK_OUTLINE } from "./hidden-socks.ts";
 import { BRASS, DARK_WOOD, IRON } from "./houses.ts";
+import { GLOVE, layDark, layFlower, laySheep } from "./keepsakes.ts";
 import { discard } from "./solids.ts";
 import { createWorkshop, type Piece } from "./workshop.ts";
+import type { Lying } from "./world.ts";
 
-/** In metres on the map. */
-export interface Lying { /** Stays the same when it runs off to somewhere else. */ readonly key: string; readonly token: Token; readonly x: number; readonly z: number }
-
-const MOST_AT_ONCE = 6;
+/** So many of each there can be at once. */
+const MOST: Readonly<Record<Token, number>> = { firefly: 3, key: 1, doorbell: 1, cloud: 1, slipper: 2, mushroom: 4, minutes: 1, sheet: 1, "watering-can": 1, leaf: 5, word: 3, dark: 1, flower: 6, glove: 1, hand: 1, sheep: 4 };
+const MOST_AT_ONCE = Object.values(MOST).reduce((sum, count) => sum + count, 0);
 /** Seconds that it takes to run off, and metres that it leaps on the way. */
 const [DASHES_FOR, LEAPS] = [0.5, 0.9];
-/** Seconds to swell up when it comes. */
-const COMES = 0.4;
+/** Seconds to swell up when it comes, and to shrink when it goes. */
+const [COMES, GOES] = [0.4, 0.25];
+/** How eagerly it gets to where it belongs, and how it turns there. Further away than this it is simply there. */
+const [GLIDES, TURNS, ELSEWHERE] = [15, 8, 7];
 const [WHITE, SKY, DROP] = ["#fffdf6", "#cfe3ee", "#5fb0dc"] as const;
 const LIGHT = { count: MOST_AT_ONCE, radius: 0.62, height: 1.7, color: "#ffc93c" } as const;
 
 /** Adds so many of a solid to every token of a kind. Answers with those of each. */
 type Add = (count: number, lay: (to: Carving) => void, at?: Triple) => readonly (readonly Piece[])[];
-/** Everything is built facing the front, over y = 0. Answers how one of them moves. */
-type Make = (add: Add) => (nth: number, t: number) => void;
+/** Everything is built facing the front, over y = 0. Answers how one of them moves, `since` seconds after it came. */
+type Make = (add: Add) => (nth: number, t: number, since: number) => void;
 
 /** Two little legs that tread on the spot, so many metres to each side. */
 const treading = (add: Add, color: string, apart: number, long: number) => {
@@ -237,23 +240,60 @@ const word: Make = (add) => {
     one.rotation.set(0, Math.sin(t * 0.8) * 0.3, Math.sin(t * 1.3) * 0.06);
   };
 };
-const MAKES: Readonly<Record<Token, Make>> = { firefly, key, doorbell, cloud, slipper, mushroom, minutes, sheet, "watering-can": wateringCan, leaf, word };
+const dark: Make = (add) => {
+  const bodies = add(1, layDark);
+  return (nth, t) => { const [one, breath] = [bodies[nth]![0]!, Math.sin(t * 2.2)]; one.scale.set(1 - breath * 0.03, 1 + breath * 0.04, 1 - breath * 0.03); one.rotation.set(0, Math.sin(t * 0.9) * 0.3, Math.sin(t * 1.3) * 0.05); };
+};
+const flower: Make = (add) => {
+  const stems = add(1, (to) => layFlower(to));
+  return (nth, t, since) => { const one = stems[nth]![0]!; one.rotation.z = Math.sin(t * 1.6) * 0.1; one.scale.y = popped(since / 0.7) + 1e-3; };
+};
+const glove: Make = (add) => {
+  const gloves = add(1, (to) => { to.sawn(RED, GLOVE.map(([x, y]): Pair => [x * 2.4, y * 2.4]), 0.22).crate(CREAM, [0.52, 0.2, 0.34], [0, 0.08, 0]); });
+  return (nth, t) => { const one = gloves[nth]![0]!; one.position.set(0, 0.55 + Math.sin(t * 1.7) * 0.05, 0); one.rotation.set(0, Math.sin(t * 0.8) * 0.3, Math.sin(t * 2.3) * 0.12); };
+};
+const sheep: Make = (add) => {
+  const bodies = add(1, laySheep, [0, 0.08, 0]);
+  const tread = treading(add, "#4a4458", 0.14, 0.24);
+  return (nth, t) => {
+    const [body, at] = [bodies[nth]![0]!, t * 7];
+    body.position.y = 0.08 + Math.abs(Math.cos(at)) * 0.07;
+    body.rotation.set(Math.sin(at * 2) * 0.05, 0, Math.sin(at) * 0.07);
+    tread(nth, at, 0.12);
+  };
+};
+/** Seconds until it is down, and how high it comes from. */
+const [REACHES_DOWN_IN, FROM_HIGH_UP] = [1.6, 9];
+/** Somebody's, from above. It ends in a sleeve that goes up out of sight. */
+const hand: Make = (add) => {
+  const hands = add(1, (to) => {
+    to.within([0, 0, 0], [0, 0, Math.PI]).sawn(RED, GLOVE.map(([x, y]): Pair => [x * 4.6, y * 4.6]), 0.4);
+    to.crate(CREAM, [1.05, 0.4, 0.7], [0, 0.08, 0], { bevel: 0.09 }).tube(TEAL, [0.45, 0.56, 9], [0, 4.7, 0], { sides: 14 });
+    for (let i = 0; i < 3; i++) to.ball(YELLOW, [0.15, 0.15, 0.09], [0, 0.65 + i * 0.58, 0.52], { sides: 9 });
+  });
+  return (nth, t, since) => {
+    const k = clamp(since / REACHES_DOWN_IN);
+    const pushes = Math.max(0, Math.sin(since * 2.4)) * smooth((since - REACHES_DOWN_IN) / 0.5);
+    hands[nth]![0]!.position.set(-pushes * 0.45, 2.25 + (1 - k) ** 3 * FROM_HIGH_UP + Math.sin(t * 1.4) * 0.06, 0);
+    hands[nth]![0]!.rotation.set(0, 0, -0.22 - pushes * 0.12);
+  };
+};
+const MAKES: Readonly<Record<Token, Make>> = { firefly, key, doorbell, cloud, slipper, mushroom, minutes, sheet, "watering-can": wateringCan, leaf, word, dark, flower, glove, hand, sheep };
 
 /** Where one of them is, and where it is off to. */
-interface Slot { readonly stand: THREE.Object3D; readonly models: Readonly<Record<Token, THREE.Object3D>>; lying?: Lying; fromX: number; fromZ: number; toX: number; toZ: number; /** Seconds since it came, and since it last ran off. */ since: number; ranFor: number }
+interface Slot { readonly stand: THREE.Object3D; readonly token: Token; /** Among those of its kind. */ readonly nth: number; lying?: Lying; fromX: number; fromZ: number; x: number; z: number; up: number; yaw: number; /** Seconds since it came, since it last ran off, and since it went. */ since: number; ranFor: number; goneFor: number }
 
 export const createTokens = () => {
   const [root, shop, beams] = [new THREE.Group(), createWorkshop(), createBeams(LIGHT)];
-  const slots = Array.from({ length: MOST_AT_ONCE }, (): Slot => {
-    const stand = new THREE.Object3D();
-    const models = Object.fromEntries(Object.keys(MAKES).map((token) => { const model = new THREE.Object3D(); stand.add(model); return [token, model]; })) as unknown as Record<Token, THREE.Object3D>;
-    root.add(stand);
-    return { stand, models, fromX: 0, fromZ: 0, toX: 0, toZ: 0, since: 0, ranFor: DASHES_FOR };
-  });
-  const moves = Object.fromEntries(Object.entries(MAKES).map(([token, make]) => [token, make((count, lay, at) => {
-    const pieces = shop.several(root, count * MOST_AT_ONCE, lay, at);
-    return slots.map(({ models }, i) => { const own = pieces.slice(i * count, (i + 1) * count); models[token as Token].add(...own); return own; });
-  })])) as unknown as Readonly<Record<Token, ReturnType<Make>>>;
+  const slots: Slot[] = [];
+  const moves = Object.fromEntries((Object.keys(MAKES) as Token[]).map((token) => {
+    const stands = Array.from({ length: MOST[token] }, () => { const stand = new THREE.Object3D(); stand.visible = false; root.add(stand); return stand; });
+    stands.forEach((stand, nth) => slots.push({ stand, token, nth, fromX: 0, fromZ: 0, x: 0, z: 0, up: 0, yaw: 0, since: 0, ranFor: DASHES_FOR, goneFor: GOES }));
+    return [token, MAKES[token]((count, lay, at) => {
+      const pieces = shop.several(root, count * stands.length, lay, at);
+      return stands.map((stand, i) => { const own = pieces.slice(i * count, (i + 1) * count); stand.add(...own); return own; });
+    })];
+  })) as unknown as Readonly<Record<Token, ReturnType<Make>>>;
   const made = shop.finish({ castsFrom: 0.2 });
   root.add(made.root, beams.root);
   root.visible = false;
@@ -263,43 +303,49 @@ export const createTokens = () => {
 
   const slotFor = (one: Lying) => {
     let free: Slot | undefined;
-    for (const slot of slots) { if (slot.lying?.key === one.key) return slot; if (!slot.lying) free ??= slot; }
-    if (free) Object.assign(free, { fromX: one.x, fromZ: one.z, toX: one.x, toZ: one.z, since: 0, ranFor: DASHES_FOR });
+    for (const slot of slots) if (slot.token === one.token) { if (slot.lying?.key === one.key) return slot; if (!slot.lying) free ??= slot; }
+    if (free) Object.assign(free, { fromX: one.x, fromZ: one.z, x: one.x, z: one.z, up: one.up ?? 0, yaw: one.yaw ?? 0, since: 0, ranFor: DASHES_FOR, goneFor: 0 });
     return free;
   };
-  const show = (slot: Slot, nth: number, t: number, passed: number, still: boolean, heightAt: (at: { readonly x: number; readonly z: number }) => number) => {
-    const { stand, models, lying, fromX, fromZ, toX, toZ } = slot;
+  /** From spot to spot in one leap, or after whoever it goes with. */
+  const goOn = (slot: Slot, one: Lying, passed: number, still: boolean) => {
+    if (one.glides) {
+      const isFar = still || Math.hypot(one.x - slot.x, one.z - slot.z) > ELSEWHERE;
+      const [k, turn] = [isFar ? 1 : 1 - Math.exp(-passed * GLIDES), (one.yaw ?? 0) - slot.yaw];
+      slot.x = lerp(slot.x, one.x, k); slot.z = lerp(slot.z, one.z, k); slot.up = lerp(slot.up, one.up ?? 0, k);
+      slot.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-passed * TURNS));
+      [slot.fromX, slot.fromZ, slot.ranFor] = [slot.x, slot.z, DASHES_FOR];
+    } else if (slot.lying && (slot.lying.x !== one.x || slot.lying.z !== one.z)) [slot.fromX, slot.fromZ, slot.ranFor] = [slot.stand.position.x, slot.stand.position.z, 0];
+    slot.lying = one;
+  };
+  const show = (slot: Slot, i: number, t: number, passed: number, still: boolean, heightAt: (at: { readonly x: number; readonly z: number }) => number) => {
+    const { stand, token, nth, lying } = slot;
     slot.since += passed;
     slot.ranFor += passed;
-    const share = still ? 1 : clamp(slot.ranFor / DASHES_FOR);
+    slot.goneFor = lying ? 0 : slot.goneFor + passed;
+    stand.visible = slot.goneFor < GOES && (lying !== undefined || !still);
+    if (!stand.visible) { beams.place(i, 0, 0, 0, 0); return; }
+    const share = still || lying?.glides ? 1 : clamp(slot.ranFor / DASHES_FOR);
     const leaps = Math.sin(share * Math.PI);
-    spot.x = lerp(fromX, toX, smooth(share));
-    spot.z = lerp(fromZ, toZ, smooth(share));
-    const [ground, size] = [heightAt(spot), still ? 1 : popped(slot.since / COMES) + 1e-3];
-    stand.position.set(spot.x, ground + leaps * LEAPS, spot.z);
-    stand.rotation.z = -Math.sign(toX - fromX) * leaps * 0.45;
+    if (lying && !lying.glides) { slot.x = lerp(slot.fromX, lying.x, smooth(share)); slot.z = lerp(slot.fromZ, lying.z, smooth(share)); }
+    [spot.x, spot.z] = [slot.x, slot.z];
+    const [ground, size] = [heightAt(spot), (still ? 1 : popped(slot.since / COMES)) * (1 - slot.goneFor / GOES) + 1e-3];
+    stand.position.set(slot.x, ground + slot.up + leaps * LEAPS, slot.z);
+    stand.rotation.set(0, slot.yaw, -Math.sign(slot.x - slot.fromX) * leaps * 0.45);
     stand.scale.setScalar(size);
-    for (const token of Object.keys(models) as Token[]) models[token].visible = token === lying!.token;
-    moves[lying!.token](nth, still ? 0 : t + nth * 1.7);
-    beams.place(nth, spot.x, ground, spot.z, size * (1 - leaps * 0.6));
+    moves[token](nth, still ? 0 : t + nth * 1.7, still ? Infinity : slot.since);
+    beams.place(i, slot.x, ground, slot.z, lying && !lying.isTaken ? size * (1 - leaps * 0.6) : 0);
   };
   return {
     root,
     /** `lying` is all there is just now. What is at another spot than before under the same key runs there. */
     update: (t: number, still: boolean, lying: readonly Lying[], heightAt: (at: { readonly x: number; readonly z: number }) => number) => {
       const passed = passedBy(t);
-      root.visible = lying.length > 0;
+      root.visible = lying.length > 0 || slots.some(({ stand }) => stand.visible);
+      if (!root.visible) return;
       for (const slot of slots) if (slot.lying && !lying.some(({ key }) => key === slot.lying!.key)) slot.lying = undefined;
-      for (const one of lying) {
-        const slot = slotFor(one);
-        if (!slot) continue;
-        slot.lying = one;
-        if (slot.toX !== one.x || slot.toZ !== one.z) Object.assign(slot, { fromX: slot.stand.position.x, fromZ: slot.stand.position.z, toX: one.x, toZ: one.z, ranFor: 0 });
-      }
-      slots.forEach((slot, nth) => {
-        slot.stand.visible = slot.lying !== undefined;
-        if (slot.lying) show(slot, nth, t, passed, still, heightAt); else beams.place(nth, 0, 0, 0, 0);
-      });
+      for (const one of lying) { const slot = slotFor(one); if (slot) goOn(slot, one, passed, still); }
+      slots.forEach((slot, i) => show(slot, i, t, passed, still, heightAt));
     },
     close: () => { made.close(); beams.close(); discard(root); },
   };

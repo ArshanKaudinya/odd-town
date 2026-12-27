@@ -5,7 +5,7 @@ import type { Land } from "../src/street.ts";
 import type { Covered } from "./camera.ts";
 
 export type Spot3 = readonly [x: number, y: number, z: number];
-export interface Bubble { readonly who: string; readonly name: string; readonly text: string; readonly at: Spot3 }
+export interface Bubble { readonly who: string; readonly name: string; readonly text: string; readonly at: Spot3; /** Is meant for whoever watches, who hears it from the edge of the picture as well. */ readonly isForThem?: boolean }
 export interface Tag { readonly name: string; readonly note: string; readonly at: Spot3 }
 /** The middle of somebody's face, and half its height. */
 export interface Face { readonly at: Spot3; readonly half: number }
@@ -31,6 +31,8 @@ const TAIL_ROOM = 40;
 /** Between a bubble and whatever is above or below it, with room for its name. */
 const [GAP, NAME_ROOM] = [10, 16];
 const TAIL = 14;
+/** From the middle of the picture to where somebody is heard who is not in it, as a share of half of it. */
+const HEARD_IN = 0.9;
 /** Seconds a bubble takes to make way for another one. */
 const GIVES_WAY = 0.12;
 /** Pixels of extra room before a word that had to go comes back, so that it does not flicker. */
@@ -119,6 +121,13 @@ export const createLabels = (host: HTMLElement, { onMarker }: { readonly onMarke
     point.set(...at).project(lens);
     return point.z < 1 && Math.abs(point.x) < 1.06 && Math.abs(point.y) < 1.1 ? { x: ((point.x + 1) / 2) * size.width, y: ((1 - point.y) / 2) * size.height } : undefined;
   };
+  /** The same, or the spot at the edge that is nearest to it. */
+  const heardAt = (at: Spot3, lens: THREE.Camera) => {
+    const isBehind = point.set(...at).applyMatrix4(lens.matrixWorldInverse).z > 0;
+    point.set(...at).project(lens);
+    const [x, y] = isBehind ? [-Math.sign(point.x) || 1, -0.1] : [point.x, point.y];
+    return { x: ((clamp(x, -HEARD_IN, HEARD_IN) + 1) / 2) * size.width, y: ((1 - clamp(y, -0.1, HEARD_IN)) / 2) * size.height };
+  };
   const faceAt = ({ at: [x, y, z], half }: Face, lens: THREE.Camera): readonly Box[] => {
     const [middle, crown] = [seenAt([x, y, z], lens), seenAt([x, y + half, z], lens)];
     if (!middle || !crown) return [];
@@ -156,14 +165,14 @@ export const createLabels = (host: HTMLElement, { onMarker }: { readonly onMarke
     return { element, lead };
   };
   /** Gives back the room that is taken by what is said. */
-  const say = (all: readonly { readonly key: string; readonly className: string; readonly name: string; readonly text: string; readonly at: Spot3 }[], faces: readonly Face[], lens: THREE.Camera, covered: Covered, seconds: number): readonly Box[] => {
+  const say = (all: readonly { readonly key: string; readonly className: string; readonly name: string; readonly text: string; readonly at: Spot3; readonly isForThem?: boolean }[], faces: readonly Face[], lens: THREE.Camera, covered: Covered, seconds: number): readonly Box[] => {
     const speaking = new Set(all.map(({ key }) => key));
     for (const [key, { element }] of said) if (!speaking.has(key)) { element.remove(); said.delete(key); }
-    const shown = all.flatMap(({ key, className, name, text, at }) => {
+    const shown = all.flatMap(({ key, className, name, text, at, isForThem }) => {
       let one = said.get(key);
       if (!one) said.set(key, (one = makeSaid(className)));
       fill(one.element, name, text);
-      const spot = seenAt(at, lens);
+      const spot = seenAt(at, lens) ?? (isForThem ? heardAt(at, lens) : undefined);
       one.element.style.display = spot ? "" : "none";
       return spot ? [{ one, spot, wanted: { ...spot, width: one.element.offsetWidth, height: one.element.offsetHeight } }] : [];
     });
@@ -286,7 +295,7 @@ export const createLabels = (host: HTMLElement, { onMarker }: { readonly onMarke
       layer.style.setProperty("--height", labels.height.toFixed(2));
       layer.classList.toggle("is-map", labels.height > 0.5);
       mark(labels.markers, lens, covered);
-      const words = say([...labels.bubbles.map(({ who, name, text, at }) => ({ key: `say ${who}`, className: "t3-say", name, text, at })), ...labels.titles.map(({ who, name, note, at }) => ({ key: `title ${who}`, className: "t3-title", name, text: note, at }))], labels.faces, lens, covered, seconds);
+      const words = say([...labels.bubbles.map(({ who, ...said }) => ({ key: `say ${who}`, className: "t3-say", ...said })), ...labels.titles.map(({ who, name, note, at }) => ({ key: `title ${who}`, className: "t3-title", name, text: note, at }))], labels.faces, lens, covered, seconds);
       const taken = [...cards, ...words];
       letRise(labels.rising, lens);
       if (labels.pinned) taken.push(hold(labels.pinned, lens, covered));

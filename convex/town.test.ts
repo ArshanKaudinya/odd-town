@@ -774,6 +774,25 @@ test("an odd job is done one step after the other, once, and leaves them somethi
   const { owns, coins, jobs } = lifeOf(await townIn(site), id);
   expect({ owns, coins, jobs }).toEqual({ owns: [job.gives], coins: before + PAYS_A_JOB, jobs: { [job.id]: stepsOf(job).length } });
 });
+test("what somebody answered in an odd job is kept, and an answer that was not offered is not", async () => {
+  const site = setUp();
+  const { id } = await create(site);
+  for (const [step, chose] of [[0, 1], [1, 1], [2, 7]] as const) { later(20); await tell(site, { do: "job", job: "job-door", step, chose }); }
+  expect(lifeOf(await townIn(site), id).chose).toBeUndefined();
+  for (const [job, asksAt] of [["job-meeting", 2], ["job-cloud", 1]] as const) for (let step = 0; step <= asksAt; step++) { later(20); await tell(site, { do: "job", job, step, chose: 1 }); }
+  expect(lifeOf(await townIn(site), id).chose).toEqual({ "job-meeting": 1, "job-cloud": 1 });
+});
+test("the last odd job is nobody's until all the others are done", async () => {
+  const site = setUp();
+  const { id } = await create(site);
+  const last = { do: "job", job: "job-last", step: 0 } as const;
+  await tell(site, last);
+  expect(lifeOf(await townIn(site), id).jobs).toBeUndefined();
+  for (const job of ODD_JOBS) for (const step of stepsOf(job).keys()) { later(20); await tell(site, { do: "job", job: job.id, step }); }
+  later(20);
+  await tell(site, last);
+  expect(lifeOf(await townIn(site), id).jobs?.["job-last"]).toBe(1);
+});
 test("catches count while something is on, and up to what it pays", async () => {
   const site = setUp();
   const { id } = await create(site);

@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useState } from "react";
 import { paidFor } from "@/lib/town-secrets";
 import type { LiveTown, LifeNow } from "@/town/live/engine";
-import { isDone, ODD_JOBS, type OddJob } from "@/town/src/odd-jobs";
+import { isDone, jobsKnownTo, type OddJob } from "@/town/src/odd-jobs";
 import { FINDS, type Find } from "@/town/src/secrets";
 import { PAYS_A_SOCK, PAYS_ALL_SOCKS, SOCKS_A_DAY } from "@/town/src/socks";
 
@@ -15,7 +15,7 @@ const newsBetween = (before: LifeNow, now: LifeNow): readonly News[] => [
   ...(isNewSock(before, now) ? [{ kind: "sock", key: `sock ${now.socks!.day} ${now.socks!.found.length}`, count: now.socks!.found.length, pays: PAYS_A_SOCK + (now.socks!.found.length === SOCKS_A_DAY ? PAYS_ALL_SOCKS : 0) } satisfies News] : []),
   ...FINDS.filter(({ id }) => now.done[id] && !before.done[id]).map((find): News => ({ kind: "find", key: find.id, find, pays: paidFor(find.id), count: FINDS.filter(({ id }) => now.done[id]).length })),
 ];
-const finishedBetween = (before: LifeNow, now: LifeNow): readonly OddJob[] => ODD_JOBS.filter((job) => isDone(now, job) && !isDone(before, job));
+const finishedBetween = (before: LifeNow, now: LifeNow): readonly OddJob[] => jobsKnownTo(now).filter((job) => isDone(now, job) && !isDone(before, job));
 
 /** Shows one after the other, each for so many milliseconds. */
 const useInTurn = <One>(showsFor: number, isHeld: boolean, onShow: (one: One) => void) => {

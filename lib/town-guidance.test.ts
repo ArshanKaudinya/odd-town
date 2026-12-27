@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ODD_JOBS, stepsOf } from "../town/src/odd-jobs";
+import { EVERY_JOB, jobCalled, LAST_JOB, ODD_JOBS, stepsOf } from "../town/src/odd-jobs";
 import { placeCalled } from "../town/src/places";
 import { approached, asideOn, hadEnough, hintFor, learnedBy, nextJob, nextThing, NOTHING_YET, startsJob, taughtBefore, tipFor, TIPS, type Situation } from "./town-guidance";
 
@@ -39,7 +39,15 @@ describe("odd jobs that begin by themselves", () => {
     const long = ODD_JOBS.find((job) => job.id !== "job-dark" && stepsOf(job).length > 1)!;
     expect(nextJob({ jobs: { [long.id]: 1 } }, SQUARE)).toBe(long.id);
   });
-  it("come to an end", () => { expect(nextJob({ jobs: allDone }, SQUARE)).toBeUndefined(); });
+  it("go on with whoever the last one sent them to", () => {
+    const { giver, sendsTo } = jobCalled("job-dark")!;
+    const { x, z } = placeCalled(giver)!.spot;
+    expect(nextJob({ jobs: { "job-dark": 2 } }, { x, z }, "job-dark")).toBe(sendsTo!.job);
+  });
+  it("lead to the secret last one, and then come to an end", () => {
+    expect(nextJob({ jobs: allDone }, SQUARE)).toBe(LAST_JOB.id);
+    expect(nextJob({ jobs: { ...allDone, [LAST_JOB.id]: stepsOf(LAST_JOB).length } }, SQUARE)).toBeUndefined();
+  });
 });
 
 describe("tips", () => {
@@ -48,8 +56,8 @@ describe("tips", () => {
     expect(tipFor(new Set(["walk"]), 0)).toBeUndefined();
     expect(tipFor(new Set(["walk"]), 1)?.id).toBe("press");
     expect(tipFor(new Set(["walk", "press"]), 1)).toBeUndefined();
-    expect(tipFor(new Set(["walk", "press", "secret", "shop"]), ODD_JOBS.length)?.id).toBe("race");
-    expect(tipFor(new Set(TIPS.map(({ id }) => id)), ODD_JOBS.length)).toBeUndefined();
+    expect(tipFor(new Set(["walk", "press", "secret", "shop"]), EVERY_JOB.length)?.id).toBe("race");
+    expect(tipFor(new Set(TIPS.map(({ id }) => id)), EVERY_JOB.length)).toBeUndefined();
   });
   it("are learned by doing, whether they were shown or not", () => {
     expect(learnedBy({ ...NOTHING_YET, walked: 6, picks: 1 }, NOTHING_YET)).toEqual(["walk", "press"]);

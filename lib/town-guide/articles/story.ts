@@ -32,7 +32,7 @@ export const STORY: readonly Written[] = [
   },
   {
     id: "shared-task", question: "What is the task everybody does together?", presses: [open("story"), read("how-to-vote")],
-    answer: "Something small that the whole town has to do often enough before the next chapter, such as hugs, letters or dances. The card at the top shows it, how far along it is, and a button for lending a hand. The more people are about, the more it takes. Whether it works out matters for the story.",
+    answer: "Something small that the whole town has to do often enough before the next chapter, such as hugs, letters or dances. The card at the top shows it, how far along it is, and a button for lending a hand. What the last chapter was about stands on a plinth on the square, and grows with every hand. The more people are about, the more it takes. Whether it works out matters for the story.",
     asks: ["shared task", "community task", "help the town", "team task", "everybody together", "what is the bar on the story card", "how do i help", "how do i help with the story", "lend a hand", "goal of the town", "what does 3 of 5 mean", "meter", "group goal", "what if we fail the task"],
   },
   {

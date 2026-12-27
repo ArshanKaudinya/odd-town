@@ -8,6 +8,8 @@ import { bulb, CREAM, hop, lit, NAVY, PINK, popped, RED, SIDES, TAU, TEAL, TREAD
 import { dusk, roundsOf } from "./ambience.ts";
 import type { Carving, Pair, Triple } from "./carving.ts";
 import { BRASS, DARK_LEAF, DARK_WOOD, IRON, LEAF, LIGHT_LEAF, STONE, WOOD } from "./houses.ts";
+import { SOCK_OUTLINE } from "./hidden-socks.ts";
+import { GLOVE, layDark, layFlower, layGhost, layTinyGlove } from "./keepsakes.ts";
 import type { Piece } from "./workshop.ts";
 
 const HALF_TURN = Math.PI;
@@ -19,7 +21,6 @@ const showAt = (piece: Piece, size: number) => { piece.visible = size > 0.04; pi
 const turnTo = (from: number, to: number) => { const by = (to - from) % TAU; return by > HALF_TURN ? by - TAU : by < -HALF_TURN ? by + TAU : by; };
 const nearestOf = (feet: readonly Feet[], x: number, z: number) => { let best: Feet | undefined; for (const one of feet) if (!best || Math.hypot(one.x - x, one.z - z) < Math.hypot(best.x - x, best.z - z)) best = one; return best; };
 
-const GLOVE: readonly Pair[] = [[-0.08, 0], [0.08, 0], [0.1, 0.1], [0.2, 0.17], [0.21, 0.235], [0.155, 0.25], [0.1, 0.2], [0.125, 0.36], [0.06, 0.38], [0.04, 0.25], [0.035, 0.42], [-0.035, 0.42], [-0.04, 0.25], [-0.06, 0.38], [-0.125, 0.36], [-0.1, 0.15]];
 const glove = (color: string) => (to: Carving) => { to.sawn(color, GLOVE, 0.08).crate(CREAM, [0.21, 0.08, 0.13], [0, 0.03, 0]); };
 /** What is written on the shelves, for want of a better word. */
 const LABELS: readonly (readonly Pair[])[] = [
@@ -60,11 +61,20 @@ export const lostProperty: Make = (shop, root) => {
   }, [0, 0.72, 0]);
   const lamps = shop.one(root, (to) => { for (const x of [-0.9, 0.9]) bulb(to, [x, 2.32, 0.1], 0.2); });
   shop.glow(root, 3, [0, 0.07, 1.2]).tint.copy(WARM).multiplyScalar(0.8);
+  /** It works here since somebody helped it. */
+  const ghost = shop.one(root, layGhost, [0.18, 0.72, 0.02]);
+  const arm = shop.one(ghost, (to) => { to.ball("#fbfcff", [0.15, 0.34, 0.14], [0, 0.14, 0], { sides: 8 }); }, [0.24, 0.42, 0.06]);
+  const label = shop.one(ghost, (to) => { to.crate(CREAM, [0.26, 0.15, 0.02], [0, 0, 0], { bevel: 0.008, bare: true }).slab(NAVY, [0.17, 0.02, 0.012], [0, 0.02, 0.012], { bare: true }).slab(NAVY, [0.11, 0.02, 0.012], [-0.02, -0.025, 0.012], { bare: true }); }, [-0.1, 0.24, 0.29]);
   let opened = 0;
   return {
     size: [3.9, 3.2, 1.7],
-    move: ({ t, used, flying, eased }) => {
+    move: ({ t, used, flying, eased, helped }) => {
       lit(lamps);
+      for (const one of [ghost, arm]) one.visible = helped !== undefined;
+      label.visible = helped === 0;
+      ghost.position.y = 0.72 + Math.sin(t * roundsOf(3)) * 0.06;
+      ghost.rotation.set(0, Math.sin(t * roundsOf(7)) * 0.35, Math.sin(t * roundsOf(3.7)) * 0.05);
+      arm.rotation.z = -0.9 + hop(t, 5, 1.8) * (0.9 + Math.sin(t * 11) * 0.35);
       const cheers = flying === undefined ? 0 : smooth(flying / 0.6);
       for (const { piece, hangs, seed } of gloves) piece.rotation.z = (hangs ? HALF_TURN : 0) + Math.sin(t * roundsOf(2.6) + seed) * 0.1 + cheers * Math.sin(t * 7 + seed) * 0.28;
       largest.rotation.z = -0.12 + Math.sin(t * roundsOf(3.4)) * 0.16 + cheers * Math.sin(t * 6) * 0.2;
@@ -86,7 +96,25 @@ export const nightLight: Make = (shop, root) => {
   }, NIGHT_LIGHT);
   const lamp = shop.one(small, (to) => { to.tube("#ffffff", [0.09, 0.09, 0.17], [0, 0.82, 0], { sides: 8, lit: true }); });
   const light = shop.glow(root, 1.9, [NIGHT_LIGHT[0], 0.07, NIGHT_LIGHT[2]]);
-  return { size: [6.6, 13.4, 6.6], move: ({ t }) => { const breath = 1 + Math.sin(t * roundsOf(4)) * 0.12; lit(lamp, breath); light.tint.copy(WARM).multiplyScalar(breath); small.rotation.z = Math.sin(t * roundsOf(5)) * 0.02; } };
+  /** Whoever it was afraid of sits next to it now, and somebody may have stayed with them. */
+  const dark = shop.one(root, layDark, [NIGHT_LIGHT[0] + 0.72, 0, NIGHT_LIGHT[2] + 0.12]);
+  const firefly = shop.one(root, (to) => { to.ball(NAVY, [0.14, 0.14, 0.14], [0, 0.07, 0.02], { sides: 8 }).ball("#dcf94e", [0.16, 0.18, 0.16], [0, -0.07, 0], { sides: 9, lit: true }); });
+  return {
+    size: [6.6, 13.4, 6.6],
+    move: ({ t, helped }) => {
+      const breath = 1 + Math.sin(t * roundsOf(4)) * 0.12;
+      lit(lamp, breath);
+      light.tint.copy(WARM).multiplyScalar(helped === undefined ? breath * 0.45 : breath * 1.15);
+      light.scale.setScalar(helped === undefined ? 0.7 : 1.45);
+      /** They lean on each other. */
+      small.rotation.z = Math.sin(t * roundsOf(5)) * 0.02 - (helped === undefined ? 0 : 0.07);
+      dark.visible = helped !== undefined;
+      dark.rotation.set(0, Math.sin(t * roundsOf(9)) * 0.3, 0.06 + Math.sin(t * roundsOf(5)) * 0.03);
+      dark.scale.setScalar(1).setY(1 + Math.sin(t * roundsOf(2.8)) * 0.04);
+      firefly.visible = helped === 1;
+      firefly.position.set(NIGHT_LIGHT[0] + 0.36 + Math.sin(t * 1.3) * 0.55, 1.25 + Math.sin(t * 2.1) * 0.14, NIGHT_LIGHT[2] + Math.cos(t * 1.3) * 0.35);
+    },
+  };
 };
 
 const [MOON, SINKS_IN] = [1.5, 0.2];
@@ -114,11 +142,21 @@ export const spareMoon: Make = (shop, root) => {
   const soles = SIDES.map((side) => shop.one(moon, laySole(side, "#f6ecc8", false), [side * 0.42, 0, MOON - 0.12]));
   const alight = [shining, ...SIDES.map((side, i) => shop.one(soles[i]!, laySole(side, "#fff4cc", true)))];
   const light = shop.glow(root, 6.4, [0, 0.07, 0.4]);
+  /** For its lie-in. */
+  const nightcap = shop.one(moon, (to) => { to.turned(RED, [[0.92, 0], [0.96, 0.1], [0.62, 0.5], [0.26, 0.95], [0, 1.12]], [0, 0, 0], { sides: 18 }).ring(CREAM, [0.9, 0.12], [0, 0.04, 0], { turn: [HALF_TURN / 2, 0, 0], sides: 20 }).ball(CREAM, [0.36, 0.36, 0.36], [0, 1.16, 0], { sides: 9 }); }, [0.42, middle + MOON - 0.52, 0.05]);
+  nightcap.rotation.z = -0.36;
+  let up = 0;
   light.tint.set("#fff0b8").multiplyScalar(0.95);
   return {
     size: [3, 2.9, 3],
-    move: ({ t, used, flying }) => {
+    move: ({ t, used, flying, eased, helped }) => {
       const breath = Math.sin(t * roundsOf(5.2));
+      nightcap.visible = helped === 0;
+      /** One metre, and four centimetres now and then. */
+      up += (Number(helped === 1) - up) * eased * 0.15;
+      moon.position.y = up * (1 + breath * 0.04);
+      moon.rotation.z = up * Math.sin(t * roundsOf(8)) * 0.05;
+      light.scale.setScalar(1 - up * 0.2);
       moon.scale.set(1 - breath * 0.012, 1 + breath * 0.02, 1 - breath * 0.012);
       const peeps = used !== undefined && (flying === undefined || flying % 5 > 0.8);
       for (const one of alight) { one.visible = dusk.value > AT_WORK_FROM; one.tint.setScalar(0.96 + breath * 0.04); }
@@ -147,9 +185,13 @@ export const echoHorn: Make = (shop, root) => {
     horn.rotation.set(-0.14, 1.95, 0, "YXZ");
     return { horn, rings: shop.several(horn, RINGS, (to) => { to.ring("#fff6d8", [1, 0.045], [0, 0, 0], { sides: 22, lit: true, bare: true }); }) };
   });
+  /** Hung out to be said. */
+  const sock = shop.one(root, (to) => { to.within([0, 0, 0], [0, 0, 0], [0.75, 0.75, 0.75]).sawn(PINK, SOCK_OUTLINE.map(([x, y]): Pair => [x, y - 0.85]), 0.16).crate(CREAM, [0.38, 0.14, 0.22], [-0.01, -0.06, 0], { bevel: 0.03 }); }, [0.5, 1.12, 0.92]);
   return {
     size: [2.6, 3.2, 2.6],
-    move: ({ t, flying }) => {
+    move: ({ t, flying, helped }) => {
+      sock.visible = helped !== undefined;
+      sock.rotation.set(0, 0.5, Math.sin(t * roundsOf(3)) * 0.18 + (flying === undefined ? 0 : Math.sin(t * 9) * 0.3));
       horns.forEach(({ horn, rings }, i) => {
         const { after, size } = HORNS[i]!;
         const since = flying === undefined ? -1 : (flying % SAYS_AGAIN) - after;
@@ -174,6 +216,8 @@ const [SMALLER, TALLER, TABLE] = [0.052, 1.35, 0.86];
 const inModel = (x: number) => (x - LENGTH / 2) * SMALLER;
 /** Where the smaller one stands in the smaller one, and in front of it whoever looks at the smaller one. */
 const [SMALLEST, ONLOOKERS]: readonly [Pair, number] = [[1.94, -0.28], 3];
+/** How many of those they helped have met in it, and where. */
+const [MET, MEETS]: readonly [number, Pair] = [8, [0.35, 0.5]];
 export const modelTown: Make = (shop, root) => {
   shop.one(root, (to) => { for (const x of SIDES) for (const z of SIDES) to.crate(WOOD, [0.2, TABLE - 0.02 - z * 0.12, 0.2], [x * 1.9, (TABLE - z * 0.12) / 2, z * 0.8]); to.crate(DARK_WOOD, [3.7, 0.12, 0.1], [0, 0.42, 0.8]); });
   const top = new THREE.Object3D();
@@ -206,9 +250,15 @@ export const modelTown: Make = (shop, root) => {
   shop.glow(root, 2.6, [0, 0.07, 1]).tint.copy(WARM).multiplyScalar(0.55);
   const onlookers = shop.several(top, ONLOOKERS, (to) => { to.cone(YELLOW, [0.042, 0.12, 7], [0, 0.06, 0]).ball("#f3c9a5", [0.066, 0.066, 0.066], [0, 0.135, 0], { sides: 7 }); });
   const cloud = shop.one(top, (to) => { to.ball("#fffdf6", [0.34, 0.15, 0.18], [0, 0, 0], { sides: 8 }).ball("#fffdf6", [0.2, 0.18, 0.16], [0.03, 0.06, 0], { sides: 7 }); });
+  /** Where they all met. */
+  const met = Array.from({ length: MET }, (_, i) => { const angle = (i / MET) * TAU; const color = [RED, YELLOW, TEAL, PINK, NAVY][i % 5]!; return shop.one(top, (to) => { to.ball(color, [0.075, 0.1, 0.075], [0, 0.05, 0], { sides: 7 }); }, [MEETS[0] + Math.sin(angle) * 0.17, 0.12, MEETS[1] + Math.cos(angle) * 0.12]); });
+  const glove = shop.one(top, layTinyGlove, [MEETS[0] + 0.4, 0.1, MEETS[1]]);
   return {
     size: [4.5, 1.5, 2.2],
-    move: ({ t, used, feet }) => {
+    move: ({ t, used, feet, helped }) => {
+      met.forEach((one, i) => { one.visible = helped !== undefined; one.position.y = 0.12 + hop(t + i * 0.21, 1.7, 0.5) * 0.07; });
+      glove.visible = helped !== undefined;
+      glove.rotation.z = Math.sin(t * roundsOf(2)) * 0.25;
       lit(windows);
       const across = (t / 60) % 1;
       cloud.position.set(lerp(-2.1, 2.1, across), 0.86 + Math.sin(t * roundsOf(6)) * 0.02, -0.25);
@@ -249,10 +299,17 @@ export const loneDoor: Make = (shop, root) => {
   const lamp = shop.one(root, (to) => bulb(to, [0, 2.3, 0.3], 0.18));
   const light = shop.glow(root, 2.8, [0, 0.16, 0.9]);
   const letter = shop.one(doors[0]!, (to) => { to.slab(CREAM, [0.28, 0.02, 0.2], [0, 0, 0]).ball(RED, [0.05, 0.02, 0.05], [0, 0.012, 0.04], { sides: 6, bare: true }); }, [DOOR_WIDE / 2, 0.98, 0]);
+  const doorbell = shop.one(root, (to) => { to.crate(TEAL, [0.17, 0.26, 0.07], [0, 0, 0], { bevel: 0.025 }).ball(RED, [0.1, 0.1, 0.07], [0, -0.03, 0.05], { sides: 9 }).ball(BRASS, [0.04, 0.04, 0.03], [0, 0.085, 0.035], { sides: 6, bare: true }); }, [0.69, 1.32, 0.26]);
+  const rings = shop.several(root, 2, (to) => { to.ring(YELLOW, [0.17, 0.02, 1.4], [0, 0, 0], { sides: 7, turn: [0, 0, -0.7] }); });
   const [OPENS, ANSWERS] = [11, 4.6];
   return {
     size: [1.9, 3.1, 1.3],
-    move: ({ t, flying }) => {
+    move: ({ t, flying, helped }) => {
+      doorbell.visible = helped !== undefined;
+      /** Now it is rung before anybody opens. */
+      const ringing = helped === undefined ? 0 : flying === undefined ? hop(t + 1.2, OPENS, 1.1) : hop(flying, ANSWERS, 1.3);
+      doorbell.rotation.z = Math.sin(t * 44) * 0.16 * Math.min(1, ringing * 3);
+      rings.forEach((ring, i) => { showAt(ring, ringing * 1.3); ring.position.set(0.69 + SIDES[i]! * 0.12, 1.36, 0.3); ring.rotation.y = i ? 0 : HALF_TURN; });
       lit(lamp);
       /** Somebody comes to the front, and leaves at the back. */
       const cracks = flying === undefined ? [hop(t, OPENS, 2.6), hop(t + OPENS - 3.4, OPENS, 2.2)] : [flying > 1.3 ? hop(flying - 1.3, ANSWERS, 2.4) * 1.5 : 0, flying > 4 ? hop(flying - 4, ANSWERS, 1.4) : 0];
@@ -268,6 +325,8 @@ export const loneDoor: Make = (shop, root) => {
 };
 
 const [MEMBERS, TABLED_AT] = [18, 2.25];
+/** Radians from the front. */
+const LATE = [-0.42, -0.14, 0.14, 0.42] as const;
 const MEETING_COLORS = ["#d9604f", "#e2a04a", "#a884c4", "#f2e6cc"] as const;
 const mushroom = (to: Carving, color: string) => {
   to.turned("#f6ead0", [[0.17, 0], [0.12, 0.2], [0.11, 0.6]], [0, 0, 0], { sides: 7 }).turned("#e0cfae", [[0.1, 0.56], [0.33, 0.54]], [0, 0, 0], { sides: 9, bare: true }).turned(color, [[0.34, 0.52], [0.36, 0.6], [0.27, 0.8], [0.12, 0.92], [0, 0.95]], [0, 0, 0], { sides: 9 });
@@ -296,6 +355,8 @@ export const mushroomRing: Make = (shop, root) => {
     const own = seats.filter((_, nth) => nth % MEETING_COLORS.length === i);
     return shop.several(root, own.length, (to) => mushroom(to, color)).map((piece, k) => { const { x, z, size } = own[k]!; piece.position.set(x, 0, z); piece.rotation.y = Math.atan2(-x, -TABLED_AT - z); return { piece, size, seed: i * 2.3 + k * 1.1 }; });
   });
+  /** The four who had excuses. The gap at the front is no longer needed. */
+  const latecomers = LATE.map((angle, i) => { const [x, z] = [Math.sin(angle) * TABLED_AT, Math.cos(angle) * TABLED_AT]; const piece = shop.one(root, (to) => mushroom(to, "#cf3f34"), [x, 0, z]); piece.rotation.y = angle + HALF_TURN; return { piece, seed: i * 1.3 }; });
   shop.glow(root, 3.4, [0, 0.07, 0]).tint.set("#b8e8c0").multiplyScalar(0.7);
   const turns = (piece: Piece, feet: readonly Feet[], idle: number, by: number) => {
     const { x, z } = piece.position;
@@ -304,7 +365,16 @@ export const mushroomRing: Make = (shop, root) => {
   };
   return {
     size: [5.2, 1, 5.2],
-    move: ({ t, used, eased, feet }) => {
+    move: ({ t, used, eased, feet, helped }) => {
+      /** They have done away with meetings, or fallen asleep in this one. */
+      const [dances, sleeps] = [helped === 0 ? 1 : 0, helped === 1 ? 1 : 0];
+      for (const { piece, seed } of latecomers) {
+        piece.visible = helped !== undefined;
+        turns(piece, feet, piece.rotation.y, eased * 0.3);
+        piece.position.y = dances * hop(t + seed, 1.2, 0.5) * 0.24;
+        piece.rotation.set(sleeps * (0.3 + Math.sin(t * roundsOf(3) + seed) * 0.08), piece.rotation.y, dances * Math.sin(t * 5 + seed) * 0.14);
+        piece.scale.setScalar(0.78);
+      }
       for (const { piece, size, seed } of members) {
         const { x, z } = piece.position;
         turns(piece, feet, Math.atan2(-x, -TABLED_AT - z), eased * 0.35);
@@ -318,7 +388,7 @@ export const mushroomRing: Make = (shop, root) => {
   };
 };
 
-const [ROOTS, FALLS_UP] = [7, 4];
+const [ROOTS, FALLS_UP, BLOSSOMS] = [7, 4, 7];
 /** A pipe that gets thinner towards its end. */
 const tapering = (through: readonly Triple[], thickness: number, sides: number) => {
   const [line, segments] = [new THREE.CatmullRomCurve3(through.map((one) => new THREE.Vector3(...one))), 7];
@@ -347,10 +417,16 @@ export const wrongTree: Make = (shop, root) => {
   }, [0.56, top + 0.06, 0.62]);
   const leaves = shop.several(root, FALLS_UP, (to) => { to.sawn(LIGHT_LEAF, [[0, -0.12], [0.09, 0], [0, 0.14], [-0.09, 0]], 0.02); });
   const apple = shop.one(root, (to) => { to.ball(RED, [0.24, 0.23, 0.24], [0, 0, 0], { sides: 8 }).slab(DARK_WOOD, [0.02, 0.09, 0.02], [0, -0.13, 0], { bare: true }); }, [0.68, 1.3, 0.72]);
+  const arrow = shop.one(root, (to) => { to.crate(CREAM, [0.62, 0.78, 0.05], [0, 0, 0], { bevel: 0.02 }).sawn(RED, [[-0.07, 0.26], [0.07, 0.26], [0.07, -0.02], [0.2, -0.02], [0, -0.28], [-0.2, -0.02], [-0.07, -0.02]], 0.03, [0, 0, 0.02], { bare: true }); }, [0, 2.36, 0.36]);
+  const blossoms = Array.from({ length: BLOSSOMS }, (_, i) => { const angle = (i / BLOSSOMS) * TAU + 0.4; const flower = shop.one(root, (to) => layFlower(to, ["#ea6f92", "#f6b4c6"]), [Math.sin(angle) * 0.85, top + 0.34 + (i % 2) * 0.22, Math.cos(angle) * 0.85]); flower.rotation.set(0, Math.sin(angle) * 0.5, Math.sin(angle) * -0.4); return flower; });
   const [DROPS, RISES_FOR] = [9, 2.2];
   return {
     size: [2.4, 4.6, 2.4],
-    move: ({ t, used, flying }) => {
+    move: ({ t, used, flying, helped }) => {
+      /** Somebody told it which way up it is. */
+      arrow.visible = helped === 0;
+      arrow.rotation.z = Math.sin(t * roundsOf(4)) * 0.07;
+      blossoms.forEach((one, i) => { one.visible = helped === 1; one.scale.setScalar(1.25).setY(1.25 + Math.sin(t * roundsOf(3) + i) * 0.1); });
       const looks = Math.floor(t / 1.9);
       bird.rotation.set(0, (noise(looks) - 0.5) * 1.6 + 0.4, HALF_TURN + hop(t, 7, 0.4) * 0.25);
       leaves.forEach((leaf, i) => {

@@ -19,7 +19,7 @@ import type { LiveTown as LiveTownIs, Moment, Pressed } from "@/town/live/engine
 import { placeCalled, type PlaceId } from "@/town/src/places";
 import { RESIDENTS, shortName } from "@/town/src/residents";
 import { foundBy } from "@/town/src/secrets";
-import { jobAt, isDone, type JobId } from "@/town/src/odd-jobs";
+import { jobAt, type JobId } from "@/town/src/odd-jobs";
 import { belongingCalled, powersOf, type BelongingId } from "@/town/src/shop";
 import { SOCKS_A_DAY } from "@/town/src/socks";
 import { OUTSKIRTS, SQUARE } from "@/town/src/street";
@@ -288,7 +288,7 @@ export const LiveTown = () => {
   const situation: Situation = { isAsked: question !== undefined || isOld, isHunting: hunt.hunting !== undefined, hasReward: reward !== undefined, isFollowing: job.helping !== undefined, isOffered: offered !== undefined, hasLeft: job.hasLeft, isResting: job.isResting, tip: tips.tip?.id };
   const isGuided = Boolean(own && hasEntered && looks?.ownLife && !looks.past && !race);
   const next = isGuided ? nextThing(situation) : undefined;
-  const due = isGuided && startsJob(situation) ? nextJob(looks!.ownLife!, looks!.spot) : undefined;
+  const due = isGuided && startsJob(situation) ? nextJob(looks!.ownLife!, looks!.spot, job.finished) : undefined;
   if (due) job.help(due);
   const pace = usePace(isGuided ? looks : null, panel !== undefined || around !== undefined || visiting !== undefined || deeds.underWay !== undefined || next !== "step");
   /** At their very first odd job, with nothing else on the page. */
@@ -349,9 +349,8 @@ export const LiveTown = () => {
     const about = (id: string): Choice => ({ key: "about", label: "About", picture: <PersonIcon />, onPress: () => { setAround(undefined); showPerson(id); } });
     if (what.kind === "place") {
       const { name, note } = placeCalled(what.id)!;
-      const asked = life && jobAt(what.id);
-      const needsHelp = asked && !isDone(life, asked);
-      return { name: capital(name), note: needsHelp ? `“${asked.asks}”` : note, choices: life ? [...(needsHelp ? [{ key: "help", label: asked.id === job.helping ? "Go on" : "Help", picture: <TalkIcon />, isMain: true, onPress: () => help(asked.id) }] : []), ...deedsAt(what.id, { life, around: looks.around.map(shortCard) }).map(choiceOf)] : [comeIn] };
+      const asked = life && jobAt(what.id, life);
+      return { name: capital(name), note: asked ? `“${asked.asks}”` : note, choices: life ? [...(asked ? [{ key: "help", label: asked.id === job.helping ? "Go on" : "Help", picture: <TalkIcon />, isMain: true, onPress: () => help(asked.id) }] : []), ...deedsAt(what.id, { life, around: looks.around.map(shortCard) }).map(choiceOf)] : [comeIn] };
     }
     const who = town.portrait(what.id);
     const name = shortName(who?.name ?? "Somebody");
@@ -401,7 +400,7 @@ export const LiveTown = () => {
             {isIn && <GuideSearch onDeed={own && ((id, other) => void doDeed(id, { other }))} onPlace={goTo} onOpen={openPart} found={new Set(looks?.ownLife && foundBy(looks.ownLife).map(({ id }) => id))} people={neighbours} now={looks ?? undefined} />}
           </div>
           <div className="lv-side">
-            <NextCard next={next} look={ownLook} following={looks?.following} pace={pace} walking={tips.canWalk ? undefined : HOW_TO_WALK} onGo={goOn} onLeave={job.stop} reward={reward} onUse={reward && actFor(reward.gives)} onThanks={dismissReward}
+            <NextCard next={next} look={ownLook} following={looks?.following} pace={pace} walking={tips.canWalk ? undefined : HOW_TO_WALK} onGo={goOn} onAnswer={(chose) => town?.answerJob(chose)} onLeave={job.stop} reward={reward} onUse={reward && actFor(reward.gives)} onThanks={dismissReward}
               offered={offered} onHelp={() => offered && help(offered.id)} tip={tips.tip} tipAct={tips.tip && tipActs[tips.tip.id]} onSkip={tips.skip} hunting={hunt.hunting} onStop={hunt.stop} />
             {looks && aside === "occasion" && <OccasionCard occasion={looks.occasion} canCatch={own !== undefined} onChase={() => setOff((here) => here.chaseGoose())} />}
             {story && aside === "story" && <StoryCard story={story} vote={vote} isOpen={panel?.kind === "story"} onOpen={() => toggle({ kind: "story" })} onGo={goToSquare} onDeed={own && doDeed} />}

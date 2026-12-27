@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ODD_JOBS } from "../src/odd-jobs.ts";
+import { spotsOf, type Beat } from "../src/beats.ts";
+import { LAST_JOB, ODD_JOBS, type OddJob } from "../src/odd-jobs.ts";
 import { mountainFaces } from "../src/mountain.ts";
 import { PLACES } from "../src/places.ts";
 import { LENGTH, OUTSKIRTS, SQUARE } from "../src/street.ts";
@@ -16,8 +17,16 @@ const lengthOf = (from: Point, way: readonly Point[]) => way.reduce((sum, one, i
 test("somebody can stand wherever a place is used", () => {
   for (const { id, spot } of PLACES) assert.ok(terrain.isOpen(spot), id);
 });
-test("whatever somebody is sent to fetch lies where they can stand, however many streets there are", () => {
-  for (const streets of [2, 6]) for (const { id, errands } of ODD_JOBS) for (const { told, spots } of errands) for (const spot of spots) assert.ok(createTerrain(streets).isOpen(spot), `${id}: ${told}, ${spot.x} ${spot.z}`);
+test("wherever an odd job sends somebody they can stand and get to, however many streets there are", () => {
+  const jobs: readonly OddJob[] = [...ODD_JOBS, LAST_JOB];
+  const comes = (beat: Beat) => (beat.kind === "wait" ? beat.comes ?? [] : []);
+  for (const streets of [2, 6]) {
+    const land = createTerrain(streets);
+    for (const { id, legs } of jobs) for (const { beats } of legs) for (const beat of beats) {
+      for (const spot of [...spotsOf(beat), ...(beat.grows ?? []), ...comes(beat)]) assert.ok(land.isOpen(spot), `${id}: ${beat.told}, ${spot.x} ${spot.z}`);
+      for (const spot of spotsOf(beat)) { const ends = land.wayTo({ x: 20, z: 4 }, spot).at(-1)!; assert.ok(land.slideAt(spot) ? land.slideAt(ends) : far(ends, spot) < 0.1, `${id}: nobody gets to ${spot.x} ${spot.z}`); }
+    }
+  }
 });
 test("every place can be walked to from everywhere else, in a way that never leaves open ground", () => {
   const from = { x: LENGTH / 2, z: streetZ(2) + 2 };

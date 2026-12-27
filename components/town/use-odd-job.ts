@@ -22,12 +22,12 @@ export const useOddJob = (town: LiveTown | null, life: LifeNow | undefined) => {
   useEffect(() => { if (isResting) browserStorage.write(RESTING, "yes"); else browserStorage.remove(RESTING); }, [isResting]);
   useEffect(() => { if (!hasLeft) return; const timer = setTimeout(() => setHasLeft(false), LEFT_FOR); return () => clearTimeout(timer); }, [hasLeft]);
   const rest = (rests: boolean) => { setResting(rests); setHasLeft(rests); };
-  return { helping, isResting, hasLeft, help: (id: JobId) => { setChosen(id); rest(false); }, stop: () => { setChosen(undefined); rest(true); }, wakeUp: () => rest(false) };
+  return { helping, /** The one they have just finished, until another begins. */ finished: helping ? undefined : job?.id, isResting, hasLeft, help: (id: JobId) => { setChosen(id); rest(false); }, stop: () => { setChosen(undefined); rest(true); }, wakeUp: () => rest(false) };
 };
 export type Helping = ReturnType<typeof useOddJob>;
 
 /** What whoever they stand at would like to have done. */
-export const jobHere = ({ at, ownLife }: Pick<Snapshot, "at" | "ownLife">) => { const job = at && ownLife ? jobAt(at) : undefined; return job && !isDone(ownLife!, job) ? job : undefined; };
+export const jobHere = ({ at, ownLife }: Pick<Snapshot, "at" | "ownLife">) => (at && ownLife ? jobAt(at, ownLife) : undefined);
 
 export interface Pace { readonly hint: ReturnType<typeof hintFor>; /** Metres to the next thing to do. */ readonly away: number }
 /** How they get on with the step they are at, so that whoever is stuck hears more. */
@@ -35,9 +35,9 @@ export const usePace = (looks: Snapshot | null, isBusy: boolean): Pace | undefin
   const [before, setBefore] = useState<Approach>();
   const { following, spot, time } = looks ?? {};
   if (!following || !spot || !Number.isFinite(spot.x) || time === undefined) { if (before) setBefore(undefined); return undefined; }
-  const { job, step, found, goal } = following;
-  const away = Math.hypot(goal.x - spot.x, goal.z - spot.z);
-  const now = approached(before, { step: `${job.id} ${step} ${found}`, away, time, isBusy });
+  const { job, step, told, found, goal } = following;
+  const away = goal ? Math.hypot(goal.x - spot.x, goal.z - spot.z) : 0;
+  const now = approached(before, { step: `${job.id} ${step} ${told} ${found}`, away, time, /** Whoever stands still or thinks about an answer is not lost. */ isBusy: isBusy || !goal });
   if (now !== before) setBefore(now);
-  return { away, hint: hintFor(now, time, step === 0 && found === 0) };
+  return { away, hint: hintFor(now, time, found === 0 && told === job.legs[0]!.beats[0]!.told) };
 };
