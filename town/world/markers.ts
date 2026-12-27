@@ -1,5 +1,6 @@
 /** What the map tells from high up: where one's own character and house are, the square, the streets, and a few things that are going on. */
 import { smooth } from "../drawing/geometry.ts";
+import { mountainHeight } from "../src/mountain.ts";
 import { LANDS, LENGTH, OUTSKIRTS, SQUARE, stretchName } from "../src/street.ts";
 import type { Scene, TownState } from "../src/town.ts";
 import type { Marker } from "./labels.ts";
@@ -32,7 +33,7 @@ export const markersIn = ({ town, time, scenes, streets, own, ownBody }: Seen): 
     ...(own !== undefined && ownBody ? [{ key: "own", kind: "own" as const, name: nameIn(town, own), spots: [[ownBody.pose.x, OVER_A_HEAD, ownBody.pose.z] as const], leadsTo: { kind: "person" as const, who: own } }] : []),
     { key: "square", kind: "square", name: "The square", note: storyNote(town, time), spots: [[square.x, 0, square.z]], leadsTo: { kind: "spot", x: square.x, z: square.z, distance: 27 } },
     ...(home !== undefined && houseSpot ? [{ key: "home", kind: "home" as const, name: "My house", spots: [[houseSpot.x, OVER_A_ROOF, houseSpot.z] as const], leadsTo: { kind: "plot" as const, plot: home } }] : []),
-    ...LANDS.map((land): Marker => { const { name, x, z } = OUTSKIRTS[land]; return { key: name, kind: "land", name: capital(name), spots: [[x, 0, z]], leadsTo: { kind: "land", land } }; }),
+    ...LANDS.map((land): Marker => { const { name, x, z } = OUTSKIRTS[land]; return { key: name, kind: "land", name: capital(name), spots: [[x, mountainHeight({ x, z }), z]], leadsTo: { kind: "land", land } }; }),
     ...Array.from({ length: streets }, (_, stretch): Marker => ({ key: `street ${stretch}`, kind: "street", name: stretchName(stretch), spots: NAME_SPOTS.map((share) => [LENGTH * share, 0, streetZ(stretch) + ON_THE_ROAD] as const), leadsTo: { kind: "street", stretch } })),
     ...happenings.map((scene): Marker => { const { x, z } = mapOf(scene); return { key: scene.id, kind: "happening", name: scene.title, spots: [[x, OVER_A_HEAD, z]], leadsTo: { kind: "spot", x, z, distance: 14 } }; }),
   ];

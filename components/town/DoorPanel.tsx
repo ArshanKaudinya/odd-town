@@ -1,11 +1,11 @@
 import { PLACES, type PlaceId } from "@/town/src/places";
-import { OUTSKIRTS, placeNear } from "@/town/src/street";
+import { LANDS, OUTSKIRTS, placeNear } from "@/town/src/street";
 import { HomeIcon } from "./icons";
 import { capital } from "./wording";
 
 const MAIN_STREET = "Main Street";
 /** Whatever is furthest off comes first, because the door helps the most there. */
-const AREAS: readonly string[] = [OUTSKIRTS.point.name, OUTSKIRTS.woods.name, "the square", MAIN_STREET];
+const AREAS: readonly string[] = [...LANDS.map((land) => OUTSKIRTS[land].name), "the square", MAIN_STREET];
 const areaOf = ({ spot }: (typeof PLACES)[number]) => { const near = placeNear({ ...spot, beside: 0 }); return AREAS.includes(near) ? near : MAIN_STREET; };
 const PLACES_IN = Map.groupBy(PLACES, areaOf);
 /** Everywhere the small door leads. */

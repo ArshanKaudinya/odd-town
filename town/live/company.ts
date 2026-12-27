@@ -142,11 +142,11 @@ export const createCompany = ({ page, tell, keep, onLetOff, onFootfall }: Means)
     const at = walker!.now();
     if (leaps !== isLeaping) { onFootfall?.(leaps ? "leap" : "landing"); if (!leaps) puff(1.3, time, ground); }
     isLeaping = leaps;
-    if (leaps || isUp(ownShown.height) || Math.floor(ownShown.steps * 2) === Math.floor(stepsBefore * 2)) return;
+    if (leaps || isUp(ownShown.height) || ground.slideAt(at) || Math.floor(ownShown.steps * 2) === Math.floor(stepsBefore * 2)) return;
     onFootfall?.(ground.surfaceAt(at));
     if (ownShown.speed > RAISES_DUST_FROM) puff(0.8, time, ground);
   };
-  const airOver = (ground: Terrain, height: number, { haunts }: Powers): Pick<Terrain, "settle"> => (isOverRoofs(height) ? { settle: ground.inTheAir } : haunts ? { settle: ground.throughWalls } : ground);
+  const airOver = (ground: Terrain, height: number, { haunts }: Powers): Pick<Terrain, "settle" | "slideAt"> => ({ settle: isOverRoofs(height) ? ground.inTheAir : haunts ? ground.throughWalls : ground.settle, slideAt: isUp(height) ? () => undefined : ground.slideAt });
   /** What somebody does in passing, if they can. Whoever jumps higher is longer in the air, and longer still if they float. */
   const doneBy = (id: string, { leap, floats }: Powers, owns: ReadonlySet<string>): Gesture | undefined => {
     const known = gestureCalled(id);
@@ -164,7 +164,10 @@ export const createCompany = ({ page, tell, keep, onLetOff, onFootfall }: Means)
   const seenAs = (id: string, shown: Shown, at: Point, given: { readonly known?: Gesture; readonly at: number } | undefined, time: number, ground: Terrain, { hides }: Powers): Stroller => {
     const known = given?.known;
     const isAtIt = known && time - given.at < known.seconds && (known.says !== undefined || known.leaps !== undefined || known.toy !== undefined || shown.speed < MOVES_FROM * 2);
-    return { x: at.x, z: at.z, y: ground.heightAt(at) * (1 - Math.min(1, shown.height / 3)), up: shown.height, heading: shown.heading, speed: shown.speed, steps: shown.steps, leans: shown.leans, size: sizeOf(id, time), since: Math.max(0, time - (isAtIt ? given.at : shown.stoodAt)), ...(isAtIt && { gesture: known }), ...(hides && !isAtIt && time - shown.stoodAt > HIDES_AFTER && { isHidden: true }) };
+    const high = ground.heightAt(at);
+    const isSliding = !isUp(shown.height) && ground.slideAt(at) !== undefined;
+    /** Below the streets lies the sea, and nobody dips when they fly out over it. */
+    return { x: at.x, z: at.z, y: high > 0 ? high : high * (1 - Math.min(1, shown.height / 3)), ...(isSliding && { isSliding }), up: shown.height, heading: shown.heading, speed: shown.speed, steps: shown.steps, leans: shown.leans, size: sizeOf(id, time), since: Math.max(0, time - (isAtIt ? given.at : shown.stoodAt)), ...(isAtIt && { gesture: known }), ...(hides && !isAtIt && time - shown.stoodAt > HIDES_AFTER && { isHidden: true }) };
   };
 
   const stepOther = (one: Other, size: number, powers: Powers, { time, seconds }: Moment, ground: Terrain) => {

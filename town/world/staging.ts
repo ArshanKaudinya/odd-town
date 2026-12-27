@@ -5,6 +5,7 @@ import type { Pose, Role } from "../drawing/pose.ts";
 import type { Piece, Sky, Thing } from "../drawing/vocabulary.ts";
 import { alongTheWay, isAsleep } from "../src/day.ts";
 import type { Gesture } from "../src/footing.ts";
+import { keepsake } from "../src/keepsakes.ts";
 import type { Look } from "../src/look.ts";
 import { sizeAt } from "../src/occasions.ts";
 import { PLACES } from "../src/places.ts";
@@ -26,7 +27,7 @@ import type { Terrain } from "./terrain.ts";
 
 export interface Somebody { /** One for every body, because a story can bring copies of somebody. */ readonly key: string; readonly id: string; readonly role: Role; readonly look: Look; /** What living things and trinkets are made from. */ readonly things: Things; readonly pose: Pose; readonly held?: Held; readonly led: Led }
 /** Somebody who is walked about by hand, in metres on the map. */
-export interface Stroller extends Stride { readonly x: number; readonly z: number; /** Of the ground under them. */ readonly y: number; /** How far above it they are. */ readonly up: number; /** Seconds since they last stood still, or since they began what they do. */ readonly since: number; readonly gesture?: Gesture; /** Times as tall as they are. */ readonly size: number; /** They sit still in a bush, and nobody is told who it is. */ readonly isHidden?: boolean }
+export interface Stroller extends Stride { readonly x: number; readonly z: number; /** Of the ground under them. */ readonly y: number; /** How far above it they are. */ readonly up: number; /** Seconds since they last stood still, or since they began what they do. */ readonly since: number; readonly gesture?: Gesture; /** Times as tall as they are. */ readonly size: number; /** They sit still in a bush, and nobody is told who it is. */ readonly isHidden?: boolean; /** They come down the mountain sitting on a pillow. */ readonly isSliding?: boolean }
 export interface Spoken { readonly who: string; readonly name: string; readonly text: string }
 /** Somebody who has just been given another name or another job. */
 export interface Titled { readonly who: string; readonly name: string; readonly job: string }
@@ -91,6 +92,17 @@ const aimed = ({ x, z }: Place, heading: number, wide: number, tall: number): Tr
   return [c * wide, s * down * tall, s * up * wide, x, 0, up * tall, -down * wide, 0, -s * wide, c * down * tall, c * up * wide, z];
 };
 
+/** What people sit on when they slide, how high that makes them sit, how much wider than in a hand it is, and how flat. */
+const [PILLOW, SITS_ON, WIDER, FLATTER] = [keepsake("pillow"), 0.2, 1.35, 0.95];
+/** Under somebody, turned to where they go, and as steep as the ground is there. */
+const laid = (land: Land, { x, y, z }: Pose, heading: number): Transform => {
+  const [s, c] = [Math.sin(heading), Math.cos(heading)];
+  const falls = Math.atan2(land.heightAt({ x: x - s * 0.4, z: z - c * 0.4 }) - land.heightAt({ x: x + s * 0.4, z: z + c * 0.4 }), 0.8);
+  const [down, level] = [Math.sin(falls), Math.cos(falls)];
+  /** Its lower edge lies this far ahead of them. */
+  const ahead = 0.24;
+  return [c * WIDER, -s * level * WIDER, s * down * FLATTER, x + s * level * ahead, 0, down * WIDER, level * FLATTER, y - SITS_ON + 0.14 - down * ahead, -s * WIDER, -c * level * WIDER, c * down * FLATTER, z + c * level * ahead];
+};
 /** Scenes flow out of the street and back into it: people are on their marks when one begins, and stroll off when it is over. */
 const [GATHERS, SCATTERS] = [3, 2.6];
 const APPLAUDS = 1.7;
@@ -135,9 +147,11 @@ const [ELBOW_ROOM, ROOM_ON_STAGE] = [1, 0.62];
 /** Two who meet pass each other on opposite sides. */
 const PASSES_BY = 0.18;
 const ALOFT = 2;
+/** Metres above the ground. */
+const levelWith = (land: Land | undefined, { x, y, z }: Pose) => y - (land?.heightAt({ x, z }) ?? 0);
 /** Moves the ones who are only passing out of everybody else, by more the deeper they are in them, so that nobody jumps. */
-const stepAside = (people: readonly Somebody[], /** From 0 for those who have only just played in a scene to 1. Without it, they stay where they are. */ passing: (one: Somebody) => number | undefined): Somebody[] => {
-  const grounded = people.filter(({ pose }) => pose.y <= ALOFT).map((one) => ({ one, free: passing(one), x: one.pose.x, z: one.pose.z, dx: 0, dz: 0 }));
+const stepAside = (land: Land | undefined, people: readonly Somebody[], /** From 0 for those who have only just played in a scene to 1. Without it, they stay where they are. */ passing: (one: Somebody) => number | undefined): Somebody[] => {
+  const grounded = people.filter(({ pose }) => levelWith(land, pose) <= ALOFT).map((one) => ({ one, free: passing(one), x: one.pose.x, z: one.pose.z, dx: 0, dz: 0 }));
   for (let round = 0; round < 4; round++) {
     for (const mover of grounded) {
       mover.dx = mover.dz = 0;
@@ -155,7 +169,7 @@ const stepAside = (people: readonly Somebody[], /** From 0 for those who have on
     }
     for (const mover of grounded) { mover.x += mover.dx; mover.z += mover.dz; }
   }
-  const moved = new Map(grounded.filter(({ one, x, z }) => x !== one.pose.x || z !== one.pose.z).map(({ one, x, z }) => [one, { ...one, pose: { ...one.pose, x, z } }]));
+  const moved = new Map(grounded.filter(({ one, x, z }) => x !== one.pose.x || z !== one.pose.z).map(({ one, x, z }) => [one, { ...one, pose: { ...one.pose, x, y: levelWith(land, one.pose) + (land?.heightAt({ x, z }) ?? 0), z } }]));
   return people.map((one) => moved.get(one) ?? one);
 };
 
@@ -300,14 +314,14 @@ export const stage = (town: TownState, time: number, places: readonly Whoabouts[
   const strolling = places.flatMap(({ resident, pastime: { holds }, scene }): Somebody[] => {
     const one = strollers.get(resident.id);
     if (!one || scene) return [];
-    const [performer] = passing(resident, one, { t, since: one.since, action: one.gesture?.action ?? "stand", mood: one.gesture?.mood ?? "happy", move: one.gesture?.move, says: Boolean(one.gesture?.says), holds: one.gesture?.toy ? belongingCalled(one.gesture.toy).toy : holds, stride: one }).performers;
+    const [performer] = passing(resident, one, { t, since: one.since, action: one.isSliding ? "sit" : one.gesture?.action ?? "stand", mood: one.isSliding ? "delighted" : one.gesture?.mood ?? "happy", move: one.gesture?.move, says: Boolean(one.gesture?.says), holds: one.gesture?.toy ? belongingCalled(one.gesture.toy).toy : holds, stride: one.isSliding ? { ...one, speed: 0 } : one }).performers;
     const leapt = one.gesture?.leaps ? one.since / one.gesture.seconds : 0;
     const pose = sized(performer.pose, one.size);
-    return [somebody(performer, { ...pose, y: pose.y + one.y + one.up + 4 * leapt * (1 - leapt) * (one.gesture?.leaps ?? 0) }, 1, "hand")];
+    return [somebody(performer, { ...pose, y: pose.y + one.y + one.up + (one.isSliding ? SITS_ON : 0) + 4 * leapt * (1 - leapt) * (one.gesture?.leaps ?? 0) }, 1, "hand")];
   });
   const size = sizeAt(time);
   const passersBy = new Set(passers.map(({ performer }) => performer.look.id));
-  const people = stepAside([
+  const people = stepAside(land, [
     ...played.flatMap((one) => takingUp(one).map((performer) => grounded(performer, "scene", one.scene.beside))), ...passers.map(({ one: { spot }, performer }) => grounded({ ...performer, pose: sized(performer.pose, size) }, "town", spot.beside)), ...flights.map(({ performer }) => somebody(performer, performer.pose, 1, "town")), ...strolling,
   ], ({ id }) => (passersBy.has(id) ? 1 - Math.max(0, ...around.filter(({ set }) => set.blocking.tracks.has(id)).map(({ holds }) => holds)) : undefined));
 
@@ -331,6 +345,7 @@ export const stage = (town: TownState, time: number, places: readonly Whoabouts[
       ...relics.map((one) => ({ ...one, at: layOut(land, undefined).thing(one.at) })),
       ...played.flatMap(({ scene, played: { things } }) => things.map(({ id, design, at, broken }): Shown => ({ key: `${scene.id}-${id}`, scene: scene.id, design: broken ? shattered(design) : design, at: layOut(land, scene.beside).thing(at), broken }))),
       ...flights.filter(({ share }) => share < 0.3).map(({ id, from, share, heading }): Shown => { const kick = share > 0 ? Math.exp(-share * 26) * Math.cos(share * 70) : 0; return { key: `cannon-${id}`, design: designOf(CANNON), broken: 0, at: aimed(from, heading, 1 + kick * 0.3, 1 - kick * 0.35) }; }),
+      ...(land ? strolling.flatMap(({ id, pose }): Shown[] => { const one = strollers.get(id); return one?.isSliding ? [{ key: `pillow-${id}`, design: designOf(PILLOW), broken: 0, at: laid(land, pose, one.heading) }] : []; }) : []),
     ],
     spoken: [
       ...played.flatMap(({ scene, into }) => { const speech = speakingAt(scene, into); return speech ? [{ who: speech.who, name: personIn(scene, speech.who, residents, into)?.name ?? nameFrom(speech.who), text: speech.text }] : []; }),

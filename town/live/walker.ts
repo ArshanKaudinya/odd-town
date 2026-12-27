@@ -1,6 +1,6 @@
 /** One's own character on foot. It gets going and slows down, and turns through a curve, whatever the keys do. */
 import { clamp } from "../drawing/geometry.ts";
-import { FASTEST } from "../src/footing.ts";
+import { FASTEST, FASTEST_EVER } from "../src/footing.ts";
 import type { Point, Terrain } from "../world/terrain.ts";
 import type { Wish } from "../world/world.ts";
 
@@ -21,6 +21,8 @@ const [ROUNDS_CORNERS, ARRIVED] = [0.45, 0.06];
 const GIVES_UP_AFTER = 0.8;
 /** Further than this they run. */
 const RUNS_FROM = 9;
+/** Down a slide: metres a second gained each second for each metre down in a metre on, and how far and how quickly one can lean to either side. */
+const [GAINS, LEANS_TO, LEANS] = [13, 0.62, 2.2];
 
 export const turnedTo = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
@@ -47,8 +49,21 @@ export const createWalker = (start: Point, facing = 0) => {
     /** Steps aside without turning. */
     shift: (dx: number, dz: number, terrain: Pick<Terrain, "settle">) => { ({ x, z } = terrain.settle({ x: x + dx, z: z + dz })); },
     /** Goes on for so many seconds, and answers how many metres that was. */
-    step: (wish: Wish | undefined, seconds: number, terrain: Pick<Terrain, "settle">, { strolls, runs }: Paces = ON_FOOT): number => {
-      if (wish) { halt(); turnsTo = undefined; }
+    step: (wish: Wish | undefined, seconds: number, terrain: Pick<Terrain, "settle" | "slideAt">, { strolls, runs }: Paces = ON_FOOT): number => {
+      const slide = terrain.slideAt({ x, z });
+      if (wish || slide) { halt(); turnsTo = undefined; }
+      if (slide && seconds > 0) {
+        const { dx, dz, drops } = slide;
+        const before = { x, z };
+        speed = Math.min(FASTEST_EVER, speed + (GAINS * drops + 1) * seconds);
+        heading += turnedTo(heading, Math.atan2(dx, dz)) * (1 - Math.exp(-TURNS * seconds));
+        const asked = wish ? wish.x * -dz + wish.z * dx : 0;
+        const aside = clamp((x - slide.x) * -dz + (z - slide.z) * dx + asked * LEANS * seconds, -LEANS_TO, LEANS_TO);
+        const far = speed * seconds;
+        x = slide.x + dx * far - dz * aside; z = slide.z + dz * far + dx * aside;
+        [vx, vz] = [(x - before.x) / seconds, (z - before.z) / seconds];
+        return far;
+      }
       const next = way[0];
       const ahead = next && Math.hypot(next.x - x, next.z - z);
       if (next && ahead !== undefined) {

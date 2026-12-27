@@ -12,7 +12,7 @@ import { mapOf, onMap } from "./map.ts";
 import { placesIn, stage } from "./staging.ts";
 import { createSteering } from "./steering.ts";
 
-const VIEW: View = { width: 1440, height: 900, covered: { right: 0, bottom: 0, top: 0 }, streets: 4 };
+const VIEW: View = { width: 1440, height: 900, covered: { right: 0, bottom: 0, top: 0 }, streets: 4, ground: 0 };
 const AIM: Aim = { x: 30, y: 1.6, z: -2, yaw: 0.4, pitch: 0.5, distance: 26 };
 const FRAME = 1 / 60;
 const isClose = (a: number, b: number, by = 1e-6) => assert.ok(Math.abs(a - b) < by, `${a} is not ${b}`);

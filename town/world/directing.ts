@@ -2,6 +2,7 @@
 import { clamp, noise } from "../drawing/geometry.ts";
 import { moveOf } from "../src/movements.ts";
 import type { MoveName } from "../src/moves.ts";
+import { mountainHeight } from "../src/mountain.ts";
 import { placeCalled } from "../src/places.ts";
 import { GETS_THERE } from "../src/script.ts";
 import type { Scene } from "../src/town.ts";
@@ -18,6 +19,8 @@ const [EASY, BRISK, CRASH] = [1.7, 2.8, 10];
 /** The camera is there a moment before a change of clothes, so that nobody misses it. */
 const [CRASHES_BEFORE, CRASHES_FOR] = [0.34, 0.5];
 const ADMIRES_FROM = 1.3;
+/** Metres above the ground, which is where the camera counts from. */
+const above = (y: number, at: { readonly x: number; readonly z: number }) => y - mountainHeight(at);
 /** Nobody is filmed above this height, however high they fly. */
 const HIGHEST = 7;
 const GIANT = 1.9;
@@ -64,14 +67,14 @@ export const createDirector = (still: boolean) => {
     const into = time - scene.from;
     const names = new Set([...scene.script.cast, ...scene.script.newcomers.map(({ id }) => id)]);
     const cast = people.filter(({ id, pose }) => names.has(id) && Math.abs(pose.x - middle.x) < 7.5 && Math.abs(pose.z - middle.z) < 8);
-    const props = things.filter(({ scene: owner, at }) => owner === scene.id && Math.abs(at[3]! - middle.x) < 6 && at[7]! < 5);
+    const props = things.filter(({ scene: owner, at }) => owner === scene.id && Math.abs(at[3]! - middle.x) < 6 && above(at[7]!, { x: at[3]!, z: at[11]! }) < 5);
     const place = placeCalled(scene.place);
     const site = place && { ...place.at, half: place.up?.reach ?? PLACE.half, top: PLACE.top + (place.up?.height ?? 0) };
     /** The box that all of them stand in. */
     const around = (who: readonly Somebody[], what: readonly Shown[] = [], where: typeof site = undefined): Subject => {
       const boxes = [
-        ...who.map((one) => ({ x: one.pose.x, z: one.pose.z, half: one.pose.size * 0.5, top: Math.min(HIGHEST, topOf(one)) })),
-        ...what.map(({ design, at }) => ({ x: at[3]!, z: at[11]!, half: (design.width * at[0]!) / 2, top: at[7]! + design.height * at[5]! })),
+        ...who.map((one) => ({ x: one.pose.x, z: one.pose.z, half: one.pose.size * 0.5, top: Math.min(HIGHEST, above(topOf(one), one.pose)) })),
+        ...what.map(({ design, at }) => ({ x: at[3]!, z: at[11]!, half: (design.width * at[0]!) / 2, top: above(at[7]!, { x: at[3]!, z: at[11]! }) + design.height * at[5]! })),
         ...(where ? [where] : []),
       ];
       if (!boxes.length) return { ...middle, width: 4, height: 2 };

@@ -303,7 +303,7 @@ export const LiveTown = () => {
     if (!town || !looks) return null;
     switch (tab) {
       case "now": return <NowPanel looks={looks} onAttend={({ id }) => { town.attend(id); closeOnPhone(); }} />;
-      case "map": return <MapPanel streets={looks.streets} plot={own?.home ?? plot} onHome={own && (() => { town.visitPlot(own.home); closeOnPhone(); })} onSquare={goToSquare} onStreet={(stretch) => { town.visitStreet(stretch); closeOnPhone(); }} onLand={(land) => { town.visitLand(land); closeOnPhone(); }} onWalk={own && ((land) => { closeOnPhone(); setOff((here) => here.walkTo(OUTSKIRTS[land])); })} onPlot={mine === null ? buildOn : undefined} />;
+      case "map": return <MapPanel streets={looks.streets} plot={own?.home ?? plot} onHome={own && (() => { town.visitPlot(own.home); closeOnPhone(); })} onSquare={goToSquare} onStreet={(stretch) => { town.visitStreet(stretch); closeOnPhone(); }} onLand={(land) => { town.visitLand(land); closeOnPhone(); }} onWalk={own && ((land) => { closeOnPhone(); setOff((here) => here.walkTo(OUTSKIRTS[land].arrival)); })} onPlot={mine === null ? buildOn : undefined} />;
       case "gossip": return <GossipPanel town={town} looks={looks} onPerson={showPerson} />;
       case "history": return <HistoryPanel town={town} today={looks.day} own={own} onReplay={replay} />;
     }

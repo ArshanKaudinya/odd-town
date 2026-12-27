@@ -10,6 +10,7 @@ import type { PlaceId } from "../src/places.ts";
 import { chosenIn } from "../src/story.ts";
 import { deedCalled } from "../src/deeds.ts";
 import { shortName } from "../src/residents.ts";
+import { mountainHeight } from "../src/mountain.ts";
 import { LENGTH, OUTSKIRTS, plotOf, plotX, stretchAt, type Land } from "../src/street.ts";
 import { scenesAt, type Scene, type TownState } from "../src/town.ts";
 import { faceOf, topOf } from "./acting.ts";
@@ -48,6 +49,7 @@ import { settle, touchable, touchedBy, type Touchable } from "./touch.ts";
 import { createTrack } from "./track.ts";
 import { createHiddenSocks } from "./hidden-socks.ts";
 import { createLooseGoose } from "./loose-goose.ts";
+import { createMountain } from "./mountain.ts";
 import { createOutskirts } from "./outskirts.ts";
 import { createPointer } from "./pointer.ts";
 import { createSockShower } from "./sock-shower.ts";
@@ -120,6 +122,8 @@ const [PINS_WITHIN, NAMED_WITHIN, MOST_PINS, TALLEST_PINNED] = [16, 5, 7, 2.3];
 const RING_AT = 1.3;
 /** How near one gets to a place that was pressed on the map. */
 const LANDS_AT = 26;
+/** Metres behind somebody at which the ground may rise, and by how much for each of them it would hide the view from there. */
+const [BEHIND, STEEP] = [7, 0.25];
 const LOOK_SECONDS = 12;
 const FORGOTTEN_AFTER = 20;
 /** Seconds and metres of the little hop with which somebody answers a press. */
@@ -216,10 +220,10 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
   const amusements = createAmusements({ isSmall });
   const [critters, pets, pokes] = [createCritters({ isSmall }), createPets({ isSmall }), createPokes({ still })];
   const [track, hiddenSocks] = [createTrack(), createHiddenSocks()];
-  const [outskirts, tokens, shower, goose, pointer] = [createOutskirts({ isSmall }), createTokens(), createSockShower(), createLooseGoose(), createPointer()];
+  const [mountain, outskirts, tokens, shower, goose, pointer] = [createMountain({ isSmall }), createOutskirts({ isSmall }), createTokens(), createSockShower(), createLooseGoose(), createPointer()];
   /** Where the goose was in the picture before. */
   let gooseBefore: Point | undefined;
-  scenery.add(land.root, built.root, amusements.root, critters.root, pets.root, track.root, hiddenSocks.root, outskirts.root, tokens.root, shower.root, goose.root, pointer.root);
+  scenery.add(land.root, built.root, amusements.root, critters.root, pets.root, track.root, hiddenSocks.root, mountain.root, outskirts.root, tokens.root, shower.root, goose.root, pointer.root);
   const glide = createGliding();
   const bodies = new Map<string, Body>();
   let making: { readonly key: string; readonly look: Look; readonly steps: Steps<Figure> } | undefined;
@@ -315,7 +319,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
     try {
       renderer.render(scenery, camera.lens);
       const at = body?.pose ?? camera.now();
-      const [head, feet] = (body ? [topOf(body), body.pose.y] : [USUAL_HEIGHT, 0]).map((y) => new THREE.Vector3(at.x, y, at.z).project(camera.lens));
+      const [head, feet] = (body ? [topOf(body), body.pose.y] : [mountainHeight(at) + USUAL_HEIGHT, mountainHeight(at)]).map((y) => new THREE.Vector3(at.x, y, at.z).project(camera.lens));
       take(canvas, { x: (head!.x + 1) / 2, head: (1 - head!.y) / 2, feet: (1 - feet!.y) / 2 });
     } catch (error) {
       console.error("the photo did not turn out:", error);
@@ -357,7 +361,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
     sky.update({ light, sky: brought, time, around: { x, z }, seconds, still });
     fog.near = distance * 1.2 + 40; fog.far = distance * 1.9 + 210;
     const reach = Math.min(SHADOW.far, Math.max(SHADOW.near, distance * 0.75));
-    sun.target.position.set(x, 0, z - reach * 0.15);
+    sun.target.position.set(x, mountainHeight({ x, z }), z - reach * 0.15);
     sun.position.copy(sun.target.position).addScaledVector(light.from, 1.6);
     const { camera: box } = sun.shadow;
     if (Math.abs(box.right - reach) > 1) { Object.assign(box, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 240 }); box.updateProjectionMatrix(); }
@@ -551,11 +555,14 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
         const isFlying = Boolean(followed.walking?.flying) || (stroller?.up ?? 0) > FLIES_FROM;
         const at = body?.pose ?? { ...spotOf(followed), y: 0 };
         /** Whoever sits up on something is seen along with it. */
-        const under = isFlying ? 0 : Math.max(0, at.y);
+        const raised = mountainHeight(at);
+        const under = isFlying ? 0 : Math.max(0, at.y - raised);
+        const isFrontal = mountainHeight({ x: at.x, z: at.z - BEHIND }) > raised + BEHIND * STEEP;
+        const keptAt = isRacing && followed.resident.id === own ? 0 : stroller?.isSliding && !still ? stroller.heading + Math.PI : undefined;
         /** Somebody who is told to go straight on, to one side or back is seen from where they were. */
         const curves = wish ? -Math.min(0, held.back) * held.across : undefined;
         const beside = middleOfOthers(followed.scene ? castOf(followed.scene) : met && followed.resident.id === own ? [met] : [], followed.resident.id, staging.people);
-        steering.follow({ beside, at: { ...at, y: at.y - under }, height: 1.6 * followed.resident.look.height * (stroller?.size ?? 1) + under, size: stroller?.size ?? 1, isWalking: followed.walking !== undefined || (stroller?.speed ?? 0) > 0.5, isFlying, ...(curves !== undefined && { curves }), ...(isRacing && followed.resident.id === own && { keptAt: 0 }) }, seconds, terrain?.isUnderSky);
+        steering.follow({ beside, at: { ...at, y: at.y - raised - under }, height: 1.6 * followed.resident.look.height * (stroller?.size ?? 1) + under, size: stroller?.size ?? 1, isWalking: followed.walking !== undefined || (stroller?.speed ?? 0) > 0.5, isFlying, ...(curves !== undefined && { curves }), isFrontal, ...(keptAt !== undefined && { keptAt }) }, seconds, terrain?.isUnderSky);
       } else steering.glide(seconds);
       lightUp(time, seconds, main);
       const falling = weatherAt(town, time);
@@ -574,6 +581,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
       const groundAt = (at: Point) => terrain?.heightAt(at) ?? 0;
       const sought = kind === "map" ? undefined : quarry;
       hiddenSocks.update(t, still, kind === "map" ? [] : socks, groundAt);
+      mountain.update(t, still);
       outskirts.update(t, still);
       tokens.update(t, still, sought?.lying ?? [], groundAt);
       shower.update(t, still, sought?.falling ?? [], groundAt);
@@ -675,7 +683,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
       picked = next && { kind: next.kind, id: next.kind === "person" ? `${next.id}#0` : next.id };
       for (const one of touchables) if (one.kind !== "place") highlight(one.root, isPicked(one));
     },
-    close: () => { controls.stop(); sizes.disconnect(); labels.remove(); sky.close(); weather.close(); effects.close(); discard(square.root); amusements.close(); critters.close(); pets.close(); track.close(); hiddenSocks.close(); outskirts.close(); tokens.close(); shower.close(); goose.close(); pointer.close(); land.close(); built.close(); bodies.forEach(({ figure }) => discard(figure.root)); renderer.dispose(); canvas.remove(); },
+    close: () => { controls.stop(); sizes.disconnect(); labels.remove(); sky.close(); weather.close(); effects.close(); discard(square.root); amusements.close(); critters.close(); pets.close(); track.close(); hiddenSocks.close(); mountain.close(); outskirts.close(); tokens.close(); shower.close(); goose.close(); pointer.close(); land.close(); built.close(); bodies.forEach(({ figure }) => discard(figure.root)); renderer.dispose(); canvas.remove(); },
   };
 };
 export type World = ReturnType<typeof createWorld>;
