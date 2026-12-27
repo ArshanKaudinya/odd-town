@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ODD_JOBS } from "../src/odd-jobs.ts";
+import { spotsOf, type Beat } from "../src/beats.ts";
+import { LAST_JOB, ODD_JOBS, type OddJob } from "../src/odd-jobs.ts";
+import { mountainFaces } from "../src/mountain.ts";
 import { PLACES } from "../src/places.ts";
-import { LENGTH, SQUARE } from "../src/street.ts";
+import { LENGTH, OUTSKIRTS, SQUARE } from "../src/street.ts";
+import { lawnEdgeOf } from "./island.ts";
 import { roadOf, mapOf, streetZ } from "./map.ts";
 import { createTerrain, type Point } from "./terrain.ts";
 
@@ -14,8 +17,16 @@ const lengthOf = (from: Point, way: readonly Point[]) => way.reduce((sum, one, i
 test("somebody can stand wherever a place is used", () => {
   for (const { id, spot } of PLACES) assert.ok(terrain.isOpen(spot), id);
 });
-test("whatever somebody is sent to fetch lies where they can stand, however many streets there are", () => {
-  for (const streets of [2, 6]) for (const { id, errands } of ODD_JOBS) for (const { told, spots } of errands) for (const spot of spots) assert.ok(createTerrain(streets).isOpen(spot), `${id}: ${told}, ${spot.x} ${spot.z}`);
+test("wherever an odd job sends somebody they can stand and get to, however many streets there are", () => {
+  const jobs: readonly OddJob[] = [...ODD_JOBS, LAST_JOB];
+  const comes = (beat: Beat) => (beat.kind === "wait" ? beat.comes ?? [] : []);
+  for (const streets of [2, 6]) {
+    const land = createTerrain(streets);
+    for (const { id, legs } of jobs) for (const { beats } of legs) for (const beat of beats) {
+      for (const spot of [...spotsOf(beat), ...(beat.grows ?? []), ...comes(beat)]) assert.ok(land.isOpen(spot), `${id}: ${beat.told}, ${spot.x} ${spot.z}`);
+      for (const spot of spotsOf(beat)) { const ends = land.wayTo({ x: 20, z: 4 }, spot).at(-1)!; assert.ok(land.slideAt(spot) ? land.slideAt(ends) : far(ends, spot) < 0.1, `${id}: nobody gets to ${spot.x} ${spot.z}`); }
+    }
+  }
 });
 test("every place can be walked to from everywhere else, in a way that never leaves open ground", () => {
   const from = { x: LENGTH / 2, z: streetZ(2) + 2 };
@@ -53,6 +64,25 @@ test("a way is found quickly, and is not much longer than it has to be", () => {
   assert.ok(lengthOf(from, terrain.wayTo(from, to)) < 2 * (LENGTH / 2) + 30);
   const quickest = Math.min(...[1, 2, 3, 4].map(() => { const at = performance.now(); createTerrain(6).wayTo({ x: -38, z: 0 }, { x: 60, z: streetZ(5) }); return performance.now() - at; }));
   assert.ok(quickest < 250, `${quickest.toFixed(0)} ms`);
+});
+test("the mountain stands on dry land that does not change, however many streets there are", () => {
+  for (const streets of [1, 3, 9]) { const edge = lawnEdgeOf(streets); mountainFaces((corners) => { for (const [x, z, y] of corners) assert.ok(y <= 0 || edge(x, z) < 0, `${x}, ${z} with ${streets} streets`); }); }
+});
+test("the way up the mountain climbs all the way without a jump, and the map leads to its beginning", () => {
+  const { arrival } = OUTSKIRTS.riser;
+  assert.ok(far(terrain.wayTo({ x: 28, z: 1 }, arrival).at(-1)!, arrival) < 0.1);
+  const top = PLACES.find(({ id }) => id === "bobble")!.spot;
+  let at: Point = arrival;
+  for (const to of terrain.wayTo(arrival, top)) {
+    const steps = Math.ceil(far(at, to) / 0.1);
+    for (let i = 1; i <= steps; i++) {
+      const [before, now] = [i - 1, i].map((step) => ({ x: at.x + ((to.x - at.x) * step) / steps, z: at.z + ((to.z - at.z) * step) / steps })) as [Point, Point];
+      assert.ok(Math.abs(terrain.heightAt(now) - terrain.heightAt(before)) < 0.12, `${now.x.toFixed(1)}, ${now.z.toFixed(1)}`);
+      assert.equal(terrain.slideAt(now), undefined, "taken down again");
+    }
+    at = to;
+  }
+  assert.ok(terrain.heightAt(at) > 21);
 });
 test("a scene can be played near wherever somebody walks", () => {
   for (const at of [

@@ -4,6 +4,7 @@ import { keepsake, type Keepsake } from "../keepsakes.ts";
 import type { PlaceId } from "../places.ts";
 import { coins, fact, holds, warmly, type Deed } from "./deed.ts";
 import { FAR_OUT } from "./far-out.ts";
+import { LATE_RISER } from "./late-riser.ts";
 import { PLAYTHINGS } from "./playthings.ts";
 
 const [LETTER, COIN] = [keepsake("letter"), keepsake("coin")];
@@ -129,4 +130,5 @@ export const AT_PLACES: readonly Deed[] = [
   },
   ...PLAYTHINGS,
   ...FAR_OUT,
+  ...LATE_RISER,
 ];

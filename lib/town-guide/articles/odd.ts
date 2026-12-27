@@ -9,7 +9,7 @@ const minutes = ({ lasts }: { readonly lasts: number }) => lasts / MINUTE;
 export const ODD: readonly Written[] = [
   {
     id: "what-are-odd-jobs", question: "What are the odd jobs?", presses: [open("finds"), read("get-odd-things"), read("follow-the-trail")],
-    answer: `Small favours for ${ODD_JOBS.length} things that can not walk, such as a lighthouse that is afraid of the dark. Each takes a minute or two and pays ${PAYS_A_JOB} coins and something no shop has. Open your finds and press “Help” on any of them, or walk up to whoever needs it.`,
+    answer: `Small favours for ${ODD_JOBS.length} things that can not walk, such as a lighthouse that is afraid of the dark. Each takes a minute or two and pays ${PAYS_A_JOB} coins and something no shop has. The next one is offered by itself. For another, open your finds and press “Help”, or walk up to whoever has a white glove waving over them. The map shows the gloves too.`,
     asks: ["quests", "missions", "tasks", "odd job", "odd jobs", "quest", "mini quest", "side quest", "mission", "is there a quest", "who needs help", "help somebody with something", "favours", "errands", "adventure", "where are the quests", "what is my goal", "give me a mission"],
   },
   {
@@ -24,8 +24,13 @@ export const ODD: readonly Written[] = [
   },
   {
     id: "follow-the-trail", question: "Where do I go for an odd job?", presses: [read("what-are-odd-jobs"), open("finds")],
-    answer: "Follow the trail that starts at your feet. The line at the bottom says what to do and where to look, and “Take me there” walks for you. Whatever you need is picked up as you pass it. Some of it runs away a few times before it gives up.",
+    answer: "Follow the trail that starts at your feet. The card at the top says what to do and how far it is, and “Take me there” walks for you. “Leave it” puts the job away for as long as you like. Whatever you need is picked up as you pass it. Some of it runs away a few times before it gives up.",
     asks: ["lost in a quest", "where is the next step", "i do not know where to go", "i am lost", "show me the way", "the trail", "what is the trail", "arrows on the ground", "quest marker", "it runs away from me", "the cloud runs away", "can not catch the doorbell", "stop the odd job"],
+  },
+  {
+    id: "during-an-odd-job", question: "What happens during an odd job?", presses: [read("what-are-odd-jobs"), read("follow-the-trail")],
+    answer: "Things talk back, and most of them turn out to be something else. Some only come once you stand still, some take to their heels when you run, and some have to be carried without spilling. Now and then one asks you something. No answer is wrong, but yours is remembered. What you did for them stays done, and shows in town for you.",
+    asks: ["it wants me to stand still", "it asks me something", "which answer is right", "wrong answer", "can i fail an odd job", "it does not come out", "the mountain stopped snoring", "where are the sheep", "how do i carry it", "it spills", "something follows me", "who is following me", "the lighthouse talks", "do my answers matter", "does anything change"],
   },
   {
     id: "sock-shower", question: "What is the golden sock shower?", presses: [read("town-events"), read("golden-socks")],
@@ -43,13 +48,13 @@ export const ODD: readonly Written[] = [
     asks: ["goose", "the goose", "loose goose", "the goose is loose", "where is the goose", "goose is too fast", "catch a goose", "why does the goose run", "goose chase", "goose got away", "angry goose", "chase the goose"],
   },
   {
-    id: "new-land", question: "What is beyond Main Street?", presses: [place("mushroom-ring"), place("lighthouse"), open("map")],
-    answer: "The Wrong Woods, left of the square, where a tree grows upside down and four mushrooms avoid a meeting. At the other end lies Nearly Point, with a lighthouse, a lost property office and a door without a house. You can walk to both, and the map shows them.",
+    id: "new-land", question: "What is beyond Main Street?", presses: [place("mushroom-ring"), place("lighthouse"), read("the-mountain")],
+    answer: "The Wrong Woods, left of the square, where a tree grows upside down and four mushrooms avoid a meeting. At the other end lies Nearly Point, with a lighthouse, a lost property office and a door without a house. Behind the square sleeps the Late Riser, which is a mountain. You can walk to all three, and the map shows them.",
     asks: ["explore", "wrong woods", "the woods", "nearly point", "the point", "what is behind the square", "end of main street", "is there more map", "bigger map", "exploring", "where can i explore", "new area", "new places", "how big is the map", "lighthouse", "upside down tree", "edge of the map", "forest"],
   },
   {
     id: "furnish-my-room", question: "How do I furnish my house?", presses: [open("inside"), read("go-inside"), read("get-money")],
-    answer: `Press your house and go in, then press “Furnish”. There are ${FURNITURE_IDS.length} pieces to put wherever you like, and wallpaper and floors cost nothing. What you buy is yours for good, and every odd job also leaves you a piece that is not for sale. Everybody can come in and look.`,
+    answer: `Press your house and go in, then press “Decorate”. There are ${FURNITURE_IDS.length} pieces to put wherever you like, and wallpaper and floors cost nothing. What you buy is yours for good, and every odd job also leaves you a piece that is not for sale. Everybody can come in and look.`,
     asks: ["decorate my house", "furniture", "decorate the inside", "decorate my room", "interior", "interior design", "wallpaper", "carpet", "buy furniture", "put a sofa in my house", "move furniture", "my room", "build my house", "rooms", "bed", "piano in my house", "sell furniture", "how do i place furniture"],
   },
 ];

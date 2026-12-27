@@ -8,6 +8,7 @@ import { bondsOf, lifeOf, type BondKind, type Life } from "../src/lives.ts";
 import type { Look } from "../src/look.ts";
 import { housesAt, weatherAt } from "../src/makeovers.ts";
 import { RESIDENTS, type Resident } from "../src/residents.ts";
+import { jobsFor, ODD_JOBS } from "../src/odd-jobs.ts";
 import type { Weather } from "../src/script.ts";
 import { PICKED_UP_WITHIN, socksLeft, type Sock } from "../src/socks.ts";
 import { ran, recordsIn, TRACK, type Sprint } from "../src/sprint.ts";
@@ -15,6 +16,7 @@ import { RELEASE } from "../src/scenes/index.ts";
 import { eventsFrom, type StoredEvent } from "../src/stored.ts";
 import type { Seeker } from "../src/secrets/needs.ts";
 import { chosenIn, nextChapterAt, taskNow, type Task, type Told } from "../src/story.ts";
+import type { Token } from "../src/beats.ts";
 import { gestureWith, type GestureId, type KnownFooting } from "../src/footing.ts";
 import { roomOf, type Room } from "../src/room.ts";
 import { roomOfResident } from "../src/rooms-of-residents.ts";
@@ -28,10 +30,10 @@ import type { PartOfDay } from "../world/hours.ts";
 import { roadOf, mapOf, onMap, streetZ } from "../world/map.ts";
 import { doing, nameIn, placesIn, type Activity, type Whoabouts } from "../world/staging.ts";
 import type { Point } from "../world/terrain.ts";
-import { createWorld, type Drawn, type Pressed, type Ring, type Take } from "../world/world.ts";
+import { createWorld, type Asker, type Drawn, type Pressed, type Ring, type Take } from "../world/world.ts";
 import { AT, BESIDE, createCompany, type Means, type Practice, type Target } from "./company.ts";
 import { createPursuits, droppedAround, type Deliver, type Following } from "./pursuits.ts";
-import { createSound } from "./sound.ts";
+import { createSound, type SoundName } from "./sound.ts";
 
 export type { Following, Practice, Sprint, Take };
 /** Races are timed by the clock of the page. The town's own jumps a little whenever it is set. */
@@ -48,6 +50,7 @@ const [DOORSTEP, BEFORE_SIGN] = [-1.6, 2.6];
 /** As a scene begins, so that nobody turns once more for it. */
 const [TO_THE_FRONT, TO_THE_RIGHT, TO_THE_BACK] = [0, Math.PI / 2, Math.PI];
 const NO_SOCKS: readonly Sock[] = [];
+const NOBODY_ASKS: readonly Asker[] = [];
 /** Metres above the ground up to which somebody can pick something up, and seconds after the answer until a sock that the town knows nothing of lies there again. */
 const [WITHIN_REACH, SEEN_AGAIN_AFTER] = [1.2, 8];
 /** Seconds, and metres they have to have gone. */
@@ -200,8 +203,10 @@ export const openLive = ({ host, copy, own: ownAtFirst, onPress, walks, onWatchi
     return (await company.approach(target, now())) ? roadOf(company.stopsAt()!) : undefined;
   };
 
+  /** What some things sound like when somebody startles them, or is caught by them. */
+  const STARTLED: Partial<Record<Token, SoundName>> = { doorbell: "bicycle", cloud: "sniff", sheet: "clonk" };
   const pursuits = createPursuits({
-    deliver, onStartled: () => sound.play("press"),
+    deliver, onStartled: (token) => sound.play(token === undefined ? "press" : STARTLED[token] ?? "press"), onPop: (burst) => sound.play(burst === "dust" ? "rustle" : "found"), onSnore: () => sound.play("snore"), onGesture: (gesture) => company.gesture(gesture, now()),
     onFound: (found, wanted) => { sound.play("found"); if (wanted > 1) world.rise(`${found}/${wanted}`); },
     onCaught: (coins) => { sound.play("step"); world.rise(`+${coins}`); },
   });
@@ -217,8 +222,20 @@ export const openLive = ({ host, copy, own: ownAtFirst, onPress, walks, onWatchi
     if (past) return undefined;
     const at = company.ownSpot();
     if (own === undefined || !at || !town.settlers.some(({ id }) => id === own)) { const goose = looseGooseAt(time); return { lying: [], falling: droppedAround({ z: streetZ(drawn?.stretch ?? 0) }, company.streets(), time), ...(goose && { goose: { ...goose, isWary: false } }) }; }
-    const quarry = pursuits.next({ life: lifeOf(town, own), at, height: company.isBusy() ? Infinity : company.ownHeight(), attracts: company.attracts(), streets: company.streets() }, time, seconds);
+    const quarry = pursuits.next({ life: lifeOf(town, own), at, speed: Math.hypot(at.vx, at.vz), height: company.isBusy() ? Infinity : company.ownHeight(), attracts: company.attracts(), streets: company.streets() }, time, seconds);
     return { ...quarry, ...(quarry.goal && { corner: cornerTo(quarry.goal, at, time) }) };
+  };
+
+  let asking: { readonly jobs: Life["jobs"]; readonly followed?: string; readonly askers: readonly Asker[] } | undefined;
+  /** Whoever still needs a hand. The very first odd job is shown by itself, and the one they are at by its trail. */
+  const askersNow = (town: TownState): readonly Asker[] => {
+    if (own === undefined || past || !town.settlers.some(({ id }) => id === own)) return NOBODY_ASKS;
+    const [life, followed] = [lifeOf(town, own), pursuits.followed()];
+    if (asking?.jobs !== life.jobs || asking?.followed !== followed || !asking) {
+      const open = jobsFor(life);
+      asking = { jobs: life.jobs, followed, askers: followed && open.length === ODD_JOBS.length ? NOBODY_ASKS : open.filter(({ id }) => id !== followed).map(({ id, title, giver }) => { const { x, z } = placeCalled(giver)!.spot; return { id, title, x, z }; }) };
+    }
+    return asking.askers;
   };
 
   let sprint: Sprint | undefined;
@@ -260,7 +277,7 @@ export const openLive = ({ host, copy, own: ownAtFirst, onPress, walks, onWatchi
     const time = shown();
     const town = history.at(time);
     const socks = socksToFind(town, time);
-    drawn = world.draw(town, time, { focus: past?.scene ?? attended, own, socks, quarry: quarryNow(town, time, seconds), isRacing: sprint !== undefined && RACING.has(sprint.phase), ...(!past && { walked: company }) });
+    drawn = world.draw(town, time, { focus: past?.scene ?? attended, own, socks, quarry: quarryNow(town, time, seconds), askers: askersNow(town), isRacing: sprint !== undefined && RACING.has(sprint.phase), ...(!past && { walked: company }) });
     keepTrack(time, socks);
     lookAhead(now());
     sound.follow(drawn, time, weatherAt(town, time)?.weather);
@@ -299,8 +316,17 @@ export const openLive = ({ host, copy, own: ownAtFirst, onPress, walks, onWatchi
     stop: company.stop,
     /** The odd job whose next step is shown. */
     followJob: pursuits.follow,
-    /** To the next thing to do for it. Whatever is there is picked up on the way past. */
-    goOnWithJob: () => { const next = pursuits.following(); if (next) { goLive(); void company.approach({ to: () => next.goal, near: AT }, now()); } },
+    /** To the next thing to do for it, and on until they have to do something themselves. Whatever is there is picked up on the way past. */
+    goOnWithJob: () => {
+      const next = pursuits.following();
+      if (!next?.goal) return;
+      goLive();
+      void company.approach({ to: () => { const now = pursuits.following(); return now?.job === next.job && now.step === next.step ? now.goal : undefined; }, near: AT, strolls: () => pursuits.following()?.bestWalked ?? false, waits: () => pursuits.following()?.bestStill ?? false }, now());
+    },
+    /** What they say to something that asks them, counted from 0. */
+    answerJob: pursuits.answer,
+    /** For whoever has just managed something. */
+    cheer: () => { if (own === undefined || company.isBusy()) return; company.turnTo(world.seenFrom()); company.gesture("cheer", now()); },
     /** After the goose for as long as it is loose, wherever it runs. */
     chaseGoose: () => { goLive(); void company.approach({ to: () => looseGooseAt(now()), near: AT }, now()); },
     /** Before the page is put away, the town hears what they still have in their pockets. */
@@ -338,7 +364,7 @@ export const openLive = ({ host, copy, own: ownAtFirst, onPress, walks, onWatchi
     /** Seen at once by everybody who is there. */
     gesture: (id: GestureId) => { goLive(); company.gesture(id, now()); },
     /** For whoever has wings. */
-    rise: () => { goLive(); company.rise(now()); }, land: () => company.land(now()),
+    climb: (way: 1 | 0 | -1) => { if (way) goLive(); company.climb(way, now()); }, land: () => company.land(now()),
     push: world.push,
     /** They were told to do something, and are seen to have heard it. */
     heard: () => { if (own !== undefined) world.hop(own); },

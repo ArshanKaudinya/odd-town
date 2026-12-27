@@ -52,3 +52,10 @@ export const noise = (seed: number) => {
   const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
   return x - Math.floor(x);
 };
+const lattice = (x: number, z: number) => { const n = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return n - Math.floor(n); };
+/** Repeatable hills and dales between 0 and 1, about one to a metre. */
+export const bumps = (x: number, z: number) => {
+  const [i, j] = [Math.floor(x), Math.floor(z)];
+  const [u, v] = [smooth(x - i), smooth(z - j)];
+  return lerp(lerp(lattice(i, j), lattice(i + 1, j), u), lerp(lattice(i, j + 1), lattice(i + 1, j + 1), u), v);
+};

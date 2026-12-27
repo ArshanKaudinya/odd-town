@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { HOUR } from "../src/clock.ts";
+import { mountainHeight, NIGHTCAP } from "../src/mountain.ts";
 import { groundOf, PLACES } from "../src/places.ts";
 import { lengthOf, type Step } from "../src/script.ts";
 import { OUTSKIRTS } from "../src/street.ts";
@@ -12,7 +13,7 @@ import { mapOf, onMap } from "./map.ts";
 import { placesIn, stage } from "./staging.ts";
 import { createSteering } from "./steering.ts";
 
-const VIEW: View = { width: 1440, height: 900, covered: { right: 0, bottom: 0, top: 0 }, streets: 4 };
+const VIEW: View = { width: 1440, height: 900, covered: { right: 0, bottom: 0, top: 0 }, streets: 4, ground: 0, downwards: 0 };
 const AIM: Aim = { x: 30, y: 1.6, z: -2, yaw: 0.4, pitch: 0.5, distance: 26 };
 const FRAME = 1 / 60;
 const isClose = (a: number, b: number, by = 1e-6) => assert.ok(Math.abs(a - b) < by, `${a} is not ${b}`);
@@ -84,7 +85,7 @@ const following = () => {
     follower, yaw: () => yaw,
     walk: (seconds: number, way: { readonly x: number; readonly z: number }, more: { readonly curves?: number; readonly isClear?: () => boolean } = {}) => Array.from({ length: Math.round(seconds / FRAME) }, () => {
       [x, z] = [x + way.x * FRAME, z + way.z * FRAME];
-      yaw = follower.next({ at: { x, z }, height: 1.6, isWalking: true, isFlying: false, curves: more.curves }, { frame: { up: 0.3, across: 0.5 }, yaw, seconds: FRAME, still: false, eagerness: 4, isClear: more.isClear }).yaw!;
+      yaw = follower.next({ at: { x, z }, height: 1.6, isWalking: true, isFlying: false, curves: more.curves }, { frame: { up: 0.3, across: 0.5 }, yaw, pitch: 0.32, seconds: FRAME, still: false, eagerness: 4, isClear: more.isClear }).yaw!;
       return yaw;
     }),
   };
@@ -107,7 +108,7 @@ test("in a race the street is seen from the front, however somebody runs and whe
     const follower = createFollower();
     follower.begin(0);
     let [yaw, x] = [from, 0];
-    for (let i = 0; i < 3 / FRAME; i++) yaw = follower.next({ at: { x: (x += 6 * FRAME), z: 0 }, height: 1.6, isWalking: true, isFlying: false, curves: 0.7, keptAt: 0 }, { frame: { up: 0.3, across: 0.5 }, yaw, seconds: FRAME, still: false, eagerness: 4 }).yaw!;
+    for (let i = 0; i < 3 / FRAME; i++) yaw = follower.next({ at: { x: (x += 6 * FRAME), z: 0 }, height: 1.6, isWalking: true, isFlying: false, curves: 0.7, keptAt: 0 }, { frame: { up: 0.3, across: 0.5 }, yaw, pitch: 0.32, seconds: FRAME, still: false, eagerness: 4 }).yaw!;
     assert.ok(Math.abs(Math.sin(yaw / 2)) < 0.02, `${yaw}`);
   }
 });
@@ -120,14 +121,24 @@ test("the view does not turn into a house", () => {
 test("with somebody else, the view goes to where neither hides the other, and not into a house", () => {
   const follower = createFollower();
   follower.begin(0);
-  const watch = (from: number, beside: { x: number; z: number }, isClear: (at: { z: number }) => boolean) => { let yaw = from; for (let i = 0; i < 300; i++) yaw = follower.next({ at: { x: 0, z: 0 }, height: 1.6, isWalking: false, isFlying: false, beside }, { frame: { up: 0.3, across: 0.5 }, yaw, seconds: FRAME, still: false, eagerness: 4, isClear }).yaw!; return yaw; };
+  const watch = (from: number, beside: { x: number; z: number }, isClear: (at: { z: number }) => boolean) => { let yaw = from; for (let i = 0; i < 300; i++) yaw = follower.next({ at: { x: 0, z: 0 }, height: 1.6, isWalking: false, isFlying: false, beside }, { frame: { up: 0.3, across: 0.5 }, yaw, pitch: 0.32, seconds: FRAME, still: false, eagerness: 4, isClear }).yaw!; return yaw; };
   assert.ok(Math.abs(Math.sin(watch(1.3, { x: 1.3, z: 0 }, () => true))) < 0.5);
   assert.ok(Math.cos(watch(2.2, { x: 1.3, z: 0 }, ({ z }) => z > -2)) > 0.8, "behind the houses");
+});
+test("whatever talks to somebody from where it stands is seen over their shoulder", () => {
+  for (const from of [-2.6, -1.2, 0, 0.5, 1.6, 3]) {
+    const follower = createFollower();
+    follower.begin(0);
+    let yaw = from;
+    for (let i = 0; i < 400; i++) yaw = follower.next({ at: { x: 0, z: 0 }, height: 1.6, isWalking: false, isFlying: false, beside: { x: 0, z: -2, talks: true } }, { frame: { up: 0.3, across: 0.5 }, yaw, pitch: 0.32, seconds: FRAME, still: false, eagerness: 4 }).yaw!;
+    const off = Math.abs(Math.atan2(Math.sin(yaw), Math.cos(yaw)));
+    assert.ok(off > 0.25 && off < 1.05, `${off} from ${from}`);
+  }
 });
 test("a view that a hand has chosen is left alone for a while", () => {
   const seen = following();
   seen.walk(4, { x: 1.4, z: 0 });
-  seen.follower.choose();
+  seen.follower.choose(false);
   const chosen = seen.yaw();
   seen.walk(2, { x: 1.4, z: 0 });
   assert.ok(Math.abs(seen.yaw() - chosen) < 0.3);
@@ -205,7 +216,7 @@ test("whoever is followed is never left behind by the camera, however long they 
   let [seen, x] = [0, 0];
   for (let i = 0; i < 6 * 60; i++) {
     x += speed / 60;
-    const aim = follower.next({ at: { x, z: 0 }, height: 1.6, isWalking: true, isFlying: false }, { frame: { up: 0.3, across: 0.5 }, yaw: 0, seconds: 1 / 60, still: false, eagerness });
+    const aim = follower.next({ at: { x, z: 0 }, height: 1.6, isWalking: true, isFlying: false }, { frame: { up: 0.3, across: 0.5 }, yaw: 0, pitch: 0.32, seconds: 1 / 60, still: false, eagerness });
     seen += (aim.x! - seen) * (1 - Math.exp(-eagerness / 60));
   }
   assert.ok(seen > x && seen < x + 1, `${seen - x}`);
@@ -235,5 +246,75 @@ test("no house sinks because the view passes along the row with nobody to look a
     camera.aim({ x, y: 1.5, z: -3, yaw, pitch: 0.35, distance: 22 });
     camera.move(0, 1);
     for (const left of [0, 5.5, 11]) assert.equal(camera.isBlockedBy({ x: left, z: -4.5 }, { radius: 3, height: 9, deep: 2.2 }), false, `the house at ${left}, seen from ${x}`);
+  }
+});
+/** Somebody who flies there, with the camera after them for that many seconds. */
+const flownTo = (at: { readonly x: number; readonly y: number; readonly z: number }, { seconds = 4, climbs = 0, choose = false } = {}) => {
+  const { camera, steering } = steered();
+  steering.watch({ kind: "person", who: "ann" });
+  for (let t = 0; t < seconds; t += FRAME) {
+    if (choose && Math.abs(t - 1) < FRAME / 2) steering.hand.turn(0, 0.3);
+    steering.follow({ at, height: 2.5, isWalking: true, isFlying: true, climbs }, FRAME);
+  }
+  return { camera, steering };
+};
+test("the camera goes along with whoever flies, however far out and up", () => {
+  for (const at of [{ x: 49, y: 12, z: 68 }, { x: -110, y: 40, z: 0 }, { x: 130, y: 4, z: 30 }, { x: 30, y: 20, z: -100 }]) {
+    const { x, y, z } = flownTo(at).camera.now();
+    assert.ok(Math.hypot(x - at.x, z - at.z) < 1 && y > at.y, `${x}, ${y}, ${z}`);
+  }
+});
+test("it stays out there when a hand takes over", () => {
+  const { camera, steering } = flownTo({ x: 49, y: 12, z: 68 });
+  steering.hand.drag({ x: 0.5, y: 0.6 }, { x: 0.5, y: 0.61 });
+  assert.ok(camera.now().z > 60);
+});
+test("whoever flies is seen from nearly level, and from above while they sink, unless a hand has tilted the view", () => {
+  const at = { x: 30, y: 12, z: 5 };
+  const [level, sinking, chosen] = [flownTo(at), flownTo(at, { climbs: -6 }), flownTo(at, { choose: true })].map(({ camera }) => camera.now().pitch) as [number, number, number];
+  assert.ok(level < 0.2 && sinking > 0.4 && chosen > level + 0.2, `${level}, ${sinking}, ${chosen}`);
+});
+test("a house far below whoever flies hides nothing, and one beside whoever walks does", () => {
+  const house = { radius: 3, height: 9, deep: 2.2 };
+  const { camera } = flownTo({ x: 30, y: 14, z: -4 });
+  assert.ok(!camera.isBlockedBy({ x: 30, z: 6 }, house));
+  const { camera: below } = flownTo({ x: 30, y: 1, z: -4 });
+  assert.ok(below.isBlockedBy({ x: 30, z: 6 }, house));
+});
+test("on the summit things stand in the way as they do on the lawn, and a tree far below does not", () => {
+  const camera = createCamera();
+  const at = { x: -50.4, z: -55.2 };
+  camera.aim({ ...at, y: 1, yaw: 0, pitch: 0.25, distance: 16 });
+  for (let i = 0; i < 300; i++) camera.move(FRAME, 3);
+  const [near, below] = [{ x: at.x, z: at.z + 3 }, { x: at.x, z: at.z + 9 }];
+  assert.ok(mountainHeight(near) > 20 && mountainHeight(below) < 17);
+  const tree = { radius: 1.5, height: 7 };
+  assert.equal(camera.isBlockedBy(near, tree), true);
+  assert.equal(camera.isBlockedBy(below, tree), false);
+});
+test("nothing jumps when somebody takes off from the summit, flies off the edge and lands below", () => {
+  const { camera, steering } = steered();
+  steering.watch({ kind: "person", who: "ann" });
+  const seen = (x: number, z: number, up: number, isFlying: boolean) => { steering.follow({ at: { x, y: up + (isFlying ? mountainHeight({ x, z }) : 0), z }, height: 1.6, isWalking: isFlying, isFlying }, FRAME); return camera.lens.position.clone(); };
+  let before = seen(-50.4, -55.2, 0, false);
+  for (let i = 0; i < 200; i++) before = seen(-50.4, -55.2, 0, false);
+  const ground = mountainHeight({ x: -50.4, z: -55.2 });
+  for (let i = 0; i < 900; i++) {
+    const share = Math.min(1, i / 600);
+    const [x, z, altitude] = [-50.4 - share * 5, -55.2 + share * 40, ground * (1 - share) + 6 * Math.sin(share * Math.PI)];
+    const isFlying = share > 0 && share < 1;
+    const now = seen(x, z, isFlying ? altitude - mountainHeight({ x, z }) : 0, isFlying);
+    assert.ok(now.distanceTo(before) < 0.6, `${now.distanceTo(before).toFixed(2)} m at once, ${share.toFixed(2)} of the way`);
+    before = now;
+  }
+});
+test("the lens stays above the ground of the mountain, and never in the nightcap", () => {
+  const camera = createCamera();
+  for (const [x, z] of [[-50.4, -55.2], [-54, -37.6], [-71, -34.5], [-39.6, -42], [-36.8, -53.6]] as const) for (let yaw = 0; yaw < 6.2; yaw += 0.2) for (const distance of [9, 14, 24]) {
+    camera.aim({ x, y: 1.2, z, yaw, pitch: 0.25, distance });
+    for (let i = 0; i < 40; i++) camera.move(0.1, 8);
+    const { x: left, y, z: deep } = camera.lens.position;
+    assert.ok(y > mountainHeight({ x: left, z: deep }) + 0.5, `in the rock at ${left.toFixed(1)}, ${deep.toFixed(1)}`);
+    assert.ok(y > NIGHTCAP.top - 3 || Math.hypot(left - NIGHTCAP.x, deep - NIGHTCAP.z) > NIGHTCAP.radius, `in the nightcap, seen from ${yaw.toFixed(1)}`);
   }
 });

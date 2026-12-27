@@ -1,16 +1,9 @@
 /** What lies flat on the ground: paths, stones and patches of colour. */
 import * as THREE from "three";
-import { lerp, smooth } from "../drawing/geometry.ts";
+import { bumps } from "../drawing/geometry.ts";
 import type { Pair, Triple } from "./carving.ts";
 import type { Solids } from "./solids.ts";
 
-const lattice = (x: number, z: number) => { const n = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return n - Math.floor(n); };
-/** Repeatable hills and dales between 0 and 1, about one to a metre. */
-export const bumps = (x: number, z: number) => {
-  const [i, j] = [Math.floor(x), Math.floor(z)];
-  const [u, v] = [smooth(x - i), smooth(z - j)];
-  return lerp(lerp(lattice(i, j), lattice(i + 1, j), u), lerp(lattice(i, j + 1), lattice(i + 1, j + 1), u), v);
-};
 
 const facingUp = (points: readonly Triple[], index: readonly number[]) => new THREE.BufferGeometry()
   .setAttribute("position", new THREE.Float32BufferAttribute(points.flat(), 3)).setAttribute("normal", new THREE.Float32BufferAttribute(points.flatMap(() => [0, 1, 0]), 3)).setIndex([...index]);

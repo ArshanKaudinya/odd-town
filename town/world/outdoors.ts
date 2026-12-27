@@ -8,11 +8,14 @@ export const receding = { value: new THREE.Vector2(1e4, 2e4) };
 /** What is about as far away as what is looked at stays as it is, and so do the houses right behind it. */
 export const recedeBeyond = (lookedAt: number) => { const from = lookedAt * 1.05 + 6; receding.value.set(from, from + 22 + lookedAt * 0.5); };
 
-const made = new WeakMap<THREE.Material, THREE.Material>();
-const weathered = (material: THREE.MeshToonMaterial) => {
-  let one = made.get(material);
+/** Paths up a mountain are walked clear of snow, just as roads are. */
+type Ground = "open" | "trodden";
+const made: Readonly<Record<Ground, WeakMap<THREE.Material, THREE.Material>>> = { open: new WeakMap(), trodden: new WeakMap() };
+const weathered = (material: THREE.MeshToonMaterial, ground: Ground) => {
+  let one = made[ground].get(material);
   if (one) return one;
   one = material.clone();
+  if (ground === "trodden") one.defines = { ...one.defines, TRODDEN: "" };
   one.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { snowCover, wetness, receding });
     shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec4 vOutdoors;").replace("#include <begin_vertex>", `#include <begin_vertex>
@@ -27,7 +30,11 @@ float drift(vec2 at) { return (sin(at.x * 1.3 + sin(at.y * .9) * 1.7) + sin(at.y
 float drifts = drift(vOutdoors.xz);
 float lies = snowCover * 1.2 - drifts * .5 - (1. - smoothstep(.3, .72, vOutdoors.w)) * 1.4;
 float isRoad = step(.96, vOutdoors.w) * step(-.022, vOutdoors.y) * step(vOutdoors.y, .3);
+#ifdef TRODDEN
+lies -= .8;
+#else
 lies -= isRoad * .8;
+#endif
 float isFlat = step(.96, vOutdoors.w) * step(vOutdoors.y, .3);
 float puddle = step(.86 - wetness * .1, drift(vOutdoors.xz * .55 + 4.)) * isRoad * step(.35, wetness);
 diffuseColor.rgb *= mix(vec3(1.), vec3(.72, .78, .88), wetness * (.45 + isFlat * .35));
@@ -36,12 +43,12 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.6, .7, .88), step(.0, lies + .09)
 diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.84, .9, .98), vec3(.74, .82, .95), step(.62, drift(vOutdoors.xz * .3))), step(.0, lies) * step(.001, snowCover));
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.62, .64, .5), smoothstep(receding.x, receding.y, vViewPosition.z) * .09);`);
   };
-  made.set(material, one);
+  made[ground].set(material, one);
   return one;
 };
 /** For what does not bend and has no picture on it. */
-export const outdoors = <Root extends THREE.Object3D>(root: Root): Root => {
-  root.traverse((one) => { if (one instanceof THREE.Mesh && one.material instanceof THREE.MeshToonMaterial && !one.material.map) one.material = weathered(one.material); });
+export const outdoors = <Root extends THREE.Object3D>(root: Root, ground: Ground = "open"): Root => {
+  root.traverse((one) => { if (one instanceof THREE.Mesh && one.material instanceof THREE.MeshToonMaterial && !one.material.map) one.material = weathered(one.material, ground); });
   return root;
 };
 

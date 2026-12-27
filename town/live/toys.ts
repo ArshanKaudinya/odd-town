@@ -7,7 +7,7 @@ import type { Effect3 } from "../world/effects.ts";
 
 export interface User { readonly id: string; readonly nth: number; readonly toy: BelongingId; /** Seconds since they began. */ readonly since: number; readonly x: number; readonly y: number; readonly z: number; readonly heading: number; /** Times as tall as somebody of height 1. */ readonly size?: number }
 export interface Bystander { readonly id: string; readonly x: number; readonly y: number; readonly z: number }
-export type LetOff = "confetti" | "bubbles" | "jet" | "fireworks" | "splash" | "crumbs" | "poof" | "beam" | "glint" | "magnet" | Doorway;
+export type LetOff = "confetti" | "bubbles" | "jet" | "fireworks" | "splash" | "crumbs" | "poof" | "beam" | "glint" | "magnet" | "sheep" | "wave-back" | Doorway;
 interface Shot { readonly key: string; readonly burst: LetOff; readonly at: Effect3["at"]; readonly heading: number; readonly size?: number; readonly began: number }
 
 /** Seconds until it goes off, and in metres ahead of, above and to the left of whoever has it. */
@@ -17,7 +17,8 @@ const GOES_OFF: Readonly<Partial<Record<BelongingId, readonly GoingOff[]>>> = {
   "water-pistol": [{ burst: "jet", after: 0.15, ahead: 0.6, up: 1.15 }], "pocket-fireworks": [{ burst: "fireworks", after: 0.4, ahead: 0.5, up: 1.4 }],
   biscuits: [{ burst: "crumbs", after: 0.4, ahead: 0.45, up: 1.35 }, { burst: "poof", after: 0.9, ahead: 0, up: 0.8 }],
   "pocket-lighthouse": [{ burst: "beam", after: 0.2, ahead: 0.46, up: BEAM.up, aside: 0.17, isHeld: true }], "sock-magnet": [{ burst: "magnet", after: 0.1, ahead: 0.46, up: 1.3, aside: 0.17, isHeld: true }],
-  "pocket-door": [{ burst: "door", after: 0.35, ahead: 0, up: 0 }],
+  "spare-sheep": [{ burst: "sheep", after: 0.5, ahead: 0, up: 0 }],
+  "pocket-door": [{ burst: "door", after: 0.35, ahead: 0, up: 0 }], "other-glove": [{ burst: "wave-back", after: 0.9, ahead: 0, up: 1.7, aside: 1.5 }],
 };
 const placeOf = ({ x, y, z, heading, size = 1 }: Pick<User, "x" | "y" | "z" | "heading" | "size">, { ahead, up, aside = 0 }: Pick<GoingOff, "ahead" | "up" | "aside">): Effect3["at"] =>
   [x + (Math.sin(heading) * ahead + Math.cos(heading) * aside) * size, y + up * size, z + (Math.cos(heading) * ahead - Math.sin(heading) * aside) * size];

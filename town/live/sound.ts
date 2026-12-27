@@ -163,12 +163,16 @@ export const createSound = () => {
     crumbs: (at) => { for (const after of [0, 0.13, 0.22]) breath(at + after, 0.06, 0.28, 3200); }, poof: NOISES["burst-poof"]!,
     beam: (at) => nasal(at + 0.1, 0.9, 98, 92, 0.16, [300, 700]), glint: (at) => tone(out, at, 0.35, 2637, 2637, 0.03),
     magnet: (at) => { for (let i = 0; i < 10; i++) tone(out, at + i * 0.24, 0.2, 1200 + i * 70, 1500 + i * 70, 0.035, "triangle"); },
+    sheep: (at) => { for (let i = 0; i < 4; i++) { const from = at + 0.4 + i * 0.75; for (let k = 0; k < 5; k++) nasal(from + k * 0.085, 0.08, 330 - i * 18 - k * 6, 318 - i * 18 - k * 6, 0.07, [700, 1500]); } },
+    "wave-back": (at) => { for (const [i, high] of [196, 262, 196, 262, 330].entries()) nasal(at + 0.3 + i * 0.42, 0.36, high, high * 1.08, 0.09, [500, 1100]); },
     door: (at) => { tap(at); nasal(at + 0.4, 0.32, 180, 260, 0.07, [900, 1900]); thump(at + 1.62, 0.3); }, "door-out": (at) => { tone(out, at, 0.12, 380, 980, 0.18); thump(at + 0.93, 0.3); },
     found: (at) => { chime(at, [523, 659, 784], 0.09, page, 0.09); chime(at + 0.33, [1047, 1319], 0.02, page, 0.08); },
     paid: (at) => chime(at, [1568, 2093, 1760, 2349], 0.06, page, 0.06), press: (at) => tone(page, at, 0.035, 720, 520, 0.05),
     /** A little higher each time, for as long as one follows close upon another. */
     step: (at) => { risesTo = at - risenAt < KEEPS_RISING ? Math.min(risesTo + 1, LADDER.length - 3) : 0; risenAt = at; chime(at, LADDER.slice(risesTo, risesTo + 3), 0.075, page, 0.09); },
     "foot-stone": (at) => tone(out, at, 0.05, 260 + Math.random() * 60, 130, 0.055), "foot-grass": (at) => breath(at, 0.07, 0.045, 1500 + Math.random() * 400), "foot-sand": (at) => breath(at, 0.11, 0.06, 2300 + Math.random() * 700), "foot-wood": (at) => { tone(out, at, 0.08, 210 + Math.random() * 40, 120, 0.12, "triangle"); },
+    /** It creaks a little, and then a little more. */
+    "foot-snow": (at) => { for (const [after, pitch] of [[0, 900], [0.045, 1500]] as const) breath(at + after, 0.07, 0.07, pitch + Math.random() * 300); },
     "foot-leap": (at) => tone(out, at, 0.16, 250, 620, 0.12), "foot-landing": (at) => { tone(out, at, 0.1, 190, 70, 0.22); breath(at, 0.07, 0.07, 900); },
     rustle: (at) => { for (const [after, pitch] of [[0, 2600], [0.09, 3400], [0.2, 2200]] as const) breath(at + after, 0.16, 0.12, pitch); },
     acorn: (at) => { breath(at, 0.16, 0.12, 2800); for (const [after, loudness] of [[0.75, 0.2], [1.02, 0.1], [1.18, 0.05]] as const) tone(out, at + after, 0.05, 760, 480, loudness); },

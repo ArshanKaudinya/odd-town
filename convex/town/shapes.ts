@@ -59,7 +59,7 @@ export const orderValidator = v.union(
   v.object({ do: v.literal("buy"), ware: oneOf(WARE_IDS) }),
   v.object({ do: v.literal("sprint"), seconds: v.number() }),
   v.object({ do: v.literal("sock"), day: v.number(), nth: v.number() }),
-  v.object({ do: v.literal("job"), job: v.string(), step: v.number() }),
+  v.object({ do: v.literal("job"), job: v.string(), step: v.number(), chose: v.optional(v.number()) }),
   v.object({ do: v.literal("caught"), nth: v.number(), total: v.number() }),
   v.object({ do: v.literal("acquire"), furniture: oneOf(FURNITURE_IDS) }),
   v.object({ do: v.literal("furnish"), room: roomValidator }),

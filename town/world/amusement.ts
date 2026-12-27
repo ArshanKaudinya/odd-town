@@ -18,6 +18,7 @@ export interface Moment {
   /** Seconds since somebody started to use it. */ readonly used?: number; /** The same as long as things may fly about. */ readonly flying?: number;
   /** How far something gets in this moment that comes to rest by itself. */ readonly eased: number;
   readonly feet: readonly Feet[];
+  /** Which answer whoever watches gave it when they did its odd job, counted from 0. Without one, they have not. */ readonly helped?: number;
 }
 export interface Amusement {
   /** What can be pressed. */ readonly size: Triple;

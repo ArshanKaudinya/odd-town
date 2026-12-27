@@ -1,12 +1,15 @@
 /** Where the picture is taken from: how to frame people, how the ground follows a hand, and how to get from one view to another. */
 import * as THREE from "three";
 import { clamp, lerp, smooth } from "../drawing/geometry.ts";
+import { CEILING } from "../src/footing.ts";
+import { mountainHeight, NIGHTCAP } from "../src/mountain.ts";
 import { LENGTH, OUTSKIRTS, SQUARE } from "../src/street.ts";
 import type { Spot } from "./controls.ts";
 import { streetNear, streetZ } from "./map.ts";
+import { airOver } from "./terrain.ts";
 
 export type Watching = { readonly kind: "action" } | { readonly kind: "person"; readonly who: string } | { readonly kind: "free" } | { readonly kind: "map" };
-/** Looks at x, y, z from so many metres away. Yaw goes round, pitch goes up. */
+/** Looks at x, y, z from so many metres away, with y in metres above the ground there, or above the streets for whoever flies. Yaw goes round, pitch goes up. */
 export interface Aim { readonly x: number; readonly y: number; readonly z: number; readonly yaw: number; readonly pitch: number; readonly distance: number }
 /** How much of the picture is covered by what lies over it, in pixels. */
 export interface Covered { readonly right: number; readonly bottom: number; readonly top: number }
@@ -25,14 +28,14 @@ const goesThrough = (from: Place, to: Place, { x, z }: Place, wide: number, deep
   return enters < leaves;
 };
 /** What a picture is taken with, whatever it is of. `streets` is how far back the town goes. */
-export interface View { readonly width: number; readonly height: number; readonly covered: Covered; readonly streets: number }
+export interface View { readonly width: number; readonly height: number; readonly covered: Covered; readonly streets: number; /** How high the ground is that it looks at. */ readonly ground: number; /** Looks down at least this much, in radians, however it is tilted by hand. */ readonly downwards: number }
 
 const CLOSEST = 3.6;
 /** Metres behind the lens where something is out of the way already, because the camera may be on its way there. */
 const BACKS_INTO = 4;
 const [LOWEST, HIGHEST] = [0.015, 1.5];
-/** The lens never sinks into the ground. */
-const KNEE_HEIGHT = 0.55;
+/** The lens never sinks into the ground, and keeps further away from it where that is steep. */
+const [KNEE_HEIGHT, OVER_ROCKS] = [0.55, 1.7];
 const MOST_STREETS_ON_MAP = 9;
 /** Close by it is a portrait lens. The further away, the more it takes in, and the deeper the town looks. */
 const LENSES = { wide: [29, 43], tall: [35, 52] } as const;
@@ -41,6 +44,8 @@ const [CLOSE_UP, FROM_AFAR] = [11, 48];
 const [LIFTS_FROM, LIFTED_AT, LIFTED] = [14, 130, 0.52];
 /** The hills begin so far behind the last street, and the woods so far beside the first and the last house. */
 const [HILLS, HILLS_RISE, HIGHEST_HILL] = [8, 0.6, 24];
+/** Where they end on the left, bit by bit. */
+const [NO_HILLS, ALL_HILLS] = [-30, -15];
 const [WOODS, WOODS_RISE, HIGHEST_TREE] = [13, 0.5, 6];
 /** So many metres to each side of what is looked at should be seen, too. */
 const AROUND_IT = 4;
@@ -48,6 +53,8 @@ const AROUND_IT = 4;
 const ROAMS_PAST = 14;
 /** To the end of the pier. */
 const SEAWARD = 37;
+/** Metres below what is looked at where whoever is up there may still have their feet. */
+const DOWN_TO_THEIR_FEET = 3;
 const FULL_TURN = Math.PI * 2;
 const START: Aim = { x: LENGTH / 2, y: 2.2, z: -1, yaw: 0.24, pitch: 0.2, distance: 34 };
 
@@ -59,14 +66,40 @@ const lowestPitch = (distance: number) => lerp(LOWEST, LIFTED, smooth(clamp((dis
 const pitchOf = ({ pitch, distance }: Aim) => Math.max(pitch, lowestPitch(distance));
 /** How far into the woods that is. Nearly Point and the Wrong Woods are open. */
 const intoTheWoods = ({ x, z }: Place) => Math.min(Math.max(SQUARE.left - x, x - LENGTH) - WOODS, ...Object.values(OUTSKIRTS).map((one) => Math.hypot(x - one.x, z - one.z) - one.radius));
+const overGround = (at: Place) => { const high = mountainHeight(at); return high + lerp(KNEE_HEIGHT, OVER_ROCKS, clamp(high / 2)); };
 /** What the lens has to stay above. */
-const canopyAt = (at: Place, streets: number) => Math.max(KNEE_HEIGHT, Math.min(HIGHEST_HILL, (streetZ(streets - 1) - HILLS - at.z) * HILLS_RISE), Math.min(HIGHEST_TREE, intoTheWoods(at) * WOODS_RISE));
+const canopyAt = (at: Place, streets: number) => Math.max(overGround(at), Math.min(HIGHEST_HILL, (streetZ(streets - 1) - HILLS - at.z) * HILLS_RISE) * clamp((at.x - NO_HILLS) / (ALL_HILLS - NO_HILLS)), Math.min(HIGHEST_TREE, intoTheWoods(at) * WOODS_RISE));
+/** Looks from the lens to what it is after pass so far over the rocks between them, unless those rise more steeply than this. */
+const [CLEARS, CLIFF, ON_THE_WAY] = [0.8, 1.5, [0.3, 0.5, 0.7, 0.9]] as const;
+/** How high a lens at `lens` has to be to see that spot past the mountain. */
+const pastTheRocks = (from: Place, high: number, lens: Place) => {
+  const steepest = Math.max(...ON_THE_WAY.map((share) => { const rock = mountainHeight({ x: lerp(from.x, lens.x, share), z: lerp(from.z, lens.z, share) }); return rock > 0 ? (rock + CLEARS - high) / share : 0; }));
+  return high + Math.min(steepest, CLIFF * Math.hypot(lens.x - from.x, lens.z - from.z));
+};
+/** Metres that the lens stays clear of the nightcap, over which it begins to when it comes round, and from what is looked at, from where on that may well be behind the cap. */
+const [CAP_CLEAR, CAP_NEARS, FROM_FAR_OFF] = [0.4, 2.5, [30, 45]] as const;
+/** How much of the way from what is looked at to the lens is left in front of the nightcap. */
+const beforeTheCap = (from: Place, lens: Place, y: number, distance: number) => {
+  const [dx, dz] = [lens.x - from.x, lens.z - from.z];
+  const out = Math.hypot(dx, dz);
+  if (out < 0.1 || y > NIGHTCAP.top) return 1;
+  const [x, z, radius] = [NIGHTCAP.x - from.x, NIGHTCAP.z - from.z, NIGHTCAP.radius + CAP_CLEAR];
+  const [along, aside] = [(x * dx + z * dz) / out, Math.abs(x * dz - z * dx) / out];
+  const reached = clamp((along - Math.sqrt(Math.max(0, radius * radius - aside * aside))) / out);
+  const [near, far] = FROM_FAR_OFF;
+  const isInTheWay = (1 - smooth(clamp((aside - radius) / CAP_NEARS))) * (1 - smooth(clamp((distance - near) / (far - near)))) * smooth(clamp((NIGHTCAP.top - y) / 3));
+  return along > 0 ? lerp(1, reached, isInTheWay) : 1;
+};
 /** Where the lens is. */
-const lensOf = (aim: Aim, { streets }: View) => {
-  const pitch = pitchOf(aim);
+const lensOf = (aim: Aim, { streets, ground, downwards }: View) => {
+  const pitch = Math.max(pitchOf(aim), downwards);
   const out = COS(pitch) * aim.distance;
-  const at = { x: aim.x + SIN(aim.yaw) * out, z: aim.z + COS(aim.yaw) * out };
-  return { ...at, y: Math.max(canopyAt(at, streets), aim.y + SIN(pitch) * aim.distance) };
+  const high = ground + aim.y;
+  const raised = high + SIN(pitch) * aim.distance;
+  const whole = { x: aim.x + SIN(aim.yaw) * out, z: aim.z + COS(aim.yaw) * out };
+  const share = beforeTheCap(aim, whole, raised, aim.distance);
+  const at = { x: lerp(aim.x, whole.x, share), z: lerp(aim.z, whole.z, share) };
+  return { ...at, y: Math.max(canopyAt(at, streets), raised, pastTheRocks(aim, high, at)) };
 };
 /** How far away the camera has to be for all of these points to be in the picture. */
 const distanceFor = (points: readonly (readonly [x: number, y: number, z: number])[], { x, y, z, yaw, pitch }: Omit<Aim, "distance">, { up, across }: Frame) => points.reduce((most, [px, py, pz]) => {
@@ -115,17 +148,18 @@ const MOST_FORESHORTENED = 3;
 /** The ground seen at a spot in the picture. Towards the horizon it goes on evenly, because the hand does, too. */
 export const groundSeen = (spot: Spot, aim: Aim, view: View): Place => {
   const eye = lensOf(aim, view);
-  const [bx, by, bz] = [eye.x - aim.x, eye.y - aim.y, eye.z - aim.z].map((one, _, all) => one / Math.hypot(...all)) as [number, number, number];
+  const above = eye.y - view.ground;
+  const [bx, by, bz] = [eye.x - aim.x, above - aim.y, eye.z - aim.z].map((one, _, all) => one / Math.hypot(...all)) as [number, number, number];
   const level = Math.hypot(bx, bz);
   const [rx, rz] = [bz / level, -bx / level];
   const half = halfHeightAt(aim.distance, view);
   const across = (spot.x * 2 - 1 + view.covered.right / view.width) * half * (view.width / view.height);
-  const above = (1 - spot.y * 2 - (view.covered.bottom - view.covered.top) / view.height) * half;
-  const [dx, dy, dz] = [rx * across + by * rz * above - bx, (bz * rx - bx * rz) * above - by, rz * across - by * rx * above - bz];
+  const upwards = (1 - spot.y * 2 - (view.covered.bottom - view.covered.top) / view.height) * half;
+  const [dx, dy, dz] = [rx * across + by * rz * upwards - bx, (bz * rx - bx * rz) * upwards - by, rz * across - by * rx * upwards - bz];
   const along = Math.hypot(dx, dz) || 1e-6;
   const reach = aim.distance * lerp(REACHES, REACHES_ON_MAP, clamp(pitchOf(aim) / SEEN_AS_MAP));
-  const [down, least] = [-dy / along, eye.y / reach];
-  const metres = down >= least ? eye.y / down : reach + (least - down) * Math.min(reach / least, reach * MOST_FORESHORTENED);
+  const [down, least] = [-dy / along, above / reach];
+  const metres = down >= least ? above / down : reach + (least - down) * Math.min(reach / least, reach * MOST_FORESHORTENED);
   return { x: eye.x + (dx / along) * metres, z: eye.z + (dz / along) * metres };
 };
 /** The same view from where this piece of ground is seen at that spot. */
@@ -151,9 +185,13 @@ export const onTheWay = (from: Aim, to: Aim, share: number, { lift }: Trip): Aim
   };
 };
 
-export interface Followed { readonly at: Place & { readonly y?: number }; readonly height: number; /** Times as tall as usual. */ readonly size?: number; readonly isWalking: boolean; readonly isFlying: boolean; /** For whoever is walked by hand: how much the keys go round, from -1 to 1, clockwise. The view only turns along with that, so that straight on stays straight on. */ readonly curves?: number; /** Whoever they are with. The view goes to one side of the two, so that nobody hides the other. */ readonly beside?: Place; /** In a race, the street stays the same way round: the view turns to this side and is kept there. */ readonly keptAt?: number }
+export interface Followed { readonly at: Place & { readonly y?: number }; readonly height: number; /** Times as tall as usual. */ readonly size?: number; readonly isWalking: boolean; readonly isFlying: boolean; /** Metres a second upwards. */ readonly climbs?: number; /** For whoever is walked by hand: how much the keys go round, from -1 to 1, clockwise. The view only turns along with that, so that straight on stays straight on. */ readonly curves?: number; /** Whoever they are with. The view goes to one side of the two, so that nobody hides the other. */ readonly beside?: Place & { /** It is a thing that talks from where it stands, often a large one, and is seen over their shoulder instead. */ readonly talks?: boolean }; /** In a race, the street stays the same way round, and down a slide the view stays behind them: it turns to this side and is kept there. */ readonly keptAt?: number; /** The ground rises behind them, so they are best seen from the front. */ readonly isFrontal?: boolean; /** The view stays above the slide behind them. */ readonly isSliding?: boolean }
 const [FOLLOWS_FROM, FOLLOWS_YAW] = [0.32, 0.5];
-const [NEAREST, ROOM_TO_WALK, ROOM_TO_FLY] = [0.55, 1.25, 1.8];
+const [NEAREST, ROOM_TO_WALK, ROOM_TO_FLY] = [0.55, 1.25, 1.9];
+/** Whoever flies is seen from nearly level with them, with the way ahead behind them, and from further up while they sink, with the ground under them. */
+const [LEVEL_WITH_THEM, FROM_ABOVE, SINKING] = [0.17, 0.46, -2.2];
+/** How quickly it tilts, and how near is near enough, in radians. */
+const [TILTS, TILTED] = [1.6, 0.01];
 /** Seconds. Whoever walks is seen this much behind the middle, with the way ahead in front of them. */
 const LOOKS_AHEAD = 0.12;
 /** Metres a second. Whoever goes faster has been put somewhere else. */
@@ -161,29 +199,33 @@ const FASTEST_WALK = 16;
 /** Seconds: a few steps do not count as a walk, and a hand that has just let go may come back. */
 const [SETS_OFF, SETTLES, HANDS_OFF] = [0.7, 1, 2.5];
 /** Radians a second, behind somebody and along with the keys. */
-const [COMES_ROUND, CURVES] = [0.75, 1.25];
+const [COMES_ROUND, COMES_ROUND_ALOFT, CURVES] = [0.75, 1.3, 1.25];
 /** How quickly it turns to where it is kept. */
 const KEEPS = 2.2;
 /** Radians off the side of two people from which both are seen well. */
 const SIDEWAYS_ENOUGH = 0.45;
+/** Radians off straight behind somebody from which they are seen over the shoulder, along with whatever talks to them, and how far off that will do. */
+const [OVER_THE_SHOULDER, NEAR_THE_SHOULDER] = [0.65, 0.35];
 /** Seconds until a turn is as quick as it gets. */
 const TURNS_SOFTLY = 0.35;
 /** Stays with one person. It eases round behind them while they walk, unless a hand has just chosen another view or they come towards it. */
 export const createFollower = () => {
   let [share, walksFor, standsFor, untouchedFor, turning] = [1, 0, 0, Infinity, 0];
   let room: number | undefined;
+  /** Whether they flew in the picture before, and where the view still tilts to by itself. */
+  let [flew, tiltsTo]: [boolean, number | undefined] = [false, undefined];
   let before: Place | undefined;
   let going: Place = { x: 0, z: 0 };
   return {
     /** The view it starts with, seen from where the camera is now. */
     begin: (yaw: number): Pick<Aim, "yaw" | "pitch"> => {
-      [share, walksFor, standsFor, untouchedFor, turning, room, before, going] = [1, 0, 0, Infinity, 0, undefined, undefined, { x: 0, z: 0 }];
+      [share, walksFor, standsFor, untouchedFor, turning, room, before, going, flew, tiltsTo] = [1, 0, 0, Infinity, 0, undefined, undefined, { x: 0, z: 0 }, false, undefined];
       return { yaw: clamp(Math.atan2(SIN(yaw), COS(yaw)), -FOLLOWS_YAW, FOLLOWS_YAW), pitch: FOLLOWS_FROM };
     },
-    /** A hand turns the view. */
-    choose: () => { untouchedFor = 0; },
+    /** A hand turns the view. Once it has also tilted it, that is how it stays until they take off or land. */
+    choose: (isTilted: boolean) => { untouchedFor = 0; if (isTilted) tiltsTo = undefined; },
     zoom: (by: number, furthest: number) => { if (room) share = clamp(share * by, Math.max(NEAREST, CLOSEST / room), furthest / room); },
-    next: ({ at: { x, y = 0, z }, height, size = 1, isWalking, isFlying, curves, beside, keptAt }: Followed, { frame, yaw, seconds, still, eagerness, isClear = () => true }: { readonly frame: Frame; readonly yaw: number; readonly seconds: number; readonly still: boolean; /** Of the camera that is given this view. It arrives late by one over this. */ readonly eagerness: number; readonly isClear?: (place: Place) => boolean }): Partial<Aim> => {
+    next: ({ at: { x, y = 0, z }, height, size = 1, isWalking, isFlying, climbs = 0, curves, beside, keptAt, isFrontal }: Followed, { frame, yaw, pitch, seconds, still, eagerness, isClear = () => true }: { readonly frame: Frame; readonly yaw: number; readonly pitch: number; readonly seconds: number; readonly still: boolean; /** Of the camera that is given this view. It arrives late by one over this. */ readonly eagerness: number; readonly isClear?: (place: Place) => boolean }): Partial<Aim> => {
       const aim = framed({ x, z, width: 3.4 * size, height }, { frame, yaw: 0, pitch: 0.15, closer: 1.65 * (isFlying ? ROOM_TO_FLY : isWalking ? ROOM_TO_WALK : 1) });
       room = room === undefined ? aim.distance : room * (aim.distance / room) ** (1 - Math.exp(-seconds * 2));
       const k = 1 - Math.exp(-seconds * 4);
@@ -191,20 +233,27 @@ export const createFollower = () => {
       before = { x, z };
       [walksFor, standsFor, untouchedFor] = [isWalking ? walksFor + seconds : standsFor > SETTLES ? 0 : walksFor, isWalking ? 0 : standsFor + seconds, untouchedFor + seconds];
       const distance = room * share;
+      if (isFlying !== flew) tiltsTo = FOLLOWS_FROM;
+      flew = isFlying;
+      if (isFlying && tiltsTo !== undefined) tiltsTo = climbs < SINKING ? FROM_ABOVE : LEVEL_WITH_THEM;
+      const tilted = tiltsTo === undefined ? {} : { pitch: lerp(pitch, tiltsTo, 1 - Math.exp(-seconds * TILTS)) };
+      if (!isFlying && tiltsTo !== undefined && Math.abs(tiltsTo - pitch) < TILTED) tiltsTo = undefined;
       const seenFrom = (turn: number): Place => ({ x: x + SIN(turn) * distance, z: z + COS(turn) * distance });
+      const toTheFront = () => { const turned = Math.atan2(SIN(yaw), COS(yaw)); return Math.abs(turned) < FOLLOWS_YAW ? 0 : clamp((Math.sign(turned) * FOLLOWS_YAW - turned) * 2, -CURVES, CURVES); };
       const toTheSide = () => {
         const line = Math.atan2(beside!.x - x, beside!.z - z);
-        const sides = [line + Math.PI / 2, line - Math.PI / 2].filter((turn) => isClear(seenFrom(turn))).map((turn) => Math.atan2(SIN(turn - yaw), COS(turn - yaw)));
+        const [from, off, enough] = beside!.talks ? [line + Math.PI, OVER_THE_SHOULDER, NEAR_THE_SHOULDER] : [line, Math.PI / 2, SIDEWAYS_ENOUGH];
+        const sides = [from + off, from - off].filter((turn) => isClear(seenFrom(turn))).map((turn) => Math.atan2(SIN(turn - yaw), COS(turn - yaw)));
         const nearest = sides.sort((a, b) => Math.abs(a) - Math.abs(b))[0] ?? 0;
-        return Math.abs(nearest) < SIDEWAYS_ENOUGH ? 0 : clamp(nearest * 1.6, -CURVES, CURVES);
+        return Math.abs(nearest) < enough ? 0 : clamp(nearest * 1.6, -CURVES, CURVES);
       };
       if (keptAt !== undefined) return { x: x + going.x / eagerness, y: aim.y + y, z, distance, yaw: yaw + Math.atan2(SIN(keptAt - yaw), COS(keptAt - yaw)) * (still ? 1 : 1 - Math.exp(-seconds * KEEPS)) };
-      const wish = still || untouchedFor < HANDS_OFF ? 0 : beside && !isWalking && curves === undefined ? toTheSide() : curves !== undefined ? -curves * CURVES : isWalking && walksFor > SETS_OFF ? SIN(Math.atan2(going.x, going.z) + Math.PI - yaw) * COMES_ROUND : 0;
+      const wish = still || untouchedFor < HANDS_OFF ? 0 : isFrontal ? toTheFront() : beside && !isWalking && curves === undefined ? toTheSide() : curves !== undefined ? -curves * CURVES : isWalking && walksFor > SETS_OFF ? SIN(Math.atan2(going.x, going.z) + Math.PI - yaw) * (isFlying ? COMES_ROUND_ALOFT : COMES_ROUND) : 0;
       turning = lerp(turning, wish, 1 - Math.exp(-seconds / TURNS_SOFTLY));
       const next = yaw + turning * seconds;
       if (!isClear(seenFrom(next)) && isClear(seenFrom(yaw))) turning = 0;
       const lead = 1 / eagerness + LOOKS_AHEAD;
-      return { x: x + going.x * lead, y: aim.y + y, z: z + going.z * lead, distance, yaw: yaw + turning * seconds };
+      return { x: x + going.x * lead, y: aim.y + y, z: z + going.z * lead, distance, yaw: yaw + turning * seconds, ...tilted };
     },
   };
 };
@@ -214,6 +263,12 @@ const [GLIDES_FOR, TURNS_ON_FOR, FLICK_MS] = [0.32, 0.14, 90];
 /** For each metre away, and in radians. */
 const [FASTEST_GLIDE, FASTEST_TURN] = [2.4, 3];
 const COVERS = 6;
+/** How quickly it is as high as the ground it looks at. */
+const CLIMBS = 8;
+/** And how quickly it begins to look down on somebody, and leaves off again. */
+const LOOKS_DOWN = 2.5;
+/** Radians. Behind somebody on the slide, it looks down more steeply than the slide goes. */
+export const DOWN_THE_SLIDE = 0.62;
 /** In shares of the picture. */
 const SAME_SPOT = 1e-3;
 /** How far up it gets, for each metre that shows the whole town, how much lower it may go anywhere, and what share of the way it may go up there. */
@@ -230,8 +285,11 @@ export const createCamera = () => {
   /** Where it is going, how far it has come, and what is seen, which on a journey is somewhere in between. */
   let [wanted, settled, now] = [START, START, START];
   let isPlaced = false;
+  /** It has followed somebody through the air, and so may look at anything they can fly to. */
+  let isAloft = false;
   let covered: Covered = { right: 0, bottom: 0, top: 0 };
-  let view: View = { width: 16, height: 9, covered, streets: 1 };
+  let view: View = { width: 16, height: 9, covered, streets: 1, ground: 0, downwards: 0 };
+  let toLookDown = 0;
   let journey: { readonly from: Aim; readonly gone: number; readonly trip?: Trip } | undefined;
   /** The ground that stays where it is while the camera comes closer. */
   let anchor: { readonly spot: Spot; readonly ground: Place } | undefined;
@@ -258,9 +316,11 @@ export const createCamera = () => {
     const distance = clamp(aim.distance, CLOSEST, all.distance * ABOVE_TOWN);
     const room = lerp(ROAMS_AT_LEAST, 1, smooth(clamp((ABOVE_TOWN - distance / all.distance) / ROAMS_BELOW)));
     const middle = view.streets > MOST_STREETS_ON_MAP ? aim.z : all.z;
+    const tilted = { ...aim, distance, y: clamp(aim.y, 0, CEILING + DOWN_TO_THEIR_FEET), pitch: clamp(aim.pitch, LOWEST, HIGHEST) };
+    if (isAloft) { const { left, right, back, front } = airOver(view.streets); return { ...tilted, x: clamp(aim.x, left, right), z: clamp(aim.z, back, front) }; }
     return {
-      ...aim, distance, y: clamp(aim.y, 0, 30), pitch: clamp(aim.pitch, LOWEST, HIGHEST),
-      x: clamp(aim.x, lerp(all.x, OUTSKIRTS.woods.x - ROAMS_PAST, room), lerp(all.x, OUTSKIRTS.point.x + ROAMS_PAST, room)), z: clamp(aim.z, lerp(middle, streetZ(view.streets - 1) - HILLS, room), lerp(middle, SEAWARD, room)),
+      ...tilted,
+      x: clamp(aim.x, lerp(all.x, OUTSKIRTS.woods.x - ROAMS_PAST, room), lerp(all.x, OUTSKIRTS.point.x + ROAMS_PAST, room)), z: clamp(aim.z, lerp(middle, Math.min(streetZ(view.streets - 1) - HILLS, OUTSKIRTS.riser.z - ROAMS_PAST), room), lerp(middle, SEAWARD, room)),
     };
   };
   const everywhere = (change: (aim: Aim) => Aim) => { [wanted, settled, now] = [change(wanted), change(settled), change(now)]; if (journey) journey = { ...journey, from: change(journey.from) }; };
@@ -271,6 +331,10 @@ export const createCamera = () => {
   const reachFor = (ground: Place, spot: Spot): Push => { const held = holding(now, ground, spot, view); return { ...STILL, x: held.x - now.x, z: held.z - now.z }; };
   const grasp = () => { drift = undefined; trail = []; };
   const takeOver = () => { [wanted, settled] = [now, now]; [journey, anchor] = [undefined, undefined]; grasp(); };
+  /** Counts heights from here on from this one, and looks at the same as before. */
+  const measureFrom = (ground: number) => { const by = view.ground - ground; everywhere((aim) => ({ ...aim, y: aim.y + by })); view = { ...view, ground }; };
+  /** Whoever flies keeps their height, whatever the ground does below them. */
+  const goAloft = (isUp: boolean) => { if (isUp === isAloft) return; isAloft = isUp; measureFrom(isUp ? 0 : mountainHeight(now)); };
   return {
     lens, isTall, overTown, furthest,
     /** What fits into the uncovered part, for `shotFor` and its like. */
@@ -278,7 +342,8 @@ export const createCamera = () => {
     now: () => now, wanted: () => wanted, covered: () => view.covered,
     aim: (at: Partial<Aim>) => { wanted = kept({ ...wanted, ...at, yaw: at.yaw === undefined ? wanted.yaw : nearestTurn(at.yaw, settled.yaw) }); },
     /** From the next picture on it travels to wherever it is wanted, even if that moves. Without a journey it is there at once. */
-    depart: (isJourney: boolean) => { grasp(); [anchor, isPlaced, journey] = [undefined, false, isJourney ? { from: now, gone: 0 } : undefined]; },
+    depart: (isJourney: boolean) => { grasp(); goAloft(false); [anchor, isPlaced, journey] = [undefined, false, isJourney ? { from: now, gone: 0 } : undefined]; },
+    goAloft,
     isTravelling: () => journey !== undefined,
     /** Stays where it is, and goes nowhere by itself. */
     takeOver,
@@ -324,6 +389,8 @@ export const createCamera = () => {
       anchor = { spot: to, ground: isHeld ? anchor!.ground : groundSeen(from, now, view) };
     },
     cover: (by: Covered) => { covered = by; },
+    /** For the next picture only, so it has to be said again for every one. */
+    lookDown: (by: number) => { toLookDown = by; },
     resize: (width: number, height: number) => { view = { ...view, width, height }; lens.aspect = width / height; },
     keepWithin: (streets: number) => { view = { ...view, streets }; },
     /** Whether something of this size stands between the camera and what it looks at. */
@@ -334,15 +401,17 @@ export const createCamera = () => {
       if (out < 0.1) return false;
       const along = ((x - now.x) * dx + (z - now.z) * dz) / out;
       if (along > out + radius + BACKS_INTO) return false;
+      /** What does not reach the line from the lens to their feet hides nothing. */
+      const feet = view.ground + Math.max(0, now.y - DOWN_TO_THEIR_FEET);
+      const isTallEnough = mountainHeight({ x, z }) + height > lerp(feet, eye.y, along / out);
       /** What is right beside them would often sink for nothing. */
-      if (along < deep + 1) return goesThrough(now, eye, { x, z }, radius, deep) && height > (eye.y * along) / out;
+      if (along < deep + 1) return goesThrough(now, eye, { x, z }, radius, deep) && isTallEnough;
       const aside = Math.abs((x - now.x) * dz - (z - now.z) * dx) / out;
       /** From the lens. */
       const away = Math.max(0, out - along);
       const isBeforeIt = aside < radius + (around * away) / out;
       const fillsPicture = away < radius * 5 && aside < radius + away * halfHeightAt(now.distance, view) * Math.min(2, view.width / view.height) * 0.8;
-      /** What is lower than the line from the lens to the ground there hides nothing. */
-      return (isBeforeIt || fillsPicture) && height > (eye.y * along) / out;
+      return (isBeforeIt || fillsPicture) && isTallEnough;
     },
     /** Goes on to the next picture. `walks` is how quickly it keeps up with what it looks at, and `turns` how quickly it gets round and closer. */
     move: (seconds: number, walks: number, turns = walks) => {
@@ -354,6 +423,7 @@ export const createCamera = () => {
         drift = Math.hypot(slower.x, slower.z) < now.distance * 0.002 && Math.hypot(slower.yaw, slower.pitch) < 0.002 ? undefined : slower;
       }
       const [k, turned] = isPlaced ? [share(walks), share(turns)] : [1, 1];
+      const isThere = isPlaced || journey !== undefined;
       isPlaced = true;
       settled = {
         x: lerp(settled.x, wanted.x, k), y: lerp(settled.y, wanted.y, k), z: lerp(settled.z, wanted.z, k),
@@ -373,10 +443,12 @@ export const createCamera = () => {
         now = onTheWay(journey.from, settled, gone / trip.seconds, trip);
         journey = gone < trip.seconds ? { ...journey, gone, trip } : undefined;
       }
+      view = { ...view, ground: isAloft ? 0 : lerp(view.ground, mountainHeight(now), isThere ? share(CLIMBS) : 1), downwards: lerp(view.downwards, toLookDown, share(LOOKS_DOWN)) };
+      toLookDown = 0;
       const eye = lensOf(now, view);
       lens.fov = (Math.atan(halfHeightAt(now.distance, view)) * 360) / Math.PI;
       lens.position.set(eye.x, eye.y, eye.z);
-      lens.lookAt(now.x, now.y, now.z);
+      lens.lookAt(now.x, view.ground + now.y, now.z);
       lens.setViewOffset(view.width, view.height, view.covered.right / 2, (view.covered.bottom - view.covered.top) / 2, view.width, view.height);
     },
   };

@@ -1,5 +1,5 @@
 /** Who has the camera: the director, somebody who is followed, or a hand. It changes from one to the next without a jump, and a hand always wins. */
-import { createFollower, type Camera, type Followed, type Watching } from "./camera.ts";
+import { createFollower, DOWN_THE_SLIDE, type Camera, type Followed, type Watching } from "./camera.ts";
 import type { Controls, Held, Spot } from "./controls.ts";
 import type { Shot } from "./directing.ts";
 
@@ -38,13 +38,13 @@ export const createSteering = (camera: Camera, { still, onWatching }: { readonly
   };
   const take = () => { if (watching.kind !== "free" || camera.isTravelling()) camera.takeOver(); change({ kind: "free" }); };
   const zoom = (by: number, from?: Spot, to?: Spot) => { if (isFollowing()) follower.zoom(by, camera.furthest()); else { take(); camera.zoom(by, from, to); } };
-  const turn = (yaw: number, pitch: number) => { if (isFollowing()) follower.choose(); else take(); camera.turn(yaw, pitch); };
+  const turn = (yaw: number, pitch: number) => { if (isFollowing()) follower.choose(pitch !== 0); else take(); camera.turn(yaw, pitch); };
   const goTo = ({ x, z }: Place, distance: number, pitch = LOOKS_DOWN, yaw = 0) => { camera.depart(!still); change({ kind: "free" }); camera.aim({ x, y: LOOKS_AT, z, distance, pitch, yaw }); };
   const hand: Hand = {
     touch: camera.grasp, letGo: camera.letGo, goesRound: isFollowing, turn,
     drag: (from, to) => { take(); camera.drag(from, to); },
     pinch: (by, angle, from, to) => {
-      if (isFollowing()) { if (angle) follower.choose(); camera.twist(angle); } else { take(); camera.twist(angle, from); }
+      if (isFollowing()) { if (angle) follower.choose(false); camera.twist(angle); } else { take(); camera.twist(angle, from); }
       zoom(by, from, to);
     },
   };
@@ -73,7 +73,10 @@ export const createSteering = (camera: Camera, { still, onWatching }: { readonly
     /** `isClear` tells whether the camera can stand there without a house around it. */
     follow: (somebody: Followed, seconds: number, isClear?: (place: Place) => boolean) => {
       const eagerness = somebody.isFlying ? WITH_A_FLIER : WITH_SOMEBODY;
-      camera.aim(follower.next(somebody, { frame: camera.frame(), yaw: camera.wanted().yaw, seconds, still, eagerness, isClear }));
+      camera.goAloft(somebody.isFlying);
+      if (somebody.isSliding) camera.lookDown(DOWN_THE_SLIDE);
+      const { yaw, pitch } = camera.wanted();
+      camera.aim(follower.next(somebody, { frame: camera.frame(), yaw, pitch, seconds, still, eagerness, isClear }));
       camera.move(seconds, eagerness, BY_HAND);
     },
     overlook: (seconds: number) => { camera.aim(camera.overTown(mapped)); camera.move(seconds, CALM); },

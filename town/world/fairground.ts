@@ -6,6 +6,7 @@ import { bulb, CREAM, hop, lit, NAVY, PINK, popped, RED, SIDES, stopwatch, TAU, 
 import { roundsOf } from "./ambience.ts";
 import type { Pair } from "./carving.ts";
 import { BRASS, IRON, STONE, WOOD } from "./houses.ts";
+import { layFlower } from "./keepsakes.ts";
 
 const [SLICES, RADIUS, HUB] = [8, 0.82, 1.42];
 /** It slows down for as long as anybody can bear, and stops on MAYBE like every time. */
@@ -100,6 +101,7 @@ export const cannon: Make = (shop, root) => {
 
 const DROPS = 5;
 /** A boiler with a cloud of its own. What it does and what the hand on the dial says have never been the same thing. */
+const FLOWERS = 5;
 export const weatherMachine: Make = (shop, root) => {
   const boiler = shop.one(root, (to) => {
     to.turned(TEAL, [[0.5, 0], [0.62, 0.12], [0.66, 0.7], [0.6, 1.16], [0.4, 1.42], [0, 1.5]], [0, 0.26, 0], { sides: 14 });
@@ -117,11 +119,15 @@ export const weatherMachine: Make = (shop, root) => {
   const drops = shop.several(root, DROPS, (to) => { to.ball("#7cc4ea", [0.06, 0.13, 0.06], [0, 0, 0], { sides: 5, bare: true }); });
   const puffs = shop.several(root, 4, (to) => { to.ball("#fffaf0", [0.34, 0.32, 0.34], [0, 0, 0], { sides: 7 }); });
   const halo = shop.glow(root, 2.1, [0, 0.07, 0.5]);
+  /** Since the small one had to go. */
+  const flowers = shop.several(root, FLOWERS, (to) => layFlower(to));
+  flowers.forEach((one, i) => one.position.set((i / (FLOWERS - 1) - 0.5) * 2.1, 0, 0.86 + noise(i * 3.1) * 0.24));
   const PULLED = 1.4;
   let [down, needle] = [0, 0];
   return {
     size: [2.4, 2.8, 1.5],
-    move: ({ t, used, flying, eased }) => {
+    move: ({ t, used, flying, eased, helped }) => {
+      flowers.forEach((one, i) => { one.visible = helped !== undefined; one.rotation.z = Math.sin(t * roundsOf(3.4) + i) * 0.1; });
       const isOn = used !== undefined && used > PULLED;
       unlit(dial);
       lit(halo, isOn ? 1.1 : 0.55);

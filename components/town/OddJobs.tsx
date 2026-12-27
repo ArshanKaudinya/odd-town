@@ -1,6 +1,6 @@
 import type { Look } from "@/town/src/look";
 import type { Life } from "@/town/src/lives";
-import { isDone, ODD_JOBS, stepsDone, stepsOf } from "@/town/src/odd-jobs";
+import { isDone, jobsFor, ODD_JOBS, stepsDone, stepsOf } from "@/town/src/odd-jobs";
 import { placeCalled } from "@/town/src/places";
 import { belongingCalled } from "@/town/src/shop";
 import { BelongingPicture } from "./pictures";
@@ -10,12 +10,13 @@ import { capital } from "./wording";
 interface Props { readonly life: Pick<Life, "jobs">; readonly look: Look; readonly job: Helping; /** They go and see to it. */ readonly onHelp: Helping["help"] }
 /** Who needs a hand, and what they give for it. */
 export const OddJobs = ({ life, look, job: { helping }, onHelp }: Props) => {
-  const open = ODD_JOBS.filter((job) => !isDone(life, job));
+  const open = jobsFor(life);
+  const done = ODD_JOBS.filter((job) => isDone(life, job)).length;
   if (!open.length) return null;
   return (
     <section className="lv-stack">
-      <h3>Odd jobs: {ODD_JOBS.length - open.length} of {ODD_JOBS.length} done</h3>
-      <p className="lv-soft">Help a thing that can not walk, and it gives you something no shop has. A trail shows you where to go.</p>
+      <h3>{done < ODD_JOBS.length ? `Odd jobs: ${done} of ${ODD_JOBS.length} done` : "One more odd job"}</h3>
+      <p className="lv-soft">Help a thing that can not walk, and it gives you something no shop has. A white glove waves over whoever needs you.</p>
       <ul className="lv-wares">{open.map((job) => (
         <li key={job.id} className={job.id === helping ? "is-theirs" : ""}>
           <BelongingPicture id={job.gives} look={look} />

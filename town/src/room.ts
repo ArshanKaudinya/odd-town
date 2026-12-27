@@ -60,6 +60,8 @@ export const FURNITURE = {
   "folded-ghost": { label: "Folded ghost", about: "Ironed. It did not enjoy that.", thanks: "job-sheet", wide: 1, deep: 1, use: "Unfold it" },
   "ceiling-tree": { label: "Tree, the wrong way up", about: "Water the ceiling twice a week.", thanks: "job-tree", wide: 2, deep: 2, use: "Water it" },
   "echo-jar": { label: "Jar with an echo", about: "Still says sock. Sock.", thanks: "job-echo", wide: 1, deep: 1, use: "Open the lid" },
+  "foot-stool": { label: "Foot stool", about: "Strictly for feet. It can tell.", thanks: "job-foot", wide: 2, deep: 2, use: "Put your feet up" },
+  "smallest-town": { label: "The smallest town", about: "Your house is in it. So is this.", thanks: "job-last", wide: 2, deep: 2, use: "Look closely" },
 } as const satisfies Readonly<Record<string, Furniture>>;
 export type FurnitureId = keyof typeof FURNITURE;
 export const FURNITURE_IDS = Object.keys(FURNITURE) as readonly FurnitureId[];

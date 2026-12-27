@@ -32,6 +32,8 @@ export const GESTURES = {
   /** Their hand is empty as soon as the door stands on the ground. */
   "small-door": { label: "Open the door", seconds: 0.5, mood: "sly", action: "look-down", toy: "pocket-door" },
   magnet: { label: "Hold up the magnet", seconds: 2.8, mood: "delighted", action: "look-up", toy: "sock-magnet" },
+  "count-sheep": { label: "Count sheep", seconds: 5.2, mood: "calm", action: "nod", toy: "spare-sheep" },
+  "wave-up": { label: "Wave at the sky", seconds: 4.4, mood: "delighted", action: "wave", toy: "other-glove" },
 } as const satisfies Readonly<Record<string, Gesture>>;
 export type GestureId = keyof typeof GESTURES;
 export const GESTURE_IDS = Object.keys(GESTURES) as readonly GestureId[];
@@ -42,7 +44,7 @@ export const gestureCalled = (id: string): Gesture | undefined => (Object.hasOwn
 export interface Footing {
   readonly x: number; readonly z: number; /** Metres a second. */ readonly vx: number; readonly vz: number; /** 0 looks to the front, a quarter turn to the right. */ readonly heading: number;
   /** When they were last set off by hand, so that everybody knows whether they walked out of something. */ readonly left: number;
-  /** Metres above the ground that they rise or sink to. Without it, they are on the ground. */ readonly up?: number;
+  /** How high they fly or are on their way to, in metres above the streets. Without it, they are on the ground or on their way there. */ readonly up?: number;
   /** `nth` tells one from the same again. */ readonly gesture?: { readonly id: string; readonly nth: number };
 }
 /** `at` is when the town heard of it, in its own seconds. */
@@ -50,13 +52,14 @@ export interface KnownFooting extends Footing { readonly who: string; readonly a
 
 export const FASTEST = 7.6;
 export const FASTEST_EVER = FASTEST * FASTEST_OF_ALL;
-/** Metres above the ground at which somebody with wings can fly: under the roofs, over them, and high above the town. */
-export const LEVELS = [3.4, 9, 16] as const;
+/** Metres above the streets, over every roof and hill. Nobody flies higher. */
+export const CEILING = 42;
 /** Metres along the town, to either side of the middle of the picture, in which everything is heard at once. */
 export const HEARD_WITHIN = 45;
 /** Seconds. After that, whoever has not been heard of stands still, and later is gone. */
 export const [TRUSTED_FOR, GONE_AFTER] = [4, 90];
 /** So many who are walked near each other tell and ask only every so many seconds. Otherwise every turn of anybody would be a call to everybody. */
 export const CROWD = { from: 8, heardEvery: 1 } as const;
+export const trustedFor = (seconds: number) => Math.min(TRUSTED_FOR, Math.max(0, seconds));
 /** Where they must be by now. */
-export const expectedAt = ({ x, z, vx, vz }: Pick<Footing, "x" | "z" | "vx" | "vz">, seconds: number): { readonly x: number; readonly z: number } => { const gone = Math.min(TRUSTED_FOR, Math.max(0, seconds)); return { x: x + vx * gone, z: z + vz * gone }; };
+export const expectedAt = ({ x, z, vx, vz }: Pick<Footing, "x" | "z" | "vx" | "vz">, seconds: number): { readonly x: number; readonly z: number } => { const gone = trustedFor(seconds); return { x: x + vx * gone, z: z + vz * gone }; };

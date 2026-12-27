@@ -2,6 +2,7 @@
 import { HOUR, MINUTE } from "./clock.ts";
 import { DEEDS, type Deed } from "./deeds.ts";
 import type { Draft } from "./happening.ts";
+import type { Thing } from "../drawing/vocabulary.ts";
 
 export interface Choice { /** What stands on the sign. */ readonly label: string; /** What it means, as a sentence. */ readonly means: string }
 /** What everybody can do for the story until the signs come down. */
@@ -63,6 +64,15 @@ export const taskNow = ({ now: { task }, helped = {} }: Pick<Story, "now" | "hel
   if (!task) return undefined;
   const count = Object.values(helped).reduce((sum, times) => sum + times, 0);
   return { ...task, count, isDone: count >= task.goal };
+};
+/** What a chapter leaves on the square until the next one. */
+export interface Showpiece { /** Of its chapter. */ readonly id: string; readonly thing: Thing; /** How often somebody did something for the task. */ readonly count: number; /** How much of the task is done, from 0 to 1. */ readonly share: number }
+const TROPHY: Thing = { id: "trophy", base: "trophy", color: "natural", text: "", pieces: [] };
+/** It is the first thing the chapter was about, once that has been played. */
+export const showpieceOf = (story: Pick<Story, "now" | "helped" | "until">, time: number): Showpiece | undefined => {
+  if (time < story.until) return undefined;
+  const task = taskNow(story);
+  return { id: story.now.id, thing: story.now.draft.script.things[0] ?? TROPHY, count: task?.count ?? 0, share: task ? Math.min(1, task.count / task.goal) : 1 };
 };
 /** The story once a scene is over, which may have been something for the task. */
 export const helpedBy = (story: Story, { deed, by, until }: { readonly deed?: string; readonly by?: string; readonly until: number }): Story =>
