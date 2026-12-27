@@ -83,7 +83,7 @@ export const MOVING: readonly Written[] = [
   },
   {
     id: "can-i-fly", question: "Can I fly?", presses: [open("shop"), read("get-money"), read("use-what-i-bought")],
-    answer: "Yes, with wings or a jetpack from the shop. Press “Fly” or R to go up, and press it again to go higher, over the roofs and out to sea. “Land” or C brings you down wherever there is room to stand.",
-    asks: ["fly", "flying", "how do i fly", "can my character fly", "fly like a bird", "how do i get wings", "go up in the air", "how do i land", "come down again", "i am stuck in the air", "fly higher", "fly over the houses", "can i fly to the sea", "stop flying"],
+    answer: "Yes, with wings or a jetpack from the shop. “Fly” or R takes you over the roofs. Hold it, or the space bar, to go higher, hold “Down” or C to sink, and let go to stay where you are. “Land” or V brings you down wherever there is room to stand. You can fly out to sea, too.",
+    asks: ["fly", "flying", "how do i fly", "can my character fly", "fly like a bird", "how do i get wings", "go up in the air", "how do i land", "come down again", "i am stuck in the air", "fly higher", "fly over the houses", "go down while flying", "go lower", "can i fly to the sea", "stop flying"],
   },
 ];

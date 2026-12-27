@@ -467,9 +467,9 @@ const GARMENTS: Record<Exclude<GarmentKind, "gloves" | "boots" | "skates" | "spr
       return flame;
     });
     SIDES.forEach((side) => strap(fitting, darker(color, 0.4), side * 0.14, 0.055, [0.6, 0.2]));
-    puppet.moves(({ drag: [left, up, ahead], time }) => flames.forEach((flame, i) => {
+    puppet.moves(({ drag: [left, up, ahead], time, pose: { beats = 0 } }) => flames.forEach((flame, i) => {
       /** It roars whenever they go up. */
-      const thrust = 0.55 + Math.max(0, -up) * 4 + 0.16 * Math.sin(time * 31 + seed + i * 2) + 0.1 * Math.sin(time * 47 + i);
+      const thrust = 0.55 + Math.max(0, -up) * 4 + beats * 1.3 + 0.16 * Math.sin(time * 31 + seed + i * 2) + 0.1 * Math.sin(time * 47 + i);
       flame.scale.set(0.8 + thrust * 0.22, thrust, 0.8 + thrust * 0.22); flame.rotation.set(-ahead * 0.6, 0, left * 0.6);
     }));
   },
@@ -485,8 +485,8 @@ const GARMENTS: Record<Exclude<GarmentKind, "gloves" | "boots" | "skates" | "spr
       [0, 1, 2, 3, 4].forEach((i) => { const angle = 0.5 - i * 0.42; const long = 0.42 - i * 0.045; outer.ball(i % 2 ? color : lighter(color, 0.3), [long, 0.125, 0.045], [side * Math.cos(angle) * long * 0.42, Math.sin(angle) * long * 0.42, -0.012 * i], { turn: [0, 0, side * angle], sides: 4, rows: 6 }); });
       [0, 1, 2, 3].forEach((i) => { const angle = -0.75 - i * 0.24; const long = 0.36 - i * 0.03; inner.ball(i % 2 ? lighter(color, 0.3) : color, [long, 0.125, 0.045], [side * (0.2 - i * 0.05 + Math.cos(angle) * long * 0.36), 0.05 + Math.sin(angle) * long * 0.4, -0.02 - 0.012 * i], { turn: [0, 0, side * angle], sides: 4, rows: 6 }); });
       inner.add(cord((v) => [side * 0.31 * v, 0.13 * Math.sin(v * 1.7), 0.018], (v) => 0.05 + 0.012 * Math.sin(v * 3), { along: 4 }), lighter(color, 0.55), NOWHERE);
-      puppet.moves(({ drag: [, up, ahead], time }) => {
-        const effort = Math.min(1, Math.abs(up) * 5 + Math.max(0, -ahead) * 0.8);
+      puppet.moves(({ drag: [, up, ahead], time, pose: { beats } }) => {
+        const effort = beats ?? Math.min(1, Math.abs(up) * 5 + Math.max(0, -ahead) * 0.8);
         const beat = Math.sin(time * 2.1 + seed) * (0.13 + effort * 0.1) + Math.sin(time * 15 + seed) * effort * 0.4;
         wing.rotation.set(0, side * (0.42 + beat), side * (0.08 + beat * 0.35)); tip.rotation.set(0, side * (0.14 + beat * 0.7), side * beat * 0.3);
       });

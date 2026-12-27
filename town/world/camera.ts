@@ -1,9 +1,11 @@
 /** Where the picture is taken from: how to frame people, how the ground follows a hand, and how to get from one view to another. */
 import * as THREE from "three";
 import { clamp, lerp, smooth } from "../drawing/geometry.ts";
+import { CEILING } from "../src/footing.ts";
 import { LENGTH, OUTSKIRTS, SQUARE } from "../src/street.ts";
 import type { Spot } from "./controls.ts";
 import { streetNear, streetZ } from "./map.ts";
+import { airOver } from "./terrain.ts";
 
 export type Watching = { readonly kind: "action" } | { readonly kind: "person"; readonly who: string } | { readonly kind: "free" } | { readonly kind: "map" };
 /** Looks at x, y, z from so many metres away. Yaw goes round, pitch goes up. */
@@ -48,6 +50,8 @@ const AROUND_IT = 4;
 const ROAMS_PAST = 14;
 /** To the end of the pier. */
 const SEAWARD = 37;
+/** Metres below what is looked at where whoever is up there may still have their feet. */
+const DOWN_TO_THEIR_FEET = 3;
 const FULL_TURN = Math.PI * 2;
 const START: Aim = { x: LENGTH / 2, y: 2.2, z: -1, yaw: 0.24, pitch: 0.2, distance: 34 };
 
@@ -151,9 +155,13 @@ export const onTheWay = (from: Aim, to: Aim, share: number, { lift }: Trip): Aim
   };
 };
 
-export interface Followed { readonly at: Place & { readonly y?: number }; readonly height: number; /** Times as tall as usual. */ readonly size?: number; readonly isWalking: boolean; readonly isFlying: boolean; /** For whoever is walked by hand: how much the keys go round, from -1 to 1, clockwise. The view only turns along with that, so that straight on stays straight on. */ readonly curves?: number; /** Whoever they are with. The view goes to one side of the two, so that nobody hides the other. */ readonly beside?: Place; /** In a race, the street stays the same way round: the view turns to this side and is kept there. */ readonly keptAt?: number }
+export interface Followed { readonly at: Place & { readonly y?: number }; readonly height: number; /** Times as tall as usual. */ readonly size?: number; readonly isWalking: boolean; readonly isFlying: boolean; /** Metres a second upwards. */ readonly climbs?: number; /** For whoever is walked by hand: how much the keys go round, from -1 to 1, clockwise. The view only turns along with that, so that straight on stays straight on. */ readonly curves?: number; /** Whoever they are with. The view goes to one side of the two, so that nobody hides the other. */ readonly beside?: Place; /** In a race, the street stays the same way round: the view turns to this side and is kept there. */ readonly keptAt?: number }
 const [FOLLOWS_FROM, FOLLOWS_YAW] = [0.32, 0.5];
-const [NEAREST, ROOM_TO_WALK, ROOM_TO_FLY] = [0.55, 1.25, 1.8];
+const [NEAREST, ROOM_TO_WALK, ROOM_TO_FLY] = [0.55, 1.25, 2.1];
+/** Whoever flies is seen from nearly level with them, with the way ahead behind them, and from further up while they sink, with the ground under them. */
+const [LEVEL_WITH_THEM, FROM_ABOVE, SINKING] = [0.17, 0.46, -2.2];
+/** How quickly it tilts, and how near is near enough, in radians. */
+const [TILTS, TILTED] = [1.6, 0.01];
 /** Seconds. Whoever walks is seen this much behind the middle, with the way ahead in front of them. */
 const LOOKS_AHEAD = 0.12;
 /** Metres a second. Whoever goes faster has been put somewhere else. */
@@ -161,7 +169,7 @@ const FASTEST_WALK = 16;
 /** Seconds: a few steps do not count as a walk, and a hand that has just let go may come back. */
 const [SETS_OFF, SETTLES, HANDS_OFF] = [0.7, 1, 2.5];
 /** Radians a second, behind somebody and along with the keys. */
-const [COMES_ROUND, CURVES] = [0.75, 1.25];
+const [COMES_ROUND, COMES_ROUND_ALOFT, CURVES] = [0.75, 1.3, 1.25];
 /** How quickly it turns to where it is kept. */
 const KEEPS = 2.2;
 /** Radians off the side of two people from which both are seen well. */
@@ -172,18 +180,20 @@ const TURNS_SOFTLY = 0.35;
 export const createFollower = () => {
   let [share, walksFor, standsFor, untouchedFor, turning] = [1, 0, 0, Infinity, 0];
   let room: number | undefined;
+  /** Whether they flew in the picture before, and where the view still tilts to by itself. */
+  let [flew, tiltsTo]: [boolean, number | undefined] = [false, undefined];
   let before: Place | undefined;
   let going: Place = { x: 0, z: 0 };
   return {
     /** The view it starts with, seen from where the camera is now. */
     begin: (yaw: number): Pick<Aim, "yaw" | "pitch"> => {
-      [share, walksFor, standsFor, untouchedFor, turning, room, before, going] = [1, 0, 0, Infinity, 0, undefined, undefined, { x: 0, z: 0 }];
+      [share, walksFor, standsFor, untouchedFor, turning, room, before, going, flew, tiltsTo] = [1, 0, 0, Infinity, 0, undefined, undefined, { x: 0, z: 0 }, false, undefined];
       return { yaw: clamp(Math.atan2(SIN(yaw), COS(yaw)), -FOLLOWS_YAW, FOLLOWS_YAW), pitch: FOLLOWS_FROM };
     },
-    /** A hand turns the view. */
-    choose: () => { untouchedFor = 0; },
+    /** A hand turns the view. Once it has also tilted it, that is how it stays until they take off or land. */
+    choose: (isTilted: boolean) => { untouchedFor = 0; if (isTilted) tiltsTo = undefined; },
     zoom: (by: number, furthest: number) => { if (room) share = clamp(share * by, Math.max(NEAREST, CLOSEST / room), furthest / room); },
-    next: ({ at: { x, y = 0, z }, height, size = 1, isWalking, isFlying, curves, beside, keptAt }: Followed, { frame, yaw, seconds, still, eagerness, isClear = () => true }: { readonly frame: Frame; readonly yaw: number; readonly seconds: number; readonly still: boolean; /** Of the camera that is given this view. It arrives late by one over this. */ readonly eagerness: number; readonly isClear?: (place: Place) => boolean }): Partial<Aim> => {
+    next: ({ at: { x, y = 0, z }, height, size = 1, isWalking, isFlying, climbs = 0, curves, beside, keptAt }: Followed, { frame, yaw, pitch, seconds, still, eagerness, isClear = () => true }: { readonly frame: Frame; readonly yaw: number; readonly pitch: number; readonly seconds: number; readonly still: boolean; /** Of the camera that is given this view. It arrives late by one over this. */ readonly eagerness: number; readonly isClear?: (place: Place) => boolean }): Partial<Aim> => {
       const aim = framed({ x, z, width: 3.4 * size, height }, { frame, yaw: 0, pitch: 0.15, closer: 1.65 * (isFlying ? ROOM_TO_FLY : isWalking ? ROOM_TO_WALK : 1) });
       room = room === undefined ? aim.distance : room * (aim.distance / room) ** (1 - Math.exp(-seconds * 2));
       const k = 1 - Math.exp(-seconds * 4);
@@ -191,6 +201,11 @@ export const createFollower = () => {
       before = { x, z };
       [walksFor, standsFor, untouchedFor] = [isWalking ? walksFor + seconds : standsFor > SETTLES ? 0 : walksFor, isWalking ? 0 : standsFor + seconds, untouchedFor + seconds];
       const distance = room * share;
+      if (isFlying !== flew) tiltsTo = FOLLOWS_FROM;
+      flew = isFlying;
+      if (isFlying && tiltsTo !== undefined) tiltsTo = climbs < SINKING ? FROM_ABOVE : LEVEL_WITH_THEM;
+      const tilted = tiltsTo === undefined ? {} : { pitch: lerp(pitch, tiltsTo, 1 - Math.exp(-seconds * TILTS)) };
+      if (!isFlying && tiltsTo !== undefined && Math.abs(tiltsTo - pitch) < TILTED) tiltsTo = undefined;
       const seenFrom = (turn: number): Place => ({ x: x + SIN(turn) * distance, z: z + COS(turn) * distance });
       const toTheSide = () => {
         const line = Math.atan2(beside!.x - x, beside!.z - z);
@@ -199,12 +214,12 @@ export const createFollower = () => {
         return Math.abs(nearest) < SIDEWAYS_ENOUGH ? 0 : clamp(nearest * 1.6, -CURVES, CURVES);
       };
       if (keptAt !== undefined) return { x: x + going.x / eagerness, y: aim.y + y, z, distance, yaw: yaw + Math.atan2(SIN(keptAt - yaw), COS(keptAt - yaw)) * (still ? 1 : 1 - Math.exp(-seconds * KEEPS)) };
-      const wish = still || untouchedFor < HANDS_OFF ? 0 : beside && !isWalking && curves === undefined ? toTheSide() : curves !== undefined ? -curves * CURVES : isWalking && walksFor > SETS_OFF ? SIN(Math.atan2(going.x, going.z) + Math.PI - yaw) * COMES_ROUND : 0;
+      const wish = still || untouchedFor < HANDS_OFF ? 0 : beside && !isWalking && curves === undefined ? toTheSide() : curves !== undefined ? -curves * CURVES : isWalking && walksFor > SETS_OFF ? SIN(Math.atan2(going.x, going.z) + Math.PI - yaw) * (isFlying ? COMES_ROUND_ALOFT : COMES_ROUND) : 0;
       turning = lerp(turning, wish, 1 - Math.exp(-seconds / TURNS_SOFTLY));
       const next = yaw + turning * seconds;
       if (!isClear(seenFrom(next)) && isClear(seenFrom(yaw))) turning = 0;
       const lead = 1 / eagerness + LOOKS_AHEAD;
-      return { x: x + going.x * lead, y: aim.y + y, z: z + going.z * lead, distance, yaw: yaw + turning * seconds };
+      return { x: x + going.x * lead, y: aim.y + y, z: z + going.z * lead, distance, yaw: yaw + turning * seconds, ...tilted };
     },
   };
 };
@@ -230,6 +245,8 @@ export const createCamera = () => {
   /** Where it is going, how far it has come, and what is seen, which on a journey is somewhere in between. */
   let [wanted, settled, now] = [START, START, START];
   let isPlaced = false;
+  /** It has followed somebody through the air, and so may look at anything they can fly to. */
+  let isAloft = false;
   let covered: Covered = { right: 0, bottom: 0, top: 0 };
   let view: View = { width: 16, height: 9, covered, streets: 1 };
   let journey: { readonly from: Aim; readonly gone: number; readonly trip?: Trip } | undefined;
@@ -258,8 +275,10 @@ export const createCamera = () => {
     const distance = clamp(aim.distance, CLOSEST, all.distance * ABOVE_TOWN);
     const room = lerp(ROAMS_AT_LEAST, 1, smooth(clamp((ABOVE_TOWN - distance / all.distance) / ROAMS_BELOW)));
     const middle = view.streets > MOST_STREETS_ON_MAP ? aim.z : all.z;
+    const tilted = { ...aim, distance, y: clamp(aim.y, 0, CEILING + DOWN_TO_THEIR_FEET), pitch: clamp(aim.pitch, LOWEST, HIGHEST) };
+    if (isAloft) { const { left, right, back, front } = airOver(view.streets); return { ...tilted, x: clamp(aim.x, left, right), z: clamp(aim.z, back, front) }; }
     return {
-      ...aim, distance, y: clamp(aim.y, 0, 30), pitch: clamp(aim.pitch, LOWEST, HIGHEST),
+      ...tilted,
       x: clamp(aim.x, lerp(all.x, OUTSKIRTS.woods.x - ROAMS_PAST, room), lerp(all.x, OUTSKIRTS.point.x + ROAMS_PAST, room)), z: clamp(aim.z, lerp(middle, streetZ(view.streets - 1) - HILLS, room), lerp(middle, SEAWARD, room)),
     };
   };
@@ -278,7 +297,8 @@ export const createCamera = () => {
     now: () => now, wanted: () => wanted, covered: () => view.covered,
     aim: (at: Partial<Aim>) => { wanted = kept({ ...wanted, ...at, yaw: at.yaw === undefined ? wanted.yaw : nearestTurn(at.yaw, settled.yaw) }); },
     /** From the next picture on it travels to wherever it is wanted, even if that moves. Without a journey it is there at once. */
-    depart: (isJourney: boolean) => { grasp(); [anchor, isPlaced, journey] = [undefined, false, isJourney ? { from: now, gone: 0 } : undefined]; },
+    depart: (isJourney: boolean) => { grasp(); isAloft = false; [anchor, isPlaced, journey] = [undefined, false, isJourney ? { from: now, gone: 0 } : undefined]; },
+    takeOff: () => { isAloft = true; },
     isTravelling: () => journey !== undefined,
     /** Stays where it is, and goes nowhere by itself. */
     takeOver,
@@ -334,15 +354,17 @@ export const createCamera = () => {
       if (out < 0.1) return false;
       const along = ((x - now.x) * dx + (z - now.z) * dz) / out;
       if (along > out + radius + BACKS_INTO) return false;
+      /** What is lower than the line from the lens to their feet hides nothing. */
+      const feet = Math.max(0, now.y - DOWN_TO_THEIR_FEET);
+      const isTallEnough = height > lerp(feet, eye.y, along / out);
       /** What is right beside them would often sink for nothing. */
-      if (along < deep + 1) return goesThrough(now, eye, { x, z }, radius, deep) && height > (eye.y * along) / out;
+      if (along < deep + 1) return goesThrough(now, eye, { x, z }, radius, deep) && isTallEnough;
       const aside = Math.abs((x - now.x) * dz - (z - now.z) * dx) / out;
       /** From the lens. */
       const away = Math.max(0, out - along);
       const isBeforeIt = aside < radius + (around * away) / out;
       const fillsPicture = away < radius * 5 && aside < radius + away * halfHeightAt(now.distance, view) * Math.min(2, view.width / view.height) * 0.8;
-      /** What is lower than the line from the lens to the ground there hides nothing. */
-      return (isBeforeIt || fillsPicture) && height > (eye.y * along) / out;
+      return (isBeforeIt || fillsPicture) && isTallEnough;
     },
     /** Goes on to the next picture. `walks` is how quickly it keeps up with what it looks at, and `turns` how quickly it gets round and closer. */
     move: (seconds: number, walks: number, turns = walks) => {

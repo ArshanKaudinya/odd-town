@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isOverRoofs, risen } from "./flight.ts";
 import { createToys, type User } from "./toys.ts";
 import { BEAM, doorAt, DOORS } from "../src/contraptions.ts";
-import { GESTURES, gestureWith, LEVELS } from "../src/footing.ts";
+import { GESTURES, gestureWith } from "../src/footing.ts";
 import { BELONGING_IDS, belongingCalled } from "../src/shop.ts";
 
 const user = (since: number, more: Partial<User> = {}): User => ({ id: "a", nth: 1, toy: "water-pistol", since, x: 0, y: 0, z: 0, heading: 0, ...more });
@@ -75,14 +74,4 @@ test("whoever arrives steps out of one door, however often it is told", () => {
   const toys = createToys();
   for (const time of [100, 100.1, 100.2]) toys.arrive({ id: "a", nth: 1, x: 5, y: 0, z: 2, heading: 0 }, time);
   assert.deepEqual(toys.effects(100.3).map(({ burst, at: [x] }) => [burst, x]), [["door-out", 5]]);
-});
-test("whoever flies gets to every height and back within a few seconds, without going past it", () => {
-  for (const to of LEVELS) {
-    let height = 0;
-    for (let t = 0; t < 4; t += 1 / 60) { height = risen(height, to, 1 / 60); assert.ok(height <= to); }
-    assert.ok(to - height < 0.1);
-    for (let t = 0; t < 4; t += 1 / 60) { height = risen(height, 0, 1 / 60); assert.ok(height >= 0); }
-    assert.ok(height < 0.1);
-  }
-  assert.ok(!isOverRoofs(LEVELS[0]) && isOverRoofs(LEVELS[1]));
 });

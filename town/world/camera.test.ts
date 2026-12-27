@@ -84,7 +84,7 @@ const following = () => {
     follower, yaw: () => yaw,
     walk: (seconds: number, way: { readonly x: number; readonly z: number }, more: { readonly curves?: number; readonly isClear?: () => boolean } = {}) => Array.from({ length: Math.round(seconds / FRAME) }, () => {
       [x, z] = [x + way.x * FRAME, z + way.z * FRAME];
-      yaw = follower.next({ at: { x, z }, height: 1.6, isWalking: true, isFlying: false, curves: more.curves }, { frame: { up: 0.3, across: 0.5 }, yaw, seconds: FRAME, still: false, eagerness: 4, isClear: more.isClear }).yaw!;
+      yaw = follower.next({ at: { x, z }, height: 1.6, isWalking: true, isFlying: false, curves: more.curves }, { frame: { up: 0.3, across: 0.5 }, yaw, pitch: 0.32, seconds: FRAME, still: false, eagerness: 4, isClear: more.isClear }).yaw!;
       return yaw;
     }),
   };
@@ -107,7 +107,7 @@ test("in a race the street is seen from the front, however somebody runs and whe
     const follower = createFollower();
     follower.begin(0);
     let [yaw, x] = [from, 0];
-    for (let i = 0; i < 3 / FRAME; i++) yaw = follower.next({ at: { x: (x += 6 * FRAME), z: 0 }, height: 1.6, isWalking: true, isFlying: false, curves: 0.7, keptAt: 0 }, { frame: { up: 0.3, across: 0.5 }, yaw, seconds: FRAME, still: false, eagerness: 4 }).yaw!;
+    for (let i = 0; i < 3 / FRAME; i++) yaw = follower.next({ at: { x: (x += 6 * FRAME), z: 0 }, height: 1.6, isWalking: true, isFlying: false, curves: 0.7, keptAt: 0 }, { frame: { up: 0.3, across: 0.5 }, yaw, pitch: 0.32, seconds: FRAME, still: false, eagerness: 4 }).yaw!;
     assert.ok(Math.abs(Math.sin(yaw / 2)) < 0.02, `${yaw}`);
   }
 });
@@ -120,14 +120,14 @@ test("the view does not turn into a house", () => {
 test("with somebody else, the view goes to where neither hides the other, and not into a house", () => {
   const follower = createFollower();
   follower.begin(0);
-  const watch = (from: number, beside: { x: number; z: number }, isClear: (at: { z: number }) => boolean) => { let yaw = from; for (let i = 0; i < 300; i++) yaw = follower.next({ at: { x: 0, z: 0 }, height: 1.6, isWalking: false, isFlying: false, beside }, { frame: { up: 0.3, across: 0.5 }, yaw, seconds: FRAME, still: false, eagerness: 4, isClear }).yaw!; return yaw; };
+  const watch = (from: number, beside: { x: number; z: number }, isClear: (at: { z: number }) => boolean) => { let yaw = from; for (let i = 0; i < 300; i++) yaw = follower.next({ at: { x: 0, z: 0 }, height: 1.6, isWalking: false, isFlying: false, beside }, { frame: { up: 0.3, across: 0.5 }, yaw, pitch: 0.32, seconds: FRAME, still: false, eagerness: 4, isClear }).yaw!; return yaw; };
   assert.ok(Math.abs(Math.sin(watch(1.3, { x: 1.3, z: 0 }, () => true))) < 0.5);
   assert.ok(Math.cos(watch(2.2, { x: 1.3, z: 0 }, ({ z }) => z > -2)) > 0.8, "behind the houses");
 });
 test("a view that a hand has chosen is left alone for a while", () => {
   const seen = following();
   seen.walk(4, { x: 1.4, z: 0 });
-  seen.follower.choose();
+  seen.follower.choose(false);
   const chosen = seen.yaw();
   seen.walk(2, { x: 1.4, z: 0 });
   assert.ok(Math.abs(seen.yaw() - chosen) < 0.3);
@@ -205,7 +205,7 @@ test("whoever is followed is never left behind by the camera, however long they 
   let [seen, x] = [0, 0];
   for (let i = 0; i < 6 * 60; i++) {
     x += speed / 60;
-    const aim = follower.next({ at: { x, z: 0 }, height: 1.6, isWalking: true, isFlying: false }, { frame: { up: 0.3, across: 0.5 }, yaw: 0, seconds: 1 / 60, still: false, eagerness });
+    const aim = follower.next({ at: { x, z: 0 }, height: 1.6, isWalking: true, isFlying: false }, { frame: { up: 0.3, across: 0.5 }, yaw: 0, pitch: 0.32, seconds: 1 / 60, still: false, eagerness });
     seen += (aim.x! - seen) * (1 - Math.exp(-eagerness / 60));
   }
   assert.ok(seen > x && seen < x + 1, `${seen - x}`);
@@ -236,4 +236,37 @@ test("no house sinks because the view passes along the row with nobody to look a
     camera.move(0, 1);
     for (const left of [0, 5.5, 11]) assert.equal(camera.isBlockedBy({ x: left, z: -4.5 }, { radius: 3, height: 9, deep: 2.2 }), false, `the house at ${left}, seen from ${x}`);
   }
+});
+/** Somebody who flies there, with the camera after them for that many seconds. */
+const flownTo = (at: { readonly x: number; readonly y: number; readonly z: number }, { seconds = 4, climbs = 0, choose = false } = {}) => {
+  const { camera, steering } = steered();
+  steering.watch({ kind: "person", who: "ann" });
+  for (let t = 0; t < seconds; t += FRAME) {
+    if (choose && Math.abs(t - 1) < FRAME / 2) steering.hand.turn(0, 0.3);
+    steering.follow({ at, height: 2.5, isWalking: true, isFlying: true, climbs }, FRAME);
+  }
+  return { camera, steering };
+};
+test("the camera goes along with whoever flies, however far out and up", () => {
+  for (const at of [{ x: 49, y: 12, z: 68 }, { x: -110, y: 40, z: 0 }, { x: 130, y: 4, z: 30 }, { x: 30, y: 20, z: -100 }]) {
+    const { x, y, z } = flownTo(at).camera.now();
+    assert.ok(Math.hypot(x - at.x, z - at.z) < 1 && y > at.y, `${x}, ${y}, ${z}`);
+  }
+});
+test("it stays out there when a hand takes over", () => {
+  const { camera, steering } = flownTo({ x: 49, y: 12, z: 68 });
+  steering.hand.drag({ x: 0.5, y: 0.6 }, { x: 0.5, y: 0.61 });
+  assert.ok(camera.now().z > 60);
+});
+test("whoever flies is seen from nearly level, and from above while they sink, unless a hand has tilted the view", () => {
+  const at = { x: 30, y: 12, z: 5 };
+  const [level, sinking, chosen] = [flownTo(at), flownTo(at, { climbs: -6 }), flownTo(at, { choose: true })].map(({ camera }) => camera.now().pitch) as [number, number, number];
+  assert.ok(level < 0.2 && sinking > 0.4 && chosen > level + 0.2, `${level}, ${sinking}, ${chosen}`);
+});
+test("a house far below whoever flies hides nothing, and one beside whoever walks does", () => {
+  const house = { radius: 3, height: 9, deep: 2.2 };
+  const { camera } = flownTo({ x: 30, y: 14, z: -4 });
+  assert.ok(!camera.isBlockedBy({ x: 30, z: 6 }, house));
+  const { camera: below } = flownTo({ x: 30, y: 1, z: -4 });
+  assert.ok(below.isBlockedBy({ x: 30, z: 6 }, house));
 });

@@ -26,6 +26,8 @@ export interface Pose {
   readonly stretch: number;
   /** How far each leg swings forward, left then right. */
   readonly legs: Vec2;
+  /** From 0 to 1: how hard their wings beat, or how much fire comes out of what they fly with. */
+  readonly beats?: number;
   readonly expression: Expression;
 }
 export const NEUTRAL: Expression = { mouth: "smile", mouthOpen: 0, eyeOpen: 1, gaze: [0, 0], browRaise: 0, browTilt: 0 };

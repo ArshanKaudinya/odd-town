@@ -65,7 +65,7 @@ export type Pressed =
 export interface Seen {
   readonly town: TownState; readonly scenes: readonly Scene[]; readonly places: readonly Whoabouts[]; readonly strollers: ReadonlyMap<string, Stroller>;
   /** Everybody whose person is here just now. */ readonly players: ReadonlySet<string>;
-  /** Where one's own character was sent, on the map. */ readonly goal?: Point; /** Whom they have walked up to. */ readonly met?: string; readonly terrain: Pick<Terrain, "isUnderSky" | "heightAt" | "settle">;
+  /** Where one's own character was sent, on the map. */ readonly goal?: Point; /** Whom they have walked up to. */ readonly met?: string; readonly terrain: Pick<Terrain, "isUnderSky" | "isOpen" | "heightAt" | "settle">;
   /** What they have let off. */ readonly effects: readonly Effect3[];
 }
 /** Something that is to be picked up, by what it is. */
@@ -111,8 +111,12 @@ const BUBBLES_AT_ONCE = 5;
 /** Metres from one's own character to the places that are pointed out, and to those that are named. */
 /** Metres. What they stand at is named at the bottom of the page already. */
 const PINS_FROM = 2.6;
+/** Metres above the ground from which nothing down there can be used. */
+const OUT_OF_THEIR_HANDS = 3;
 /** Metres above the ground from which the camera follows somebody as it follows whoever flies. */
 const FLIES_FROM = 1;
+/** Metres above the ground up to which a house can be between them and the camera. */
+const HOUSES_HIDE_BELOW = 8;
 /** A name this close to one's own character, as seen, would lie across their face. */
 const CLEAR_OF_FACE = 2.2;
 const [PINS_WITHIN, NAMED_WITHIN, MOST_PINS, TALLEST_PINNED] = [16, 5, 7, 2.3];
@@ -161,6 +165,12 @@ const target = () => {
   group.visible = false;
   return group;
 };
+/** Lies under one's own character while they fly, wherever there is room to land. */
+const landing = () => {
+  const mesh = new THREE.Mesh(new THREE.RingGeometry(0.46, 0.6, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#fffdf8", transparent: true, opacity: 0.85, depthWrite: false }));
+  mesh.visible = false;
+  return mesh;
+};
 
 /** Metres a second at which the goose seems to run while nobody can catch it. */
 const ON_ITS_GUARD = 2.4;
@@ -196,8 +206,8 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
   const sun = new THREE.DirectionalLight("#fff", 2.4);
   sun.castShadow = true; sun.shadow.mapSize.setScalar(isSmall ? 1024 : 2048); sun.shadow.bias = -6e-4; sun.shadow.normalBias = 0.04;
   const fill = new THREE.HemisphereLight("#fff", "#c9a58d", 1.5);
-  const [ownMarker, ownTarget] = [marker(), target()];
-  scenery.add(sun, sun.target, fill, ownMarker, ownTarget, layOutSwatches());
+  const [ownMarker, ownTarget, ownLanding] = [marker(), target(), landing()];
+  scenery.add(sun, sun.target, fill, ownMarker, ownTarget, ownLanding, layOutSwatches());
   const [sky, weather, effects, square, director] = [createSky(scenery, { isSmall }), createWeather(scenery, { isSmall }), createEffects(scenery, { still }), buildSquare(), createDirector(still)];
   scenery.add(square.root);
 
@@ -309,7 +319,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
   let takes: Take | undefined;
   /** As sharp as a photo should be, and without the marks for whoever plays. */
   const develop = (take: Take, body: Somebody | undefined) => {
-    const marks = [ownMarker, ownTarget].filter(({ visible }) => visible);
+    const marks = [ownMarker, ownTarget, ownLanding].filter(({ visible }) => visible);
     for (const mark of marks) mark.visible = false;
     renderer.setPixelRatio(Math.min(PHOTO_TALL / canvas.clientHeight, PHOTO_WIDE / canvas.clientWidth));
     try {
@@ -471,6 +481,12 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
     ownTarget.visible = goal !== undefined;
     if (goal) { ownTarget.position.set(goal.x, goal.y + 0.09, goal.z); ownTarget.scale.setScalar(still ? 1 : 1 + Math.sin(time * 5) * 0.09); }
   };
+  const showLanding = (stroller: Stroller | undefined, terrain: Seen["terrain"] | undefined) => {
+    ownLanding.visible = !isMap() && stroller !== undefined && stroller.up > FLIES_FROM && terrain!.isOpen(stroller);
+    if (!ownLanding.visible) return;
+    ownLanding.position.set(stroller!.x, stroller!.y + 0.08, stroller!.z);
+    ownLanding.scale.setScalar(markerSize());
+  };
   const showSigns = ({ story }: TownState, time: number) => {
     const isOpen = story && story.now.choices.length > 0 && time > story.until && time < story.now.closes;
     square.showSigns(isOpen ? story.now.choices.map(({ label }, i) => ({ label, votes: chosenIn(story)!.counts[i]! })) : undefined);
@@ -485,7 +501,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
   };
   const heldNow = (): Held => { const held = controls.held(); return { ...held, across: clamp(held.across + stick.across, -1, 1), back: clamp(held.back + stick.back, -1, 1), runs: held.runs + Number(stick.runs) }; };
   /** What can be used around one's own character, and whoever passes by. */
-  const pinsAround = (body: Somebody | undefined, inUse: ReadonlyMap<PlaceId, number>): Pin[] => {
+  const pinsAround = (body: Somebody | undefined, inUse: ReadonlyMap<PlaceId, number>, /** Metres that they are above the ground. */ up: number): Pin[] => {
     const away = ({ root: { position: { x, z } } }: Touchable) => (body ? Math.hypot(x - body.pose.x, z - body.pose.z) : Infinity);
     const isClearOfFace = ({ root: { position: { x, z } } }: Touchable) => {
       if (!body) return true;
@@ -493,6 +509,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
       return Math.abs(ownX * toZ - ownZ * toX) / Math.hypot(toX, toZ) > CLEAR_OF_FACE;
     };
     const passing = critters.touchables().map((one): Pin => ({ key: one.id, isPassing: true, at: abovePlace(one), name: one.name, onPress: () => pressOn(one, { x: 0.5, y: 0.5 }) }));
+    if (up > OUT_OF_THEIR_HANDS) return passing;
     const places = touchables.filter((one) => one.kind === "place" && !inUse.has(one.id as PlaceId) && ring?.around.id !== one.id && away(one) > PINS_FROM && away(one) < PINS_WITHIN && isInPicture(one.root.position, 0.5)).sort((a, b) => away(a) - away(b)).slice(0, MOST_PINS)
       .map((one): Pin => ({ key: `${one.kind} ${one.id}`, isPassing: false, at: abovePlace(one), ...(away(one) < NAMED_WITHIN && isClearOfFace(one) && { name: one.name }), onPress: () => pressOn(one, { x: 0.5, y: 0.5 }) }));
     return [...passing, ...places];
@@ -551,11 +568,11 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
         const isFlying = Boolean(followed.walking?.flying) || (stroller?.up ?? 0) > FLIES_FROM;
         const at = body?.pose ?? { ...spotOf(followed), y: 0 };
         /** Whoever sits up on something is seen along with it. */
-        const under = isFlying ? 0 : Math.max(0, at.y);
+        const under = isFlying ? 0 : Math.max(0, at.y - (terrain?.heightAt(at) ?? 0));
         /** Somebody who is told to go straight on, to one side or back is seen from where they were. */
         const curves = wish ? -Math.min(0, held.back) * held.across : undefined;
         const beside = middleOfOthers(followed.scene ? castOf(followed.scene) : met && followed.resident.id === own ? [met] : [], followed.resident.id, staging.people);
-        steering.follow({ beside, at: { ...at, y: at.y - under }, height: 1.6 * followed.resident.look.height * (stroller?.size ?? 1) + under, size: stroller?.size ?? 1, isWalking: followed.walking !== undefined || (stroller?.speed ?? 0) > 0.5, isFlying, ...(curves !== undefined && { curves }), ...(isRacing && followed.resident.id === own && { keptAt: 0 }) }, seconds, terrain?.isUnderSky);
+        steering.follow({ beside, at: { ...at, y: at.y - under }, height: 1.6 * followed.resident.look.height * (stroller?.size ?? 1) + under, size: stroller?.size ?? 1, isWalking: followed.walking !== undefined || (stroller?.speed ?? 0) > 0.5, isFlying, climbs: stroller?.climbs ?? 0, ...(curves !== undefined && { curves }), ...(isRacing && followed.resident.id === own && { keptAt: 0 }) }, seconds, (stroller?.up ?? 0) > HOUSES_HIDE_BELOW ? undefined : terrain?.isUnderSky);
       } else steering.glide(seconds);
       lightUp(time, seconds, main);
       const falling = weatherAt(town, time);
@@ -587,6 +604,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
       const goalNow = sought?.goal && lifted(sought.goal);
       pointer.update(t, still, goalNow && ownBody && lifted(ownBody.pose), goalNow && lifted(sought?.corner ?? sought!.goal!), goalNow);
       showOwn(ownBody, goal && { ...goal, y: terrain?.heightAt(goal) ?? 0 }, t);
+      showLanding(own === undefined ? undefined : strollers.get(own), terrain);
       rising = rising.filter(({ from }) => at - from < RISES_FOR * 1000);
 
       const now = camera.now();
@@ -640,7 +658,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
       const overHead = ownBody ? rising.map(({ key, text, from }) => { const share = (at - from) / (RISES_FOR * 1000); return { key, text, share, at: [ownBody.pose.x, topOf(ownBody) + 0.7 + RISES * (1 - (1 - share) ** 2), ownBody.pose.z] as const }; }) : [];
       labels.show({
         faces: height === 1 ? [] : staging.people.filter(({ key }) => bodies.has(key)).map(faceOf), bubbles, titles, names, tag: marked && !isRinged(marked) && (height < 0.5 || marked.kind === "plot") ? tagFor(marked) : undefined, caption: caption && { ...caption, isIdea: told?.form === "idea" },
-        pins: height < 0.5 ? pinsAround(ownBody, inUse) : [], rising: overHead, pinned: ring && { element: ring.element, half: ring.half, at: middleOf(ring) },
+        pins: height < 0.5 ? pinsAround(ownBody, inUse, (own !== undefined && strollers.get(own)?.up) || 0) : [], rising: overHead, pinned: ring && { element: ring.element, half: ring.half, at: middleOf(ring) },
         height, markers: height > 0 ? markersIn({ town, time, scenes, streets, own, ownBody }) : [],
       }, camera.lens, camera.covered(), seconds);
 
