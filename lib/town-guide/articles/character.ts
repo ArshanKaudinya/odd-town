@@ -12,7 +12,7 @@ const [EARLY, ORDINARY, LATE] = [HOURS["early bird"], HOURS.ordinary, HOURS["nig
 export const CHARACTER: readonly Written[] = [
   {
     id: "make-character", question: "How do I make a character?", presses: [read("which-animals"), read("second-character"), read("name-refused")],
-    answer: "Press “Make your character” and go through it from left to right: kind, body, colours, face, clothes, house and a bit of a life. If you cannot decide, “Surprise me” makes somebody up, as often as you like. At the end there is a passport to look over, and then they move in.",
+    answer: "The first card has somebody ready to move in, and “Somebody else” brings another. To see to it yourself, press “Make your own” and go through it from left to right: kind, body, colours, face, clothes, house and a bit of a life. If you cannot decide, “Surprise me” makes somebody up, as often as you like. At the end there is a passport to look over, and then they move in.",
     asks: ["create a character", "new character", "make a person", "make somebody", "create an avatar", "build a character", "how do i get a character", "design a character", "make my own guy", "move in", "join the town", "how do i join", "surprise me", "random character", "character maker", "become part of the town"],
   },
   {
