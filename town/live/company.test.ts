@@ -166,3 +166,23 @@ test("whoever comes by a friend's link starts right beside them, wherever they h
   const spot = ben.company.ownSpot()!;
   assert.ok(Math.hypot(spot.x - friend.x, spot.z - friend.z) < 2 * BESIDE);
 });
+test("whoever is taken somewhere waits when they had better, and goes on from the end of the slide", async () => {
+  const [top, foot] = [{ x: -42, z: -55.9 }, { x: -55.9, z: -23.4 }];
+  const { company } = player("ann");
+  const waitsUntil = AT_NOON + 4;
+  let [hasSlid, isThere]: [boolean, boolean | undefined] = [false, undefined];
+  clock = AT_NOON;
+  company.next({ town, time: clock, seconds: DT });
+  const from = company.ownSpot()!;
+  void company.approach({ to: () => (hasSlid ? foot : top), near: AT, waits: () => clock < waitsUntil }, clock).then((done) => { isThere = done; });
+  while (isThere === undefined && clock < AT_NOON + 150) {
+    clock += DT;
+    company.next({ town, time: clock, seconds: DT });
+    await settle();
+    const at = company.ownSpot()!;
+    if (clock < waitsUntil) assert.ok(Math.hypot(at.x - from.x, at.z - from.z) < 0.5, "they did not wait");
+    hasSlid ||= Math.hypot(at.x - top.x, at.z - top.z) < 1.7;
+  }
+  const at = company.ownSpot()!;
+  assert.ok(hasSlid && isThere && Math.hypot(at.x - foot.x, at.z - foot.z) <= AT, `${isThere}, at ${at.x.toFixed(1)} ${at.z.toFixed(1)}`);
+});

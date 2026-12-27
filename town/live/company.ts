@@ -67,7 +67,7 @@ const HIDES_AFTER = 1.25;
 interface Shown extends Loft { /** When they last touched the ground. */ landedAt: number; heading: number; speed: number; steps: number; stoodAt: number; leans: number }
 interface Other extends Shown { row: KnownFooting; at: Point; /** From where they must be to where they are seen. */ behind: Point; /** Something was just heard of them. */ isNews: boolean; gestureAt: number }
 /** `who` is somebody they go to. */
-export interface Target { readonly to: () => Point | undefined; readonly near: number; readonly who?: string; /** Which way they turn once they are there. */ readonly faces?: number; /** Whether they walk by now, however far it is. */ readonly strolls?: () => boolean }
+export interface Target { readonly to: () => Point | undefined; readonly near: number; readonly who?: string; /** Which way they turn once they are there. */ readonly faces?: number; /** Whether they walk by now, however far it is. */ readonly strolls?: () => boolean; /** Whether they had better stand still just now. */ readonly waits?: () => boolean }
 interface Errand extends Target { readonly over: (isThere: boolean) => void; at?: Point; lookedAt: number }
 const still = (heading: number, time: number): Shown => ({ altitude: 0, climbs: 0, isAloft: false, landedAt: -Infinity, heading, speed: 0, steps: 0, stoodAt: time, leans: 0 });
 /** Whoever is indoors is met on the doorstep. */
@@ -260,6 +260,9 @@ export const createCompany = ({ page, tell, keep, onLetOff, onFootfall }: Means)
       return;
     }
     const away = apart(at, to);
+    /** Nobody walks on a slide. They go on from the end of it. */
+    if (away >= errand.near && ground.slideAt(at)) { if (!ground.slideAt(to)) errand.at = undefined; return; }
+    if (away >= errand.near && errand.waits?.()) { errand.at = undefined; walker.halt(); return; }
     if (away < errand.near) { walker.halt(); if (errand.who && away > 0.1) walker.turn(Math.atan2(to.x - at.x, to.z - at.z)); else if (errand.faces !== undefined) walker.turn(errand.faces); met = errand.who; return end(true); }
     const isLost = !errand.at || (time - errand.lookedAt > LOOKS_AGAIN && apart(errand.at, to) > HAS_MOVED);
     if (isLost) { errand.at = to; errand.lookedAt = time; walker.follow(ground.wayTo(at, to, haunts), errand.strolls?.()); } else if (!walker.isUnderWay()) end(away < CLOSE_ENOUGH);

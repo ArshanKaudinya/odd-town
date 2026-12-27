@@ -39,7 +39,7 @@ test("no step can be left out, done twice or made up", () => {
 });
 
 /** What the town has written down of people from the days when every job was fetching and bringing. */
-const WRITTEN_DOWN = { "job-dark": 2, "job-door": 3, "job-cloud": 2, "job-moon": 2, "job-meeting": 3, "job-sheet": 2, "job-tree": 3, "job-echo": 2 } as const;
+const WRITTEN_DOWN = { "job-dark": 2, "job-door": 3, "job-cloud": 2, "job-moon": 2, "job-meeting": 3, "job-sheet": 2, "job-tree": 3, "job-echo": 2, "job-foot": 3 } as const;
 test("whatever was written down of a job before still means as much of it", () => {
   for (const [id, steps] of Object.entries(WRITTEN_DOWN)) {
     const job = jobCalled(id)!;
@@ -49,7 +49,7 @@ test("whatever was written down of a job before still means as much of it", () =
   }
 });
 test("the last job is a secret until all the others are done, and can then be done by everybody who did", () => {
-  const all: Record<string, number> = { ...WRITTEN_DOWN };
+  const all: Record<string, number> = Object.fromEntries(ODD_JOBS.map((job) => [job.id, stepsOf(job).length]));
   assert.ok(isOffered({ jobs: all }, LAST_JOB));
   assert.equal(jobAt(LAST_JOB.giver, { jobs: all })?.id, LAST_JOB.id);
   for (const id of LAST_JOB.after) { const jobs = { ...all, [id]: all[id]! - 1 }; assert.ok(!isOffered({ jobs }, LAST_JOB), id); assert.deepEqual(jobsFor({ jobs }).map((job) => job.id), [id]); }

@@ -32,6 +32,7 @@ export const GESTURES = {
   /** Their hand is empty as soon as the door stands on the ground. */
   "small-door": { label: "Open the door", seconds: 0.5, mood: "sly", action: "look-down", toy: "pocket-door" },
   magnet: { label: "Hold up the magnet", seconds: 2.8, mood: "delighted", action: "look-up", toy: "sock-magnet" },
+  "count-sheep": { label: "Count sheep", seconds: 5.2, mood: "calm", action: "nod", toy: "spare-sheep" },
   "wave-up": { label: "Wave at the sky", seconds: 4.4, mood: "delighted", action: "wave", toy: "other-glove" },
 } as const satisfies Readonly<Record<string, Gesture>>;
 export type GestureId = keyof typeof GESTURES;

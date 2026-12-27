@@ -323,6 +323,26 @@ export const mushroomTable: Model = {
   },
 };
 
+export const footStool: Model = {
+  use: { lasts: 4.6, peak: 1.6, doing: ["laugh", "delighted"] },
+  build: ({ part }) => {
+    const [wool, hoof] = ["#fffdf6", "#4a4458"];
+    const legs = SIDES.flatMap((x) => SIDES.map((z) => part((to) => { to.tube(hoof, [0.045, 0.04, 0.28], [0, 0.14, 0], { sides: 7 }); }, [x * 0.22, 0, z * 0.2])));
+    const seat = part((to) => {
+      to.ball(wool, [0.8, 0.36, 0.7], [0, 0, 0], { sides: 13 });
+      for (let i = 0; i < 8; i++) { const angle = (i / 8) * Math.PI * 2; to.ball(wool, [0.28, 0.26, 0.28], [Math.cos(angle) * 0.32, -0.02, Math.sin(angle) * 0.27], { sides: 8 }); }
+      to.crate("#e8604f", [0.46, 0.06, 0.4], [0, 0.19, 0], { bevel: 0.025 });
+    }, [0, 0.38, 0]);
+    const head = part((to) => { to.ball(hoof, [0.24, 0.27, 0.22], [0, 0, 0], { sides: 10 }).ball(wool, [0.22, 0.13, 0.18], [0, 0.14, -0.02], { sides: 8 }); eyes(to, [0.055, 0.03, 0.095], { size: 0.065 }); }, [0.3, 0.42, 0.3]);
+    return ({ since, time }) => {
+      const out = held(since, 0.4, 4.1, 0.4);
+      grown(head, out);
+      head.rotation.set(0, 0.5, 0.12 * out * Math.sin(since * 9));
+      seat.position.y = 0.38 + 0.015 * Math.sin(time * 1.6) + 0.05 * out * Math.abs(Math.sin(since * 7));
+      legs.forEach((leg, i) => { leg.position.y = 0.07 * out * Math.max(0, Math.sin(since * 14 + i * Math.PI)); });
+    };
+  },
+};
 export const foldedGhost: Model = {
   use: { lasts: 5, peak: 2, doing: ["panic", "shocked"] },
   build: ({ part }) => {

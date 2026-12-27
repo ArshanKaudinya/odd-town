@@ -6,7 +6,7 @@ import type { Burst } from "../src/script.ts";
 import { createContraptions } from "./contraptions.ts";
 
 /** What people and things give off by themselves. */
-export type Trail = "dust" | "sweat" | "tears" | "impact" | "dizzy" | "speed" | "boom" | "twinkle" | "hit" | "clap" | "splat" | "brawl" | "bubbles" | "jet" | "crumbs" | "beam" | "glint" | "magnet" | "wave-back" | Doorway;
+export type Trail = "dust" | "sweat" | "tears" | "impact" | "dizzy" | "speed" | "boom" | "twinkle" | "hit" | "clap" | "splat" | "brawl" | "bubbles" | "jet" | "crumbs" | "beam" | "glint" | "magnet" | "sheep" | "wave-back" | Doorway;
 export type EffectKind = Burst | Trail;
 export interface Effect3 {
   /** The same for as long as it is the same effect. It decides on every particle's luck. */ readonly key: string; readonly burst: EffectKind;
@@ -14,7 +14,7 @@ export interface Effect3 {
   /** 1 fits a grown-up. */ readonly size?: number; /** Which way it is thrown, as a yaw. */ readonly heading?: number; /** Seconds, for a cloud that is there until somebody ends it. */ readonly lasts?: number;
 }
 type Triple = readonly [number, number, number];
-const SHAPES = ["ball", "heart", "star", "note", "drop", "coin", "bill", "spike", "question", "exclamation", "zed", "anger", "streak", "square", "dot", "halo", "glove"] as const;
+const SHAPES = ["ball", "heart", "star", "note", "drop", "coin", "bill", "spike", "question", "exclamation", "zed", "anger", "streak", "square", "dot", "halo", "glove", "sheep"] as const;
 type Shape = (typeof SHAPES)[number];
 /** Too small or too bright for an ink line. */
 const BARE: ReadonlySet<Shape> = new Set(["streak", "square", "dot", "halo"]);
@@ -27,6 +27,8 @@ interface Moment { readonly since: number; readonly lasts: number; readonly size
 interface Recipe { readonly lasts: number; readonly particles: (moment: Moment) => readonly Particle[] }
 
 const TAU = Math.PI * 2;
+/** How many sheep there are to count before somebody nods off. */
+const FLOCK = 5;
 const many = (count: number, make: (i: number) => Particle | undefined): Particle[] => Array.from({ length: count }, (_, i) => make(i)).flatMap((one) => one ?? []);
 const popped = (since: number, seconds = 0.16) => { const k = clamp(since / seconds); return k >= 1 ? 1 : 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2; };
 const gone = (k: number, from = 0.7) => 1 - smooth((k - from) / (1 - from));
@@ -181,6 +183,10 @@ const RECIPES: Record<EffectKind, Recipe> = {
     const [angle, up, far] = [m.luck(i, 1) * TAU + k * k * 1.3, lerp(-0.5, 1.2, m.luck(i, 2)), lerp(1.3, 2.3, m.luck(i, 3)) * (1 - k * k)];
     return { shape: i % 3 ? "star" : "dot", color: from([GOLD, "#ffe27a", "#ffb02e"], m.luck(i, 4)), at: [Math.cos(angle) * Math.cos(up) * far * m.size, Math.sin(up) * far * m.size, Math.sin(angle) * Math.cos(up) * far * m.size], size: (i % 3 ? lerp(0.17, 0.3, m.luck(i, 5)) : 0.1) * popped(now, 0.2) * (1 - 0.6 * k ** 4) * m.size, tilt: k * 5 + i };
   }) },
+  sheep: { lasts: FLOCK * 0.75 + 1.4, particles: (m) => many(FLOCK, (i) => {
+    const k = (m.since - i * 0.75) / 1.4;
+    return k <= 0 || k >= 1 ? undefined : { shape: "sheep", color: "#fffdf6", at: [(k - 0.5) * 3.6 * m.size, (0.45 + 4 * k * (1 - k) * 2.2) * m.size, 0.25 * m.size], size: 0.85 * popped(k * 1.4, 0.2) * gone(k, 0.9) * m.size, tilt: (0.5 - k) * -0.9 };
+  }) },
   /** Somebody very large says hello, too. */
   "wave-back": { lasts: 3.5, particles: (m) => { const [comes, goes] = [popped(m.since, 0.45), gone(m.since / 3.5, 0.9)]; return m.since >= 3.5 ? [] : [{ shape: "glove", color: "#e8604f", at: [0, (1 - comes * goes) * 1.6 * m.size, 0], size: 1.9 * Math.min(1, comes * goes + 0.01) * m.size, tilt: Math.sin(m.since * 6) * 0.32 * smooth((m.since - 0.4) / 0.3) }]; } },
   door: doorway("door"), "door-out": doorway("door-out"),
@@ -288,6 +294,14 @@ const drawings = (): Record<Shape, (pen: Pen) => void> => ({
   streak: filled(polygon([[-0.5, 0], [-0.1, -0.085], [0.42, -0.1], [0.5, 0], [0.42, 0.1], [-0.1, 0.085]]), undefined, 0),
   square: filled(polygon([[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]]), undefined, 0), dot: filled(round(0, 0, 0.5), undefined, 0),
   glove: (pen) => { filled(new Path2D("M-.17 .28C-.2 .1-.3 .04-.4-.1-.47-.22-.33-.3-.25-.18L-.17-.09-.2-.36C-.2-.48-.07-.49-.06-.37L-.03-.17-.02-.42C-.01-.53 .12-.53 .12-.42L.1-.17 .17-.36C.21-.47 .33-.43 .3-.31L.23 .06C.2 .16 .19 .2 .18 .28Z"), round(-0.08, -0.06, 0.4), 0.03)(pen); filled(polygon([[-0.22, 0.28], [0.23, 0.28], [0.25, 0.46], [-0.24, 0.46]]), undefined, 0.03)(pen); },
+  sheep: (pen) => {
+    for (const x of [-0.2, -0.05, 0.1, 0.24]) { pen.fillStyle = OUTER; pen.fillRect(x - 0.04, 0.12, 0.08, 0.32); }
+    const wool = new Path2D();
+    for (const [x, y, r] of [[-0.24, 0.02, 0.2], [-0.08, -0.12, 0.2], [0.12, -0.12, 0.19], [0.22, 0.04, 0.19], [0, 0.1, 0.2], [-0.12, 0.12, 0.17], [0.14, 0.13, 0.16]] as const) { wool.moveTo(x + r, y); wool.arc(x, y, r, 0, TAU); }
+    filled(wool, round(-0.06, -0.12, 0.38))(pen);
+    pen.fillStyle = OUTER; pen.beginPath(); pen.ellipse(0.39, -0.12, 0.12, 0.16, -0.35, 0, TAU); pen.fill();
+    pen.fillStyle = FULL; pen.fill(round(0.41, -0.16, 0.045)); filled(round(0.3, -0.27, 0.1))(pen);
+  },
   halo: (pen) => { const light = pen.createRadialGradient(0, 0, 0, 0, 0, 0.5); light.addColorStop(0, "#ffffff"); light.addColorStop(0.14, "#6a6a6a"); light.addColorStop(0.5, "#141414"); light.addColorStop(1, "#000000"); pen.fillStyle = light; pen.fill(round(0, 0, 0.5)); },
 });
 const drawSheet = () => {

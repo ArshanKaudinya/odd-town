@@ -206,7 +206,7 @@ export const openLive = ({ host, copy, own: ownAtFirst, onPress, walks, onWatchi
   /** What some things sound like when somebody startles them, or is caught by them. */
   const STARTLED: Partial<Record<Token, SoundName>> = { doorbell: "bicycle", cloud: "sniff", sheet: "clonk" };
   const pursuits = createPursuits({
-    deliver, onStartled: (token) => sound.play(token === undefined ? "press" : STARTLED[token] ?? "press"), onPop: (burst) => sound.play(burst === "dust" ? "rustle" : "found"), onGesture: (gesture) => company.gesture(gesture, now()),
+    deliver, onStartled: (token) => sound.play(token === undefined ? "press" : STARTLED[token] ?? "press"), onPop: (burst) => sound.play(burst === "dust" ? "rustle" : "found"), onSnore: () => sound.play("snore"), onGesture: (gesture) => company.gesture(gesture, now()),
     onFound: (found, wanted) => { sound.play("found"); if (wanted > 1) world.rise(`${found}/${wanted}`); },
     onCaught: (coins) => { sound.play("step"); world.rise(`+${coins}`); },
   });
@@ -321,7 +321,7 @@ export const openLive = ({ host, copy, own: ownAtFirst, onPress, walks, onWatchi
       const next = pursuits.following();
       if (!next?.goal) return;
       goLive();
-      void company.approach({ to: () => { const now = pursuits.following(); return now?.job === next.job && now.step === next.step ? now.goal : undefined; }, near: AT, strolls: () => pursuits.following()?.bestWalked ?? false }, now());
+      void company.approach({ to: () => { const now = pursuits.following(); return now?.job === next.job && now.step === next.step ? now.goal : undefined; }, near: AT, strolls: () => pursuits.following()?.bestWalked ?? false, waits: () => pursuits.following()?.bestStill ?? false }, now());
     },
     /** What they say to something that asks them, counted from 0. */
     answerJob: pursuits.answer,

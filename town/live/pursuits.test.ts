@@ -21,7 +21,7 @@ const hunting = (from: Life = newcomer, deliver?: (order: Deliver) => Promise<vo
   const told: Deliver[] = [];
   let life = from;
   const hears = async (order: Deliver) => { told.push(order); if (order.do === "job") life = { ...life, jobs: { ...life.jobs, [order.job]: order.step + 1 } }; };
-  const pursuits = createPursuits({ deliver: deliver ?? hears, onFound: () => {}, onCaught: () => {}, onStartled: () => {}, onPop: () => {}, onGesture: () => {} });
+  const pursuits = createPursuits({ deliver: deliver ?? hears, onFound: () => {}, onCaught: () => {}, onStartled: () => {}, onPop: () => {}, onSnore: () => {}, onGesture: () => {} });
   return { told, pursuits, at: (at: Spot, time: number, { height = 0, attracts = 0, speed = 0 } = {}) => pursuits.next({ life, at, speed, height, attracts, streets: 4 }, time, DT) };
 };
 /** Goes where they are shown to go, stands still if there is nowhere to go, and answers what they are asked. */
@@ -44,7 +44,7 @@ const playing = (job: OddJob, { pace, answers = 0, life = readyFor(job) }: { rea
       if (now && told.length === before && !said) seen.push(now);
       if (now?.answers.length) pursuits.answer(answers);
       const far = goal ? Math.hypot(goal.x - where.x, goal.z - where.z) : 0;
-      speed = far > 0.3 ? (pace === "as shown" ? (now?.bestWalked ? WALKS : RUNS) : pace) : 0;
+      speed = far > 0.3 ? (pace === "as shown" ? (now?.bestStill ? 0 : now?.bestWalked ? WALKS : RUNS) : pace) : 0;
       if (goal && speed) { const by = Math.min(1, (speed * DT) / far); where = { x: where.x + (goal.x - where.x) * by, z: where.z + (goal.z - where.z) * by }; }
     }
   };
@@ -60,6 +60,24 @@ test("whoever goes where they are shown to go does every odd job, whatever they 
     assert.ok(took() < 180, `${job.id} takes ${took().toFixed(0)} s`);
     assert.ok(seen.every(({ told: next, hint, goal, answers: open }) => next && hint && (goal || open.length || /still|dig/i.test(`${next} ${hint}`))), `${job.id} leaves them without a next thing to do`);
   }
+});
+test("the mountain hears whoever moves while it does not snore, and nobody who stands still", () => {
+  const job = jobCalled("job-foot")!;
+  const MUMBLES = /knee|five more minutes/i;
+  for (const [pace, isHeard] of [["as shown", false], [WALKS, true]] as const) {
+    const { heard, seen, go, told } = playing(job, { pace, life: readyFor(job, 1) });
+    go(() => told.length === 1);
+    assert.equal([...heard].some((one) => MUMBLES.test(one)), isHeard, `${pace}`);
+    assert.ok(seen.some(({ bestStill, told: next }) => bestStill && next === "Stand still"));
+  }
+});
+test("whoever walks down to the foot instead of sliding is counted, too", () => {
+  const job = jobCalled("job-foot")!;
+  const { told, go, moveTo, tick } = playing(job, { pace: WALKS, life: readyFor(job, 2) });
+  tick();
+  moveTo(job.legs[2]!.beats[1]!.kind === "ask" ? job.legs[2]!.beats[1].spot : FAR_OFF);
+  go(() => told.length === 1);
+  assert.equal(told.length, 1);
 });
 test("what has been done of a job before is not asked again", () => {
   for (const job of ALL_JOBS) for (let step = 1; step < stepsOf(job).length; step++) {
@@ -101,7 +119,7 @@ test("what the town never heard of is done again, and until it hears of it the p
   const job = jobCalled("job-door")!;
   let [isHeard, life, asked]: [boolean, Life, number] = [false, newcomer, 0];
   const deliver = async (order: Deliver) => { asked++; if (!isHeard || order.do !== "job") throw new Error("no connection"); if (stepsDone(life, job.id) === order.step) life = { ...life, jobs: { ...life.jobs, [job.id]: order.step + 1 } }; };
-  const pursuits = createPursuits({ deliver, onFound: () => {}, onCaught: () => {}, onStartled: () => {}, onPop: () => {}, onGesture: () => {} });
+  const pursuits = createPursuits({ deliver, onFound: () => {}, onCaught: () => {}, onStartled: () => {}, onPop: () => {}, onSnore: () => {}, onGesture: () => {} });
   pursuits.follow(job.id);
   let [where, time]: [Spot, number] = [FAR_OFF, QUIET];
   const goOnFor = async (seconds: number) => {

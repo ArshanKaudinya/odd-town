@@ -7,12 +7,15 @@ import { CREAM, hop, NAVY, PINK, RED, SIDES, TAU, TEAL, YELLOW, type Make } from
 import { roundsOf } from "./ambience.ts";
 import type { Pair, Triple } from "./carving.ts";
 import { BRASS, DARK_LEAF, DARK_WOOD, IRON, LEAF, LIGHT_LEAF, WOOD } from "./houses.ts";
+import { laySheep } from "./keepsakes.ts";
 import { BREATHES, CAP, CAP_ENDS, SHEET, SHEET_FOLD, SKIN, WOOL } from "./mountain.ts";
 
 const HALF_TURN = Math.PI;
 const SOLE = "#e2b7a2";
 /** From the big one to the little one: where it is, and how large. */
 const TOES: readonly (readonly [x: number, y: number, size: number])[] = [[-0.92, 3.3, 1], [-0.22, 3.52, 0.68], [0.33, 3.4, 0.6], [0.8, 3.14, 0.53], [1.18, 2.78, 0.47]];
+/** Who stays once it is asleep: the first of them always, the others if they sing to it. */
+const CHOIR: readonly Triple[] = [[-1.65, 1.15, 0.5], [-2.25, 0.45, 0.8], [1.75, 0.75, -0.6]];
 /** The one that is not under the covers. */
 export const bigToe: Make = (shop, root) => {
   shop.one(root, (to) => {
@@ -27,12 +30,21 @@ export const bigToe: Make = (shop, root) => {
   const toes = shop.several(foot, TOES.length, (to) => { to.ball(SKIN, [0.86, 1.02, 0.9], [0, 0.1, 0], { sides: 12 }).ball(SOLE, [0.56, 0.62, 0.3], [0, 0.12, 0.34], { sides: 10, bare: true }); });
   toes.forEach((toe, i) => { const [x, y, size] = TOES[i]!; toe.position.set(x, y, 0); toe.scale.setScalar(size); });
   shop.one(toes[0]!, (to) => { for (const turn of [0.7, -0.7]) to.slab("#f3c9a0", [0.5, 0.15, 0.05], [0.05, 0.22, 0.47], { turn: [-0.15, 0, turn] }); });
+  const blanket = shop.one(foot, (to) => {
+    to.ball(TEAL, [2.2, 2.2, 1.5], [0.08, 1.05, 0.02], { sides: 14 }).ball(CREAM, [2.3, 0.34, 1.56], [0.08, 1.9, 0.02], { sides: 14 });
+    for (const [x, y] of [[-0.45, 1.3], [0.35, 1.5], [0.5, 0.75], [-0.2, 0.7]] as const) to.ball(YELLOW, [0.26, 0.26, 0.12], [x, y, 0.72 - (y - 1.05) ** 2 * 0.3], { sides: 7, bare: true });
+  });
+  const flock = shop.several(root, CHOIR.length, laySheep);
+  flock.forEach((one, i) => { const [x, z, yaw] = CHOIR[i]!; one.position.set(x, -0.12, z); one.rotation.y = yaw; });
   return {
     size: [3, 4, 2.6],
-    move: ({ t, flying }) => {
+    move: ({ t, flying, helped }) => {
+      blanket.visible = helped === 0;
+      flock.forEach((one, i) => { one.visible = helped !== undefined && (i === 0 || helped === 1); one.rotation.z = Math.sin(t * roundsOf(3) + i * 2) * 0.06; one.scale.y = 1 + Math.sin(t * roundsOf(4) + i) * 0.03; });
+      const wide = helped === undefined ? 1 : 0.25;
       const tickled = flying === undefined ? 0 : smooth(flying) * (0.55 + 0.45 * Math.sin(flying * 1.7));
       foot.rotation.set(0, Math.sin(t * roundsOf(6)) * 0.03 + Math.sin(t * 17) * 0.09 * tickled, Math.sin(t * roundsOf(9)) * 0.02 + Math.sin(t * 13) * 0.07 * tickled);
-      toes.forEach((toe, i) => { toe.rotation.set(hop(t + 8 - i * 0.09, 8, 0.7) * 0.4 + tickled * (0.35 + 0.35 * Math.sin(t * 15 - i * 0.9)), 0, -(i - 1.2) * (0.06 + tickled * 0.12)); });
+      toes.forEach((toe, i) => { toe.rotation.set(hop(t + 8 - i * 0.09, 8, 0.7) * 0.4 * wide + tickled * (0.35 + 0.35 * Math.sin(t * 15 - i * 0.9)), 0, -(i - 1.2) * (0.06 + tickled * 0.12)); });
     },
   };
 };

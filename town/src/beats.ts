@@ -6,7 +6,7 @@ import type { Burst } from "./script.ts";
 /** In metres on the map. */
 export interface Spot { readonly x: number; readonly z: number }
 /** What lies, floats or walks about for the odd jobs. */
-export const TOKENS = ["firefly", "key", "doorbell", "cloud", "slipper", "mushroom", "minutes", "sheet", "watering-can", "leaf", "word", "dark", "flower", "glove", "hand"] as const;
+export const TOKENS = ["firefly", "key", "doorbell", "cloud", "slipper", "mushroom", "minutes", "sheet", "watering-can", "leaf", "word", "dark", "flower", "glove", "hand", "sheep"] as const;
 export type Token = (typeof TOKENS)[number];
 /** Somebody who is only heard, so many metres above the ground. */
 export interface Voice extends Spot { readonly name: string; readonly up: number }
@@ -40,9 +40,13 @@ interface Coax extends Told { readonly kind: "coax"; readonly token: Token; read
 interface Tag extends Told { readonly kind: "tag"; readonly token: Token; readonly from: Spot; readonly to: Spot; /** One for every time it has them. */ readonly says: readonly Line[] }
 /** What they carry spills whenever they run, and something grows there. */
 interface Carry extends Told { readonly kind: "carry"; readonly to: Spot; readonly spills: Token; readonly says: readonly Line[] }
+/** Get there while somebody sleeps. Whoever moves while there is no snoring is heard, and that is all that happens to them. */
+interface Creep extends Told { readonly kind: "creep"; readonly to: Spot; /** How it snores, and what it says to whoever moves in between. */ readonly snores: readonly Line[]; readonly stirs: readonly Line[]; /** While it does not. */ readonly hush: { readonly told: string; readonly hint: string } }
+/** Get there the quick way, which comes past this spot. Whoever takes another gets there, too. */
+interface Ride extends Told { readonly kind: "ride"; readonly past: Spot; readonly to: Spot; /** On the way. */ readonly says: readonly Line[] }
 /** Every answer is a good one. */
 interface Ask extends Told { readonly kind: "ask"; readonly spot: Spot; readonly answers: readonly Answer[]; /** The town remembers which one it was. */ readonly isKept?: boolean }
-export type Beat = Gather | Visit | Chase | Wait | Coax | Tag | Carry | Ask;
+export type Beat = Gather | Visit | Chase | Wait | Coax | Tag | Carry | Creep | Ride | Ask;
 
 /** Wherever somebody has to stand for it. */
 export const spotsOf = (beat: Beat): readonly Spot[] => {
@@ -51,7 +55,8 @@ export const spotsOf = (beat: Beat): readonly Spot[] => {
     case "wait": case "ask": return [beat.spot];
     case "coax": return [beat.from, beat.then.to];
     case "tag": return [beat.from, beat.to];
-    case "carry": return [beat.to];
+    case "carry": case "creep": return [beat.to];
+    case "ride": return [beat.past, beat.to];
   }
 };
 /** What comes along once these are over, one after the other. */

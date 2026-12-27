@@ -24,7 +24,7 @@ test("wherever an odd job sends somebody they can stand and get to, however many
     const land = createTerrain(streets);
     for (const { id, legs } of jobs) for (const { beats } of legs) for (const beat of beats) {
       for (const spot of [...spotsOf(beat), ...(beat.grows ?? []), ...comes(beat)]) assert.ok(land.isOpen(spot), `${id}: ${beat.told}, ${spot.x} ${spot.z}`);
-      for (const spot of spotsOf(beat)) assert.ok(far(land.wayTo({ x: 20, z: 4 }, spot).at(-1)!, spot) < 0.1, `${id}: nobody gets to ${spot.x} ${spot.z}`);
+      for (const spot of spotsOf(beat)) { const ends = land.wayTo({ x: 20, z: 4 }, spot).at(-1)!; assert.ok(land.slideAt(spot) ? land.slideAt(ends) : far(ends, spot) < 0.1, `${id}: nobody gets to ${spot.x} ${spot.z}`); }
     }
   }
 });

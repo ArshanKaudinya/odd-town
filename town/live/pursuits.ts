@@ -14,7 +14,7 @@ import { createBeats, type Scene } from "./beats.ts";
 import { createTalk } from "./talk.ts";
 
 /** The step they are at, for whoever reads about it. */
-export interface Following extends Pick<Scene, "told" | "hint" | "found" | "wanted" | "answers" | "bestWalked"> { readonly job: OddJob; readonly step: number; readonly of: number; readonly goal?: Spot }
+export interface Following extends Pick<Scene, "told" | "hint" | "found" | "wanted" | "answers" | "bestWalked" | "bestStill"> { readonly job: OddJob; readonly step: number; readonly of: number; readonly goal?: Spot }
 export interface Hunter { readonly life: Life; readonly at: Spot; /** Metres a second. */ readonly speed: number; /** Metres above the ground. */ readonly height: number; /** From how far golden socks come to them by themselves. */ readonly attracts: number; readonly streets: number }
 export type Deliver = Extract<Order, { readonly do: "job" | "caught" }>;
 
@@ -32,11 +32,11 @@ const [TOLD_EVERY, ANSWERS_WITHIN] = [10, 8];
 const OUT_OF_REACH = 1.2;
 const [NOTHING_LIES, NOTHING_FALLS]: readonly [Pick<Quarry, "lying">, Pick<Quarry, "falling">] = [{ lying: [] }, { falling: [] }];
 /** Metres from the middle of a place to where it speaks, for all that is not of the usual height. */
-const MOUTHS: Readonly<Record<string, readonly [x: number, up: number, z: number]>> = { lighthouse: [-1.2, 3.1, 3.4], "spare-moon": [0, 3.1, 0.6], "echo-horn": [0, 3.2, 0.6], "wrong-tree": [0, 3.4, 0.8], "lone-door": [0, 2.9, 0.4], sandpit: [0, 0.9, 0], "model-town": [0, 1.9, 0.4], "mushroom-ring": [0, 1.7, -1.6], "dance-floor": [0, 0.8, 0] };
+const MOUTHS: Readonly<Record<string, readonly [x: number, up: number, z: number]>> = { lighthouse: [-1.2, 3.1, 3.4], "spare-moon": [0, 3.1, 0.6], "echo-horn": [0, 3.2, 0.6], "wrong-tree": [0, 3.4, 0.8], "lone-door": [0, 2.9, 0.4], sandpit: [0, 0.9, 0], "model-town": [0, 1.9, 0.4], "mushroom-ring": [0, 1.7, -1.6], "dance-floor": [0, 0.8, 0], "big-toe": [0.6, 3.4, 1.2], bobble: [0, 3, 0.6] };
 const USUALLY_UP = 2.7;
 /** The same for whatever is about, over its feet. */
-const SPEAKS_AT: Readonly<Partial<Record<Token, number>>> = { firefly: 1.3, mushroom: 0.95, slipper: 0.8, dark: 1.1, flower: 0.8, sheet: 1.2, leaf: 0.5, cloud: 0.7, hand: 2.6 };
-const TOKEN_NAMES: Readonly<Record<Token, string>> = { firefly: "A firefly", key: "The key", doorbell: "The doorbell", cloud: "The small cloud", slipper: "A slipper", mushroom: "A mushroom", minutes: "The minutes", sheet: "The sheet", "watering-can": "The watering can", leaf: "A leaf", word: "The echo", dark: "The dark", flower: "A flower", glove: "The glove", hand: "A hand" };
+const SPEAKS_AT: Readonly<Partial<Record<Token, number>>> = { firefly: 1.3, mushroom: 0.95, slipper: 0.8, dark: 1.1, flower: 0.8, sheet: 1.2, leaf: 0.5, cloud: 0.7, hand: 2.6, sheep: 1 };
+const TOKEN_NAMES: Readonly<Record<Token, string>> = { firefly: "A firefly", key: "The key", doorbell: "The doorbell", cloud: "The small cloud", slipper: "A slipper", mushroom: "A mushroom", minutes: "The minutes", sheet: "The sheet", "watering-can": "The watering can", leaf: "A leaf", word: "The echo", dark: "The dark", flower: "A flower", glove: "The glove", hand: "A hand", sheep: "A sheep" };
 const capital = (text: string) => `${text[0]!.toUpperCase()}${text.slice(1)}`;
 /** Who says it, and where that is just now. Whatever has gone is heard from where they are themselves. */
 const saidBy = ([by, text]: Line, at: Spot, lying: readonly Lying[]): Said => {
@@ -56,9 +56,9 @@ export const droppedAround = ({ z }: Pick<Spot, "z">, streets: number, time: num
   return [here - 1, here, here + 1].filter((stretch) => stretch >= 0 && stretch < streets).flatMap((stretch) => fallingOn(stretch, time).map(({ id, x, z: out, lands, left }): Dropped => { const at = mapOf({ x: stretch * STRIDE + x, z: out, beside: stretch }); return { id, x: at.x, z: at.z, lands, left }; }));
 };
 
-export const createPursuits = ({ deliver, onFound, onCaught, onStartled, onPop, onGesture }: {
+export const createPursuits = ({ deliver, onFound, onCaught, onStartled, onPop, onSnore, onGesture }: {
   readonly deliver: (order: Deliver) => Promise<void>; /** One of so many. */ readonly onFound: (found: number, wanted: number) => void; /** It pays so much. */ readonly onCaught: (coins: number) => void;
-  /** It has seen them, or has got them. Without a token it is the goose. */ readonly onStartled: (token?: Token) => void; /** Something goes off beside them. */ readonly onPop: (burst: Burst | "dust") => void; /** What their own character does with an answer. */ readonly onGesture: (gesture: GestureId) => void;
+  /** It has seen them, or has got them. Without a token it is the goose. */ readonly onStartled: (token?: Token) => void; /** Something goes off beside them. */ readonly onPop: (burst: Burst | "dust") => void; /** Somebody they had better not wake. */ readonly onSnore: () => void; /** What their own character does with an answer. */ readonly onGesture: (gesture: GestureId) => void;
 }) => {
   let followed: string | undefined;
   let handedIn: { readonly job: string; readonly step: number; readonly at: number } | undefined;
@@ -72,7 +72,7 @@ export const createPursuits = ({ deliver, onFound, onCaught, onStartled, onPop, 
   let greeted: PlaceId | undefined;
   const talk = createTalk();
   const beats = createBeats(talk, {
-    onFound, onStartled, onGesture,
+    onFound, onStartled, onSnore, onGesture,
     onPop: (burst, { x, z }) => { popped = [...popped.filter(({ from }) => clock - from < WATCHED_FOR), { key: `job ${clock} ${popped.length}`, burst, x, z, from: clock }]; onPop(burst); },
     onOver: (chose) => {
       const { job, step } = asked!;

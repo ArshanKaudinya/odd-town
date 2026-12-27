@@ -23,6 +23,9 @@ const behindDoor = (id: string, name: string): Voice => ({ name, x: lotX(id), z:
 const [BAKERY, TOWN_HALL, NEWSPAPER] = [behindDoor("bakery", "The bakery"), behindDoor("townhall", "The town hall"), behindDoor("paper", "The newspaper")];
 const [PIER_END, THE_DARK] = [at(50.6, 34.4), at(104.6, 8.2)];
 const FLOWER_BED: Voice = { name: "The flower bed", x: -33, z: 8.3, up: 1.3 };
+const THE_MOUNTAIN: Voice = { name: "The mountain", x: -53.4, z: -40.4, up: 2.6 };
+/** The one that stayed. */
+const FIRST_SHEEP: Voice = { name: "One", x: -58.1, z: -24.7, up: 1.2 };
 const ABOVE: Voice = { name: "Somebody above", x: 92.6, z: -2.4, up: 4.4 };
 
 export const ODD_JOBS = [
@@ -168,7 +171,7 @@ export const ODD_JOBS = [
     ],
     thanks: "So it belongs to Nobody, and Nobody has a spare. It is yours. Mind the walls. Or do not.",
     later: [[["sheet", "Boo. I work here now."], ["lost-property", "Nobody is very good at this job."]], [["sheet", "Boo. Next, please."], ["lost-property", "Nobody has tidied the gloves. By hand. By a lot of hands."]]],
-    sendsTo: { job: "job-last", says: ["lost-property", "Somebody asked about the large red glove. From very high up."] },
+    sendsTo: { job: "job-foot", says: ["lost-property", "The foot of the mountain was here again, for a sock. We only do gloves."] },
   },
   {
     id: "job-tree", giver: "wrong-tree", title: "Planted by the book", asks: "They held the book the wrong way up. I have said nothing so far.", gives: "bush",
@@ -213,12 +216,40 @@ export const ODD_JOBS = [
     later: [[["echo-horn", "Good morning! I thought of that by myself."], ["echo-horn", "Trousers. Trousers! I have so many of these."]], [["echo-horn", "Did you say something? You did not? Did not?"], ["echo-horn", "Sock. I say it for you now. For you now."]]],
     sendsTo: { job: "job-moon", says: ["echo-horn", "The moon next to me has cold feet. Cold feet. It never stops. Stops."] },
   },
+  {
+    id: "job-foot", giver: "big-toe", title: "One foot awake", asks: "All the rest of me is asleep up there. I am wide awake. I have nothing to count.", gives: "spare-sheep",
+    legs: [
+      { told: "Collect the sheep on the way up", beats: [
+        { kind: "gather", told: "Collect four sheep on the way up", hint: "They stand about on the path up the mountain. A foot can not sleep without them.", token: "sheep", spots: [at(-51.5, -28.7), at(-63, -30.5), at(-70, -34.4), at(-61.5, -37.8)],
+          says: [["sheep", "One."], ["sheep", "Two."], ["sheep", "Four."], ["sheep", "Three. Four was early."]], brings: { token: "sheep", count: 4, how: "follows" },
+          ends: [["sheep", "Where is Five? There has always been a Five."], ["sheep", "Something white and very round sits at the top. That will be Five."]] },
+      ] },
+      { told: "Fetch Five from the top", beats: [
+        { kind: "creep", told: "Walk on while it snores", hint: "As long as it snores, it hears nothing.", to: at(-54, -44.8), hush: { told: "Stand still", hint: "It has stopped snoring. That means that it is listening." },
+          snores: [[THE_MOUNTAIN, "Hhhhnnnnk."], [THE_MOUNTAIN, "Shhhhnnnrrr."], [THE_MOUNTAIN, "Hhhhnnn. Onions."]],
+          stirs: [[THE_MOUNTAIN, "Mm? Who is walking on my knee?"], ["sheep", "Nobody. We are a blanket."], [THE_MOUNTAIN, "Five more minutes. Or years."], ["sheep", "Baa. I mean, creak."]],
+          ends: [["sheep", "It never heard us. We are very quiet for wool."]] },
+        { kind: "visit", told: "Ask Five to come along", hint: "It is white, round and made of wool, at the very top.", spots: [spotAt("bobble")], ends: [["bobble", "I am not a sheep. I am the end of a nightcap. I do get asked."], ["sheep", "Then who is Five?"], ["sheep", "Why is everybody looking at you?"]] },
+      ] },
+      { told: "Come and be counted", beats: [
+        { kind: "ride", told: "Slide down to the foot", hint: "You are Five. The slide begins right beside the summit.", past: at(-42, -55.9), to: spotAt("big-toe"), says: [["sheep", "Baaaaaaaaa!"], ["sheep", "Three! Four! Two! Who is driving?"]],
+          ends: [["big-toe", "One. Two. Four. Three."], ["big-toe", "And a Five on two legs. I had always imagined that one differently."]] },
+        { kind: "ask", told: "It is nearly asleep", hint: "It only needs one last thing.", spot: spotAt("big-toe"), isKept: true, answers: [
+          { label: "Tuck it in", does: "yes", pops: "zzz", says: [["big-toe", "Not so tight. Oh. Nobody has ever done the left side."]] },
+          { label: "Sing to it", does: "dance", pops: "notes", says: [["big-toe", "I know that one. It has no end. I never"], ["sheep", "It has gone. In the middle of a word."]] },
+        ] },
+      ] },
+    ],
+    thanks: "Zzz. Take one with you. Zzz. Nobody will miss Two.",
+    later: [[["big-toe", "Zzz. A little higher. Zzz."], [FIRST_SHEEP, "Shh. It has been asleep since you did the left side."]], [["big-toe", "Zzz. La. Zzz."], [FIRST_SHEEP, "We sing it every night. We still do not know how it ends."]]],
+    sendsTo: { job: "job-last", says: [FIRST_SHEEP, "We saw a very large hand from up there. It has only one glove."] },
+  },
 ] as const satisfies readonly OddJob[];
 export type JobId = (typeof ODD_JOBS)[number]["id"] | typeof LAST_JOB.id;
 /** The last one, which nobody hears of before all that they helped can meet. */
 export const LAST_JOB = {
   id: "job-last", giver: "model-town", title: "And this", asks: "Everybody you helped is in here. Look how far apart they stand.", gives: "other-glove",
-  after: ["job-dark", "job-door", "job-cloud", "job-moon", "job-meeting", "job-sheet", "job-tree", "job-echo"],
+  after: ["job-dark", "job-door", "job-cloud", "job-moon", "job-meeting", "job-sheet", "job-tree", "job-echo", "job-foot"],
   legs: [
     { told: "Look into the smaller town", beats: [
       { kind: "visit", told: "Look into the smaller town", hint: "It stands on a table at the Point. Look very closely.", spots: [spotAt("model-town")],
@@ -235,8 +266,8 @@ export const LAST_JOB = {
         { label: "All at once", does: "cheer", says: [["model-town", "Not the bakery! Oh, well. There."], [ABOVE, "Not the bakery! Oh, well. There."]] },
       ] },
       { kind: "wait", told: "Stand still", hint: "Did the ground just move?", spot: spotAt("model-town"), seconds: 17, beside: [{ token: "hand", ...at(95.6, -4.2) }],
-        comes: [{ token: "doorbell", ...at(80, 6) }, { token: "mushroom", ...at(82, 8) }, { token: "sheet", ...at(84, 2) }, { token: "firefly", ...at(94.6, 10.4) }, { token: "slipper", ...at(101, 11) }, { token: "dark", ...at(99, 1) }, { token: "word", ...at(103, -3) }],
-        says: [[4.6, ["doorbell", "Ding dong! It is open!"]], [6.8, ["mushroom", "Everybody is present. I can hardly bear it."]], [9.4, ["sheet", "Nobody came, too."]], [11.2, ["dark", "It is so bright here. I am so glad."]], [13.6, ["word", "Sock!"]], [14.8, ["slipper", "Left! Right! Everybody!"]]],
+        comes: [{ token: "doorbell", ...at(80, 6) }, { token: "mushroom", ...at(82, 8) }, { token: "sheet", ...at(84, 2) }, { token: "firefly", ...at(94.6, 10.4) }, { token: "slipper", ...at(101, 11) }, { token: "dark", ...at(99, 1) }, { token: "word", ...at(103, -3) }, { token: "sheep", ...at(86, -2) }],
+        says: [[4.6, ["doorbell", "Ding dong! It is open!"]], [6.8, ["mushroom", "Everybody is present. I can hardly bear it."]], [9.4, ["sheet", "Nobody came, too."]], [11.2, ["dark", "It is so bright here. I am so glad."]], [13.6, ["word", "Sock!"]], [14.8, ["slipper", "Left! Right! Everybody!"]], [16, ["sheep", "Six. Seven. Eight. Oh no."]]],
         pops: "fireworks", ends: [["model-town", "There they are, all together. And look, the smallest one in the middle."], ["model-town", "That is you. And this is this. And this."]] },
     ] },
   ],

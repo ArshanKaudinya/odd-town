@@ -9,13 +9,13 @@ import { turnedShape, type Carving, type Pair, type Triple } from "./carving.ts"
 import { eyes } from "./critters.ts";
 import { SOCK_OUTLINE } from "./hidden-socks.ts";
 import { BRASS, DARK_WOOD, IRON } from "./houses.ts";
-import { GLOVE, layDark, layFlower } from "./keepsakes.ts";
+import { GLOVE, layDark, layFlower, laySheep } from "./keepsakes.ts";
 import { discard } from "./solids.ts";
 import { createWorkshop, type Piece } from "./workshop.ts";
 import type { Lying } from "./world.ts";
 
 /** So many of each there can be at once. */
-const MOST: Readonly<Record<Token, number>> = { firefly: 3, key: 1, doorbell: 1, cloud: 1, slipper: 2, mushroom: 4, minutes: 1, sheet: 1, "watering-can": 1, leaf: 5, word: 3, dark: 1, flower: 6, glove: 1, hand: 1 };
+const MOST: Readonly<Record<Token, number>> = { firefly: 3, key: 1, doorbell: 1, cloud: 1, slipper: 2, mushroom: 4, minutes: 1, sheet: 1, "watering-can": 1, leaf: 5, word: 3, dark: 1, flower: 6, glove: 1, hand: 1, sheep: 4 };
 const MOST_AT_ONCE = Object.values(MOST).reduce((sum, count) => sum + count, 0);
 /** Seconds that it takes to run off, and metres that it leaps on the way. */
 const [DASHES_FOR, LEAPS] = [0.5, 0.9];
@@ -252,6 +252,16 @@ const glove: Make = (add) => {
   const gloves = add(1, (to) => { to.sawn(RED, GLOVE.map(([x, y]): Pair => [x * 2.4, y * 2.4]), 0.22).crate(CREAM, [0.52, 0.2, 0.34], [0, 0.08, 0]); });
   return (nth, t) => { const one = gloves[nth]![0]!; one.position.set(0, 0.55 + Math.sin(t * 1.7) * 0.05, 0); one.rotation.set(0, Math.sin(t * 0.8) * 0.3, Math.sin(t * 2.3) * 0.12); };
 };
+const sheep: Make = (add) => {
+  const bodies = add(1, laySheep, [0, 0.08, 0]);
+  const tread = treading(add, "#4a4458", 0.14, 0.24);
+  return (nth, t) => {
+    const [body, at] = [bodies[nth]![0]!, t * 7];
+    body.position.y = 0.08 + Math.abs(Math.cos(at)) * 0.07;
+    body.rotation.set(Math.sin(at * 2) * 0.05, 0, Math.sin(at) * 0.07);
+    tread(nth, at, 0.12);
+  };
+};
 /** Seconds until it is down, and how high it comes from. */
 const [REACHES_DOWN_IN, FROM_HIGH_UP] = [1.6, 9];
 /** Somebody's, from above. It ends in a sleeve that goes up out of sight. */
@@ -268,7 +278,7 @@ const hand: Make = (add) => {
     hands[nth]![0]!.rotation.set(0, 0, -0.22 - pushes * 0.12);
   };
 };
-const MAKES: Readonly<Record<Token, Make>> = { firefly, key, doorbell, cloud, slipper, mushroom, minutes, sheet, "watering-can": wateringCan, leaf, word, dark, flower, glove, hand };
+const MAKES: Readonly<Record<Token, Make>> = { firefly, key, doorbell, cloud, slipper, mushroom, minutes, sheet, "watering-can": wateringCan, leaf, word, dark, flower, glove, hand, sheep };
 
 /** Where one of them is, and where it is off to. */
 interface Slot { readonly stand: THREE.Object3D; readonly token: Token; /** Among those of its kind. */ readonly nth: number; lying?: Lying; fromX: number; fromZ: number; x: number; z: number; up: number; yaw: number; /** Seconds since it came, since it last ran off, and since it went. */ since: number; ranFor: number; goneFor: number }
