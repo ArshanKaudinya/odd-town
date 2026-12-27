@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { shade } from "../drawing/colors.ts";
 import { bumps, lerp, smooth } from "../drawing/geometry.ts";
-import { mountainFaces, mountainHeight, offThePath, onQuilt, PATH_UP, quiltTop, SLIDE, SLIDE_HALF, SNOW_LINE, TRODDEN_HALF, WAY_THERE, type Bend } from "../src/mountain.ts";
+import { mountainFaces, mountainHeight, NIGHTCAP, offThePath, onQuilt, PATH_UP, quiltTop, SLIDE, SLIDE_HALF, SNOW_LINE, TRODDEN_HALF, WAY_THERE, type Bend } from "../src/mountain.ts";
 import { OUTSKIRTS } from "../src/street.ts";
 import { AN_HOUR, roundsOf } from "./ambience.ts";
 import { Carving, type Pair, type Triple } from "./carving.ts";
@@ -148,10 +148,9 @@ const layFace = (to: Carving) => {
 };
 
 /** From the middle of its band to where the bobble hangs, and how thick it is on the way. */
-const CAP_AT = { x: -54, z: -63.2 } as const;
 const CAP_BENDS: readonly (readonly [...Triple, radius: number])[] = [[0, 0.4, 0, 5], [0, 3.2, -0.2, 4.6], [0.3, 6.2, -0.2, 3.8], [1.2, 9.2, 0.4, 2.8], [2.8, 11.2, 1.8, 1.95], [4.4, 10.6, 3.8, 1.3], [5.1, 8.6, 5.1, 0.85], [5.2, 7, 5.6, 0.45]];
 /** Where the string of the bobble is tied on, on the map. */
-export const CAP_ENDS: Triple = (() => { const [x, y, z] = CAP_BENDS.at(-1)!; return [CAP_AT.x + x, mountainHeight(CAP_AT) + y, CAP_AT.z + z]; })();
+export const CAP_ENDS: Triple = (() => { const [x, y, z] = CAP_BENDS.at(-1)!; return [NIGHTCAP.x + x, mountainHeight(NIGHTCAP) + y, NIGHTCAP.z + z]; })();
 const [STRIPES, ROWS_A_STRIPE] = [9, 2];
 const layCap = (to: Solids, sides: number) => {
   const [middle, widths] = [new THREE.CatmullRomCurve3(CAP_BENDS.map(([x, y, z]) => new THREE.Vector3(x, y, z))), CAP_BENDS.map(([, , , radius]) => radius)];
@@ -163,7 +162,7 @@ const layCap = (to: Solids, sides: number) => {
     const [centre, radius] = [middle.getPoint(row / rows), lerp(widths[i]!, widths[i + 1]!, at - i)];
     return Array.from({ length: sides }, (_, side): Triple => { const angle = (-side / sides) * Math.PI * 2; return centre.clone().addScaledVector(frames.normals[row]!, Math.cos(angle) * radius).addScaledVector(frames.binormals[row]!, Math.sin(angle) * radius).toArray(); });
   });
-  const base: Triple = [CAP_AT.x, mountainHeight(CAP_AT), CAP_AT.z];
+  const base: Triple = [NIGHTCAP.x, mountainHeight(NIGHTCAP), NIGHTCAP.z];
   for (let stripe = 0; stripe < STRIPES; stripe++) { const shape = sheetOf(rings.slice(stripe * ROWS_A_STRIPE, (stripe + 1) * ROWS_A_STRIPE + 1), true).toNonIndexed(); shape.computeVertexNormals(); to.add(shape, stripe % 2 ? CAP_STRIPE : CAP, base); }
   to.ball(WOOL, [0.95, 0.8, 0.95], CAP_ENDS, { sides: 9 });
   const tufts = 15;
@@ -189,7 +188,7 @@ const laySlippers = (to: Carving) => {
   for (const [x, z, yaw] of SLIPPERS) to.within([x, 0, z], [0, yaw, 0]).ball("#8a5a78", [1.5, 0.34, 2.9], [0, 0.12, 0], { sides: 14 }).ball(CAP, [1.5, 1.35, 1.7], [0, 0.35, 0.55], { sides: 14 }).ball("#5d3b4f", [1.02, 0.7, 0.4], [0, 0.52, -0.22], { sides: 10, bare: true }).ball(WOOL, [0.62, 0.62, 0.62], [0, 1.05, 0.75], { sides: 8 });
 };
 /** What nobody walks through up there, on the map, and how wide it is from its middle. */
-export const OBSTACLES: readonly (readonly [...Pair, radius: number])[] = [[CAP_AT.x, CAP_AT.z, 5.9], [SNOWMAN[0], SNOWMAN[2], 0.95], ...[WAY_UP, WAY_DOWN].map(([x, , z]) => [x, z, 0.12] as const), ...SIDES.map((side) => [RISER_SIGN[0] + side * 1.05, RISER_SIGN[2], 0.15] as const), ...SLIPPERS.map(([x, z]) => [x, z, 1.1] as const)];
+export const OBSTACLES: readonly (readonly [...Pair, radius: number])[] = [[NIGHTCAP.x, NIGHTCAP.z, NIGHTCAP.radius], [SNOWMAN[0], SNOWMAN[2], 0.95], ...[WAY_UP, WAY_DOWN].map(([x, , z]) => [x, z, 0.12] as const), ...SIDES.map((side) => [RISER_SIGN[0] + side * 1.05, RISER_SIGN[2], 0.15] as const), ...SLIPPERS.map(([x, z]) => [x, z, 1.1] as const)];
 const laySigns = (to: Carving) => {
   const posts = to.within(RISER_SIGN, [0, 0.1, 0]);
   for (const x of SIDES) posts.crate(DARK_WOOD, [0.15, 2.95, 0.15], [x * 1.05, 1.45, 0]);

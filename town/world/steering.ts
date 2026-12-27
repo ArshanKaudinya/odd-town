@@ -1,5 +1,5 @@
 /** Who has the camera: the director, somebody who is followed, or a hand. It changes from one to the next without a jump, and a hand always wins. */
-import { createFollower, type Camera, type Followed, type Watching } from "./camera.ts";
+import { createFollower, DOWN_THE_SLIDE, type Camera, type Followed, type Watching } from "./camera.ts";
 import type { Controls, Held, Spot } from "./controls.ts";
 import type { Shot } from "./directing.ts";
 
@@ -73,6 +73,7 @@ export const createSteering = (camera: Camera, { still, onWatching }: { readonly
     /** `isClear` tells whether the camera can stand there without a house around it. */
     follow: (somebody: Followed, seconds: number, isClear?: (place: Place) => boolean) => {
       const eagerness = somebody.isFlying ? WITH_A_FLIER : WITH_SOMEBODY;
+      if (somebody.isSliding) camera.lookDown(DOWN_THE_SLIDE);
       camera.aim(follower.next(somebody, { frame: camera.frame(), yaw: camera.wanted().yaw, seconds, still, eagerness, isClear }));
       camera.move(seconds, eagerness, BY_HAND);
     },

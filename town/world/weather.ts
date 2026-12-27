@@ -4,6 +4,7 @@ import type { ThingDesign } from "../drawing/thing.ts";
 import { clamp } from "../drawing/geometry.ts";
 import { chanceFor } from "../src/chance.ts";
 import type { Falling } from "../src/makeovers.ts";
+import { mountainHeight } from "../src/mountain.ts";
 import type { Weather } from "../src/script.ts";
 import { dusk, seconds } from "./ambience.ts";
 import { manyOf, type Many } from "./many.ts";
@@ -113,7 +114,7 @@ const shower = (design: ThingDesign, share: number) => {
   const many: Many = manyOf(model, lucks.map(() => new THREE.Matrix4().makeScale(0, 0, 0)));
   for (const one of many.root.children) one.frustumCulled = false;
   const [at, turn, scale, matrix] = [new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3(), new THREE.Matrix4()];
-  const show = (time: number, strength: number, around: Outlook["around"], box: number) => lucks.forEach((luck, i) => {
+  const show = (time: number, strength: number, around: { readonly x: number; readonly z: number }, box: number) => lucks.forEach((luck, i) => {
     const [whole, into] = [Math.floor(time / ROUND + luck.when), ((time / ROUND + luck.when) % 1) * ROUND];
     const spot = (roll: number, by: number, middle: number) => { const free = ((roll + whole * by) % 1) * box - middle; return middle + (((free % box) + box) % box) - box / 2; };
     let since = into - FALLS_IN;
@@ -123,7 +124,8 @@ const shower = (design: ThingDesign, share: number) => {
     const leaves = clamp((ROUND - into) / GONE_IN);
     const airborne = Math.max(0, 1 - into / (FALLS_IN + 1));
     const grown = i / amount < strength ? size * luck.size * leaves : 0;
-    at.set(spot(luck.x, 0.618, around.x), around.ground + y, spot(luck.z, 0.414, around.z));
+    at.set(spot(luck.x, 0.618, around.x), 0, spot(luck.z, 0.414, around.z));
+    at.y = y + mountainHeight(at);
     many.place(i, matrix.compose(at, turn.setFromEuler(new THREE.Euler(luck.spin * airborne * 5, luck.yaw + luck.spin * airborne * 4, luck.spin * airborne * 6)), scale.set(grown / Math.sqrt(flat), grown * flat, grown / Math.sqrt(flat))));
   });
   return { design, root: many.root, show, close: () => discard(many.root) };

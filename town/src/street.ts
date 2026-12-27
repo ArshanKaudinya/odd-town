@@ -87,7 +87,7 @@ interface Outskirt { readonly name: string; readonly x: number; readonly z: numb
 /** Where they are, in metres on the map. They stay there however far the town grows. */
 export const OUTSKIRTS = {
   woods: { name: "the Wrong Woods", x: -78, z: -1, radius: 24, arrival: { x: -78, z: -1 } },
-  riser: { name: "the Late Riser", x: -53, z: -48, radius: 30, arrival: { x: -52, z: -23.6 } },
+  riser: { name: "the Late Riser", x: -53, z: -48, radius: 30, arrival: { x: -46.8, z: -19.4 } },
   point: { name: "Nearly Point", x: LENGTH + 34, z: 5, radius: 21, arrival: { x: LENGTH + 34, z: 5 } },
 } as const satisfies Readonly<Record<Land, Outskirt>>;
 const outskirtsAt = (x: number, z: number) => Object.values(OUTSKIRTS).find((one) => Math.hypot(x - one.x, z - one.z) < one.radius);

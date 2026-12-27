@@ -134,6 +134,8 @@ export const mountainFaces = (visit: (corners: readonly [Bend, Bend, Bend]) => v
   }
 };
 
+/** What the mountain wears in bed: where it sits, how much room it takes, and up to what height above the sea it reaches. */
+export const NIGHTCAP = { x: -54, z: -63.2, radius: 5.9, top: 35 } as const;
 /** How much of the path to either side of its middle is trodden. */
 export const TRODDEN_HALF = 1.15;
 /** Metres from the edge of the trodden path and ledges, and less than nothing on them. */

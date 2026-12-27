@@ -138,7 +138,7 @@ export const WAYS_OUT = [{ left: WRONG_WOODS.x + 14, right: SQUARE.left + 2, bac
 /** Where the way from the square comes up to the mountain. */
 const BEFORE_THE_MOUNTAIN = { left: -64, right: -36, back: -34, front: -10 } as const;
 /** Where nothing may grow, because people walk, houses stand or a mountain lies there. */
-const isBuiltUp = (x: number, z: number, back: number) => (x > -12.5 && x < LENGTH + 12.5 && z > back - 8.5 && z < 9) || (x > SQUARE.left - 2 && x < -4 && z > SQUARE.back - 8 && z < 9) || [HEADLAND, WRONG_WOODS].some((one) => Math.hypot(x - one.x, z - one.z) < one.radius + 4) || Math.hypot(x - MOUNTAIN.x, z - MOUNTAIN.z) < MOUNTAIN.radius || [...WAYS_OUT, BEFORE_THE_MOUNTAIN].some(({ left, right, back: far, front }) => x > left && x < right && z > far - 1 && z < front + 1) || (z > 6 && x < LENGTH + 14);
+const isBuiltUp = (x: number, z: number, back: number) => (x > -12.5 && x < LENGTH + 12.5 && z > back - 8.5 && z < 9) || (x > SQUARE.left - 2 && x < -4 && z > SQUARE.back - 8 && z < 9) || [HEADLAND, WRONG_WOODS].some((one) => Math.hypot(x - one.x, z - one.z) < one.radius + 4) || Math.hypot(x - MOUNTAIN.x, z - MOUNTAIN.z) < MOUNTAIN.radius + 2 || [...WAYS_OUT, BEFORE_THE_MOUNTAIN].some(({ left, right, back: far, front }) => x > left && x < right && z > far - 1 && z < front + 1) || (z > 6 && x < LENGTH + 14);
 const mountain = (solids: Solids, [x, z]: Pair, radius: number, height: number, seed: number) => {
   const [sides, rows] = [15, 7];
   const chance = chanceFor("mountain", seed);

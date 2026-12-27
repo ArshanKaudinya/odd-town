@@ -564,7 +564,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
         /** Somebody who is told to go straight on, to one side or back is seen from where they were. */
         const curves = wish ? -Math.min(0, held.back) * held.across : undefined;
         const beside = middleOfOthers(followed.scene ? castOf(followed.scene) : met && followed.resident.id === own ? [met] : [], followed.resident.id, staging.people);
-        steering.follow({ beside, at: { ...at, y: at.y - raised - under }, height: 1.6 * followed.resident.look.height * (stroller?.size ?? 1) + under, size: stroller?.size ?? 1, isWalking: followed.walking !== undefined || (stroller?.speed ?? 0) > 0.5, isFlying, ...(curves !== undefined && { curves }), isFrontal, ...(keptAt !== undefined && { keptAt }) }, seconds, terrain?.isUnderSky);
+        steering.follow({ beside, at: { ...at, y: at.y - raised - under }, height: 1.6 * followed.resident.look.height * (stroller?.size ?? 1) + under, size: stroller?.size ?? 1, isWalking: followed.walking !== undefined || (stroller?.speed ?? 0) > 0.5, isFlying, ...(curves !== undefined && { curves }), isFrontal, isSliding: stroller?.isSliding === true, ...(keptAt !== undefined && { keptAt }) }, seconds, terrain?.isUnderSky);
       } else steering.glide(seconds);
       lightUp(time, seconds, main);
       const falling = weatherAt(town, time);

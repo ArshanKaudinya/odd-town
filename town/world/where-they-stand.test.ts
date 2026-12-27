@@ -28,6 +28,7 @@ const off = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
 const SPOTS: Readonly<Record<string, Point>> = {
   "the road": { x: 30, z: 2 }, "the lawn": { x: 20, z: 12 }, "the beach": { x: 30, z: 22 }, "the beach before the square": { x: -20, z: 20 }, "the pier": { x: 49, z: 34 },
   "beside the first house": { x: -3, z: 1 }, "past the last house": { x: LENGTH + 8, z: 3 }, "the lawn past the last house": { x: LENGTH + 8, z: 13 }, "a corner of the next street": { x: -8, z: streetZ(1) + 1 }, "the next street": { x: 20, z: streetZ(1) + 2 },
+  "the foot of the mountain": { x: -52, z: -23.6 }, "halfway up the mountain": { x: -53.2, z: -37.9 }, "a bend in the path": { x: -39.6, z: -42 }, "the top of the mountain": { x: -50.4, z: -54.6 },
 };
 for (const [name, at] of Object.entries(SPOTS)) {
   test(`what somebody does on their own is done where they stand: ${name}`, () => {
@@ -52,6 +53,14 @@ test("on the beach they stand on the sand, and on the pier on its planks", () =>
     const state = orderedAt({ do: "deed", deed: "bow" }, { ann: at });
     const pose = seenAt(state, sceneOf(state).from + 0.6, "ann");
     assert.ok(Math.abs(pose.y - terrain.heightAt(pose)) < 0.25 && terrain.heightAt(at) < -0.1, `${name}: ${pose.y.toFixed(2)} on ground at ${terrain.heightAt(pose).toFixed(2)}`);
+  }
+});
+test("up the mountain they stand on its ground, and so does everybody else there", () => {
+  for (const name of ["halfway up the mountain", "the top of the mountain"]) {
+    const at = SPOTS[name]!;
+    const beside = terrain.settle({ x: at.x + 1.3, z: at.z });
+    const state = orderedAt({ do: "deed", deed: "high-five", other: "ben" }, { ann: at, ben: beside });
+    for (const who of ["ann", "ben"]) { const pose = seenAt(state, sceneOf(state).from + 0.6, who); assert.ok(terrain.heightAt(pose) > 9 && Math.abs(pose.y - terrain.heightAt(pose)) < 0.35, `${who}, ${name}: ${pose.y.toFixed(2)} on ground at ${terrain.heightAt(pose).toFixed(2)}`); }
   }
 });
 test("nobody can say that they stand out at sea or nowhere", () => {
