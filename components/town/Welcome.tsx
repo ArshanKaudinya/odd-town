@@ -24,15 +24,17 @@ interface Props {
 const Ready = ({ visitor, time, isSignedIn, plot, onMade, onMake }: Pick<Props, "visitor" | "time" | "isSignedIn" | "plot" | "onMade" | "onMake">) => {
   const [draft, setDraft] = useState<Draft>(() => keptDraft.read() ?? anybody());
   const { moveIn, busy, problem: refusal } = useMovingIn({ visitor, isSignedIn, time });
+  /** A refusal is about whoever was tried, not about whoever is shown next. */
+  const [tried, setTried] = useState<Draft>();
   const { name, look, job, want } = draft;
   const nameProblem = useNameProblem(name);
   useEffect(() => keptDraft.write(draft), [draft]);
   const isTakenByChance = nameProblem !== undefined && isKnownName(name);
   if (isTakenByChance) setDraft({ ...draft, name: anyName() });
-  const problem = isTakenByChance ? undefined : nameProblem ?? refusal;
+  const problem = isTakenByChance ? undefined : nameProblem ?? (tried === draft ? refusal : undefined);
   /** A name somebody typed is theirs, and stays. */
   const surprise = () => setDraft({ ...anybody(), ...(!isKnownName(name) && { name }) });
-  const settle = () => { void moveIn(draft, plot).then((made) => { if (made) onMade(made); }); };
+  const settle = () => { setTried(draft); void moveIn(draft, plot).then((made) => { if (made) onMade(made); }); };
   return (
     <>
       <div className="lv-ready">
