@@ -1,8 +1,8 @@
 /** What the Late Riser looks like: a quilt up to its chin, a path across its face, a nightcap that is seen from Main Street, and a slide down its side. */
 import * as THREE from "three";
 import { shade } from "../drawing/colors.ts";
-import { bumps, clamp, lerp, smooth } from "../drawing/geometry.ts";
-import { LEDGES, mountainFaces, mountainHeight, onQuilt, PATH_HALF, PATH_UP, quiltTop, SLIDE, SLIDE_HALF, SNOW_LINE, WAY_THERE, type Bend } from "../src/mountain.ts";
+import { bumps, lerp, smooth } from "../drawing/geometry.ts";
+import { mountainFaces, mountainHeight, offThePath, onQuilt, PATH_UP, quiltTop, SLIDE, SLIDE_HALF, SNOW_LINE, TRODDEN_HALF, WAY_THERE, type Bend } from "../src/mountain.ts";
 import { OUTSKIRTS } from "../src/street.ts";
 import { AN_HOUR, roundsOf } from "./ambience.ts";
 import { Carving, type Pair, type Triple } from "./carving.ts";
@@ -54,14 +54,23 @@ const inBands = (face: Corners, at: (corner: Triple) => number, visit: (piece: C
   for (let band = Math.floor(Math.min(...all)); band < last && rest.length > 2; band++) { const [below, above] = cut(rest, (corner) => at(corner) - band - 1); if (below.length > 2) visit(below, band); rest = above; }
   if (rest.length > 2) visit(rest, last);
 };
+const [RIM, TRODDEN, TRODDEN_RIM, IN_SNOW, IN_SNOW_RIM] = [0.2, "#dcc8a0", "#bba27a", "#cddae4", "#a8bccc"];
+/** No path is as straight as it was meant to be. */
+const wobble = (x: number, z: number) => (bumps(x * 0.8, z * 0.8) - 0.5) * 0.22;
 const layGround = (to: Solids) => {
+  const known = new Map<number, number>();
+  /** Neighbouring faces share their corners. */
+  const off = ([x, , z]: Triple) => { const key = Math.round(x * 100) * 1e5 + Math.round(z * 100); const found = known.get(key) ?? offThePath({ x, z }) + wobble(x, z); known.set(key, found); return found; };
   const faces = new Map<string, number[]>();
   const paint = (face: Corners, color: string) => { const list = faces.get(color) ?? faces.set(color, []).get(color)!; for (let i = 2; i < face.length; i++) list.push(...face[0]!, ...face[i - 1]!, ...face[i]!); };
   const [a, b, up] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   mountainFaces((bends) => {
     const corners = bends.map(([x, z, y]): Triple => [x, y, z]) as unknown as readonly [Triple, Triple, Triple];
     const [p, q, r] = corners;
-    const [, face] = cut(corners, ([, y]) => y - LIES_FROM);
+    const [, raised] = cut(corners, ([, y]) => y - LIES_FROM);
+    const [path, beside] = cut(raised, off);
+    const [rim, face] = cut(beside, (corner) => off(corner) - RIM);
+    for (const [part, below, above] of [[path, TRODDEN, IN_SNOW], [rim, TRODDEN_RIM, IN_SNOW_RIM]] as const) { const [low, high] = cut(part, ([, y]) => y - SNOW_LINE); paint(low, below); paint(high, above); }
     up.crossVectors(a.set(q[0] - p[0], q[1] - p[1], q[2] - p[2]), b.set(r[0] - p[0], r[1] - p[1], r[2] - p[2])).normalize();
     const [hem, sewn] = cut(face, ([, y]) => y - LIES_FROM - HEM);
     const [quilt, out] = cut(sewn, ([x, y]) => y - quiltTop(x) + TURNED_DOWN);
@@ -94,34 +103,32 @@ const sheetOf = (rows: readonly (readonly Triple[])[], isRound = false) => {
   }
   return new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(rows.flat(2), 3)).setIndex(index);
 };
-/** Lies on the ground whatever that does: a little below the streets where it is level with them, and clear of the rocks where it is not. */
-const lying = (x: number, z: number, lift: number): Triple => { const high = mountainHeight({ x, z }); return [x, high + lerp(-0.02, 0.07, clamp(high * 25)) + lift, z]; };
 /** Which way a line goes at each of its points. */
 const alongIt = (line: readonly Bend[], i: number): Pair => { const [from, to] = [line[Math.max(0, i - 1)]!, line[Math.min(line.length - 1, i + 1)]!]; const [dx, dz] = [to[0] - from[0], to[1] - from[1]]; const long = Math.hypot(dx, dz) || 1; return [dx / long, dz / long]; };
 const EVERY = 0.4;
 const finely = (line: readonly Bend[]): Bend[] => line.slice(1).flatMap((to, i) => { const from = line[i]!; const steps = Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / EVERY); return Array.from({ length: steps }, (_, step): Bend => { const k = step / steps; return [lerp(from[0], to[0], k), lerp(from[1], to[1], k), lerp(from[2], to[2], k)]; }); }).concat([line.at(-1)!]);
-const ACROSS = [-1, -0.6, -0.2, 0.2, 0.6, 1] as const;
-const draped = (line: readonly Bend[], half: number, lift: number) => sheetOf(line.map(([x, z], i) => { const [dx, dz] = alongIt(line, i); const wide = half + (bumps(x * 0.8, z * 0.8) - 0.5) * 0.22; return ACROSS.map((side) => lying(x + dz * side * wide, z - dx * side * wide, lift)); }));
-const ledge = ([x, z]: Bend, radius: number, lift: number) => sheetOf([0.02, 0.4, 0.75, 1].map((share) => Array.from({ length: 22 }, (_, i) => { const angle = (-i / 22) * Math.PI * 2; const out = share * radius * (0.94 + bumps(x + Math.cos(angle) * 2, z + Math.sin(angle) * 2) * 0.14); return lying(x + Math.cos(angle) * out, z + Math.sin(angle) * out, lift); })), true);
-const [RIM, TRODDEN, TRODDEN_RIM, IN_SNOW, IN_SNOW_RIM] = [0.2, "#dcc8a0", "#bba27a", "#cddae4", "#a8bccc"];
-const layPath = (to: Solids) => {
-  const flat = (shape: THREE.BufferGeometry, color: string) => { shape.computeVertexNormals(); to.add(shape, color, [0, 0, 0], { bare: true }); };
-  const all = finely([...WAY_THERE, ...PATH_UP.flatMap((leg) => leg.slice(1))]);
-  const snowFrom = all.findIndex(([x, z]) => mountainHeight({ x, z }) > SNOW_LINE);
-  for (const [line, top, rim] of [[all.slice(0, snowFrom + 1), TRODDEN, TRODDEN_RIM], [all.slice(snowFrom), IN_SNOW, IN_SNOW_RIM]] as const) { flat(draped(line, PATH_HALF - 0.45, 0), rim); flat(draped(line, PATH_HALF - 0.45 - RIM, 0.012), top); }
-  for (const one of LEDGES) { const [x, z, y, radius] = one; const [top, rim] = y > SNOW_LINE ? [IN_SNOW, IN_SNOW_RIM] : [TRODDEN, TRODDEN_RIM]; flat(ledge([x, z, y], radius - 0.4, 0.004), rim); flat(ledge([x, z, y], radius - 0.4 - RIM, 0.016), top); }
+/** Over the lawn, clear of what else lies on it. The mountain rises out of that. */
+const layWay = (to: Solids) => {
+  const line = finely([...WAY_THERE, ...PATH_UP[0]!.slice(1, 4)]);
+  for (const [color, half, y] of [[TRODDEN_RIM, TRODDEN_HALF + RIM, -0.02], [TRODDEN, TRODDEN_HALF, -0.008]] as const) {
+    const shape = sheetOf(line.map(([x, z], i) => { const [dx, dz] = alongIt(line, i); const wide = half - wobble(x, z); return SIDES.map((side): Triple => [x + dz * side * wide, y, z - dx * side * wide]); }));
+    shape.computeVertexNormals();
+    to.add(shape, color, [0, 0, 0], { bare: true });
+  }
 };
 
 /** A cross-section, as metres to one side and up, carried along a line. */
-const swept = (line: readonly Bend[], section: readonly Pair[]) => sheetOf(line.map(([x, z], i) => { const [dx, dz] = alongIt(line, i); return section.map(([side, up]): Triple => { const [px, pz] = [x - dz * side, z + dx * side]; return [px, Math.max(mountainHeight({ x, z }) + up, Math.abs(side) < SLIDE_HALF ? mountainHeight({ x: px, z: pz }) + 0.03 : -Infinity), pz]; }); }));
+const swept = (line: readonly Bend[], section: readonly Pair[]) => line.map(([x, z], i) => { const [dx, dz] = alongIt(line, i); return section.map(([side, up]): Triple => { const [px, pz] = [x - dz * side, z + dx * side]; return [px, Math.max(mountainHeight({ x, z }) + up, Math.abs(side) < SLIDE_HALF ? mountainHeight({ x: px, z: pz }) + 0.03 : -Infinity), pz]; }); });
+/** The same, with both ends closed. */
+const beam = (line: readonly Bend[], section: readonly Pair[]) => { const rows = swept(line, section); const closed = (row: readonly Triple[]): Triple[] => { const middle = [0, 1, 2].map((axis) => row.reduce((sum, one) => sum + one[axis]!, 0) / row.length) as unknown as Triple; return row.map(() => middle); }; return sheetOf([closed(rows[0]!), ...rows, closed(rows.at(-1)!)]); };
 const KERB_EVERY = 4;
 const laySlide = (to: Solids) => {
   const line = finely(SLIDE);
   const add = (shape: THREE.BufferGeometry, color: string, bare = false) => { const faceted = shape.toNonIndexed(); faceted.computeVertexNormals(); to.add(faceted, color, [0, 0, 0], { bare }); };
-  add(swept(line, [[1.2, 0.36], [0.75, 0.1], [0, 0.05], [-0.75, 0.1], [-1.2, 0.36]]), ICE, true);
+  add(sheetOf(swept(line, [[1.2, 0.36], [0.75, 0.1], [0, 0.05], [-0.75, 0.1], [-1.2, 0.36]])), ICE, true);
   for (const side of SIDES) for (let from = 0, nth = 0; from < line.length - 1; from += KERB_EVERY, nth++) {
     const kerb: readonly Pair[] = [[1.5, -0.5], [1.46, 0.5], [1.16, 0.5], [1.12, 0]];
-    add(swept(line.slice(from, from + KERB_EVERY + 1), side > 0 ? kerb : kerb.map(([out, up]): Pair => [-out, up]).reverse()), KERB[nth % 2]!);
+    add(beam(line.slice(from, from + KERB_EVERY + 1), side > 0 ? kerb : kerb.map(([out, up]): Pair => [-out, up]).reverse()), KERB[nth % 2]!);
   }
 };
 
@@ -218,7 +225,7 @@ const snoring = () => {
 const LINED = 125;
 export const createMountain = ({ isSmall = false }: { readonly isSmall?: boolean } = {}) => {
   const solids = new Solids();
-  layGround(solids); layPath(solids); laySlide(solids); layCap(solids, isSmall ? 12 : 18);
+  layGround(solids); layWay(solids); laySlide(solids); layCap(solids, isSmall ? 12 : 18);
   const details = Carving.start();
   layFace(details); laySnowman(details); laySigns(details); laySlippers(details);
   const near = asScenery(joinedCopies([outdoors(solids.done()), details.done()].map((model) => ({ model, places: [new THREE.Matrix4()] }))));

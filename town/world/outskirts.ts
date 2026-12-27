@@ -94,7 +94,7 @@ const [AROUND_A_PLACE, AROUND_A_SPOT, BESIDE_A_WAY] = [3.9, 2, 1.4];
 const VIEW: Pair = [2.1, 11];
 const PATHS = WOOD_WAYS.map((way) => ({ half: way.half, points: bends(way) }));
 /** Whoever looks for the way up the mountain looks over here. */
-const isBeforeTheMountain = (x: number, z: number) => x > -68 && z < -11;
+const isBeforeTheMountain = (x: number, z: number) => (x > -68 && z < -11) || z < -20;
 const isFree = (x: number, z: number, isTall: boolean) => lawnEdge(x, z) < -0.9 && !isBeforeTheMountain(x, z)
   && PLACES.every(({ at }) => Math.hypot(at.x - x, at.z - z) > AROUND_A_PLACE)
   && SPOTS.every(([sx, sz]) => Math.hypot(sx - x, sz - z) > AROUND_A_SPOT && !(isTall && Math.abs(sx - x) < VIEW[0] && z > sz && z < sz + VIEW[1]))

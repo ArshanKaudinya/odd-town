@@ -65,12 +65,20 @@ const intoTheWoods = ({ x, z }: Place) => Math.min(Math.max(SQUARE.left - x, x -
 const overGround = (at: Place) => { const high = mountainHeight(at); return high + lerp(KNEE_HEIGHT, OVER_ROCKS, clamp(high / 2)); };
 /** What the lens has to stay above. */
 const canopyAt = (at: Place, streets: number) => Math.max(overGround(at), Math.min(HIGHEST_HILL, (streetZ(streets - 1) - HILLS - at.z) * HILLS_RISE) * clamp((at.x - NO_HILLS) / (ALL_HILLS - NO_HILLS)), Math.min(HIGHEST_TREE, intoTheWoods(at) * WOODS_RISE));
+/** Looks from the lens to what it is after pass so far over the rocks between them, unless those rise more steeply than this. */
+const [CLEARS, CLIFF, ON_THE_WAY] = [0.8, 1.5, [0.3, 0.5, 0.7, 0.9]] as const;
+/** How high a lens at `lens` has to be to see that spot past the mountain. */
+const pastTheRocks = (from: Place, high: number, lens: Place) => {
+  const steepest = Math.max(...ON_THE_WAY.map((share) => { const rock = mountainHeight({ x: lerp(from.x, lens.x, share), z: lerp(from.z, lens.z, share) }); return rock > 0 ? (rock + CLEARS - high) / share : 0; }));
+  return high + Math.min(steepest, CLIFF * Math.hypot(lens.x - from.x, lens.z - from.z));
+};
 /** Where the lens is. */
 const lensOf = (aim: Aim, { streets, ground }: View) => {
   const pitch = pitchOf(aim);
   const out = COS(pitch) * aim.distance;
   const at = { x: aim.x + SIN(aim.yaw) * out, z: aim.z + COS(aim.yaw) * out };
-  return { ...at, y: Math.max(canopyAt(at, streets), ground + aim.y + SIN(pitch) * aim.distance) };
+  const high = ground + aim.y;
+  return { ...at, y: Math.max(canopyAt(at, streets), high + SIN(pitch) * aim.distance, pastTheRocks(aim, high, at)) };
 };
 /** How far away the camera has to be for all of these points to be in the picture. */
 const distanceFor = (points: readonly (readonly [x: number, y: number, z: number])[], { x, y, z, yaw, pitch }: Omit<Aim, "distance">, { up, across }: Frame) => points.reduce((most, [px, py, pz]) => {

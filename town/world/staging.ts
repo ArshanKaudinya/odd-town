@@ -95,13 +95,13 @@ const aimed = ({ x, z }: Place, heading: number, wide: number, tall: number): Tr
 /** What people sit on when they slide, how high that makes them sit, how much wider than in a hand it is, and how flat. */
 const [PILLOW, SITS_ON, WIDER, FLATTER] = [keepsake("pillow"), 0.2, 1.35, 0.95];
 /** Under somebody, turned to where they go, and as steep as the ground is there. */
-const laid = (land: Land, { x, y, z }: Pose, heading: number): Transform => {
+const laid = (land: Land, { x, z, heading }: Stroller): Transform => {
   const [s, c] = [Math.sin(heading), Math.cos(heading)];
   const falls = Math.atan2(land.heightAt({ x: x - s * 0.4, z: z - c * 0.4 }) - land.heightAt({ x: x + s * 0.4, z: z + c * 0.4 }), 0.8);
   const [down, level] = [Math.sin(falls), Math.cos(falls)];
   /** Its lower edge lies this far ahead of them. */
   const ahead = 0.24;
-  return [c * WIDER, -s * level * WIDER, s * down * FLATTER, x + s * level * ahead, 0, down * WIDER, level * FLATTER, y - SITS_ON + 0.14 - down * ahead, -s * WIDER, -c * level * WIDER, c * down * FLATTER, z + c * level * ahead];
+  return [c * WIDER, -s * level * WIDER, s * down * FLATTER, x + s * level * ahead, 0, down * WIDER, level * FLATTER, land.heightAt({ x, z }) + 0.14 - down * ahead, -s * WIDER, -c * level * WIDER, c * down * FLATTER, z + c * level * ahead];
 };
 /** Scenes flow out of the street and back into it: people are on their marks when one begins, and stroll off when it is over. */
 const [GATHERS, SCATTERS] = [3, 2.6];
@@ -345,7 +345,7 @@ export const stage = (town: TownState, time: number, places: readonly Whoabouts[
       ...relics.map((one) => ({ ...one, at: layOut(land, undefined).thing(one.at) })),
       ...played.flatMap(({ scene, played: { things } }) => things.map(({ id, design, at, broken }): Shown => ({ key: `${scene.id}-${id}`, scene: scene.id, design: broken ? shattered(design) : design, at: layOut(land, scene.beside).thing(at), broken }))),
       ...flights.filter(({ share }) => share < 0.3).map(({ id, from, share, heading }): Shown => { const kick = share > 0 ? Math.exp(-share * 26) * Math.cos(share * 70) : 0; return { key: `cannon-${id}`, design: designOf(CANNON), broken: 0, at: aimed(from, heading, 1 + kick * 0.3, 1 - kick * 0.35) }; }),
-      ...(land ? strolling.flatMap(({ id, pose }): Shown[] => { const one = strollers.get(id); return one?.isSliding ? [{ key: `pillow-${id}`, design: designOf(PILLOW), broken: 0, at: laid(land, pose, one.heading) }] : []; }) : []),
+      ...(land ? [...strollers].flatMap(([id, one]): Shown[] => (one.isSliding ? [{ key: `pillow-${id}`, design: designOf(PILLOW), broken: 0, at: laid(land, one) }] : [])) : []),
     ],
     spoken: [
       ...played.flatMap(({ scene, into }) => { const speech = speakingAt(scene, into); return speech ? [{ who: speech.who, name: personIn(scene, speech.who, residents, into)?.name ?? nameFrom(speech.who), text: speech.text }] : []; }),

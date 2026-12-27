@@ -131,6 +131,8 @@ const [HOPS_FOR, HOPS] = [0.35, 0.25];
 /** Seconds, and metres over their head. */
 const [RISES_FOR, RISES] = [1.5, 1.5];
 const PIXELS = [2, 1.5, 1.25, 1, 0.8] as const;
+/** From where on the map each land is seen whole. */
+const LAND_VIEWS: Readonly<Record<Land, { readonly at: { readonly x: number; readonly z: number }; readonly distance: number }>> = { woods: { at: OUTSKIRTS.woods, distance: 30 }, riser: { at: { x: OUTSKIRTS.riser.x, z: -37 }, distance: 62 }, point: { at: OUTSKIRTS.point, distance: 30 } };
 /** Pixels from top to bottom, and the most from side to side that every device can draw. */
 const [PHOTO_TALL, PHOTO_WIDE] = [1800, 4096];
 /** Metres. */
@@ -241,7 +243,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
 
   const goToPlot = (plot: string) => { const place = plotOf(plot); if (!place) return; const { x, z } = onMap(plotX(place)); steering.goTo({ x, z: z - 3 }, 19); };
   const goToStreet = (stretch: number) => steering.goTo({ x: LENGTH / 2, z: streetZ(stretch) - 3 }, 40, 0.5);
-  const goToLand = (land: Land) => steering.goTo(OUTSKIRTS[land], 30);
+  const goToLand = (land: Land) => { const { at, distance } = LAND_VIEWS[land]; steering.goTo(at, distance); };
   const lead = (to: Destination) => {
     switch (to.kind) {
       case "person": watch({ kind: "person", who: to.who }); break;

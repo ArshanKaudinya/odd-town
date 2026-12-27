@@ -17,7 +17,7 @@ const LEGS: readonly (readonly Bend[])[] = [
 ];
 const SLIDES_DOWN: readonly Bend[] = [[-46.4, -55.2, 21.9], [-42, -55.9, 20.2], [-36.8, -53.6, 17.2], [-33.4, -48.6, 13.6], [-32.4, -42.6, 10], [-33.4, -36.8, 6.7], [-35.8, -31.4, 3.6], [-39, -27, 1.2], [-43, -24.2, 0.05]];
 /** Level ground to stand about on. */
-export const LEDGES: readonly (readonly [...Bend, radius: number])[] = [[-50.4, -55.2, 22, 4.4], [-71.6, -34, 5.4, 3.3], [-54, -37.6, 9.5, 2.3], [-39, -42.2, 12.9, 3.2]];
+const LEDGES: readonly (readonly [...Bend, radius: number])[] = [[-50.4, -55.2, 22, 4.4], [-71.6, -34, 5.4, 3.3], [-54, -37.6, 9.5, 2.3], [-39, -42.2, 12.9, 3.2]];
 const FOOT = { from: [-58.5, -23.6, 0], until: [-43, -23.8, 0], half: 3 } as const satisfies { readonly from: Bend; readonly until: Bend; readonly half: number };
 /** Metres from the middle of the path, and of the slide, to its edge. */
 export const [PATH_HALF, SLIDE_HALF] = [1.6, 1.1];
@@ -34,7 +34,10 @@ const curved = (bends: readonly Bend[]): readonly Bend[] => bends.slice(1).flatM
 }).reduce<Bend[]>((all, one) => [...all, one], [bends[0]!]);
 
 /** A line that ground is level across, so far to each side. */
-interface Strip { readonly line: readonly Bend[]; readonly half: number }
+interface Strip { readonly line: readonly Bend[]; readonly half: number; /** Around the line. */ readonly box: { readonly left: number; readonly right: number; readonly back: number; readonly front: number } }
+const strip = (line: readonly Bend[], half: number): Strip => { const [xs, zs] = [line.map(([x]) => x), line.map(([, z]) => z)]; return { line, half, box: { left: Math.min(...xs), right: Math.max(...xs), back: Math.min(...zs), front: Math.max(...zs) } }; };
+/** Never more than how far it is to the line, and quickly known. */
+const atLeastAway = ({ box: { left, right, back, front } }: Strip, { x, z }: Point) => Math.hypot(Math.max(left - x, 0, x - right), Math.max(back - z, 0, z - front));
 interface Nearest { readonly x: number; readonly z: number; readonly y: number; readonly away: number; /** Which way the line goes on there. */ readonly dx: number; readonly dz: number; /** Metres down for each metre on. */ readonly drops: number }
 const nearestOn = (line: readonly Bend[], { x, z }: Point): Nearest => {
   let [best, share, least] = [0, 0, Infinity];
@@ -55,15 +58,18 @@ const nearestOn = (line: readonly Bend[], { x, z }: Point): Nearest => {
 export const PATH_UP: readonly (readonly Bend[])[] = LEGS.map(curved);
 export const SLIDE: readonly Bend[] = curved(SLIDES_DOWN);
 export const WAY_THERE: readonly Bend[] = curved(APPROACH);
-const LEVELS: readonly Strip[] = [...LEDGES.map(([x, z, y, half]) => ({ line: [[x, z, y]] as const, half })), { line: [FOOT.from, FOOT.until], half: FOOT.half }];
-const ON_FOOT: readonly Strip[] = [...PATH_UP, WAY_THERE].map((line) => ({ line, half: PATH_HALF })).concat(LEVELS);
-const STRIPS: readonly Strip[] = [...ON_FOOT, { line: SLIDE, half: SLIDE_HALF }];
+const LEVELS: readonly Strip[] = [...LEDGES.map(([x, z, y, half]) => strip([[x, z, y]], half)), strip([FOOT.from, FOOT.until], FOOT.half)];
+const ON_FOOT: readonly Strip[] = [...PATH_UP, WAY_THERE].map((line) => strip(line, PATH_HALF)).concat(LEVELS);
+const DOWN = strip(SLIDE, SLIDE_HALF);
+const STRIPS: readonly Strip[] = [...ON_FOOT, DOWN];
 
 /** Corners of the ground so many metres apart. Between them it is as flat as it is drawn. */
 const CELL = 0.85;
 const GRID = { left: RISER.x - 32, back: RISER.z - 31, wide: 78, deep: 72 } as const;
 /** How steeply it goes up by itself, and from how far off a path or a slide shapes the ground. */
 const [PEAK, SLOPE_REACH, SHAPES_WITHIN] = [{ x: -53, z: -56.5, y: 24 }, 25.5, 3.2];
+/** Metres from where on it does not. */
+const SHAPES_UP_TO = 15;
 /** Between the levels, the ground is a little higher than the path by itself. */
 const wild = (x: number, z: number) => {
   const [dx, dz] = [x - PEAK.x, (z - PEAK.z) * (z > PEAK.z ? 0.86 : 1.18)];
@@ -81,9 +87,10 @@ export const quiltTop = (x: number) => Math.min(12, Math.max(4.6, 5.05 + (x + 71
 const shaped = (i: number, j: number) => {
   const [x, z] = [GRID.left + i * CELL, GRID.back + j * CELL];
   let [sum, all] = [wild(x, z) * SHAPES_WITHIN ** -3, SHAPES_WITHIN ** -3];
-  for (const { line, half } of STRIPS) {
-    const { y, away } = nearestOn(line, { x, z });
-    const weight = 1 / (Math.max(0, away - half - EDGED) ** 3 + 1e-5);
+  for (const one of STRIPS) {
+    if (atLeastAway(one, { x, z }) > SHAPES_UP_TO) continue;
+    const { y, away } = nearestOn(one.line, { x, z });
+    const weight = Math.max(0, 1 / (Math.max(0, away - one.half - EDGED) ** 3 + 1e-5) - SHAPES_UP_TO ** -3);
     sum += y * weight; all += weight;
   }
   const [y, loose] = [sum / all, SHAPES_WITHIN ** -3 / all];
@@ -127,9 +134,13 @@ export const mountainFaces = (visit: (corners: readonly [Bend, Bend, Bend]) => v
   }
 };
 
+/** How much of the path to either side of its middle is trodden. */
+export const TRODDEN_HALF = 1.15;
+/** Metres from the edge of the trodden path and ledges, and less than nothing on them. */
+export const offThePath = (at: Point) => Math.min(...PATH_UP.map((line) => nearestOn(line, at).away - TRODDEN_HALF), ...LEDGES.map(([x, z, , radius]) => Math.hypot(at.x - x, at.z - z) - radius + 0.5));
 /** Where on the slide somebody is, if they are, and which way it takes them. */
 export const slideAt = (at: Point): Nearest | undefined => {
-  if (!isAtTheMountain(at)) return undefined;
+  if (atLeastAway(DOWN, at) > SLIDE_HALF) return undefined;
   const on = nearestOn(SLIDE, at);
   const [endX, endZ] = SLIDE.at(-1)!;
   return on.away <= SLIDE_HALF && Math.hypot(at.x - endX, at.z - endZ) > SLIDE_HALF && !LEVELS.some(({ line, half }) => nearestOn(line, at).away <= half - 0.4) ? on : undefined;
@@ -137,8 +148,10 @@ export const slideAt = (at: Point): Nearest | undefined => {
 /** The nearest spot there that somebody can stand on. */
 export const standsOnMountain = (at: Point): Point => {
   let best: Nearest & { readonly half: number } | undefined;
-  for (const { line, half } of STRIPS) {
-    const on = nearestOn(line, at);
+  for (const one of STRIPS) {
+    const { half } = one;
+    if (best && atLeastAway(one, at) - half > best.away - best.half) continue;
+    const on = nearestOn(one.line, at);
     if (on.away <= half) return at;
     if (!best || on.away - half < best.away - best.half) best = { ...on, half };
   }

@@ -81,7 +81,7 @@ export const snore: Make = (shop, root) => {
   root.add(mouth);
   const [wide, tall]: Pair = [1.5, 0.95];
   const lips = shop.one(mouth, (to) => {
-    const round = (out: number): Triple[] => Array.from({ length: 17 }, (_, i) => { const angle = (i / 16) * TAU; return [Math.cos(angle) * wide * out, Math.sin(angle) * tall * out, 0.1]; });
+    const round = (out: number): Triple[] => Array.from({ length: 19 }, (_, i) => { const angle = (i / 17 - 0.02) * TAU; return [Math.cos(angle) * wide * out, Math.sin(angle) * tall * out, 0.1]; });
     to.ball("#3d2836", [wide * 2, tall * 2, 0.5], [0, 0, -0.06], { sides: 18, bare: true }).ball("#c9707c", [1.5, 0.72, 0.4], [0.1, -0.58, 0.02], { sides: 12, bare: true }).bent(shade(SKIN, 0.9), round(1.02), 0.24, { segments: 30, sides: 7 });
     for (const x of [-0.36, 0.32]) to.crate(WOOL, [0.5, 0.42, 0.16], [x, 0.72, 0.16]);
   });
