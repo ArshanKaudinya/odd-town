@@ -206,3 +206,12 @@ test("whatever is pressed, in whatever order, they are never inside anything and
   await goOn(20);
   assert.ok(!ann.isUp());
 });
+test("somebody flies from the foot of the mountain over its face and lands on the summit", async () => {
+  const { ann, start, press, goOn, now } = flight({ x: -50.4, z: -26 });
+  await start();
+  await press(1, 3.5);
+  while (ann.ownSpot()!.z > -54) await goOn(DT, { x: 0, z: -1, runs: false });
+  ann.land(now());
+  await goOn(6);
+  assert.ok(!ann.isUp() && altitudeOf(ann) > 21, `${altitudeOf(ann)}`);
+});
