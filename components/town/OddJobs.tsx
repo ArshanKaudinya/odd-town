@@ -16,7 +16,7 @@ export const OddJobs = ({ life, look, job: { helping }, onHelp }: Props) => {
   return (
     <section className="lv-stack">
       <h3>{done < ODD_JOBS.length ? `Odd jobs: ${done} of ${ODD_JOBS.length} done` : "One more odd job"}</h3>
-      <p className="lv-soft">Help a thing that can not walk, and it gives you something no shop has. A trail shows you where to go.</p>
+      <p className="lv-soft">Help a thing that can not walk, and it gives you something no shop has. A white glove waves over whoever needs you.</p>
       <ul className="lv-wares">{open.map((job) => (
         <li key={job.id} className={job.id === helping ? "is-theirs" : ""}>
           <BelongingPicture id={job.gives} look={look} />

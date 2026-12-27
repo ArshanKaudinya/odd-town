@@ -134,7 +134,7 @@ const balloon = (first: string, second: string) => {
 };
 const drift = (root: THREE.Object3D, [x, y, z]: Triple, reach: number, takes: number) => { const pace = roundsOf(takes); whenDrawn(root, (time) => { root.position.set(x + Math.sin(time * pace + y) * reach, y + Math.sin(time * roundsOf(11) + x) * 0.8, z + Math.cos(time * pace + y) * reach * 0.6); }); return root; };
 
-const FLOCKS: readonly (readonly [x: number, y: number, z: number, round: number])[] = [[-38, 13, -24, 15], [82, 15, 4, 14], [30, 17, 34, 20], [-10, 19, -36, 18], [90, 20, -40, 22]];
+const FLOCKS: readonly (readonly [x: number, y: number, z: number, round: number])[] = [[-34, 19, -22, 15], [82, 15, 4, 14], [30, 17, 34, 20], [-10, 19, -36, 18], [90, 20, -40, 22]];
 const GULLS_A_FLOCK = 4;
 const gulls = () => {
   const wing = (side: number) => [0, 0, 0.16, side * 0.55, 0.12, 0.05, 0, 0, -0.16, side * 0.55, 0.12, 0.05, side * 1.25, 0, -0.18, 0, 0, -0.16];
@@ -161,9 +161,9 @@ export const createSea = (scene: THREE.Scene, tones: Tones) => {
   surface.position.y = SEA_LEVEL;
   const travellers = new THREE.Group().add(
     gulls(),
-    cruise(sailingBoat("#d9584a", "#fffaf0", "#f4b33a"), [-95, -52], 34, 150, 0.2), cruise(sailingBoat("#3f7f9c", "#fdeccb", "#e8705a"), [LENGTH + 78, -34], 30, 170, 1.9), cruise(sailingBoat("#f0b03a", "#fffaf0", "#5a9c8a"), [LENGTH / 2, 62], 44, 190, 0),
+    cruise(sailingBoat("#d9584a", "#fffaf0", "#f4b33a"), [-138, -76], 34, 150, 0.2), cruise(sailingBoat("#3f7f9c", "#fdeccb", "#e8705a"), [LENGTH + 78, -34], 30, 170, 1.9), cruise(sailingBoat("#f0b03a", "#fffaf0", "#5a9c8a"), [LENGTH / 2, 62], 44, 190, 0),
     cruise(sailingBoat("#5a4a8c", "#fffaf0", "#d9705a"), [-150, -190], 40, 210, 0.5),
-    drift(balloon("#e8604f", "#fbeed8"), [-24, 25, -62], 9, 200), drift(balloon("#5a9cc4", "#f8d060"), [LENGTH + 42, 34, -70], 12, 240),
+    drift(balloon("#e8604f", "#fbeed8"), [-8, 31, -62], 9, 200), drift(balloon("#5a9cc4", "#f8d060"), [LENGTH + 42, 34, -70], 12, 240),
   );
   const root = new THREE.Group().add(surface, farIslands(tones), travellers);
   scene.add(root);

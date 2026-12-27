@@ -22,6 +22,18 @@ test("a change of keys is a curve and never a corner", () => {
     assert.ok(Math.abs(turnedTo(pictures.at(-1)!.heading, Math.atan2(second.x, second.z))) < 0.05, "never got round");
   }
 });
+test("whoever steps onto the slide goes down it to the lawn by themselves, faster than anybody runs, and can walk on from there", () => {
+  const walker = createWalker({ x: -47.6, z: -55.2 }, Math.PI / 2);
+  walk(walker, 0.8, () => ({ x: 1, z: 0 }));
+  const pictures = walk(walker, 8);
+  const quickest = Math.max(...pictures.map(({ vx, vz }) => Math.hypot(vx, vz)));
+  assert.ok(quickest > 9 && quickest < 20, `${quickest.toFixed(1)} m/s`);
+  pictures.slice(1).forEach((one, i) => assert.ok(Math.hypot(one.x - pictures[i]!.x, one.z - pictures[i]!.z) < 0.35, "jumped"));
+  const last = pictures.at(-1)!;
+  assert.ok(terrain.heightAt(last) < 0.1 && last.vx === 0 && last.vz === 0, `ends at ${last.x.toFixed(1)}, ${last.z.toFixed(1)}`);
+  walk(walker, 1, () => ({ x: -1, z: 0 }));
+  assert.ok(walker.now().x < last.x - 2);
+});
 test("they slide along a wall instead of stopping at it", () => {
   const walker = createWalker({ x: 20, z: 0 });
   const pictures = walk(walker, 2, () => ({ x: 0.7, z: -0.7 }));

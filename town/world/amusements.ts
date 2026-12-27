@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { shade } from "../drawing/colors.ts";
 import { clamp, lerp, noise, smooth } from "../drawing/geometry.ts";
 import { chanceFor } from "../src/chance.ts";
+import { mountainHeight } from "../src/mountain.ts";
 import { type Place, PLACES, type PlaceId } from "../src/places.ts";
 import { bulb, CREAM, hop, lit, NAVY, PINK, popped, RED, SIDES, starOutline, TAU, TEAL, TREAD, unlit, YELLOW, type Feet, type Make } from "./amusement.ts";
 import { AN_HOUR, dusk, roundsOf, seconds, whenDrawn } from "./ambience.ts";
@@ -14,6 +15,7 @@ import { barrel, bench, cat } from "./furniture.ts";
 import { BRASS, DARK_LEAF, DARK_WOOD, IRON, LEAF, LIGHT_LEAF, STONE, WOOD } from "./houses.ts";
 import { hopscotch, sandpit, seesaw, swings } from "./playground.ts";
 import { bendyMirror, phoneBox, streetPiano } from "./corners.ts";
+import { alarmClock, bigToe, bobble, pillowRack, snore } from "./mountain-places.ts";
 import { discard } from "./solids.ts";
 import { touchablePlace, type Touchable } from "./touch.ts";
 import { createWorkshop, type Piece } from "./workshop.ts";
@@ -615,6 +617,7 @@ const MAKES: Readonly<Partial<Record<PlaceId, Make>>> = {
   swings, sandpit, seesaw, hopscotch, piano: streetPiano, mirror: bendyMirror, "phone-box": phoneBox, "lucky-wheel": luckyWheel, cannon, "weather-machine": weatherMachine, pedestal, "clock-tower": townBell,
   "cash-machine": cashMachine, "letter-box": letterBox, flowers: flowerStall, ring: boxingRing, trampoline, "dance-floor": danceFloor, campfire, pond, telescope, chess: chessTable, "photo-board": photoBoard, bench: benchPlace,
   "lost-property": lostProperty, lighthouse: nightLight, "spare-moon": spareMoon, "echo-horn": echoHorn, "model-town": modelTown, "lone-door": loneDoor, "mushroom-ring": mushroomRing, "wrong-tree": wrongTree, stairs: stairsToNothing, "vending-machine": vendingMachine,
+  "big-toe": bigToe, snooze: alarmClock, snore, pillows: pillowRack, bobble,
 };
 /** What is further from the middle of a place than this has nothing to do with it. */
 const AROUND = 4;
@@ -626,10 +629,11 @@ export const createAmusements = ({ isSmall = false }: { readonly isSmall?: boole
     const make = MAKES[place.id];
     if (!make) return [];
     const stand = new THREE.Object3D();
-    stand.position.set(place.at.x, 0, place.at.z);
+    const ground = mountainHeight(place.at);
+    stand.position.set(place.at.x, ground, place.at.z);
     root.add(stand);
     const amusement = make(shop, stand, place);
-    return [{ ...amusement, place, touch: touchablePlace(place, stand, amusement.size), wasPicked: false }];
+    return [{ ...amusement, place, ground, touch: touchablePlace(place, stand, amusement.size), wasPicked: false }];
   });
   shop.one(root, (to) => { for (const { at, lawn } of PLACES) if (lawn) layLawn(to, at, lawn); });
   const made = shop.finish({ castsFrom: isSmall ? CASTS_FROM_ON_SMALL : CASTS_FROM });
@@ -644,9 +648,9 @@ export const createAmusements = ({ isSmall = false }: { readonly isSmall?: boole
       const t = still ? 0 : time % AN_HOUR;
       const eased = still ? 1 : Math.min(1, passed * 10);
       for (const one of all) {
-        const { place: { id, at }, touch, move } = one;
+        const { place: { id, at }, ground, touch, move } = one;
         const used = inUse.get(id);
-        const feet = people.flatMap(({ x, y, z }) => (Math.abs(x - at.x) < AROUND && Math.abs(z - at.z) < AROUND ? [{ x: x - at.x, y, z: z - at.z }] : []));
+        const feet = people.flatMap(({ x, y, z }) => (Math.abs(x - at.x) < AROUND && Math.abs(z - at.z) < AROUND ? [{ x: x - at.x, y: y - ground, z: z - at.z }] : []));
         move?.({ t, used, flying: still ? undefined : used, eased, feet, helped: changed?.get(id) });
         if (one.wasPicked !== touch.isPicked) made.pick(touch.root, (one.wasPicked = touch.isPicked));
       }

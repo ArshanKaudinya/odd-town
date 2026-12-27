@@ -5,7 +5,7 @@ import { chanceFor } from "../src/chance.ts";
 import { spotsOf } from "../src/beats.ts";
 import { ODD_JOBS } from "../src/odd-jobs.ts";
 import { PLACES } from "../src/places.ts";
-import { OUTSKIRTS, SQUARE } from "../src/street.ts";
+import { OUTSKIRTS, SQUARE, type Land } from "../src/street.ts";
 import { AN_HOUR, dusk, roundsOf } from "./ambience.ts";
 import { unlit } from "./amusement.ts";
 import { Carving, type Pair, type Triple } from "./carving.ts";
@@ -94,7 +94,9 @@ const [AROUND_A_PLACE, AROUND_A_SPOT, BESIDE_A_WAY] = [3.9, 2, 1.4];
 /** Nothing tall stands so near in front of whatever people come to see: metres to each side, and to the front. */
 const VIEW: Pair = [2.1, 11];
 const PATHS = WOOD_WAYS.map((way) => ({ half: way.half, points: bends(way) }));
-const isFree = (x: number, z: number, isTall: boolean) => lawnEdge(x, z) < -0.9
+/** Whoever looks for the way up the mountain looks over here. */
+const isBeforeTheMountain = (x: number, z: number) => (x > -68 && z < -11) || z < -20;
+const isFree = (x: number, z: number, isTall: boolean) => lawnEdge(x, z) < -0.9 && !isBeforeTheMountain(x, z)
   && PLACES.every(({ at }) => Math.hypot(at.x - x, at.z - z) > AROUND_A_PLACE)
   && SPOTS.every(([sx, sz]) => Math.hypot(sx - x, sz - z) > AROUND_A_SPOT && !(isTall && Math.abs(sx - x) < VIEW[0] && z > sz && z < sz + VIEW[1]))
   && PATHS.every(({ half, points }) => points.every(([px, pz]) => Math.hypot(px - x, pz - z) > half + BESIDE_A_WAY));
@@ -155,7 +157,7 @@ const floorOf = ({ x, z, radius }: (typeof OUTSKIRTS)[keyof typeof OUTSKIRTS]) =
 
 /** All that is written there, on one sheet: where on it, and in which colours. */
 interface Lettering { readonly at: Pair; readonly size: Pair; readonly text: string; readonly on: string; readonly ink: string }
-const SHEET: Pair = [1024, 384];
+const SHEET: Pair = [1024, 512];
 const LETTERINGS = {
   woods: { at: [0, 0], size: [512, 104], text: "THE WRONG WOODS", on: "#3f6a6e", ink: CREAM },
   elsewhere: { at: [0, 104], size: [512, 68], text: "THE RIGHT ONES ARE ELSEWHERE", on: CREAM, ink: INK },
@@ -163,6 +165,10 @@ const LETTERINGS = {
   moon: { at: [512, 104], size: [512, 88], text: "THE MOON, 30 STEPS", on: CREAM, ink: INK },
   paris: { at: [512, 192], size: [512, 88], text: "PARIS, ALMOST", on: "#e6c47c", ink: INK },
   here: { at: [512, 280], size: [512, 88], text: "HERE, IN A MINUTE", on: CREAM, ink: INK },
+  riser: { at: [0, 172], size: [512, 104], text: "THE LATE RISER", on: "#7a5c86", ink: CREAM },
+  asleep: { at: [0, 276], size: [512, 68], text: "NOT BEFORE TEN THOUSAND", on: CREAM, ink: INK },
+  up: { at: [0, 344], size: [512, 88], text: "UP, EVENTUALLY", on: CREAM, ink: INK },
+  down: { at: [512, 368], size: [256, 88], text: "DOWN!", on: "#d9483b", ink: CREAM },
 } as const satisfies Readonly<Record<string, Lettering>>;
 const FONT = '60px "Lilita One", sans-serif';
 const letterSheet = () => {
@@ -184,11 +190,17 @@ const letterSheet = () => {
   return sheet;
 };
 interface Board { readonly says: keyof typeof LETTERINGS; readonly wide: number; readonly at: Triple; readonly yaw: number; readonly roll?: number; /** Which way it points, if it does. */ readonly points?: 1 | -1 }
-const BOARDS: readonly Board[] = [
-  { says: "woods", wide: 2.9, at: [WOODS_SIGN[0], 2.5, WOODS_SIGN[1]], yaw: 0.12 }, { says: "elsewhere", wide: 2.85, at: [WOODS_SIGN[0], 1.86, WOODS_SIGN[1]], yaw: 0.12, roll: -0.05 },
-  { says: "point", wide: 2.5, at: [SIGNPOST[0], 3.62, SIGNPOST[1]], yaw: -0.12 },
-  { says: "moon", wide: 1.75, at: [SIGNPOST[0] + 0.42, 3.04, SIGNPOST[1]], yaw: -0.2, roll: 0.04, points: 1 }, { says: "paris", wide: 1.6, at: [SIGNPOST[0] - 0.4, 2.58, SIGNPOST[1]], yaw: 0.25, roll: -0.05, points: -1 }, { says: "here", wide: 1.5, at: [SIGNPOST[0] + 0.2, 1.98, SIGNPOST[1]], yaw: -0.1, roll: -0.32, points: 1 },
-];
+/** On the way to the mountain, at its foot and at the top of its slide. */
+export const [RISER_SIGN, WAY_UP, WAY_DOWN]: readonly [Triple, Triple, Triple] = [[-42.3, 0, -14.6], [-50.4, 0, -21.1], [-46.1, 22, -57.4]];
+const BOARDS = {
+  woods: [{ says: "woods", wide: 2.9, at: [WOODS_SIGN[0], 2.5, WOODS_SIGN[1]], yaw: 0.12 }, { says: "elsewhere", wide: 2.85, at: [WOODS_SIGN[0], 1.86, WOODS_SIGN[1]], yaw: 0.12, roll: -0.05 }],
+  point: [{ says: "point", wide: 2.5, at: [SIGNPOST[0], 3.62, SIGNPOST[1]], yaw: -0.12 },
+{ says: "moon", wide: 1.75, at: [SIGNPOST[0] + 0.42, 3.04, SIGNPOST[1]], yaw: -0.2, roll: 0.04, points: 1 }, { says: "paris", wide: 1.6, at: [SIGNPOST[0] - 0.4, 2.58, SIGNPOST[1]], yaw: 0.25, roll: -0.05, points: -1 }, { says: "here", wide: 1.5, at: [SIGNPOST[0] + 0.2, 1.98, SIGNPOST[1]], yaw: -0.1, roll: -0.32, points: 1 }],
+  riser: [
+    { says: "riser", wide: 2.75, at: [RISER_SIGN[0], 2.5, RISER_SIGN[2]], yaw: 0.1 }, { says: "asleep", wide: 2.7, at: [RISER_SIGN[0], 1.86, RISER_SIGN[2]], yaw: 0.1, roll: 0.04 },
+    { says: "up", wide: 1.9, at: [WAY_UP[0], 1.95, WAY_UP[2]], yaw: 0.1, roll: -0.12, points: -1 }, { says: "down", wide: 1.3, at: [WAY_DOWN[0], WAY_DOWN[1] + 1.95, WAY_DOWN[2]], yaw: 0.1, roll: -0.18, points: 1 },
+  ],
+} as const satisfies Readonly<Record<Land, readonly Board[]>>;
 const [THICK, IN_FRONT] = [0.1, 0.12];
 const highOf = ({ says, wide }: Board) => { const [w, h] = LETTERINGS[says].size; return (wide * h) / w; };
 const layBoard = (to: Carving, board: Board) => {
@@ -197,10 +209,12 @@ const layBoard = (to: Carving, board: Board) => {
   const outline: Pair[] = [[-w, -h], [w, -h], ...(points ? [[w + h * 1.1, 0] as const] : []), [w, h], [-w, h]];
   to.within(at, [0, yaw, roll]).sawn(LETTERINGS[says].on, points === -1 ? outline.map(([x, y]): Pair => [-x, y]).reverse() : outline, THICK, [0, 0, IN_FRONT]);
 };
+export const layBoards = (to: Carving, land: Land) => { for (const board of BOARDS[land]) layBoard(to, board); };
+const ALL_BOARDS: readonly Board[] = Object.values(BOARDS).flat();
 const letters = () => {
   const geometry = new THREE.BufferGeometry();
   const [position, uv, index]: [number[], number[], number[]] = [[], [], []];
-  for (const [i, board] of BOARDS.entries()) {
+  for (const [i, board] of ALL_BOARDS.entries()) {
     const { at: [left, top], size: [w, h] } = LETTERINGS[board.says];
     const place = new THREE.Matrix4().compose(new THREE.Vector3(...board.at), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, board.yaw, board.roll ?? 0, "YXZ")), new THREE.Vector3(1, 1, 1));
     for (const [x, y] of [[0, 0], [1, 0], [1, 1], [0, 1]] as const) {
@@ -255,7 +269,7 @@ const wrongWoods = (isSmall: boolean) => {
     { places: [new THREE.Matrix4()], model: made((to) => {
       const posts = to.within([WOODS_SIGN[0], 0, WOODS_SIGN[1]], [0, 0.12, 0]);
       for (const x of SIDES) posts.crate(DARK_WOOD, [0.15, 2.95, 0.15], [x * 1.1, 1.45, 0]);
-      for (const board of BOARDS.slice(0, 2)) layBoard(to, board);
+      layBoards(to, "woods");
     }) },
   ]);
 };
@@ -274,7 +288,7 @@ const nearlyPoint = (isSmall: boolean) => {
     { places: alone, model: made((to) => {
       bench(to, [BENCH[0], -0.03, BENCH[1]], -Math.PI / 2);
       to.within([SIGNPOST[0], 0, SIGNPOST[1]]).tube(WOOD, [0.075, 0.1, 4], [0, 1.95, 0], { sides: 7 }).ball(BRASS, [0.24, 0.24, 0.24], [0, 4.02, 0], { sides: 8 });
-      for (const board of BOARDS.slice(2)) layBoard(to, board);
+      layBoards(to, "point");
       const kite = to.within([KITE[0], 0, KITE[1]], [0, 0.25, 0.1]);
       for (const [color, corners] of [[CLOTH, [[0, 0], [0.52, 0.98], [0, 0.98]]], [CREAM, [[0, 0], [0, 0.98], [-0.52, 0.98]]], [CREAM, [[0, 0.98], [0.52, 0.98], [0, 1.5]]], [CLOTH, [[0, 0.98], [0, 1.5], [-0.52, 0.98]]]] as const) kite.sawn(color, corners, 0.05, [0, -0.1, 0]);
     }) },

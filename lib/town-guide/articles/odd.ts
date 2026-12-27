@@ -9,7 +9,7 @@ const minutes = ({ lasts }: { readonly lasts: number }) => lasts / MINUTE;
 export const ODD: readonly Written[] = [
   {
     id: "what-are-odd-jobs", question: "What are the odd jobs?", presses: [open("finds"), read("get-odd-things"), read("follow-the-trail")],
-    answer: `Small favours for ${ODD_JOBS.length} things that can not walk, such as a lighthouse that is afraid of the dark. Each takes a minute or two and pays ${PAYS_A_JOB} coins and something no shop has. Open your finds and press “Help” on any of them, or walk up to whoever needs it.`,
+    answer: `Small favours for ${ODD_JOBS.length} things that can not walk, such as a lighthouse that is afraid of the dark. Each takes a minute or two and pays ${PAYS_A_JOB} coins and something no shop has. The next one is offered by itself. For another, open your finds and press “Help”, or walk up to whoever has a white glove waving over them. The map shows the gloves too.`,
     asks: ["quests", "missions", "tasks", "odd job", "odd jobs", "quest", "mini quest", "side quest", "mission", "is there a quest", "who needs help", "help somebody with something", "favours", "errands", "adventure", "where are the quests", "what is my goal", "give me a mission"],
   },
   {
@@ -24,7 +24,7 @@ export const ODD: readonly Written[] = [
   },
   {
     id: "follow-the-trail", question: "Where do I go for an odd job?", presses: [read("what-are-odd-jobs"), open("finds")],
-    answer: "Follow the trail that starts at your feet. The line at the bottom says what to do and where to look, and “Take me there” walks for you. Whatever you need is picked up as you pass it. Some of it runs away a few times before it gives up.",
+    answer: "Follow the trail that starts at your feet. The card at the top says what to do and how far it is, and “Take me there” walks for you. “Leave it” puts the job away for as long as you like. Whatever you need is picked up as you pass it. Some of it runs away a few times before it gives up.",
     asks: ["lost in a quest", "where is the next step", "i do not know where to go", "i am lost", "show me the way", "the trail", "what is the trail", "arrows on the ground", "quest marker", "it runs away from me", "the cloud runs away", "can not catch the doorbell", "stop the odd job"],
   },
   {
@@ -48,8 +48,8 @@ export const ODD: readonly Written[] = [
     asks: ["goose", "the goose", "loose goose", "the goose is loose", "where is the goose", "goose is too fast", "catch a goose", "why does the goose run", "goose chase", "goose got away", "angry goose", "chase the goose"],
   },
   {
-    id: "new-land", question: "What is beyond Main Street?", presses: [place("mushroom-ring"), place("lighthouse"), open("map")],
-    answer: "The Wrong Woods, left of the square, where a tree grows upside down and four mushrooms avoid a meeting. At the other end lies Nearly Point, with a lighthouse, a lost property office and a door without a house. You can walk to both, and the map shows them.",
+    id: "new-land", question: "What is beyond Main Street?", presses: [place("mushroom-ring"), place("lighthouse"), read("the-mountain")],
+    answer: "The Wrong Woods, left of the square, where a tree grows upside down and four mushrooms avoid a meeting. At the other end lies Nearly Point, with a lighthouse, a lost property office and a door without a house. Behind the square sleeps the Late Riser, which is a mountain. You can walk to all three, and the map shows them.",
     asks: ["explore", "wrong woods", "the woods", "nearly point", "the point", "what is behind the square", "end of main street", "is there more map", "bigger map", "exploring", "where can i explore", "new area", "new places", "how big is the map", "lighthouse", "upside down tree", "edge of the map", "forest"],
   },
   {

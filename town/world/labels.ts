@@ -23,7 +23,7 @@ export interface Labels {
 export interface Rising { readonly key: number; readonly text: string; readonly at: Spot3; readonly share: number }
 export type Destination = { readonly kind: "person"; readonly who: string } | { readonly kind: "street"; readonly stretch: number } | { readonly kind: "land"; readonly land: Land } | { readonly kind: "plot"; readonly plot: string } | { readonly kind: "spot"; readonly x: number; readonly z: number; readonly distance: number };
 export interface Marker {
-  readonly key: string; readonly kind: "own" | "square" | "land" | "home" | "street" | "happening"; readonly name: string; readonly note?: string;
+  readonly key: string; readonly kind: "own" | "goal" | "square" | "land" | "home" | "asker" | "street" | "happening"; readonly name: string; readonly note?: string;
   /** The places it may stand at, the best first. */ readonly spots: readonly Spot3[]; readonly leadsTo: Destination;
 }
 const MARGIN = 12;
@@ -277,7 +277,7 @@ export const createLabels = (host: HTMLElement, { onMarker }: { readonly onMarke
         const seen = seenAt(spot, lens);
         const isInside = seen && seen.x > area.left && seen.x < area.right;
         /** A street's name lies on the road. What goes on stands over its place, and the rest there or right next to it. */
-        const shifts = one.kind === "street" ? [[0, height / 2]] as const : one.kind === "happening" ? [[0, 0]] as const : [[0, 0], [beside, 0], [-beside, 0], [0, height + APART]] as const;
+        const shifts = one.kind === "street" ? [[0, height / 2]] as const : one.kind === "happening" || one.kind === "goal" || one.kind === "asker" ? [[0, 0]] as const : [[0, 0], [beside, 0], [-beside, 0], [0, height + APART]] as const;
         return shifts.map(([x, y]) => (isInside ? { x: clamp(seen.x + x, area.left + width / 2, Math.max(area.left, area.right) - width / 2), y: seen.y + y } : NOWHERE));
       });
       return { marker, room: { width, height, places, had: marker.had } };

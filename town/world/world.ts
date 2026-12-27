@@ -10,6 +10,7 @@ import type { PlaceId } from "../src/places.ts";
 import { chosenIn, showpieceOf } from "../src/story.ts";
 import { deedCalled } from "../src/deeds.ts";
 import { shortName } from "../src/residents.ts";
+import { mountainHeight } from "../src/mountain.ts";
 import { LENGTH, OUTSKIRTS, plotOf, plotX, stretchAt, type Land } from "../src/street.ts";
 import { scenesAt, type Scene, type TownState } from "../src/town.ts";
 import { faceOf, topOf } from "./acting.ts";
@@ -51,9 +52,11 @@ import { settle, touchable, touchedBy, type Touchable } from "./touch.ts";
 import { createTrack } from "./track.ts";
 import { createHiddenSocks } from "./hidden-socks.ts";
 import { createLooseGoose } from "./loose-goose.ts";
+import { createMountain } from "./mountain.ts";
 import { createOutskirts } from "./outskirts.ts";
 import { createPointer } from "./pointer.ts";
 import { createSockShower } from "./sock-shower.ts";
+import { createRaisedHands } from "./raised-hands.ts";
 import { createTokens } from "./tokens.ts";
 import { createWeather } from "./weather.ts";
 
@@ -68,7 +71,7 @@ export type Pressed =
 export interface Seen {
   readonly town: TownState; readonly scenes: readonly Scene[]; readonly places: readonly Whoabouts[]; readonly strollers: ReadonlyMap<string, Stroller>;
   /** Everybody whose person is here just now. */ readonly players: ReadonlySet<string>;
-  /** Where one's own character was sent, on the map. */ readonly goal?: Point; /** Whom they have walked up to. */ readonly met?: string; readonly terrain: Pick<Terrain, "isUnderSky" | "heightAt" | "settle">;
+  /** Where one's own character was sent, on the map. */ readonly goal?: Point; /** Whom they have walked up to. */ readonly met?: string; readonly terrain: Pick<Terrain, "isUnderSky" | "isOpen" | "heightAt" | "settle">;
   /** What they have let off. */ readonly effects: readonly Effect3[];
 }
 /** Something that is to be picked up, by what it is. */
@@ -85,6 +88,8 @@ export interface OnTheRun extends Point { readonly heading: number; /** Somebody
 /** Something went off there so many seconds ago. */
 export interface Popped extends Point { readonly key: string; readonly burst: Burst | "dust"; readonly since: number }
 export interface Quarry { readonly lying: readonly Lying[]; readonly said?: Said; readonly popped?: readonly Popped[]; readonly falling: readonly Dropped[]; readonly goose?: OnTheRun; /** Where the next thing to do is, and the next corner on the way there. */ readonly goal?: Point; readonly corner?: Point }
+/** Something that can not walk and needs a hand, where it is to be found. */
+export interface Asker extends Point { /** The job it has. */ readonly id: string; readonly title: string }
 /** By a thumb: how far to the right and to the bottom of the picture, up to 1. */
 export interface Pushed { readonly across: number; readonly back: number; readonly runs: boolean }
 /** Which way the keys point on the map, with a length of up to 1. */
@@ -96,7 +101,7 @@ export interface Walked {
   /** A scene has somebody there, and that is where they walk on from. */ readonly carried: (id: string, at: Point, yaw: number) => void;
 }
 /** `focus` is a scene to stay with, whatever else is going on. `own` is the character of whoever watches. */
-export interface Wishes { readonly focus?: string; readonly own?: string; readonly walked?: Walked; /** The golden socks they have yet to find. */ readonly socks?: readonly Sock[]; /** What they are after. */ readonly quarry?: Quarry; /** They run along the street, which is seen from the front all the while. */ readonly isRacing?: boolean }
+export interface Wishes { readonly focus?: string; readonly own?: string; readonly walked?: Walked; /** The golden socks they have yet to find. */ readonly socks?: readonly Sock[]; /** What they are after. */ readonly quarry?: Quarry; readonly askers?: readonly Asker[]; /** They run along the street, which is seen from the front all the while. */ readonly isRacing?: boolean }
 /** Something of the page's that stays at somebody or something in the town, centred there. */
 export interface Ring { readonly element: HTMLElement; readonly around: { readonly kind: Touchable["kind"]; readonly id: string }; /** Pixels to each side. */ readonly half: { readonly across: number; readonly up: number } }
 export interface Listeners {
@@ -121,8 +126,12 @@ const BUBBLES_AT_ONCE = 5;
 /** Metres from one's own character to the places that are pointed out, and to those that are named. */
 /** Metres. What they stand at is named at the bottom of the page already. */
 const PINS_FROM = 2.6;
+/** Metres above the ground from which nothing down there can be used. */
+const OUT_OF_THEIR_HANDS = 3;
 /** Metres above the ground from which the camera follows somebody as it follows whoever flies. */
 const FLIES_FROM = 1;
+/** Metres above the ground up to which a house can be between them and the camera. */
+const HOUSES_HIDE_BELOW = 8;
 /** A name this close to one's own character, as seen, would lie across their face. */
 const CLEAR_OF_FACE = 2.2;
 const [PINS_WITHIN, NAMED_WITHIN, MOST_PINS, TALLEST_PINNED] = [16, 5, 7, 2.3];
@@ -130,6 +139,8 @@ const [PINS_WITHIN, NAMED_WITHIN, MOST_PINS, TALLEST_PINNED] = [16, 5, 7, 2.3];
 const RING_AT = 1.3;
 /** How near one gets to a place that was pressed on the map. */
 const LANDS_AT = 26;
+/** Metres behind somebody at which the ground may rise, and by how much for each of them it would hide the view from there. */
+const [BEHIND, STEEP] = [7, 0.25];
 const LOOK_SECONDS = 12;
 const FORGOTTEN_AFTER = 20;
 /** Seconds and metres of the little hop with which somebody answers a press. */
@@ -137,6 +148,8 @@ const [HOPS_FOR, HOPS] = [0.35, 0.25];
 /** Seconds, and metres over their head. */
 const [RISES_FOR, RISES] = [1.5, 1.5];
 const PIXELS = [2, 1.5, 1.25, 1, 0.8] as const;
+/** From where on the map each land is seen whole. */
+const LAND_VIEWS: Readonly<Record<Land, { readonly at: { readonly x: number; readonly z: number }; readonly distance: number }>> = { woods: { at: OUTSKIRTS.woods, distance: 30 }, riser: { at: { x: OUTSKIRTS.riser.x, z: -37 }, distance: 62 }, point: { at: OUTSKIRTS.point, distance: 30 } };
 /** Pixels from top to bottom, and the most from side to side that every device can draw. */
 const [PHOTO_TALL, PHOTO_WIDE] = [1800, 4096];
 /** Metres. */
@@ -170,6 +183,12 @@ const target = () => {
   const group = new THREE.Group().add(...[[0.42, 0.54], [0, 0.13]].map(([inner, outer]) => new THREE.Mesh(new THREE.RingGeometry(inner, outer, 40).rotateX(-Math.PI / 2), paint)));
   group.visible = false;
   return group;
+};
+/** Lies under one's own character while they fly, wherever there is room to land. */
+const landing = () => {
+  const mesh = new THREE.Mesh(new THREE.RingGeometry(0.46, 0.6, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#fffdf8", transparent: true, opacity: 0.85, depthWrite: false }));
+  mesh.visible = false;
+  return mesh;
 };
 
 /** Metres a second at which the goose seems to run while nobody can catch it. */
@@ -218,8 +237,8 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
   const sun = new THREE.DirectionalLight("#fff", 2.4);
   sun.castShadow = true; sun.shadow.mapSize.setScalar(isSmall ? 1024 : 2048); sun.shadow.bias = -6e-4; sun.shadow.normalBias = 0.04;
   const fill = new THREE.HemisphereLight("#fff", "#c9a58d", 1.5);
-  const [ownMarker, ownTarget] = [marker(), target()];
-  scenery.add(sun, sun.target, fill, ownMarker, ownTarget, layOutSwatches());
+  const [ownMarker, ownTarget, ownLanding] = [marker(), target(), landing()];
+  scenery.add(sun, sun.target, fill, ownMarker, ownTarget, ownLanding, layOutSwatches());
   const [sky, weather, effects, square, director] = [createSky(scenery, { isSmall }), createWeather(scenery, { isSmall }), createEffects(scenery, { still }), buildSquare(), createDirector(still)];
   const showpiece = createShowpiece();
   scenery.add(square.root, showpiece.root);
@@ -239,10 +258,10 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
   const [amusements, changesFor] = [createAmusements({ isSmall }), rememberChanges()];
   const [critters, pets, pokes] = [createCritters({ isSmall }), createPets({ isSmall }), createPokes({ still })];
   const [track, hiddenSocks] = [createTrack(), createHiddenSocks()];
-  const [outskirts, tokens, shower, goose, pointer] = [createOutskirts({ isSmall }), createTokens(), createSockShower(), createLooseGoose(), createPointer()];
+  const [mountain, outskirts, tokens, shower, goose, pointer, raisedHands] = [createMountain({ isSmall }), createOutskirts({ isSmall }), createTokens(), createSockShower(), createLooseGoose(), createPointer(), createRaisedHands()];
   /** Where the goose was in the picture before. */
   let gooseBefore: Point | undefined;
-  scenery.add(land.root, built.root, amusements.root, critters.root, pets.root, track.root, hiddenSocks.root, outskirts.root, tokens.root, shower.root, goose.root, pointer.root);
+  scenery.add(land.root, built.root, amusements.root, critters.root, pets.root, track.root, hiddenSocks.root, mountain.root, outskirts.root, tokens.root, shower.root, goose.root, pointer.root, raisedHands.root);
   const glide = createGliding();
   const bodies = new Map<string, Body>();
   let making: { readonly key: string; readonly look: Look; readonly steps: Steps<Figure> } | undefined;
@@ -260,7 +279,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
 
   const goToPlot = (plot: string) => { const place = plotOf(plot); if (!place) return; const { x, z } = onMap(plotX(place)); steering.goTo({ x, z: z - 3 }, 19); };
   const goToStreet = (stretch: number) => steering.goTo({ x: LENGTH / 2, z: streetZ(stretch) - 3 }, 40, 0.5);
-  const goToLand = (land: Land) => steering.goTo(OUTSKIRTS[land], 30);
+  const goToLand = (land: Land) => { const { at, distance } = LAND_VIEWS[land]; steering.goTo(at, distance); };
   const lead = (to: Destination) => {
     switch (to.kind) {
       case "person": watch({ kind: "person", who: to.who }); break;
@@ -332,13 +351,13 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
   let takes: Take | undefined;
   /** As sharp as a photo should be, and without the marks for whoever plays. */
   const develop = (take: Take, body: Somebody | undefined) => {
-    const marks = [ownMarker, ownTarget].filter(({ visible }) => visible);
+    const marks = [ownMarker, ownTarget, ownLanding].filter(({ visible }) => visible);
     for (const mark of marks) mark.visible = false;
     renderer.setPixelRatio(Math.min(PHOTO_TALL / canvas.clientHeight, PHOTO_WIDE / canvas.clientWidth));
     try {
       renderer.render(scenery, camera.lens);
       const at = body?.pose ?? camera.now();
-      const [head, feet] = (body ? [topOf(body), body.pose.y] : [USUAL_HEIGHT, 0]).map((y) => new THREE.Vector3(at.x, y, at.z).project(camera.lens));
+      const [head, feet] = (body ? [topOf(body), body.pose.y] : [mountainHeight(at) + USUAL_HEIGHT, mountainHeight(at)]).map((y) => new THREE.Vector3(at.x, y, at.z).project(camera.lens));
       take(canvas, { x: (head!.x + 1) / 2, head: (1 - head!.y) / 2, feet: (1 - feet!.y) / 2 });
     } catch (error) {
       console.error("the photo did not turn out:", error);
@@ -380,7 +399,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
     sky.update({ light, sky: brought, time, around: { x, z }, seconds, still });
     fog.near = distance * 1.2 + 40; fog.far = distance * 1.9 + 210;
     const reach = Math.min(SHADOW.far, Math.max(SHADOW.near, distance * 0.75));
-    sun.target.position.set(x, 0, z - reach * 0.15);
+    sun.target.position.set(x, mountainHeight({ x, z }), z - reach * 0.15);
     sun.position.copy(sun.target.position).addScaledVector(light.from, 1.6);
     const { camera: box } = sun.shadow;
     if (Math.abs(box.right - reach) > 1) { Object.assign(box, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 240 }); box.updateProjectionMatrix(); }
@@ -494,6 +513,12 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
     ownTarget.visible = goal !== undefined;
     if (goal) { ownTarget.position.set(goal.x, goal.y + 0.09, goal.z); ownTarget.scale.setScalar(still ? 1 : 1 + Math.sin(time * 5) * 0.09); }
   };
+  const showLanding = (stroller: Stroller | undefined, terrain: Seen["terrain"] | undefined) => {
+    ownLanding.visible = !isMap() && stroller !== undefined && stroller.up > FLIES_FROM && terrain!.isOpen(stroller);
+    if (!ownLanding.visible) return;
+    ownLanding.position.set(stroller!.x, stroller!.y + 0.08, stroller!.z);
+    ownLanding.scale.setScalar(markerSize());
+  };
   const showSigns = ({ story }: TownState, time: number) => {
     const isOpen = story && story.now.choices.length > 0 && time > story.until && time < story.now.closes;
     square.showSigns(isOpen ? story.now.choices.map(({ label }, i) => ({ label, votes: chosenIn(story)!.counts[i]! })) : undefined);
@@ -508,7 +533,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
   };
   const heldNow = (): Held => { const held = controls.held(); return { ...held, across: clamp(held.across + stick.across, -1, 1), back: clamp(held.back + stick.back, -1, 1), runs: held.runs + Number(stick.runs) }; };
   /** What can be used around one's own character, and whoever passes by. */
-  const pinsAround = (body: Somebody | undefined, inUse: ReadonlyMap<PlaceId, number>): Pin[] => {
+  const pinsAround = (body: Somebody | undefined, inUse: ReadonlyMap<PlaceId, number>, /** Metres that they are above the ground. */ up: number): Pin[] => {
     const away = ({ root: { position: { x, z } } }: Touchable) => (body ? Math.hypot(x - body.pose.x, z - body.pose.z) : Infinity);
     const isClearOfFace = ({ root: { position: { x, z } } }: Touchable) => {
       if (!body) return true;
@@ -516,6 +541,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
       return Math.abs(ownX * toZ - ownZ * toX) / Math.hypot(toX, toZ) > CLEAR_OF_FACE;
     };
     const passing = critters.touchables().map((one): Pin => ({ key: one.id, isPassing: true, at: abovePlace(one), name: one.name, onPress: () => pressOn(one, { x: 0.5, y: 0.5 }) }));
+    if (up > OUT_OF_THEIR_HANDS) return passing;
     const places = touchables.filter((one) => one.kind === "place" && !inUse.has(one.id as PlaceId) && ring?.around.id !== one.id && away(one) > PINS_FROM && away(one) < PINS_WITHIN && isInPicture(one.root.position, 0.5)).sort((a, b) => away(a) - away(b)).slice(0, MOST_PINS)
       .map((one): Pin => ({ key: `${one.kind} ${one.id}`, isPassing: false, at: abovePlace(one), ...(away(one) < NAMED_WITHIN && isClearOfFace(one) && { name: one.name }), onPress: () => pressOn(one, { x: 0.5, y: 0.5 }) }));
     return [...passing, ...places];
@@ -523,7 +549,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
 
   return {
     canvas,
-    draw: (known: TownState, time: number, { focus, own, walked, socks = [], quarry, isRacing = false }: Wishes = {}): Drawn => {
+    draw: (known: TownState, time: number, { focus, own, walked, socks = [], quarry, askers = [], isRacing = false }: Wishes = {}): Drawn => {
       const at = performance.now();
       const seconds = clamp((at - lastFrame) / 1000, 1e-3, 0.1);
       lastFrame = at;
@@ -574,15 +600,18 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
         const isFlying = Boolean(followed.walking?.flying) || (stroller?.up ?? 0) > FLIES_FROM;
         const at = body?.pose ?? { ...spotOf(followed), y: 0 };
         /** Whoever sits up on something is seen along with it. */
-        const under = isFlying ? 0 : Math.max(0, at.y);
+        const raised = isFlying ? 0 : mountainHeight(at);
+        const under = isFlying ? 0 : Math.max(0, at.y - (terrain?.heightAt(at) ?? 0));
+        const isFrontal = !isFlying && mountainHeight({ x: at.x, z: at.z - BEHIND }) > raised + BEHIND * STEEP;
+        const keptAt = isRacing && followed.resident.id === own ? 0 : stroller?.isSliding && !still ? stroller.heading + Math.PI : undefined;
         /** Somebody who is told to go straight on, to one side or back is seen from where they were. */
         const curves = wish ? -Math.min(0, held.back) * held.across : undefined;
         const beside = middleOfOthers(followed.scene ? castOf(followed.scene) : met && followed.resident.id === own ? [met] : [], followed.resident.id, staging.people) ?? (followed.resident.id === own && quarry?.said?.standsThere && Math.hypot(quarry.said.x - at.x, quarry.said.z - at.z) < LOOKS_THERE_WITHIN ? { ...quarry.said, talks: true } : undefined);
-        steering.follow({ beside, at: { ...at, y: at.y - under }, height: 1.6 * followed.resident.look.height * (stroller?.size ?? 1) + under, size: stroller?.size ?? 1, isWalking: followed.walking !== undefined || (stroller?.speed ?? 0) > 0.5, isFlying, ...(curves !== undefined && { curves }), ...(isRacing && followed.resident.id === own && { keptAt: 0 }) }, seconds, terrain?.isUnderSky);
+        steering.follow({ beside, at: { ...at, y: at.y - raised - under }, height: 1.6 * followed.resident.look.height * (stroller?.size ?? 1) + under, size: stroller?.size ?? 1, isWalking: followed.walking !== undefined || (stroller?.speed ?? 0) > 0.5, isFlying, climbs: stroller?.climbs ?? 0, ...(curves !== undefined && { curves }), isFrontal, isSliding: stroller?.isSliding === true, ...(keptAt !== undefined && { keptAt }) }, seconds, (stroller?.up ?? 0) > HOUSES_HIDE_BELOW ? undefined : terrain?.isUnderSky);
       } else steering.glide(seconds);
       lightUp(time, seconds, main);
       const falling = weatherAt(town, time);
-      weather.show({ falling, design: falling?.of && designOf(falling.of), around: camera.now(), time, still });
+      weather.show({ falling, design: falling?.of && designOf(falling.of), around: { ...camera.now(), ground: mountainHeight(camera.now()) }, time, still });
       showSigns(town, time);
       square.update(seconds, time, still);
       showpiece.update(town.story && showpieceOf(town.story, time), seconds, time, still);
@@ -598,6 +627,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
       const groundAt = (at: Point) => terrain?.heightAt(at) ?? 0;
       const sought = kind === "map" ? undefined : quarry;
       hiddenSocks.update(t, still, kind === "map" ? [] : socks, groundAt);
+      mountain.update(t, still);
       outskirts.update(t, still);
       tokens.update(t, still, sought?.lying ?? [], groundAt);
       shower.update(t, still, sought?.falling ?? [], groundAt);
@@ -609,8 +639,10 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
       const ownBody = own === undefined ? undefined : staging.people.find(({ id, key }) => id === own && bodies.has(key));
       const lifted = (at: Point) => ({ x: at.x, y: groundAt(at), z: at.z });
       const goalNow = sought?.goal && lifted(sought.goal);
-      pointer.update(t, still, goalNow && ownBody && lifted(ownBody.pose), goalNow && lifted(sought?.corner ?? sought!.goal!), goalNow);
+      pointer.update(t, still, groundAt, goalNow && ownBody && lifted(ownBody.pose), goalNow && lifted(sought?.corner ?? sought!.goal!), goalNow);
+      raisedHands.update(t, still, kind === "map" ? [] : askers, camera.lens.position, ownBody?.pose, groundAt);
       showOwn(ownBody, goal && { ...goal, y: terrain?.heightAt(goal) ?? 0 }, t);
+      showLanding(own === undefined ? undefined : strollers.get(own), terrain);
       rising = rising.filter(({ from }) => at - from < RISES_FOR * 1000);
 
       const now = camera.now();
@@ -665,8 +697,8 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
       const overHead = ownBody ? rising.map(({ key, text, from }) => { const share = (at - from) / (RISES_FOR * 1000); return { key, text, share, at: [ownBody.pose.x, topOf(ownBody) + 0.7 + RISES * (1 - (1 - share) ** 2), ownBody.pose.z] as const }; }) : [];
       labels.show({
         faces: height === 1 ? [] : staging.people.filter(({ key }) => bodies.has(key)).map(faceOf), bubbles, titles, names, tag: marked && !isRinged(marked) && (height < 0.5 || marked.kind === "plot") ? tagFor(marked) : undefined, caption: caption && { ...caption, isIdea: told?.form === "idea" },
-        pins: height < 0.5 ? pinsAround(ownBody, inUse) : [], rising: overHead, pinned: ring && { element: ring.element, half: ring.half, at: middleOf(ring) },
-        height, markers: height > 0 ? markersIn({ town, time, scenes, streets, own, ownBody }) : [],
+        pins: height < 0.5 ? pinsAround(ownBody, inUse, (own !== undefined && strollers.get(own)?.up) || 0) : [], rising: overHead, pinned: ring && { element: ring.element, half: ring.half, at: middleOf(ring) },
+        height, markers: height > 0 ? markersIn({ town, time, scenes, streets, own, ownBody, askers, goal: quarry?.goal }) : [],
       }, camera.lens, camera.covered(), seconds);
 
       const middle = main && kind !== "map" ? main.x : onRoad(now.x, now.z, streets);
@@ -700,7 +732,7 @@ export const createWorld = (host: HTMLElement, { onPress, onPoke, onWatching, on
       picked = next && { kind: next.kind, id: next.kind === "person" ? `${next.id}#0` : next.id };
       for (const one of touchables) if (one.kind !== "place") highlight(one.root, isPicked(one));
     },
-    close: () => { controls.stop(); sizes.disconnect(); labels.remove(); sky.close(); weather.close(); effects.close(); discard(square.root); discard(showpiece.root); amusements.close(); critters.close(); pets.close(); track.close(); hiddenSocks.close(); outskirts.close(); tokens.close(); shower.close(); goose.close(); pointer.close(); land.close(); built.close(); bodies.forEach(({ figure }) => discard(figure.root)); renderer.dispose(); canvas.remove(); },
+    close: () => { controls.stop(); sizes.disconnect(); labels.remove(); sky.close(); weather.close(); effects.close(); discard(square.root); discard(showpiece.root); amusements.close(); critters.close(); pets.close(); track.close(); hiddenSocks.close(); mountain.close(); outskirts.close(); tokens.close(); shower.close(); goose.close(); pointer.close(); raisedHands.close(); land.close(); built.close(); bodies.forEach(({ figure }) => discard(figure.root)); renderer.dispose(); canvas.remove(); },
   };
 };
 export type World = ReturnType<typeof createWorld>;

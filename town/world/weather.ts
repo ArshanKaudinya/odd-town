@@ -4,6 +4,7 @@ import type { ThingDesign } from "../drawing/thing.ts";
 import { clamp } from "../drawing/geometry.ts";
 import { chanceFor } from "../src/chance.ts";
 import type { Falling } from "../src/makeovers.ts";
+import { mountainHeight } from "../src/mountain.ts";
 import type { Weather } from "../src/script.ts";
 import { dusk, seconds } from "./ambience.ts";
 import { manyOf, type Many } from "./many.ts";
@@ -45,20 +46,20 @@ const flakesOf = ({ count, figure, colors, size, falls, drifts, sways, tumbles =
   shape.instanceCount = amount;
   shape.setAttribute("luck", new THREE.InstancedBufferAttribute(new Float32Array(Array.from({ length: amount * 4 }, () => chance.roll())), 4));
   shape.setAttribute("tint", new THREE.InstancedBufferAttribute(new Float32Array(Array.from({ length: amount }, () => new THREE.Color(chance.pick(colors)).toArray()).flat()), 3));
-  const uniforms = { seconds, dusk, strength: { value: 0 }, around: { value: new THREE.Vector2() }, box: { value: 40 } };
+  const uniforms = { seconds, dusk, strength: { value: 0 }, around: { value: new THREE.Vector2() }, ground: { value: 0 }, box: { value: 40 } };
   const n = (value: number) => value.toFixed(3);
   const material = new THREE.ShaderMaterial({
     uniforms, transparent: clear < 1 || figure === "bubble", depthWrite: clear >= 1, side: THREE.DoubleSide,
-    vertexShader: `attribute vec4 luck; attribute vec3 tint; uniform float seconds, strength, box; uniform vec2 around; varying vec2 vAt; varying vec3 vTint; varying float vNear;
+    vertexShader: `attribute vec4 luck; attribute vec3 tint; uniform float seconds, strength, ground, box; uniform vec2 around; varying vec2 vAt; varying vec3 vTint; varying float vNear;
 mat3 over(vec3 axis, float angle) { float s = sin(angle), c = cos(angle), o = 1. - c; vec3 a = normalize(axis); return mat3(o*a.x*a.x+c, o*a.x*a.y+a.z*s, o*a.z*a.x-a.y*s, o*a.x*a.y-a.z*s, o*a.y*a.y+c, o*a.y*a.z+a.x*s, o*a.z*a.x+a.y*s, o*a.y*a.z-a.x*s, o*a.z*a.z+c); }
 void main() {
   vAt = position.xy; vTint = tint;
   float t = seconds * (.8 + luck.w * .4), size = mix(${n(size[0])}, ${n(size[1])}, luck.w) * .5 * step(fract(luck.x * 7.3 + luck.y * 3.1), strength);
   vec3 at;
-  at.y = mod(luck.z * ${n(high)} - t * ${n(falls)}, ${n(high)});
+  at.y = ground + mod(luck.z * ${n(high)} - t * ${n(falls)} - ground, ${n(high)});
   vec2 blown = luck.xy * box + vec2(t * ${n(drifts)}, 0.) + vec2(sin(t * 1.1 + luck.z * 40.), cos(t * .8 + luck.x * 40.)) * ${n(sways)};
   at.xz = around + mod(blown - around, box) - box * .5;
-  ${figure === "puff" ? "at.y = luck.z * 2.6 + .3;" : figure === "streak" ? "" : `size *= smoothstep(${n(OUT_OF_SIGHT[0])}, ${n(OUT_OF_SIGHT[1])}, distance(at, cameraPosition));`}
+  ${figure === "puff" ? "at.y = ground + luck.z * 2.6 + .3;" : figure === "streak" ? "" : `size *= smoothstep(${n(OUT_OF_SIGHT[0])}, ${n(OUT_OF_SIGHT[1])}, distance(at, cameraPosition));`}
   ${tumbles ? "vec4 seen = viewMatrix * vec4(at + over(luck.xyz - .5, t * (1.6 + luck.z * 2.6) + luck.x * 9.) * position * size, 1.);"
     : figure === "streak" ? `vec4 seen = viewMatrix * vec4(at, 1.); vec3 down = normalize(mat3(viewMatrix) * vec3(${n(-drifts / falls)}, 1., 0.)); seen.xyz += down * position.y * size + vec3(position.x * .022 * step(.001, size), 0., 0.);`
       : "vec4 seen = viewMatrix * vec4(at, 1.); seen.xy += position.xy * size * vec2(1., " + (figure === "puff" ? ".42" : "1.") + ");"}
@@ -77,19 +78,19 @@ void main() { vec2 at = vAt; vec3 tone = vTint; float inside = 0., clearness = $
   root.frustumCulled = false; root.renderOrder = 3;
   return { root, uniforms, close: () => { root.removeFromParent(); shape.dispose(); material.dispose(); } };
 };
-/** Where drops hit the ground. */
+/** Where drops hit the ground, as long as that is level. */
 const splashes = (share: number): Flying => {
   const shape = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2) as unknown as THREE.InstancedBufferGeometry);
   const [chance, amount] = [chanceFor("splashes"), Math.round(420 * share)];
   shape.instanceCount = amount;
   shape.setAttribute("luck", new THREE.InstancedBufferAttribute(new Float32Array(Array.from({ length: amount * 3 }, () => chance.roll())), 3));
-  const uniforms = { seconds, dusk, strength: { value: 0 }, around: { value: new THREE.Vector2() }, box: { value: 40 } };
+  const uniforms = { seconds, dusk, strength: { value: 0 }, around: { value: new THREE.Vector2() }, ground: { value: 0 }, box: { value: 40 } };
   const material = new THREE.ShaderMaterial({
     uniforms, transparent: true, depthWrite: false,
-    vertexShader: `attribute vec3 luck; uniform float seconds, strength, box; uniform vec2 around; varying vec2 vAt; varying float vLife;
+    vertexShader: `attribute vec3 luck; uniform float seconds, strength, ground, box; uniform vec2 around; varying vec2 vAt; varying float vLife;
 void main() { float t = seconds * 1.7 + luck.z, round = floor(t); vLife = fract(t); vAt = position.xz;
   vec2 spot = fract(luck.xy + fract(round * vec2(.754, .569))) * box; vec2 at = around + mod(spot - around, box) - box * .5;
-  gl_Position = projectionMatrix * viewMatrix * vec4(at.x + position.x * .3, .07, at.y + position.z * .3, 1.); gl_Position *= step(luck.z, strength); }`,
+  gl_Position = projectionMatrix * viewMatrix * vec4(at.x + position.x * .3, .07, at.y + position.z * .3, 1.); gl_Position *= step(luck.z, strength - ground); }`,
     fragmentShader: `uniform float dusk; varying vec2 vAt; varying float vLife;
 void main() { float far = length(vAt), edge = .2 + vLife * .75; if (far > edge || far < edge - .16 * (1. - vLife) - .04) discard; gl_FragColor = vec4(mix(vec3(.93, .98, 1.), vec3(.6, .66, .85), dusk), .85 * (1. - vLife));
 #include <colorspace_fragment>
@@ -123,7 +124,8 @@ const shower = (design: ThingDesign, share: number) => {
     const leaves = clamp((ROUND - into) / GONE_IN);
     const airborne = Math.max(0, 1 - into / (FALLS_IN + 1));
     const grown = i / amount < strength ? size * luck.size * leaves : 0;
-    at.set(spot(luck.x, 0.618, around.x), y, spot(luck.z, 0.414, around.z));
+    at.set(spot(luck.x, 0.618, around.x), 0, spot(luck.z, 0.414, around.z));
+    at.y = y + mountainHeight(at);
     many.place(i, matrix.compose(at, turn.setFromEuler(new THREE.Euler(luck.spin * airborne * 5, luck.yaw + luck.spin * airborne * 4, luck.spin * airborne * 6)), scale.set(grown / Math.sqrt(flat), grown * flat, grown / Math.sqrt(flat))));
   });
   return { design, root: many.root, show, close: () => discard(many.root) };
@@ -134,7 +136,7 @@ const [COMES_IN, GOES_IN] = [3, 5];
 const [SETTLES_IN, MELTS_IN] = [14, 9];
 export interface Outlook {
   readonly falling: Falling | undefined; /** For "things": what falls. */ readonly design: ThingDesign | undefined;
-  /** What the camera looks at, and from how far. */ readonly around: { readonly x: number; readonly z: number; readonly distance?: number };
+  /** What the camera looks at, how high the ground is there, and from how far. */ readonly around: { readonly x: number; readonly z: number; readonly ground: number; readonly distance?: number };
   /** The town's. */ readonly time: number; readonly still?: boolean;
 }
 /** Thickens the scene's own fog, too, so set that first. */
@@ -159,7 +161,7 @@ export const createWeather = (scene: THREE.Scene, { isSmall = false }: { readonl
       const strength = Math.min(clamp((time - falling.since) / COMES_IN), clamp((falling.until - time) / GOES_IN));
       const { distance = 24 } = around;
       const box = clamp(distance * 1.7, 34, 110);
-      for (const { root, uniforms } of now.flying) { root.visible = !still || now.weather === "fog"; uniforms.strength.value = strength; uniforms.around.value.set(around.x, around.z); uniforms.box.value = now.weather === "fog" ? box * 1.5 : box; }
+      for (const { root, uniforms } of now.flying) { root.visible = !still || now.weather === "fog"; uniforms.strength.value = strength; uniforms.around.value.set(around.x, around.z); uniforms.ground.value = around.ground; uniforms.box.value = now.weather === "fog" ? box * 1.5 : box; }
       if (now.weather === "fog" && scene.fog instanceof THREE.Fog) { const k = strength * 0.9; scene.fog.near += (distance * 0.75 - scene.fog.near) * k; scene.fog.far += (distance + 34 - scene.fog.far) * k; }
       if (now.weather === "things" && design) {
         if (raining?.design !== design) { raining?.close(); raining = shower(design, share); scene.add(raining.root); }

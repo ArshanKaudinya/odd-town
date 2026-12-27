@@ -43,7 +43,7 @@ export const gestureCalled = (id: string): Gesture | undefined => (Object.hasOwn
 export interface Footing {
   readonly x: number; readonly z: number; /** Metres a second. */ readonly vx: number; readonly vz: number; /** 0 looks to the front, a quarter turn to the right. */ readonly heading: number;
   /** When they were last set off by hand, so that everybody knows whether they walked out of something. */ readonly left: number;
-  /** Metres above the ground that they rise or sink to. Without it, they are on the ground. */ readonly up?: number;
+  /** How high they fly or are on their way to, in metres above the streets. Without it, they are on the ground or on their way there. */ readonly up?: number;
   /** `nth` tells one from the same again. */ readonly gesture?: { readonly id: string; readonly nth: number };
 }
 /** `at` is when the town heard of it, in its own seconds. */
@@ -51,8 +51,8 @@ export interface KnownFooting extends Footing { readonly who: string; readonly a
 
 export const FASTEST = 7.6;
 export const FASTEST_EVER = FASTEST * FASTEST_OF_ALL;
-/** Metres above the ground at which somebody with wings can fly: under the roofs, over them, and high above the town. */
-export const LEVELS = [3.4, 9, 16] as const;
+/** Metres above the streets, over every roof and hill. Nobody flies higher. */
+export const CEILING = 42;
 /** Metres along the town, to either side of the middle of the picture, in which everything is heard at once. */
 export const HEARD_WITHIN = 45;
 /** Seconds. After that, whoever has not been heard of stands still, and later is gone. */

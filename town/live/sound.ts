@@ -170,6 +170,8 @@ export const createSound = () => {
     /** A little higher each time, for as long as one follows close upon another. */
     step: (at) => { risesTo = at - risenAt < KEEPS_RISING ? Math.min(risesTo + 1, LADDER.length - 3) : 0; risenAt = at; chime(at, LADDER.slice(risesTo, risesTo + 3), 0.075, page, 0.09); },
     "foot-stone": (at) => tone(out, at, 0.05, 260 + Math.random() * 60, 130, 0.055), "foot-grass": (at) => breath(at, 0.07, 0.045, 1500 + Math.random() * 400), "foot-sand": (at) => breath(at, 0.11, 0.06, 2300 + Math.random() * 700), "foot-wood": (at) => { tone(out, at, 0.08, 210 + Math.random() * 40, 120, 0.12, "triangle"); },
+    /** It creaks a little, and then a little more. */
+    "foot-snow": (at) => { for (const [after, pitch] of [[0, 900], [0.045, 1500]] as const) breath(at + after, 0.07, 0.07, pitch + Math.random() * 300); },
     "foot-leap": (at) => tone(out, at, 0.16, 250, 620, 0.12), "foot-landing": (at) => { tone(out, at, 0.1, 190, 70, 0.22); breath(at, 0.07, 0.07, 900); },
     rustle: (at) => { for (const [after, pitch] of [[0, 2600], [0.09, 3400], [0.2, 2200]] as const) breath(at + after, 0.16, 0.12, pitch); },
     acorn: (at) => { breath(at, 0.16, 0.12, 2800); for (const [after, loudness] of [[0.75, 0.2], [1.02, 0.1], [1.18, 0.05]] as const) tone(out, at + after, 0.05, 760, 480, loudness); },

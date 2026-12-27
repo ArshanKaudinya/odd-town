@@ -22,6 +22,11 @@ export const PLACES_IN_TOWN: readonly Written[] = [
     asks: ["playground", "where can i play", "swing", "slide", "sandbox", "things for children", "play area", "something to climb", "park", "toys", "where are the swings", "play in the sand"],
   },
   {
+    id: "the-mountain", question: "How do I get up the mountain?", presses: [place("bobble"), place("snore"), open("map")],
+    answer: "Behind the square, take the path beside the sign that says “Up, eventually”. It winds past a large foot, an alarm clock and a cave that snores, and it takes half a minute if you run. The fast way back is the slide at the top: walk onto it, and you are down on the lawn before you have thought about it. Then you will want to go up again.",
+    asks: ["mountain", "the late riser", "late riser", "climb", "climb the mountain", "where is the mountain", "hill", "summit", "the top of the mountain", "snow on the mountain", "sledging", "sledge down", "slide down the mountain", "nightcap", "why does the mountain snore", "who is snoring", "giant foot", "cable car", "how do i get down"],
+  },
+  {
     id: "go-fishing", question: "What can I catch in the pond?", presses: [deed("fish"), place("pond")],
     answer: "Fish, mostly, and those bring a few coins. The pond also returns umbrellas and bottles that somebody has lost. Now and then there is a crown in it, which is worth the wet feet.",
     asks: ["fishing", "how do i fish", "catch a fish", "go fishing", "the pond", "what is in the pond", "how do i get the crown", "why did i catch an umbrella", "fishing rod", "catch something", "where can i fish", "are there rare fish"],

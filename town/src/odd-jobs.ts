@@ -243,7 +243,8 @@ export const LAST_JOB = {
   thanks: "Somebody pushes things together for us, I think. With one glove. Here is the other.",
   later: [[["model-town", "They still meet, you know. When you look away."], ["model-town", "Wave now and then. Upwards. It is only polite."]], [["model-town", "The bakery has nearly got over it."], ["model-town", "Wave now and then. Upwards. It is only polite."]]],
 } as const satisfies OddJob;
-const EVERY_JOB: readonly (OddJob & { readonly id: JobId })[] = [...ODD_JOBS, LAST_JOB];
+/** With the last one, which is not to be told of before its time. */
+export const EVERY_JOB: readonly (OddJob & { readonly id: JobId })[] = [...ODD_JOBS, LAST_JOB];
 export const jobCalled = (id: string) => EVERY_JOB.find((one) => one.id === id);
 
 export const stepsOf = ({ legs }: OddJob): readonly Leg[] => legs;

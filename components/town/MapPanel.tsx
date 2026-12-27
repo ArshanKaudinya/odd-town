@@ -6,7 +6,7 @@ import { Plots } from "./PlotPicker";
 import { capital } from "./wording";
 
 const HOME_STREET = 0;
-const WHERE = { woods: "The left end", point: "The right end" } as const satisfies Readonly<Record<Land, string>>;
+const WHERE = { riser: "Behind the square", woods: "The left end", point: "The right end" } as const satisfies Readonly<Record<Land, string>>;
 const about = ({ stretch, plots }: Street) => {
   if (stretch === HOME_STREET) return "The first twelve";
   const houses = plots.filter(({ house }) => house).length;
