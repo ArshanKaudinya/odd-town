@@ -182,7 +182,7 @@ const RECIPES: Record<EffectKind, Recipe> = {
     return { shape: i % 3 ? "star" : "dot", color: from([GOLD, "#ffe27a", "#ffb02e"], m.luck(i, 4)), at: [Math.cos(angle) * Math.cos(up) * far * m.size, Math.sin(up) * far * m.size, Math.sin(angle) * Math.cos(up) * far * m.size], size: (i % 3 ? lerp(0.17, 0.3, m.luck(i, 5)) : 0.1) * popped(now, 0.2) * (1 - 0.6 * k ** 4) * m.size, tilt: k * 5 + i };
   }) },
   /** Somebody very large says hello, too. */
-  "wave-back": { lasts: 3.5, particles: (m) => { const [comes, goes] = [popped(m.since, 0.45), gone(m.since / 3.5, 0.9)]; return m.since >= 3.5 ? [] : [{ shape: "glove", color: "#e8604f", at: [0, (1 - comes * goes) * 1.6 * m.size, 0], size: 2.5 * Math.min(1, comes * goes + 0.01) * m.size, tilt: Math.sin(m.since * 6) * 0.32 * smooth((m.since - 0.4) / 0.3) }]; } },
+  "wave-back": { lasts: 3.5, particles: (m) => { const [comes, goes] = [popped(m.since, 0.45), gone(m.since / 3.5, 0.9)]; return m.since >= 3.5 ? [] : [{ shape: "glove", color: "#e8604f", at: [0, (1 - comes * goes) * 1.6 * m.size, 0], size: 1.9 * Math.min(1, comes * goes + 0.01) * m.size, tilt: Math.sin(m.since * 6) * 0.32 * smooth((m.since - 0.4) / 0.3) }]; } },
   door: doorway("door"), "door-out": doorway("door-out"),
   dust: { lasts: 0.55, particles: (m) => many(6, (i) => {
     const k = m.since / lerp(0.38, 0.55, m.luck(i));

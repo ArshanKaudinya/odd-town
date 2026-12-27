@@ -257,14 +257,14 @@ const [REACHES_DOWN_IN, FROM_HIGH_UP] = [1.6, 9];
 /** Somebody's, from above. It ends in a sleeve that goes up out of sight. */
 const hand: Make = (add) => {
   const hands = add(1, (to) => {
-    to.within([0, 0, 0], [0, 0, Math.PI]).sawn(RED, GLOVE.map(([x, y]): Pair => [x * 6.4, y * 6.4]), 0.55);
-    to.crate(CREAM, [1.45, 0.55, 0.95], [0, 0.1, 0], { bevel: 0.12 }).tube(TEAL, [0.62, 0.78, 9], [0, 4.8, 0], { sides: 14 });
-    for (let i = 0; i < 3; i++) to.ball(YELLOW, [0.2, 0.2, 0.12], [0, 0.9 + i * 0.8, 0.72], { sides: 9 });
+    to.within([0, 0, 0], [0, 0, Math.PI]).sawn(RED, GLOVE.map(([x, y]): Pair => [x * 4.6, y * 4.6]), 0.4);
+    to.crate(CREAM, [1.05, 0.4, 0.7], [0, 0.08, 0], { bevel: 0.09 }).tube(TEAL, [0.45, 0.56, 9], [0, 4.7, 0], { sides: 14 });
+    for (let i = 0; i < 3; i++) to.ball(YELLOW, [0.15, 0.15, 0.09], [0, 0.65 + i * 0.58, 0.52], { sides: 9 });
   });
   return (nth, t, since) => {
     const k = clamp(since / REACHES_DOWN_IN);
     const pushes = Math.max(0, Math.sin(since * 2.4)) * smooth((since - REACHES_DOWN_IN) / 0.5);
-    hands[nth]![0]!.position.set(-pushes * 0.45, 3.1 + (1 - k) ** 3 * FROM_HIGH_UP + Math.sin(t * 1.4) * 0.06, 0);
+    hands[nth]![0]!.position.set(-pushes * 0.45, 2.25 + (1 - k) ** 3 * FROM_HIGH_UP + Math.sin(t * 1.4) * 0.06, 0);
     hands[nth]![0]!.rotation.set(0, 0, -0.22 - pushes * 0.12);
   };
 };

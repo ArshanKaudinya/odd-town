@@ -35,7 +35,7 @@ const [NOTHING_LIES, NOTHING_FALLS]: readonly [Pick<Quarry, "lying">, Pick<Quarr
 const MOUTHS: Readonly<Record<string, readonly [x: number, up: number, z: number]>> = { lighthouse: [-1.2, 3.1, 3.4], "spare-moon": [0, 3.1, 0.6], "echo-horn": [0, 3.2, 0.6], "wrong-tree": [0, 3.4, 0.8], "lone-door": [0, 2.9, 0.4], sandpit: [0, 0.9, 0], "model-town": [0, 1.9, 0.4], "mushroom-ring": [0, 1.7, -1.6], "dance-floor": [0, 0.8, 0] };
 const USUALLY_UP = 2.7;
 /** The same for whatever is about, over its feet. */
-const SPEAKS_AT: Readonly<Partial<Record<Token, number>>> = { firefly: 1.3, mushroom: 0.95, slipper: 0.8, dark: 1.1, flower: 0.8, sheet: 1.2, leaf: 0.5, cloud: 0.7, hand: 3 };
+const SPEAKS_AT: Readonly<Partial<Record<Token, number>>> = { firefly: 1.3, mushroom: 0.95, slipper: 0.8, dark: 1.1, flower: 0.8, sheet: 1.2, leaf: 0.5, cloud: 0.7, hand: 2.6 };
 const TOKEN_NAMES: Readonly<Record<Token, string>> = { firefly: "A firefly", key: "The key", doorbell: "The doorbell", cloud: "The small cloud", slipper: "A slipper", mushroom: "A mushroom", minutes: "The minutes", sheet: "The sheet", "watering-can": "The watering can", leaf: "A leaf", word: "The echo", dark: "The dark", flower: "A flower", glove: "The glove", hand: "A hand" };
 const capital = (text: string) => `${text[0]!.toUpperCase()}${text.slice(1)}`;
 /** Who says it, and where that is just now. Whatever has gone is heard from where they are themselves. */

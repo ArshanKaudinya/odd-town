@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { LiveTown, LifeNow } from "@/town/live/engine";
 import type { Look } from "@/town/src/look";
-import { ODD_JOBS } from "@/town/src/odd-jobs";
+import { jobsKnownTo } from "@/town/src/odd-jobs";
 import { belongingCalled, isOnThem, WARE_IDS, wareCalled, type BelongingId } from "@/town/src/shop";
 import { CoinIcon } from "./icons";
 import { BelongingPicture } from "./pictures";
@@ -15,7 +15,8 @@ interface Props {
   /** The panel makes room for the picture. */ readonly onTry: () => void;
 }
 /** What coins are for, and what they are not for. */
-export const ShopPanel = ({ town, life: { coins, owns = [] }, look, character: { busy, tell }, onTry, onEarn, onDoor, onHelp }: Props) => {
+export const ShopPanel = ({ town, life, look, character: { busy, tell }, onTry, onEarn, onDoor, onHelp }: Props) => {
+  const { coins, owns = [] } = life;
   const cardOf = (id: BelongingId, /** How to get it. */ get: ReactNode) => {
     const one = belongingCalled(id);
     const [isTheirs, isOn, trying] = [owns.includes(id), isOnThem(one, look.garments), tryOut(town, id, onDoor)];
@@ -36,7 +37,7 @@ export const ShopPanel = ({ town, life: { coins, owns = [] }, look, character: {
     const buy = async () => { if (await tell({ do: "buy", ware: id })) town.sound.play("paid"); };
     return cardOf(id, <button type="button" className="lv-btn is-pop" disabled={busy || short > 0} aria-label={`Buy ${called} for ${coinsText(price)}`} onClick={() => void buy()}>{short > 0 ? `${short} short` : "Buy"}<span className="lv-price"><CoinIcon />{price}</span></button>);
   });
-  const forFavours = ODD_JOBS.map(({ id, gives, title }) => cardOf(gives, <button type="button" className="lv-btn" aria-label={`Get ${belongingCalled(gives).called}: ${title}`} onClick={() => onHelp(id)}>Earn it</button>));
+  const forFavours = jobsKnownTo(life).map(({ id, gives, title }) => cardOf(gives, <button type="button" className="lv-btn" aria-label={`Get ${belongingCalled(gives).called}: ${title}`} onClick={() => onHelp(id)}>Earn it</button>));
   return (
     <div className="lv-body">
       <div className="lv-purse-line"><p className="lv-want"><CoinIcon />{coinsText(coins)}</p><button type="button" className="lv-btn" disabled={busy} onClick={onEarn}>Earn more</button></div>

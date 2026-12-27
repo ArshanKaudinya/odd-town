@@ -140,7 +140,7 @@ export const createBeats = (talk: Talk, { onFound, onStartled, onPop, onGesture,
         if (digs && Math.floor(now.calm / DIGS_EVERY) > Math.floor(before / DIGS_EVERY)) onPop("dust", { x: at.x + 0.2, z: at.z + 0.5 });
         if (now.calm >= lasts) return { isOver: true };
         /** They stand round in front, so that nobody has their back to them. */
-        const out = 0.75 + comes.length * 0.16;
+        const out = 0.75 + comes.length * 0.2;
         const lying = comes.map(({ token, x, z }, i): Lying => {
           const share = smooth(clamp((now.calm - i * 0.25) / (lasts * (comes.length > 3 ? 0.3 : 0.75))));
           const angle = comes.length > 1 ? lerp(-1.9, 1.9, i / (comes.length - 1)) : 0;

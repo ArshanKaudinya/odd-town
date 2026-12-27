@@ -222,7 +222,7 @@ export const LAST_JOB = {
   legs: [
     { told: "Look into the smaller town", beats: [
       { kind: "visit", told: "Look into the smaller town", hint: "It stands on a table at the Point. Look very closely.", spots: [spotAt("model-town")],
-        ends: [["model-town", "The lighthouse. The door. The moon. The tree."], ["model-town", "You went to all of them. None of them has ever met another."], ["model-town", "I would push them together, but I have no hands."]] },
+        ends: [["model-town", "You went to all of them. None of them has ever met another."], ["model-town", "I would push them together, but I have no hands."]] },
     ] },
     { told: "Borrow the large red glove", beats: [
       { kind: "gather", told: "Borrow the large red glove", hint: "It hangs about at the lost property, a few steps from here.", token: "glove", spots: [at(84.8, 0.8)], brings: { token: "glove", count: 1, how: "overhead" },
@@ -234,7 +234,7 @@ export const LAST_JOB = {
         { label: "Gently", does: "yes", says: [["model-town", "A little to the left. Stop. There."], [ABOVE, "A little to the left. Stop. There."]] },
         { label: "All at once", does: "cheer", says: [["model-town", "Not the bakery! Oh, well. There."], [ABOVE, "Not the bakery! Oh, well. There."]] },
       ] },
-      { kind: "wait", told: "Stand still", hint: "Did the ground just move?", spot: spotAt("model-town"), seconds: 17, beside: [{ token: "hand", ...at(94, -3.4) }],
+      { kind: "wait", told: "Stand still", hint: "Did the ground just move?", spot: spotAt("model-town"), seconds: 17, beside: [{ token: "hand", ...at(94.2, -4.4) }],
         comes: [{ token: "doorbell", ...at(80, 6) }, { token: "mushroom", ...at(82, 8) }, { token: "sheet", ...at(84, 2) }, { token: "firefly", ...at(94.6, 10.4) }, { token: "slipper", ...at(101, 11) }, { token: "dark", ...at(99, 1) }, { token: "word", ...at(103, -3) }],
         says: [[4.6, ["doorbell", "Ding dong! It is open!"]], [6.8, ["mushroom", "Everybody is present. I can hardly bear it."]], [9.4, ["sheet", "Nobody came, too."]], [11.2, ["dark", "It is so bright here. I am so glad."]], [13.6, ["word", "Sock!"]], [14.8, ["slipper", "Left! Right! Everybody!"]]],
         pops: "fireworks", ends: [["model-town", "There they are, all together. And look, the smallest one in the middle."], ["model-town", "That is you. And this is this. And this."]] },
@@ -250,9 +250,12 @@ export const stepsOf = ({ legs }: OddJob): readonly Leg[] => legs;
 /** How many steps of it somebody has done. */
 export const stepsDone = ({ jobs }: Pick<Life, "jobs">, id: string) => jobs?.[id] ?? 0;
 export const isDone = (life: Pick<Life, "jobs">, job: OddJob) => stepsDone(life, job.id) >= stepsOf(job).length;
+const isKnownTo = (life: Pick<Life, "jobs">, { after = [] }: OddJob) => after.every((id) => isDone(life, jobCalled(id)!));
 /** Whether somebody wants it done by them. */
-export const isOffered = (life: Pick<Life, "jobs">, job: OddJob) => !isDone(life, job) && (job.after ?? []).every((id) => isDone(life, jobCalled(id)!));
+export const isOffered = (life: Pick<Life, "jobs">, job: OddJob) => !isDone(life, job) && isKnownTo(life, job);
 export const jobsFor = (life: Pick<Life, "jobs">) => EVERY_JOB.filter((job) => isOffered(life, job));
+/** What they have been told of, done or not. */
+export const jobsKnownTo = (life: Pick<Life, "jobs">) => EVERY_JOB.filter((job) => isKnownTo(life, job));
 /** What something that can not walk wants done, whether or not it has been. */
 export const jobGivenAt = (place: PlaceId) => EVERY_JOB.find(({ giver }) => giver === place);
 /** What something that can not walk wants done by them. */

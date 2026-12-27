@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { paidFor } from "@/lib/town-secrets";
 import type { LiveTown, LifeNow } from "@/town/live/engine";
-import { isDone, ODD_JOBS, type OddJob } from "@/town/src/odd-jobs";
+import { isDone, jobsKnownTo, type OddJob } from "@/town/src/odd-jobs";
 import { FINDS, type Find } from "@/town/src/secrets";
 import { PAYS_A_SOCK, PAYS_ALL_SOCKS, SOCKS_A_DAY } from "@/town/src/socks";
 
@@ -13,7 +13,7 @@ const [SHOWS_FOR, JOB_SHOWS_FOR] = [7000, 14_000];
 const isNewSock = (before: LifeNow, now: LifeNow) => now.socks !== undefined && (now.socks.day !== before.socks?.day || now.socks.found.length > before.socks.found.length);
 const newsBetween = (before: LifeNow, now: LifeNow): readonly News[] => [
   ...(isNewSock(before, now) ? [{ kind: "sock", key: `sock ${now.socks!.day} ${now.socks!.found.length}`, count: now.socks!.found.length, pays: PAYS_A_SOCK + (now.socks!.found.length === SOCKS_A_DAY ? PAYS_ALL_SOCKS : 0) } satisfies News] : []),
-  ...ODD_JOBS.filter((job) => isDone(now, job) && !isDone(before, job)).map((job): News => ({ kind: "job", key: job.id, job })),
+  ...jobsKnownTo(now).filter((job) => isDone(now, job) && !isDone(before, job)).map((job): News => ({ kind: "job", key: job.id, job })),
   ...FINDS.filter(({ id }) => now.done[id] && !before.done[id]).map((find): News => ({ kind: "find", key: find.id, find, pays: paidFor(find.id), count: FINDS.filter(({ id }) => now.done[id]).length })),
 ];
 /** Tells of each once, one after the other, with its sound. */
