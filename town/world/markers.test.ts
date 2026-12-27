@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { HOUR } from "../src/clock.ts";
+import { placeCalled } from "../src/places.ts";
 import { openTown, runTown, scenesAt } from "../src/town.ts";
 import { laidOut, placed, type Room } from "./labels.ts";
 import { heightOf, markersIn } from "./markers.ts";
@@ -36,6 +37,12 @@ test("the map tells who needs a hand and where the next thing to do is", () => {
   const told = markersIn({ ...seen, askers: [{ id: "job-dark", title: "Dark", x: 90, z: 4 }], goal: { x: 8, z: 10 } }).filter(({ kind }) => kind === "asker" || kind === "goal");
   assert.deepEqual(told.map(({ key }) => key), ["goal", "job-dark"]);
   assert.ok(markersIn(seen).every(({ kind }) => kind !== "asker" && kind !== "goal"));
+});
+test("what is up on the mountain is pointed out up there", () => {
+  const time = 15 * HOUR;
+  const town = runTown(openTown(), time, []);
+  const [next] = markersIn({ town, time, scenes: [], streets: 3, goal: placeCalled("bobble")!.spot }).filter(({ kind }) => kind === "goal");
+  assert.ok(next!.spots[0]![1] > 22);
 });
 test("the street makes way for the map on the way up", () => {
   assert.equal(heightOf(20), 0);
