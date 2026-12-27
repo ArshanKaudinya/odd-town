@@ -234,7 +234,7 @@ export const LAST_JOB = {
         { label: "Gently", does: "yes", says: [["model-town", "A little to the left. Stop. There."], [ABOVE, "A little to the left. Stop. There."]] },
         { label: "All at once", does: "cheer", says: [["model-town", "Not the bakery! Oh, well. There."], [ABOVE, "Not the bakery! Oh, well. There."]] },
       ] },
-      { kind: "wait", told: "Stand still", hint: "Did the ground just move?", spot: spotAt("model-town"), seconds: 17, beside: [{ token: "hand", ...at(94.2, -4.4) }],
+      { kind: "wait", told: "Stand still", hint: "Did the ground just move?", spot: spotAt("model-town"), seconds: 17, beside: [{ token: "hand", ...at(95.6, -4.2) }],
         comes: [{ token: "doorbell", ...at(80, 6) }, { token: "mushroom", ...at(82, 8) }, { token: "sheet", ...at(84, 2) }, { token: "firefly", ...at(94.6, 10.4) }, { token: "slipper", ...at(101, 11) }, { token: "dark", ...at(99, 1) }, { token: "word", ...at(103, -3) }],
         says: [[4.6, ["doorbell", "Ding dong! It is open!"]], [6.8, ["mushroom", "Everybody is present. I can hardly bear it."]], [9.4, ["sheet", "Nobody came, too."]], [11.2, ["dark", "It is so bright here. I am so glad."]], [13.6, ["word", "Sock!"]], [14.8, ["slipper", "Left! Right! Everybody!"]]],
         pops: "fireworks", ends: [["model-town", "There they are, all together. And look, the smallest one in the middle."], ["model-town", "That is you. And this is this. And this."]] },

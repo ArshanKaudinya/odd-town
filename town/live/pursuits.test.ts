@@ -4,7 +4,7 @@ import { HOUR } from "../src/clock.ts";
 import { lifeOf, type Life } from "../src/lives.ts";
 import { fallingOn, OCCASIONS, looseGooseAt, occasionNumber } from "../src/occasions.ts";
 import { spotsOf, type Spot } from "../src/beats.ts";
-import { jobCalled, LAST_JOB, ODD_JOBS, stepsOf, type OddJob } from "../src/odd-jobs.ts";
+import { jobCalled, LAST_JOB, ODD_JOBS, stepsDone, stepsOf, type OddJob } from "../src/odd-jobs.ts";
 import { openTown } from "../src/town.ts";
 import type { Quarry } from "../world/world.ts";
 import { createPursuits, type Deliver, type Following } from "./pursuits.ts";
@@ -97,18 +97,27 @@ test("whoever stops standing still begins again a little later, and loses nothin
   go(() => told.length === stepsOf(job).length);
   assert.equal(told.length, 2);
 });
-test("a step that the town never heard of can be done again", async () => {
-  let isDeaf = true;
-  const told: Deliver[] = [];
-  const { pursuits, at } = hunting(newcomer, async (order) => { if (isDeaf) throw new Error("no line"); told.push(order); });
-  pursuits.follow("job-echo");
-  const spots = spotsOf(jobCalled("job-echo")!.legs[0]!.beats[0]!);
-  spots.forEach((spot, i) => at(spot, QUIET + i));
-  await new Promise((over) => { setImmediate(over); });
-  isDeaf = false;
-  spots.forEach((spot, i) => at(spot, QUIET + 20 + i));
-  await new Promise((over) => { setImmediate(over); });
-  assert.deepEqual(told, [{ do: "job", job: "job-echo", step: 0 }]);
+test("what the town never heard of is done again, and until it hears of it the page does not go on asking", async () => {
+  const job = jobCalled("job-door")!;
+  let [isHeard, life, asked]: [boolean, Life, number] = [false, newcomer, 0];
+  const deliver = async (order: Deliver) => { asked++; if (!isHeard || order.do !== "job") throw new Error("no connection"); if (stepsDone(life, job.id) === order.step) life = { ...life, jobs: { ...life.jobs, [job.id]: order.step + 1 } }; };
+  const pursuits = createPursuits({ deliver, onFound: () => {}, onCaught: () => {}, onStartled: () => {}, onPop: () => {}, onGesture: () => {} });
+  pursuits.follow(job.id);
+  let [where, time]: [Spot, number] = [FAR_OFF, QUIET];
+  const goOnFor = async (seconds: number) => {
+    for (const until = time + seconds; time < until; time += DT) {
+      const { goal } = pursuits.next({ life, at: where, speed: 0, height: 0, attracts: 0, streets: 4 }, time, DT);
+      if (goal) where = goal;
+      if (pursuits.following()?.answers.length) pursuits.answer(0);
+      await Promise.resolve();
+    }
+  };
+  await goOnFor(60);
+  assert.ok(asked > 1 && asked <= 60 / 2, `${asked}`);
+  assert.equal(stepsDone(life, job.id), 0);
+  isHeard = true;
+  await goOnFor(120);
+  assert.equal(stepsDone(life, job.id), stepsOf(job).length);
 });
 test("something they helped greets them once a visit, and says who else needs a hand", () => {
   const life = readyFor(jobCalled("job-dark")!, 2);

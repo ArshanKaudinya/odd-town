@@ -77,20 +77,27 @@ export const createPursuits = ({ deliver, onFound, onCaught, onStartled, onPop, 
     onOver: (chose) => {
       const { job, step } = asked!;
       handedIn = { job, step, at: clock };
-      void deliver({ do: "job", job, step, ...(chose !== undefined && { chose }) }).catch(() => { handedIn = undefined; beats.again(job, step); });
+      void deliver({ do: "job", job, step, ...(chose !== undefined && { chose }) }).catch(() => {});
     },
   });
 
   /** The town answers a moment later, and nobody waits for that. */
-  const stepOf = (life: Life, job: OddJob, time: number) => Math.max(stepsDone(life, job.id), handedIn?.job === job.id && time - handedIn.at < ANSWERS_WITHIN ? handedIn.step + 1 : 0);
+  const stepOf = (life: Life, job: OddJob) => Math.max(stepsDone(life, job.id), handedIn?.job === job.id ? handedIn.step + 1 : 0);
+  /** What it never heard of is there to be done again, but not at once, or a page without a connection would never stop asking. */
+  const lookBack = (life: Life, time: number) => {
+    if (!handedIn || time - handedIn.at < ANSWERS_WITHIN) return;
+    for (let step = stepsDone(life, handedIn.job); step <= handedIn.step; step++) beats.again(handedIn.job, step);
+    handedIn = undefined;
+  };
   const nextAfter = ({ id, sendsTo }: OddJob, life: Life) => { const next = sendsTo && jobCalled(sendsTo.job); return next && isOffered({ jobs: { ...life.jobs, [id]: Infinity } }, next) ? [sendsTo.says] : []; };
   const bid = (job: OddJob, life: Life, lying: readonly Lying[]) => { [parting, greeted] = [lying.map((one) => ({ ...one, isTaken: true })), job.giver]; talk.goOn(nextAfter(job, life)); };
   const work = ({ life, at, speed, height }: Hunter, time: number, seconds: number): Pick<Quarry, "lying" | "goal"> => {
     now = undefined;
     const job = followed === undefined ? undefined : jobCalled(followed);
     if (talk.quietFor(time)) parting = [];
+    lookBack(life, time);
     if (!job || !isOffered(life, job)) return { lying: parting };
-    const step = stepOf(life, job, time);
+    const step = stepOf(life, job);
     if (step >= stepsOf(job).length) return { lying: parting };
     [asked, clock] = [{ job: job.id, step }, time];
     const scene = beats.next(job, step, { at, speed, isLow: height < OUT_OF_REACH }, time, seconds);
