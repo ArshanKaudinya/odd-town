@@ -202,8 +202,7 @@ export const LiveTown = () => {
   const goRacing = () => { hunt.stop(); close(); setAround(undefined); if (mine) follow(mine.id); startRace({ own: looks?.ownLife?.sprint?.seconds, record: town?.records()[0]?.seconds }); };
   const { by: invitedBy, beside, forget: forgetFriend } = useInvitation(town, hasEntered && mine && knowsWhoIsWhere && looks && Number.isFinite(looks.spot.x) ? mine.id : undefined);
   const vote = useVote(story, { deeds, busy: character.busy, canVote: Boolean(mine) });
-  const { news, dismiss: dismissNews } = useNews(town, looks?.ownLife, race !== undefined);
-  const reward = news?.kind === "job" ? news.job : undefined;
+  const { news, dismissNews, reward, dismissReward } = useNews(town, looks?.ownLife, race !== undefined);
   useRewards(town, looks?.ownLife, reward);
   const { missed, forget: forgetMissed } = useMissed(town, looks?.time, mine?.id);
   const settled = (who: Arrival) => {
@@ -369,7 +368,7 @@ export const LiveTown = () => {
   const actFor = (id: BelongingId): Act | undefined => {
     const { wears } = belongingCalled(id);
     const tryIt = wears ? () => void character.tell({ do: "wear", change: { on: [...(wears.on ?? [])] } }) : town && tryOut(town, id, openDoor);
-    return tryIt ? { label: wears ? "Put it on" : "Try it", onPress: () => { dismissNews(); tryIt(); } } : undefined;
+    return tryIt ? { label: wears ? "Put it on" : "Try it", onPress: () => { dismissReward(); tryIt(); } } : undefined;
   };
   const nearest = looks?.around.find(({ away }) => away < WITHIN_CALL);
   const followOwn = () => { if (mine) follow(mine.id); };
@@ -402,7 +401,7 @@ export const LiveTown = () => {
             {isIn && <GuideSearch onDeed={own && ((id, other) => void doDeed(id, { other }))} onPlace={goTo} onOpen={openPart} found={new Set(looks?.ownLife && foundBy(looks.ownLife).map(({ id }) => id))} people={neighbours} now={looks ?? undefined} />}
           </div>
           <div className="lv-side">
-            <NextCard next={next} look={ownLook} following={looks?.following} pace={pace} walking={tips.canWalk ? undefined : HOW_TO_WALK} onGo={goOn} onLeave={job.stop} reward={reward} onUse={reward && actFor(reward.gives)} onThanks={dismissNews}
+            <NextCard next={next} look={ownLook} following={looks?.following} pace={pace} walking={tips.canWalk ? undefined : HOW_TO_WALK} onGo={goOn} onLeave={job.stop} reward={reward} onUse={reward && actFor(reward.gives)} onThanks={dismissReward}
               offered={offered} onHelp={() => offered && help(offered.id)} tip={tips.tip} tipAct={tips.tip && tipActs[tips.tip.id]} onSkip={tips.skip} hunting={hunt.hunting} onStop={hunt.stop} />
             {looks && aside === "occasion" && <OccasionCard occasion={looks.occasion} canCatch={own !== undefined} onChase={() => setOff((here) => here.chaseGoose())} />}
             {story && aside === "story" && <StoryCard story={story} vote={vote} isOpen={panel?.kind === "story"} onOpen={() => toggle({ kind: "story" })} onGo={goToSquare} onDeed={own && doDeed} />}

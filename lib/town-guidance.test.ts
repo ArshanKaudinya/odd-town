@@ -13,8 +13,8 @@ describe("the one next thing", () => {
     expect(nextThing(everything)).toBe("secret");
     expect(nextThing({ ...everything, isHunting: false })).toBe("reward");
     expect(nextThing({ ...everything, isHunting: false, hasReward: false })).toBe("step");
-    expect(nextThing({ ...QUIET, isOffered: true, hasLeft: true, tip: "press" })).toBe("offer");
-    expect(nextThing({ ...QUIET, hasLeft: true, tip: "press" })).toBe("left");
+    expect(nextThing({ ...QUIET, isOffered: true, hasLeft: true, tip: "press" })).toBe("left");
+    expect(nextThing({ ...QUIET, isOffered: true, tip: "press" })).toBe("offer");
     expect(nextThing({ ...QUIET, tip: "press" })).toBe("tip");
     expect(nextThing(QUIET)).toBeUndefined();
   });

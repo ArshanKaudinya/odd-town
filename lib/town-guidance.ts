@@ -65,15 +65,15 @@ export interface Situation {
   /** An odd job is just over. */ readonly hasReward: boolean; readonly isFollowing: boolean; /** They stand at somebody who needs a hand. */ readonly isOffered: boolean;
   /** They have just put an odd job away. */ readonly hasLeft: boolean; /** And have not taken one up since. */ readonly isResting: boolean; readonly tip?: TipId;
 }
-export type Next = "secret" | "reward" | "step" | "offer" | "left" | "tip";
+export type Next = "secret" | "reward" | "step" | "left" | "offer" | "tip";
 /** The one thing that is said, the most important first. */
 export const nextThing = ({ isAsked, isHunting, hasReward, isFollowing, isOffered, hasLeft, tip }: Situation): Next | undefined => {
   if (isAsked) return undefined;
   if (isHunting) return "secret";
   if (hasReward) return "reward";
   if (isFollowing) return "step";
-  if (isOffered) return "offer";
   if (hasLeft) return "left";
+  if (isOffered) return "offer";
   return tip && "tip";
 };
 /** Whether another odd job begins by itself. Learning to walk is part of the first one. */
