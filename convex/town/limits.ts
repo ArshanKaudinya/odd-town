@@ -22,6 +22,10 @@ const RULES = {
   sign: { person: each(8, MINUTE, 4), network: shared(30, MINUTE, 15), everyone: shared(60, MINUTE, 30), refusal: OUT_OF_BREATH },
   /** Watching for the first time on a day. */
   visit: { person: each(5, DAY), network: each(400, DAY, 100), everyone: shared(20_000, DAY, 2000), refusal: "Too many people are watching from there." },
+  /** A page reports that it is still here about once a minute, and may try again a few times. */
+  watch: { person: each(4, MINUTE, 4), network: shared(400, MINUTE, 200), everyone: shared(4000, MINUTE, 800), refusal: "Too many people are watching from there." },
+  /** A page says where its character is at most ten times a second. */
+  walk: { person: each(10, 1000, 20), network: shared(200, 1000, 80), everyone: shared(800, 1000, 200), refusal: OUT_OF_BREATH },
   /** Asking the judge about words that are not on any list. */
   words: { person: each(120, DAY, 30), network: shared(300, DAY, 60), everyone: shared(1500, DAY, 300), refusal: "That’s enough words of your own for now. Pick some from the lists." },
 } satisfies Record<string, Rule>;

@@ -16,6 +16,7 @@ import { internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
 import { action, internalMutation, internalQuery, mutation, query, type MutationCtx, type QueryCtx } from "../_generated/server";
 import { browserOwner, currentOwner, isBrowser, signedInOwner } from "../owners";
+import { assertPass } from "../pass";
 import { judgeWords } from "./judge";
 import { allow } from "./limits";
 import { removeEntry } from "./log";
@@ -231,9 +232,10 @@ export const changeSign = internalMutation({
 
 /** The character made in this browser goes along when somebody signs in, unless their account has one. Then they say who stays, with `keep`. */
 export const claim = mutation({
-  args: { visitor: v.string() }, returns: v.null(),
-  handler: async (ctx, { visitor }) => {
+  args: { visitor: v.string(), proof: v.string() }, returns: v.null(),
+  handler: async (ctx, { visitor, proof }) => {
     const owner = await signedInOwner(ctx, "Sign in to keep your character.");
+    await assertPass(ctx, visitor, proof);
     const [own, browser] = [await characterOf(ctx, owner), browserOwner(visitor)];
     if (own) { if (!own.browser) await ctx.db.patch("townResidents", own._id, { browser }); return null; }
     for (const { _id } of await ownedBy(ctx, browser).take(MOST_FROM_BEFORE)) await ctx.db.patch("townResidents", _id, { owner, browser });
@@ -242,9 +244,10 @@ export const claim = mutation({
 });
 /** Nobody has two houses: of the one in their account and the one of this browser, the other moves out for good. */
 export const keep = mutation({
-  args: { visitor: v.string(), id: v.string() }, returns: v.null(),
-  handler: async (ctx, { visitor, id }) => {
+  args: { visitor: v.string(), id: v.string(), proof: v.string() }, returns: v.null(),
+  handler: async (ctx, { visitor, id, proof }) => {
     const owner = await signedInOwner(ctx, "Sign in to choose who stays.");
+    await assertPass(ctx, visitor, proof);
     const both = [await characterOf(ctx, owner), await characterOf(ctx, browserOwner(visitor))];
     const [stays, leaves] = both[0]?.resident === id ? both : both.toReversed();
     if (!stays || !leaves || stays.resident !== id) throw new ConvexError("Only one of them lives here.");

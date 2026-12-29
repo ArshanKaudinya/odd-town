@@ -23,7 +23,7 @@ export default defineSchema({
   /** Everybody who is walked about by hand just now, and which page does it. Rows go once a page has not been heard of for a while. */
   townWalkers: defineTable({ resident: v.string(), ...footingFields, at: v.number(), page: v.string() }).index("by_resident", ["resident"]).index("by_at", ["at"]).index("by_x", ["x"]),
   townPulse: defineTable({ watching: v.number(), takenDown: v.optional(v.number()), isSparing: v.optional(v.boolean()) }),
-  /** How often pages have asked or been told something, by their own count. `month` is like 2026-12. */
+  /** How often pages have asked or been told something, clamped to what a page could have done. `month` is like 2026-12. */
   townCalls: defineTable({ month: v.string(), calls: v.number() }).index("by_month", ["month"]),
 
   /** Dollars the models have cost since the beginning. See `spending.ts`. */

@@ -31,6 +31,8 @@ type Env = {
   readonly CONVEX_CLOUD_URL: string;
   readonly CONVEX_SITE_URL: string;
   readonly AWS_BEARER_TOKEN_BEDROCK: string;
+  readonly NETWORK_HASH_KEY: string;
+  readonly TOWN_PASS_SECRET: string;
   readonly WORKOS_CLIENT_ID: string;
 };
 

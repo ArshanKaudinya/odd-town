@@ -30,6 +30,14 @@ test("another site cannot hand somebody a pass", async () => {
 test("what is not a pass is not kept", async () => {
   for (const body of ["", "null", "[]", '{"token":"me"}', `{"token":"${TOKEN.toUpperCase()}"}`]) expect((await POST(request({ method: "POST", body, headers: { origin: HERE } }))).status).toBe(400);
 });
+test("a pass that is already kept is not swapped for another", async () => {
+  const other = "1c7d2d2f-8b63-4e1f-8b62-3a4a7a7b2d22";
+  const response = await POST(request({ method: "POST", body: JSON.stringify({ token: other }), headers: { origin: HERE, cookie: `town-pass=${TOKEN}` } }));
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({ token: TOKEN });
+  expect(cookiesOf(response)[0]).toContain(`town-pass=${TOKEN}`);
+  expect(cookiesOf(response)[0]).not.toContain(other);
+});
 test("asking for it answers with it and renews it", async () => {
   const response = GET(request({ headers: { cookie: `town-pass=${TOKEN}` } }));
   expect(await response.json()).toEqual({ token: TOKEN });

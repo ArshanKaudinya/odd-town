@@ -1,7 +1,6 @@
 "use client";
-import { useConvexAuth, useMutation } from "convex/react";
+import { useConvexAuth } from "convex/react";
 import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
-import { api } from "@/convex/_generated/api";
 import { browserStorage } from "./storage";
 import { askForPass, hasPass } from "./town-pass";
 import { untilAnswered } from "./until-answered";
@@ -55,14 +54,13 @@ export const VisitorProvider = ({ children }: { children: ReactNode }) => {
   const token = useSyncExternalStore(browserToken.subscribe, browserToken.read, () => null);
   const claimedBefore = useSyncExternalStore(never, readClaimed, () => false);
   const { isLoading, isAuthenticated } = useConvexAuth();
-  const claim = useMutation(api.town.characters.claim);
   const [settled, setSettled] = useState(false);
   useEffect(() => {
     if (isLoading || !token) return;
     if (!isAuthenticated) return browserStorage.remove(CLAIMED);
-    claim({ visitor: token }).then(() => browserStorage.write(CLAIMED, "yes"))
+    fetch("/town/claim", { method: "POST" }).then((answer) => { if (!answer.ok) throw new Error(`the town did not take this character in: ${answer.status}`); browserStorage.write(CLAIMED, "yes"); })
       .catch((error) => console.error("could not move this browser's character:", error)).finally(() => setSettled(true));
-  }, [isLoading, isAuthenticated, token, claim]);
+  }, [isLoading, isAuthenticated, token]);
   const mayMissCharacter = isAuthenticated && !claimedBefore && !settled;
   return <Visitor value={isLoading || mayMissCharacter ? null : token}>{children}</Visitor>;
 };

@@ -19,7 +19,8 @@ import schema from "./schema";
 import { accountFor } from "./spending";
 import { GONE_AFTER, HEARD_WITHIN } from "../town/src/footing.ts";
 import { pack, READ_AT_ONCE, unpack } from "./town/record";
-import { CALLS_A_MONTH, MOST_CALLS } from "./town/viewers";
+import { CALLS_A_MONTH } from "./town/viewers";
+import { passProof } from "../lib/pass-proof";
 import type { Making } from "./town/shapes";
 import { PUT_UP_BEFORE } from "./town/story";
 import { modelSaid } from "./town/model.fixture";
@@ -49,6 +50,7 @@ const putUpSign = (site: Caller, sign: string, visitor = ada) => site.action(api
 beforeEach(() => {
   vi.useFakeTimers(); vi.setSystemTime(realTime(NOON));
   vi.stubEnv("AWS_BEARER_TOKEN_BEDROCK", "none"); vi.stubEnv("WORKOS_CLIENT_ID", "client_test");
+  vi.stubEnv("NETWORK_HASH_KEY", "network-secret"); vi.stubEnv("TOWN_PASS_SECRET", "pass-secret");
   vi.stubGlobal("fetch", () => Promise.reject(new Error("no network")));
   for (const level of ["info", "warn"] as const) vi.spyOn(console, level).mockImplementation(() => {});
 });
@@ -67,6 +69,9 @@ const modelsAnswer = (...answers: object[]) => {
 };
 const [FINE, UNFIT] = [{ reason: "because", fine: true }, { reason: "because", fine: false }];
 const signedIn = (site: Site, subject = "user_ada") => site.withIdentity({ subject, tokenIdentifier: `https://api.workos.com/|${subject}` });
+const proofOf = (visitor: string, subject = "user_ada") => passProof("pass-secret", subject, visitor);
+const claim = async (site: Caller, visitor = ada) => site.mutation(api.town.characters.claim, { visitor, proof: await proofOf(visitor) });
+const keepOne = async (site: Caller, visitor: string, id: string) => site.mutation(api.town.characters.keep, { visitor, id, proof: await proofOf(visitor) });
 const mine = (site: Caller, visitor = ada) => site.query(api.town.characters.mine, { visitor });
 const spend = (site: Site, dollars: number) => site.run((ctx) => accountFor(ctx).pay(dollars));
 
@@ -160,13 +165,13 @@ test("clothes and houses change, but never a name, a kind of creature or into so
 test("a character goes along when somebody signs in, unless their account has one", async () => {
   const site = setUp();
   const account = signedIn(site);
-  await expect(site.mutation(api.town.characters.claim, { visitor: ada })).rejects.toThrow("Sign in");
+  await expect(site.mutation(api.town.characters.claim, { visitor: ada, proof: await proofOf(ada) })).rejects.toThrow("Sign in");
   const { id } = await create(site);
-  await account.mutation(api.town.characters.claim, { visitor: ada });
+  await claim(account);
   expect(await mine(account)).toMatchObject({ id });
   expect(await mine(site)).toBeNull();
   const { id: second } = await create(site, { name: "Milo", visitor: bo });
-  await account.mutation(api.town.characters.claim, { visitor: bo });
+  await claim(account, bo);
   expect(await mine(account, bo)).toMatchObject({ id });
   expect(await mine(site, bo)).toMatchObject({ id: second });
 });
@@ -176,7 +181,7 @@ test("signing out does not make room for a second character", async () => {
   const account = signedIn(site);
   const { id } = await create(site);
   expect(await site.query(api.town.characters.other, { visitor: ada })).toBeNull();
-  await account.mutation(api.town.characters.claim, { visitor: ada });
+  await claim(account);
   expect(await site.query(api.town.characters.other, { visitor: ada })).toMatchObject({ id });
   await expect(create(site, { name: "Milo" })).rejects.toThrow("Sign in to be yourself again");
   await expect(create(account, { name: "Milo" })).rejects.toThrow("one character");
@@ -187,18 +192,18 @@ test("whoever has one in their account and one in this browser says who stays, a
     const site = setUp();
     const account = signedIn(site);
     const first = await create(site);
-    await account.mutation(api.town.characters.claim, { visitor: ada });
+    await claim(account);
     const second = await create(site, { name: "Milo", visitor: bo });
     expect(await account.query(api.town.characters.other, { visitor: bo })).toMatchObject({ id: second.id });
     const [stays, leaves] = staysOne === "account" ? [first, second] : [second, first];
-    await expect(site.mutation(api.town.characters.keep, { visitor: bo, id: stays.id })).rejects.toThrow("Sign in");
-    await expect(account.mutation(api.town.characters.keep, { visitor: bo, id: "r-nobody" })).rejects.toThrow("Only one");
+    await expect(site.mutation(api.town.characters.keep, { visitor: bo, id: stays.id, proof: await proofOf(bo) })).rejects.toThrow("Sign in");
+    await expect(keepOne(account, bo, "r-nobody")).rejects.toThrow("Only one");
     later(1);
-    await account.mutation(api.town.characters.keep, { visitor: bo, id: stays.id });
+    await keepOne(account, bo, stays.id);
     expect(await mine(account, bo)).toMatchObject({ id: stays.id });
     expect(await account.query(api.town.characters.other, { visitor: bo })).toBeNull();
     expect(await personIn(site, leaves.id)).toBeUndefined();
-    await expect(account.mutation(api.town.characters.keep, { visitor: bo, id: stays.id })).rejects.toThrow("Only one");
+    await expect(keepOne(account, bo, stays.id)).rejects.toThrow("Only one");
     await expect(create(site, { name: "Third", visitor: bo })).rejects.toThrow("Sign in to be yourself again");
   }
 });
@@ -311,10 +316,14 @@ test("a page that listens to one part of town hears of nobody elsewhere", async 
 test("once pages have used up the calls of a month they are told to be sparing, until the next one", async () => {
   const site = setUp();
   const isSparing = async () => { await site.mutation(internal.town.viewers.count, {}); return (await site.query(api.town.viewers.pulse, {})).isSparing; };
-  const report = (calls: number) => site.mutation(api.town.viewers.watching, { visitor: ada, calls });
-  await report(CALLS_A_MONTH);
+  await site.mutation(api.town.viewers.watching, { visitor: ada, calls: 10 });
   expect(await isSparing()).toBe(false);
-  for (let i = 1; i < CALLS_A_MONTH / MOST_CALLS; i++) await report(MOST_CALLS);
+  const month = new Date().toISOString().slice(0, 7);
+  await site.run(async (ctx) => {
+    const row = await ctx.db.query("townCalls").withIndex("by_month", (q) => q.eq("month", month)).unique();
+    if (row) await ctx.db.patch("townCalls", row._id, { calls: CALLS_A_MONTH });
+    else await ctx.db.insert("townCalls", { month, calls: CALLS_A_MONTH });
+  });
   expect(await isSparing()).toBe(true);
   later(32 * 24 * 3600);
   expect(await isSparing()).toBe(false);
@@ -433,7 +442,7 @@ test("whoever made several when that was possible has the first, also after sign
   expect(await mine(site)).toMatchObject({ id: "r-old" });
   await expect(create(site)).rejects.toThrow("one character");
   const account = signedIn(site);
-  await account.mutation(api.town.characters.claim, { visitor: ada });
+  await claim(account);
   expect(await mine(account)).toMatchObject({ id: "r-old" });
   expect(await site.run(async (ctx) => (await ctx.db.query("townResidents").collect()).length)).toBe(2);
 });
@@ -821,4 +830,48 @@ test("a room keeps what somebody has, and nothing they have not paid for", async
   later(20);
   await tell(site, { do: "furnish", room });
   expect(lifeOf(await townIn(site), id).room?.pieces).toEqual([...pieces, armchair]);
+});
+
+test("nobody can tell the town where they are without end", async () => {
+  const site = setUp();
+  await create(site);
+  for (let i = 0; i < 20; i++) await walk(site, { x: 30 + i * 0.01 });
+  await expect(walk(site, { x: 31 })).rejects.toMatchObject({ data: { problem: expect.stringContaining("catch their breath"), waitMs: expect.any(Number) } });
+  later(2);
+  await walk(site, { x: 32 });
+});
+
+test("a page cannot report that it is watching without end", async () => {
+  const site = setUp();
+  for (let i = 0; i < 4; i++) await site.mutation(api.town.viewers.watching, { visitor: ada });
+  await expect(site.mutation(api.town.viewers.watching, { visitor: ada })).rejects.toMatchObject({ data: { problem: expect.stringContaining("Too many"), waitMs: expect.any(Number) } });
+  later(60);
+  await site.mutation(api.town.viewers.watching, { visitor: ada });
+});
+
+test("a page cannot use up the month by saying it made more calls than it could", async () => {
+  const site = setUp();
+  await site.mutation(api.town.viewers.watching, { visitor: ada, calls: CALLS_A_MONTH });
+  const counted = await site.run(async (ctx) => (await ctx.db.query("townCalls").collect())[0]?.calls ?? 0);
+  expect(counted).toBeLessThanOrEqual(80);
+  await site.mutation(internal.town.viewers.count, {});
+  expect((await site.query(api.town.viewers.pulse, {})).isSparing).toBe(false);
+});
+
+test("signing in takes the character of this browser, and not one whose token somebody else knows", async () => {
+  const site = setUp();
+  const account = signedIn(site);
+  await create(site);
+  await expect(account.mutation(api.town.characters.claim, { visitor: ada } as never)).rejects.toThrow();
+  await expect(account.mutation(api.town.characters.claim, { visitor: ada, proof: "00" })).rejects.toThrow("pass");
+});
+
+test("choosing who stays needs the pass of this browser", async () => {
+  const site = setUp();
+  const account = signedIn(site);
+  const first = await create(site);
+  await claim(account);
+  await create(site, { name: "Milo", visitor: bo });
+  await expect(account.mutation(api.town.characters.keep, { visitor: bo, id: first.id } as never)).rejects.toThrow();
+  await expect(account.mutation(api.town.characters.keep, { visitor: bo, id: first.id, proof: "00" })).rejects.toThrow("pass");
 });

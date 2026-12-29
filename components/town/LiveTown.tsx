@@ -416,7 +416,7 @@ export const LiveTown = () => {
           {ring && around && <Ring key={`${around.kind} ${around.id}`} town={town} around={around} name={ring.name} note={ring.note} problem={character.problem} busy={character.busy} choices={ring.choices} />}
           {own && !looks.past && <Stick town={town} />}
           {own && race && <RaceBoard town={town} race={race} isLost={isLost} own={own.id} onRun={goRacing} onStop={stopRace} />}
-          {twoOfThem && visitor && <OneHouse town={town} time={looks.time} visitor={visitor} both={twoOfThem} onLater={() => setDecidesLater(true)} />}
+          {twoOfThem && visitor && <OneHouse town={town} time={looks.time} both={twoOfThem} onLater={() => setDecidesLater(true)} />}
           <footer ref={foot} className="lv-foot">
             {own && !twoOfThem && (panel?.kind === "talk"
               ? <Chatting key={panel.id} town={town} id={panel.id} deeds={deeds} busy={character.busy} problem={character.problem} onClose={close} />
