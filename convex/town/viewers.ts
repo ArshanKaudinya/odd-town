@@ -18,6 +18,10 @@ const FORGOTTEN_AT_ONCE = 100;
 export const CALLS_A_MONTH = 600_000;
 /** More than any page needs between two reports. */
 export const MOST_CALLS = 3000;
+/** Calls a page may claim for the moment it opens, before any time has passed. */
+const CALLS_AT_FIRST = 40;
+/** Calls a second a page may claim after that. Walking is at most ten of them. */
+const CALLS_A_SECOND = 20;
 
 const monthNow = () => new Date().toISOString().slice(0, 7);
 const callsIn = (ctx: QueryCtx, month: string) => ctx.db.query("townCalls").withIndex("by_month", (q) => q.eq("month", month)).unique();
@@ -27,15 +31,17 @@ export const watching = mutation({
   args: { visitor: v.string(), /** Since the last report. */ calls: v.optional(v.number()) }, returns: v.object({ now: v.number() }),
   handler: async (ctx, { visitor, calls = 0 }) => {
     const owner = await currentOwner(ctx, visitor);
+    await allow(ctx, owner, "watch");
     const at = timeNow();
     const day = Math.floor(at / DAY);
     const visit = await ctx.db.query("townVisits").withIndex("by_owner_and_day", (q) => q.eq("owner", owner).eq("day", day)).unique();
+    const elapsed = visit ? Math.max(0, at - visit.seenAt) : 0;
     if (!visit) {
       await allow(ctx, owner, "visit");
       await ctx.db.insert("townVisits", { owner, day, seconds: 0, seenAt: at });
     } else await ctx.db.patch("townVisits", visit._id, { seenAt: at, seconds: visit.seconds + (at - visit.seenAt < STILL_HERE ? at - visit.seenAt : 0) });
     if (calls > 0) {
-      const [month, more] = [monthNow(), Math.min(MOST_CALLS, calls)];
+      const [month, more] = [monthNow(), Math.min(MOST_CALLS, Math.max(0, calls), CALLS_AT_FIRST + Math.ceil(elapsed * CALLS_A_SECOND))];
       const before = await callsIn(ctx, month);
       if (before) await ctx.db.patch("townCalls", before._id, { calls: before.calls + more });
       else await ctx.db.insert("townCalls", { month, calls: more });

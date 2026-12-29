@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import rateLimiter from "@convex-dev/rate-limiter/test";
 import { convexTest } from "convex-test";
-import { expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { api } from "./_generated/api";
 import schema from "./schema";
 
@@ -11,6 +11,8 @@ const setUp = () => {
   rateLimiter.register(site);
   return site;
 };
+beforeEach(() => { vi.stubEnv("NETWORK_HASH_KEY", "network-secret"); vi.stubEnv("WORKOS_CLIENT_ID", "client_test"); vi.stubEnv("AWS_BEARER_TOKEN_BEDROCK", "none"); });
+afterEach(() => { vi.unstubAllEnvs(); });
 
 test("a message is kept, tidied", async () => {
   const site = setUp();

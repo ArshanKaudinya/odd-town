@@ -29,11 +29,6 @@ const nextConfig: NextConfig = {
   // On a slow line the styles would otherwise wait their turn among the scripts, and the first poster with them.
   // Whoever comes back does not fetch them again, because the whole page is answered with "not changed".
   experimental: { inlineCss: true },
-  // The build script runs TypeScript 7 before Next.js. Next still needs the
-  // older TypeScript compiler API for configuration and editor tooling.
-  typescript: {
-    ignoreBuildErrors: true,
-  },
 };
 
 /** The build hands Sentry its source maps, so that a report names real lines, and leaves them out of the site. It needs SENTRY_ORG, SENTRY_PROJECT and SENTRY_AUTH_TOKEN. */

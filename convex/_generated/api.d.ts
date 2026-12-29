@@ -14,6 +14,7 @@ import type * as contact from "../contact.js";
 import type * as crons from "../crons.js";
 import type * as issuers from "../issuers.js";
 import type * as owners from "../owners.js";
+import type * as pass from "../pass.js";
 import type * as spending from "../spending.js";
 import type * as town_ask from "../town/ask.js";
 import type * as town_chapters from "../town/chapters.js";
@@ -44,6 +45,7 @@ declare const fullApi: ApiFromModules<{
   crons: typeof crons;
   issuers: typeof issuers;
   owners: typeof owners;
+  pass: typeof pass;
   spending: typeof spending;
   "town/ask": typeof town_ask;
   "town/chapters": typeof town_chapters;

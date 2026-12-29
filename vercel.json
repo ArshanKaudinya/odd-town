@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "installCommand": "npm ci",
-  "buildCommand": "npm test && (npx convex run town/copies:save || true) && npx convex deploy --cmd 'npm run build'",
+  "buildCommand": "npm test && npx convex run town/copies:save && npx convex deploy --cmd 'npm run build'",
   "git": { "deploymentEnabled": { "**": false, "main": true } }
 }

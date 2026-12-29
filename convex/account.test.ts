@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { api } from "./_generated/api";
 import schema from "./schema";
 
-beforeEach(() => { vi.useFakeTimers(); vi.stubEnv("WORKOS_CLIENT_ID", "client_test"); vi.stubEnv("AWS_BEARER_TOKEN_BEDROCK", "none"); });
+beforeEach(() => { vi.useFakeTimers(); vi.stubEnv("WORKOS_CLIENT_ID", "client_test"); vi.stubEnv("AWS_BEARER_TOKEN_BEDROCK", "none"); vi.stubEnv("NETWORK_HASH_KEY", "network-secret"); vi.stubEnv("TOWN_PASS_SECRET", "pass-secret"); });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); });
 
 const setUp = () => {

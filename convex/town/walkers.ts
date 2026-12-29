@@ -5,6 +5,8 @@ import { roadOf } from "../../town/world/map.ts";
 import type { Stood } from "../../town/src/events.ts";
 import type { Doc } from "../_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "../_generated/server";
+import { currentOwner } from "../owners";
+import { allow } from "./limits";
 import { ownCharacter } from "./own";
 import { timeNow } from "./record";
 import { footingFields } from "./shapes";
@@ -28,6 +30,7 @@ export const walk = mutation({
     const isSound = [x, z, vx, vz, heading, left, up].every(Number.isFinite) && up >= 0 && up <= CEILING && Math.max(Math.abs(x), Math.abs(z)) < FURTHEST && Math.hypot(vx, vz) <= FASTEST_EVER + 0.5 && page.length <= 40 && (!gesture || (gestureCalled(gesture.id) !== undefined && Number.isFinite(gesture.nth)));
     if (!isSound) throw new ConvexError("Nobody can walk like that.");
     const { resident } = await ownCharacter(ctx, visitor);
+    await allow(ctx, await currentOwner(ctx, visitor), "walk");
     const at = timeNow();
     const row = { ...footing, left: Math.min(left, at + CLOCKS_DIFFER), resident, page, at };
     const before = await walkerOf(ctx, resident);
@@ -41,6 +44,7 @@ export const leave = mutation({
   args: { visitor: v.string(), page: v.string() }, returns: v.null(),
   handler: async (ctx, { visitor, page }) => {
     const row = await walkerOf(ctx, (await ownCharacter(ctx, visitor)).resident);
+    await allow(ctx, await currentOwner(ctx, visitor), "walk");
     if (row?.page === page) await ctx.db.delete("townWalkers", row._id);
     return null;
   },
